@@ -1,0 +1,246 @@
+namespace CSharpV.Cawd.Translation;
+
+using System.Collections.Generic;
+using System.Collections.Immutable;
+using System.Linq;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+
+/// <summary>
+/// Translates the declarations of classes (see the Class section of the specification).
+/// </summary>
+internal sealed partial class TranslationSession
+{
+    private void TranslateClass(INamedTypeSymbol type)
+    {
+        List<TypeDeclarationSyntax> Parts = GetDeclarations<TypeDeclarationSyntax>(type);
+        Location TypeLocation = Parts[0].Identifier.GetLocation();
+        Counterpart NameCounterpart = Counterpart.Of(Parts[0].Identifier);
+
+        foreach (TypeDeclarationSyntax Part in Parts)
+            CheckModifiers(Part.Modifiers, [SyntaxKind.AbstractKeyword, SyntaxKind.StaticKeyword, SyntaxKind.SealedKeyword], type);
+
+        if (type.IsRecord)
+            CheckRecord(type, TypeLocation);
+
+        CheckAttributes(type, AttributeTarget.Other);
+        CheckBaseClass(type, TypeLocation);
+        CheckBases(type, TypeLocation);
+        CheckClassMembers(type);
+
+        DafnyWriter Writer = new();
+        string Name = GetTypeName(type, IdentifierKind.Class, TypeLocation);
+        string TraitName = GetTypeName(type, IdentifierKind.Trait, TypeLocation);
+
+        WriteTrait(Writer, type, [.. Parts], TraitName, NameCounterpart);
+
+        if (!type.IsAbstract && !type.IsStatic)
+        {
+            Writer.WriteLine();
+            WriteClassPart(Writer, type, Name, TraitName, NameCounterpart);
+        }
+
+        WriteInvariantDeclarations(Writer, type, NameCounterpart);
+
+        List<InstanceField> StaticFields = GetStaticFields(type);
+
+        CheckConstFields(type);
+
+        if (StaticFields.Count > 0)
+            WriteStaticState(Writer, type, StaticFields, NameCounterpart, TypeLocation);
+
+        WriteStaticInitializer(Writer, type, StaticFields, NameCounterpart, TypeLocation);
+        FileList.Add(Writer.ToFile($"{Name}.dfy"));
+    }
+
+    // The trait contains the fields, the body methods of the constructors and the methods of the class.
+    private void WriteTrait(DafnyWriter writer, INamedTypeSymbol type, ImmutableArray<TypeDeclarationSyntax> parts, string traitName, Counterpart nameCounterpart)
+    {
+        writer.Write("trait", nameCounterpart);
+        writer.WriteSpace();
+        writer.Write(traitName, nameCounterpart);
+        WriteTypeParameters(writer, type, nameCounterpart);
+        WriteExtends(writer, type, parts, nameCounterpart);
+        writer.WriteLine();
+        writer.Write("{", nameCounterpart);
+        writer.WriteLine();
+        writer.Indent();
+
+        bool IsFirst = true;
+
+        foreach (InstanceField Field in GetInstanceFields(type))
+        {
+            WriteField(writer, Field);
+            IsFirst = false;
+        }
+
+        foreach (IMethodSymbol Constructor in type.InstanceConstructors.Where(p => !IsGeneratedCopyConstructor(p)))
+        {
+            WriteSeparator(writer, ref IsFirst);
+            WriteConstructorBodyMethod(writer, Constructor);
+        }
+
+        WritePositionalProperties(writer, type, ref IsFirst);
+        WriteMembers(writer, type, parts, ref IsFirst);
+
+        if (type.IsRecord)
+            WriteEqualityFunction(writer, type, nameCounterpart, GetLocation(type), ref IsFirst);
+
+        writer.Unindent();
+        writer.Write("}", nameCounterpart);
+        writer.WriteLine();
+    }
+
+    // The methods and the accessors of the properties, in the order of the parts and of declaration.
+    private void WriteMembers(DafnyWriter writer, INamedTypeSymbol type, IEnumerable<TypeDeclarationSyntax> parts, ref bool isFirst)
+    {
+        foreach (MemberDeclarationSyntax Member in parts.SelectMany(p => p.Members))
+        {
+            SemanticModel Model = GetSemanticModel(Member.SyntaxTree);
+
+            if (Member is MethodDeclarationSyntax Method)
+            {
+                IMethodSymbol MethodSymbol = Model.GetDeclaredSymbol(Method) ?? throw UnsupportedKind(type);
+
+                if (IsRecordEqualityMember(type, MethodSymbol))
+                    continue;
+
+                WriteSeparator(writer, ref isFirst);
+                WriteMethod(writer, MethodSymbol, Method);
+            }
+            else if (Member is PropertyDeclarationSyntax Property)
+            {
+                WriteSeparator(writer, ref isFirst);
+                WriteProperty(writer, Model.GetDeclaredSymbol(Property) ?? throw UnsupportedKind(type), Property);
+            }
+            else if (Member is ExtensionBlockDeclarationSyntax Block)
+            {
+                WriteExtensionBlock(writer, Block, ref isFirst);
+            }
+        }
+    }
+
+    private static void WriteSeparator(DafnyWriter writer, ref bool isFirst)
+    {
+        if (!isFirst)
+            writer.WriteLine();
+
+        isFirst = false;
+    }
+
+    // The class extends only the trait, and contains the Dafny constructors.
+    private void WriteClassPart(DafnyWriter writer, INamedTypeSymbol type, string name, string traitName, Counterpart nameCounterpart)
+    {
+        writer.Write("class", nameCounterpart);
+        writer.WriteSpace();
+        writer.Write(name, nameCounterpart);
+        WriteTypeParameters(writer, type, nameCounterpart);
+        writer.WriteText(" extends ", nameCounterpart);
+        writer.Write(traitName, nameCounterpart);
+        WriteOwnTypeArguments(writer, type, nameCounterpart);
+        writer.WriteLine();
+        writer.Write("{", nameCounterpart);
+        writer.WriteLine();
+        writer.Indent();
+
+        bool IsFirst = true;
+
+        foreach (IMethodSymbol Constructor in type.InstanceConstructors.Where(p => !IsGeneratedCopyConstructor(p) && !NeedsInitializerConstructor(type, p)))
+        {
+            WriteSeparator(writer, ref IsFirst);
+            WriteConstructor(writer, Constructor);
+        }
+
+        foreach ((IMethodSymbol Constructor, List<ISymbol> Members) in GetInitializerConstructors(type))
+        {
+            WriteSeparator(writer, ref IsFirst);
+            WriteConstructor(writer, Constructor, Members);
+        }
+
+        if (type.IsRecord)
+            WriteWithConstructor(writer, type, nameCounterpart, ref IsFirst);
+
+        WriteOverridingGetters(writer, type, ref IsFirst);
+        WriteFrameworkRedeclarations(writer, type, nameCounterpart, ref IsFirst);
+        writer.Unindent();
+        writer.Write("}", nameCounterpart);
+        writer.WriteLine();
+    }
+
+    // A base class must have source, or be a derivable class declared in the framework.
+    private void CheckBaseClass(INamedTypeSymbol type, Location location)
+    {
+        if (type.BaseType is not INamedTypeSymbol Base || Base.SpecialType == SpecialType.System_Object || !Base.DeclaringSyntaxReferences.IsEmpty)
+            return;
+
+        if (framework.TryGetType(Base, out ManifestType? DeclaredType) && !DeclaredType.IsDerivable)
+            throw UnsupportedException.Create(UnsupportedCode.FrameworkBaseClass, $"The base class {Base.ToDisplayString()} of {type.ToDisplayString()} is declared in the CAWD framework, but is not derivable.", location);
+
+        if (IsExternalType(Base.OriginalDefinition))
+            throw UnsupportedException.Create(UnsupportedCode.FrameworkBaseClass, $"The base class {Base.ToDisplayString()} of {type.ToDisplayString()} is an external type, which is not derivable.", location);
+    }
+
+    private static void CheckClassMembers(INamedTypeSymbol type)
+    {
+        foreach (ISymbol Member in type.GetMembers().Where(p => !p.IsImplicitlyDeclared))
+        {
+            Location MemberLocation = GetLocation(Member);
+
+            if (Member is IEventSymbol)
+                throw UnsupportedException.Create(UnsupportedCode.EventDeclaration, $"The event {Member.Name} of {type.ToDisplayString()} is not supported.", MemberLocation);
+
+            if (Member is IPropertySymbol { IsIndexer: true })
+                throw UnsupportedException.Create(UnsupportedCode.IndexerDeclaration, $"The indexer of {type.ToDisplayString()} is not supported.", MemberLocation);
+
+            // The declarations of guard polyfills are accepted and not translated.
+            if (Member is INamedTypeSymbol { IsExtension: true } Extension && Extension.GetMembers().Where(p => !p.IsImplicitlyDeclared).All(p => p is IMethodSymbol Polyfill && IsGuardPolyfill(Polyfill)))
+                continue;
+
+            if (Member is INamedTypeSymbol { IsExtension: true } Block)
+                CheckExtensionBlock(Block);
+
+            if (Member is IMethodSymbol Method)
+                CheckClassMethod(type, Method, MemberLocation);
+        }
+    }
+
+    private static void CheckClassMethod(INamedTypeSymbol type, IMethodSymbol method, Location location)
+    {
+        if (method.MethodKind == MethodKind.Destructor)
+            throw UnsupportedException.Create(UnsupportedCode.Finalizer, $"The finalizer of {type.ToDisplayString()} is not supported.", location);
+
+        if (method.MethodKind is MethodKind.UserDefinedOperator or MethodKind.Conversion)
+            throw UnsupportedException.Create(UnsupportedCode.UserDefinedOperator, $"The operator {method.Name} of {type.ToDisplayString()} is not supported.", location);
+
+        if (method.MethodKind == MethodKind.ExplicitInterfaceImplementation)
+            throw UnsupportedException.Create(UnsupportedCode.ExplicitInterfaceImplementation, $"The explicit interface implementation {method.ToDisplayString()} is not supported.", location);
+
+        if (method.MethodKind == MethodKind.Ordinary && !method.IsOverride && FindHiddenMethod(type, method) is IMethodSymbol Hidden)
+            throw UnsupportedException.Create(UnsupportedCode.MethodHiding, $"The method {method.ToDisplayString()} has the signature of {Hidden.ToDisplayString()}, which it doesn't override or implement.", location);
+    }
+
+    // A method hides a method of a base class or a base interface with the same name and parameter types that it neither overrides nor implements.
+    private static IMethodSymbol? FindHiddenMethod(INamedTypeSymbol type, IMethodSymbol method)
+    {
+        IEnumerable<INamedTypeSymbol> BaseList = type.AllInterfaces;
+
+        for (INamedTypeSymbol? Base = type.BaseType; Base is not null; Base = Base.BaseType)
+            BaseList = BaseList.Prepend(Base);
+
+        foreach (INamedTypeSymbol Base in BaseList)
+            foreach (IMethodSymbol Candidate in Base.GetMembers(method.Name).OfType<IMethodSymbol>())
+                if (HasSameParameters(Candidate, method) && !IsImplementedBy(type, Candidate, method))
+                    return Candidate;
+
+        return null;
+    }
+
+    private static bool HasSameParameters(IMethodSymbol first, IMethodSymbol second)
+        => first.TypeParameters.Length == second.TypeParameters.Length &&
+           first.Parameters.Length == second.Parameters.Length &&
+           first.Parameters.Zip(second.Parameters, (p, q) => p.Type.Equals(q.Type, SymbolEqualityComparer.Default) && p.RefKind == q.RefKind).All(p => p);
+
+    private static bool IsImplementedBy(INamedTypeSymbol type, IMethodSymbol candidate, IMethodSymbol method)
+        => candidate.ContainingType.TypeKind == TypeKind.Interface && SymbolEqualityComparer.Default.Equals(type.FindImplementationForInterfaceMember(candidate), method);
+}

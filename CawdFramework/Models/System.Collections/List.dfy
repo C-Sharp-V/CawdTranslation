@@ -1,0 +1,95 @@
+// System.Collections.Generic.List<T>: a collection whose elements are given by Elements (see the Foreach Statement section of the translation library
+// specification). ArgumentOutOfRangeException, thrown for an index out of range, is a precondition.
+trait t_e1144ecedee9ca69<T> extends object
+{
+    function Elements(): BoundedSeq<T>
+        reads this
+
+    // get_Count.
+    function m_da35e7cb300d1e2c(): int32
+        reads this
+    {
+        |Elements()| as int32
+    }
+
+    // get_Item(System.Int32).
+    function m_6e1a0409b6d2f3f1(index: int32): T
+        reads this
+        requires 0 <= index as int < |Elements()|
+    {
+        Elements()[index]
+    }
+
+    // set_Item(System.Int32,`0).
+    method m_3b151d9fa2a2746e(index: int32, value: T)
+        requires 0 <= index as int < |Elements()|
+        modifies (iset o: object {:nowarn} | true)
+        ensures Elements() == old(Elements())[index := value]
+
+    // Add(`0).
+    method m_173b62318bdbb4ec(item: T)
+        modifies (iset o: object {:nowarn} | true)
+        ensures Elements() == old(Elements()) + [item]
+
+    // Clear.
+    method m_83b12c2216efb4fd()
+        modifies (iset o: object {:nowarn} | true)
+        ensures Elements() == []
+
+    // Contains(`0).
+    method m_1a7a0df50e033b17(item: T) returns (result: bool)
+        modifies (iset o: object {:nowarn} | true)
+        ensures Elements() == old(Elements())
+
+    // RemoveAt(System.Int32).
+    method m_e9556fa17c7b979d(index: int32)
+        requires 0 <= index as int < |Elements()|
+        modifies (iset o: object {:nowarn} | true)
+        ensures Elements() == old(Elements())[..index] + old(Elements())[index + 1..]
+
+    // ToArray.
+    method m_75f59cc26c28efb2() returns (result: array<T>)
+        modifies (iset o: object {:nowarn} | true)
+        ensures fresh(result) && result[..] == Elements() && Elements() == old(Elements())
+}
+
+class c_e1144ecedee9ca69<T> extends t_e1144ecedee9ca69<T>
+{
+    // #ctor.
+    constructor {:axiom} n_64f78ae5f8cea40d()
+        ensures Elements() == []
+
+    // #ctor(System.Int32).
+    constructor {:axiom} n_b49d70a5a5dc3f75(capacity: int32)
+        requires 0 <= capacity
+        ensures Elements() == []
+
+    function {:axiom} Elements(): BoundedSeq<T>
+        reads this
+
+    method {:axiom} m_3b151d9fa2a2746e(index: int32, value: T)
+        requires 0 <= index as int < |Elements()|
+        modifies (iset o: object {:nowarn} | true)
+        ensures Elements() == old(Elements())[index := value]
+
+    method {:axiom} m_173b62318bdbb4ec(item: T)
+        modifies (iset o: object {:nowarn} | true)
+        ensures Elements() == old(Elements()) + [item]
+
+    method {:axiom} m_83b12c2216efb4fd()
+        modifies (iset o: object {:nowarn} | true)
+        ensures Elements() == []
+
+    method {:axiom} m_1a7a0df50e033b17(item: T) returns (result: bool)
+        modifies (iset o: object {:nowarn} | true)
+        ensures Elements() == old(Elements())
+
+    method {:axiom} m_e9556fa17c7b979d(index: int32)
+        requires 0 <= index as int < |Elements()|
+        modifies (iset o: object {:nowarn} | true)
+        ensures Elements() == old(Elements())[..index] + old(Elements())[index + 1..]
+
+    method {:axiom} m_75f59cc26c28efb2() returns (result: array<T>)
+        modifies (iset o: object {:nowarn} | true)
+        ensures fresh(result) && result[..] == Elements() && Elements() == old(Elements())
+}

@@ -1,0 +1,129 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFrameworks>net10.0;netstandard2.0</TargetFrameworks>
+        <LangVersion>14</LangVersion>
+        <Nullable>enable</Nullable>
+        <Platforms>x64</Platforms>
+
+        <AssemblyName>CSharpV.Cawd.Translation</AssemblyName>
+        <RootNamespace>CSharpV.Cawd.Translation</RootNamespace>
+        <Version>1.0.0</Version>
+        <Authors>David Le Bansais</Authors>
+        <Company>C-Sharp-V</Company>
+        <Product />
+        <Title>C#V Translation for Contract Analysis With Dafny</Title>
+        <Description>The translation library used in C#V to create Dafny code from C#.</Description>
+        <Copyright>Copyright © 2026 David Le Bansais</Copyright>
+        <AssemblyVersion>1.0.0.1</AssemblyVersion>
+        <FileVersion>1.0.0.1</FileVersion>
+        <RepositoryUrl>https://github.com/C-Sharp-V/CawdTranslation</RepositoryUrl>
+        <SuppressTfmSupportBuildWarnings>true</SuppressTfmSupportBuildWarnings>
+
+        <NeutralLanguage>en-US</NeutralLanguage>
+        <GenerateDocumentationFile>true</GenerateDocumentationFile>
+        <EnableWindowsTargeting>true</EnableWindowsTargeting>
+        <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+        <EnableNETAnalyzers>true</EnableNETAnalyzers>
+        <AnalysisLevel>latest-all</AnalysisLevel>
+        <CodeAnalysisTreatWarningsAsErrors>true</CodeAnalysisTreatWarningsAsErrors>
+        <EnforceCodeStyleInBuild>True</EnforceCodeStyleInBuild>
+
+        <EmbedUntrackedSources>true</EmbedUntrackedSources>
+        <PackageLicenseExpression>MIT</PackageLicenseExpression>
+        <PackageIcon>package-icon.png</PackageIcon>
+        <PackageReadmeFile>README-short.md</PackageReadmeFile>
+        <PackageTags>C#V;dafny;verification</PackageTags>
+    </PropertyGroup>
+
+    <PropertyGroup Condition="$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net8.0'))">
+        <IsAotCompatible>true</IsAotCompatible>
+    </PropertyGroup>
+    
+    <PropertyGroup Condition="'$(APPVEYOR)' == 'True'">
+        <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <None Include="..\.editorconfig" Link=".editorconfig" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="StyleCop.Analyzers.Unstable" Version="1.2.0.556">
+            <PrivateAssets>all</PrivateAssets>
+            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+        </PackageReference>
+        <PackageReference Include="Nullable.Extended.Analyzer" Version="1.16.6891">
+            <PrivateAssets>all</PrivateAssets>
+            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+        </PackageReference>
+        <PackageReference Include="dlebansais.IDisposableAnalyzers" Version="4.0.8.17">
+            <PrivateAssets>all</PrivateAssets>
+            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+        </PackageReference>
+        <PackageReference Include="dlebansais.CSharpLatest" Version="3.1.0">
+            <PrivateAssets>all</PrivateAssets>
+            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+        </PackageReference>
+        <PackageReference Include="PolySharp" Version="1.16.0">
+            <PrivateAssets>all</PrivateAssets>
+            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+        </PackageReference>
+        <PackageReference Include="Microsoft.SourceLink.GitHub" Version="10.0.402">
+            <PrivateAssets>all</PrivateAssets>
+        </PackageReference>
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="System.Collections.Immutable" Version="9.0.0" Condition="'$(TargetFramework)'=='netstandard2.0'" />
+        <PackageReference Include="System.Text.Json" Version="8.0.6" Condition="'$(TargetFramework)'=='netstandard2.0'" />
+        <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.3.0" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="C-Sharp-V.ContractCatalog-Debug" Version="3.0.1" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" />
+        <PackageReference Include="C-Sharp-V.ContractCatalog" Version="3.0.1" Condition="'$(Configuration)|$(Platform)'!='Debug|x64'" />
+        <PackageReference Include="C-Sharp-V.DataModel-Debug" Version="5.0.0" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" />
+        <PackageReference Include="C-Sharp-V.DataModel" Version="5.0.0" Condition="'$(Configuration)|$(Platform)'!='Debug|x64'" />
+    </ItemGroup>
+
+    <!-- The framework is optional until the framework builder has run once (see the Embedding in the Translation Library section of the framework specification). -->
+    <ItemGroup>
+        <EmbeddedResource Include="Resources\CawdFramework.doo" LogicalName="CawdFramework.doo" Condition="Exists('Resources\CawdFramework.doo')" />
+        <EmbeddedResource Include="Resources\CawdFramework.json" LogicalName="CawdFramework.json" Condition="Exists('Resources\CawdFramework.json')" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="CSharpV.Cawd.Framework" />
+        <InternalsVisibleTo Include="CawdFramework.Test" />
+        <InternalsVisibleTo Include="CawdTranslation.Test" />
+    </ItemGroup>
+
+    <Target Name="PostBuild" AfterTargets="PostBuildEvent" Condition="'$(SolutionDir)'!='*Undefined*' And '$(DesignTimeBuild)'!='true'">
+        <ItemGroup>
+            <PackageLibFile Include="$(TargetDir)$(TargetName).dll" />
+            <PackageLibFile Include="$(TargetDir)$(TargetName).xml" />
+            <PackageLibFile Include="$(TargetDir)$(TargetName).pdb" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" />
+        </ItemGroup>
+
+        <Copy SourceFiles="@(PackageLibFile)" DestinationFolder="$(SolutionDir)nuget-debug\lib\$(TargetFramework)\" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" />
+        <Copy SourceFiles="package-icon.png" DestinationFolder="$(SolutionDir)nuget-debug\" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" />
+        <Copy SourceFiles="README-short.md" DestinationFolder="$(SolutionDir)nuget-debug\" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" />
+        <Copy SourceFiles="C-Sharp-V.CawdTranslation-Debug.targets" DestinationFolder="$(SolutionDir)nuget-debug\buildTransitive\" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" />
+
+        <Copy SourceFiles="@(PackageLibFile)" DestinationFolder="$(SolutionDir)nuget\lib\$(TargetFramework)\" Condition="'$(Configuration)|$(Platform)'=='Release|x64'" />
+        <Copy SourceFiles="package-icon.png" DestinationFolder="$(SolutionDir)nuget\" Condition="'$(Configuration)|$(Platform)'=='Release|x64'" />
+        <Copy SourceFiles="README-short.md" DestinationFolder="$(SolutionDir)nuget\" Condition="'$(Configuration)|$(Platform)'=='Release|x64'" />
+    </Target>
+
+    <!-- The packages have the documentation of the public API only: the compiler documents internal members too. This runs once, after all target frameworks are built. -->
+    <Target Name="FilterPackageDocumentation" AfterTargets="Build" Condition="'$(TargetFramework)'=='' And '$(SolutionDir)'!='*Undefined*' And '$(DesignTimeBuild)'!='true'">
+        <PropertyGroup>
+            <PackageDirectory Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">$(SolutionDir)nuget-debug\</PackageDirectory>
+            <PackageDirectory Condition="'$(Configuration)|$(Platform)'=='Release|x64'">$(SolutionDir)nuget\</PackageDirectory>
+        </PropertyGroup>
+
+        <Exec Command="dotnet run --file &quot;$(SolutionDir)Tools\PublicDocumentation.cs&quot; -- &quot;$(PackageDirectory)lib&quot;" Condition="'$(PackageDirectory)'!=''" />
+    </Target>
+
+</Project>

@@ -1,0 +1,3834 @@
+# Contract Analysis With Dafny - Translation - Specifications
+
+This is the specification document for the translation library that is part of the Contract Analysis With Dafny (CAWD) toolchain.
+
+## Summary
+
+This section is informative only. It provides some context.
+
+The Dafny language supports features related to code verification that C# lacks: preconditions and postconditions, static analysis of the execution flow, detection of infinite recursions, and so on. Rather than trying to add support for them using a dedicated system, the CAWD toolchain converts C# source to its Dafny equivalent, then verifies the code, and finally converts Dafny errors back to C#.
+
+A key element of the toolchain is the translation from C# to Dafny. While it may not be always possible to convert them faithfully, if a sufficiently large subset of C# features has an equivalent in Dafny then verifying C# source code becomes possible, albeit with limitations.
+
+The purpose of this library is to perform the translation from C# to Dafny as faithfully as possible.
+
+This is a proof of concept. Not all C# code can be translated, and in fact initially it's rather the opposite: only a very limited subset is supported.
+
+## Architecture
+
+The translation library is a .NET library targeting .NET Standard 2.0 (since one of its clients is a Roslyn analyzer).
+
+The library supports Roslyn version 5.3, and converts to Dafny version 4.11.
+
+The library provides the following classes:
++ `TranslatorFactory`: this class is used to create instances of `Translator`.
++ `Translator`: this class performs the translation from a C# compilation to Dafny source text.
++ `TranslatorOptions`: this class holds the options of a translation.
+
+All classes are grouped in the `CSharpV.Cawd.Translation` namespace.
+
+### CAWD Framework
+
+The translated code relies on the CAWD framework, a set of one or more Dafny libraries specified in the [CAWD Framework specification](CAWD-Framework-Specifications.md) and built by the `CawdFramework` project of this solution. The framework comes along with the translation library, and both are released together at the same version, so that the framework always follows the rules of this specification, in particular the [Identifiers](#identifiers) section. The framework declares:
++ The Dafny types that represent C# types with no direct equivalent in Dafny, such as `int32`, `uint64` and `char16` (see the [Types](#types) section).
++ Classes and interfaces that have no source in the translated compilation, such as `System.Threading.Mutex`, `System.String` and `System.Threading.Monitor`, with the types they depend on. Collection classes, such as `List<T>`, declare an `Elements` function (see the [Foreach Statement](#foreach-statement) section).
++ The `StringLiteral` function, which gives the string of a literal (see the [Strings](#strings) section), and the `ArrayLength` function, which gives the length of an array (see the [Arrays](#arrays) section).
++ `System.Exception` and the exception classes that derive from it, and the `Outcome` datatype, which represents the result of a method that can throw (see the [Exceptions](#exceptions) section).
++ The `Nullable` datatype, which represents nullable value types (see the [Nullable Value Types](#nullable-value-types) section).
+
+The translation library knows what the framework declares from two sources, which are released together with the framework, in the versions it was built from: the framework manifest, and the contract catalog (`CSharpV.Contracts.Catalog`). Their content and format, and the way the framework is built from them, are specified in the [CAWD Framework specification](CAWD-Framework-Specifications.md).
+
+The framework manifest lists:
++ The classes and interfaces declared in the framework, by documentation comment ID, each with the base class and the interfaces that the framework declares for it, which can be fewer than in .NET.
++ For each assembly whose methods the framework declares, the assembly version whose contracts were used to build the framework.
++ The methods, including accessors, that the framework declares as Dafny functions rather than methods, the framework functions (see the [Framework Function Call](#framework-function-call) section), and among them those that read no mutable state, which lambdas can call (see the [Lambda Expression](#lambda-expression) section), and those that have no body, which a class derived from a derivable class redeclares (see the [Exception Classes](#exception-classes) section).
++ The classes and structures that are collections (see the [Foreach Statement](#foreach-statement) section), and among them those whose `Elements` function reads no mutable state (see the [Lambda Expression](#lambda-expression) section).
++ The classes that a class of the compilation can derive from, the derivable classes, which include all the exception classes (see the [Exception Classes](#exception-classes) section).
++ The readonly structures that have a default value (see the [Structure Constructors](#structure-constructors) section).
++ The methods excluded from the framework: the public methods, constructors and accessors of the declared types that the framework doesn't declare, because their declaration cannot be translated, or because their type is declared in a Dafny model that doesn't declare them (see below).
++ The names of the .NET assemblies of the reference pack from which the framework was built, whose types are never external types (see the [Referenced Assemblies](#referenced-assemblies) section).
+
+A class or an interface is declared in the framework if its documentation comment ID is in the framework manifest. An accessor of a public property of such a class or interface, other than an indexer, is declared in the framework unless the manifest excludes it, whether the contract catalog has a contract for the property or not, so that the properties of the declared types can be used (see the [Throwing Methods](#throwing-methods) section). The `get` accessor of an indexer is declared in the framework only if it is a framework function, and the `set` accessor of an indexer of a collection is declared unless the manifest excludes it, as the accessors of a property. Another public method or constructor of such a class or interface, declared by the type itself, is declared in the framework if it is a framework function, and otherwise unless the manifest excludes it, whether the contract catalog has a contract for it or not: the catalog only has an entry for the methods whose documentation states a condition or an exception.
+
+The contract catalog is queried, to decide whether a declared method can throw (see the [Throwing Methods](#throwing-methods) section), with the name of the assembly of its type in the manifest, the assembly version given by the manifest for that assembly, and the documentation comment ID of the method without its `M:` prefix. The assembly that contains the type in the translated compilation, and the version it references, are not used, so that the translation library and the framework always agree on the Dafny signatures of the declared methods: a compilation for netstandard2.0 finds most .NET types in the `netstandard` assembly, while the framework is built from the assemblies of .NET, such as `System.Collections` for `List<T>`.
+
+The fields of a class or a structure declared in the framework are not declared in the framework, instance or static, except their `const` fields, whose uses are constants (see the [Constants](#constants) section), and `string.Empty`, which is translated as a constant (see the [Strings](#strings) section). An access to another field of such a type is not supported (see the [Unsupported Feature Codes](#unsupported-feature-codes) section, `SymbolWithoutSource`). Protected members of a type declared in the framework are not declared either: they can only be used by a derived class, and a class of the compilation can derive from a class declared in the framework only if it is derivable (see the [Exception Classes](#exception-classes) section). A use or an override of a protected member of a framework class is not supported (`SymbolWithoutSource`).
+
+A method of a class declared in the framework that is not declared in the framework is not supported (see the [Unsupported Feature Codes](#unsupported-feature-codes) section, `SymbolWithoutSource`). The translation library uses the contract of a declared method, as given by the catalog, only to decide whether the method can throw (see the [Throwing Methods](#throwing-methods) section). In this version, the framework declares .NET methods without their preconditions and postconditions, which are a future feature of the [CAWD Framework specification](CAWD-Framework-Specifications.md).
+
+The following is informative. The documentation of a property is written under its `P:` member, and not under its accessors: the contract catalog has no entry for accessors, and gives the contract of each accessor in the entry of its property, a `PropertyContract` object whose key is the documentation comment ID of the property without its `P:` prefix. The key of a method in the contract catalog is the documentation comment ID of the method, without its `M:` prefix, which is also the string from which the [Identifiers](#identifiers) section computes its hash. The hash is computed from the Roslyn symbol of the translated compilation, so it always matches the name of the declaration in the framework, without any information from the catalog.
+
+The framework builder generates the declarations of the framework with services of the translation library that are not part of its public API, made visible to the builder only with the `InternalsVisibleTo` attribute: the names, the translation of types, and the rule that decides whether a method can throw, applied to symbols of reference assemblies. They follow the rules of this specification, so that the declarations and the translated code agree. The names and signatures of these services are left to the implementation, since the builder and the translation library are released together.
+
+The rules of this specification that depend on the framework, which are the rules on the declared types and methods above, the computation of root methods (see the [Identifiers](#identifiers) section), and the rule that decides whether a framework method can throw (see the [Throwing Methods](#throwing-methods) section), take as input a framework description: an object that holds the content of a framework manifest, that is the declared types with their base class and interfaces, the framework functions, the collections, the excluded methods, the .NET assemblies, and the contract version of each assembly. The translation library creates it from the framework manifest. The framework builder creates it from its manifest source and from the contract versions it selects, since the framework manifest doesn't exist yet when the builder runs. Both use the same rules, implemented once, in the translation library.
+
+A service that cannot translate what it is given, for example a method whose parameter type is not supported, doesn't throw: it returns an `Unsupported` object, with the code of the unsupported feature (see the [Unsupported Class](#unsupported-class) section), which the builder uses to exclude the method and report a warning.
+
+The framework is embedded in the translation library, as two resources produced by the framework builder: the Dafny library `CawdFramework.doo`, and the framework manifest `CawdFramework.json`. The client obtains the library with the [OpenFrameworkLibrary](#openframeworklibrary-method) method, writes it where it wants, and gives its path to Dafny with the `--library` option, together with the files in `DafnyFiles`. Dafny then uses its declarations, but doesn't verify them.
+
+The client also gives Dafny the `--type-system-refresh` option, which type parameter bounds require (see the [Type Parameters](#type-parameters) section). It is described in section 8.20.3 of the Dafny reference manual.
+
+### Referenced Assemblies
+
+A compilation uses the types of the assemblies it references: the other projects of a solution, packages, and .NET. In the compilation, these types and their members are metadata symbols, which have no source. The [Translate](#translate-method) method takes a list of compilations, and resolves a symbol with no source in the following order:
+1. **Another compilation of the list.** If the assembly that contains the symbol has the name and the version of the assembly of a compilation of the list, compared on `IAssemblySymbol.Identity` and `Compilation.Assembly.Identity`, the names case-insensitively, the symbol is replaced by the symbol of that compilation that has the documentation comment ID of its original definition, constructed with the same type arguments if the symbol is a constructed type or method. That symbol has a source, and is translated with the rules of this specification. If that compilation has no symbol with this documentation comment ID, the symbol is not supported, and the following steps don't apply. They don't apply either if the assembly that contains the symbol has the name of the assembly of a compilation of the list, but another version: the symbol is not supported, since the referencing compilation was built against another version of that code.
+2. **The CAWD framework.** The symbol is declared in the framework, as specified in the [CAWD Framework](#cawd-framework) section. As there, a type is found by its documentation comment ID, whatever the assembly that contains it, such as `System.HashCode` in the `Microsoft.Bcl.HashCode` assembly on netstandard2.0.
+3. **An external type.** The symbol is a type of an external assembly, or a member of such a type, which gets declarations generated from its metadata and from the contract catalog, as specified below.
+4. Otherwise, the symbol is not supported (see the [Unsupported Feature Codes](#unsupported-feature-codes) section, `SymbolWithoutSource`).
+
+The names of the translation are computed from documentation comment IDs (see the [Identifiers](#identifiers) section), so a type and its members have the same Dafny names whether they are used from their own compilation, from another compilation of the list, or as an external type.
+
+The following is informative:
++ The documentation comment ID of an extension member includes the name of the grouping type that C# generates for its extension block, such as `P:CSharpV.Models.DataModelExtensions.<G>$CB791A215BC8D292BF1C08B166984032.IsValid`. C# computes this name from the signature of the block, so the ID is the same in the metadata of the referencing compilation and in the source of the compilation that declares the member, and the member is found by step 1. It is then translated through its implementation method (see the [Extension Blocks](#extension-blocks) section).
++ A version mismatch in step 1 means that the client gives the source of a version of an assembly while another compilation references another version, such as a package of the previous release. Without the rule above, the symbol could be resolved as an external type, if the contract catalog knows the assembly, and the code that the client gave would be silently replaced by trusted declarations.
+
+#### External Assemblies
+
+An external assembly is an assembly referenced by a compilation of the list, that is not the assembly of a compilation of the list, that is not a .NET assembly, and that the contract catalog knows: `ContractCatalog.TryGetAssemblyVersionList` returns `true` for its name, and the list has a version that is not greater than the version of the assembly. The contract version of the external assembly is the highest such version, the rule that the framework builder uses for the assemblies of .NET.
+
+A .NET assembly is an assembly whose name is in the `RuntimeAssemblies` of the framework manifest, the assemblies of the reference pack from which the framework was built, or is `netstandard` or `mscorlib`, compared case-insensitively. Its types are only declared by the framework, which chooses them and gives some of them Dafny models, framework functions and collections: a .NET type that the framework doesn't declare remains unsupported, and is added to the framework through its manifest source.
+
+#### External Types
+
+An external type is a type of an external assembly, other than an embedded type (see the [Translate](#translate-method) method), that is not declared in the framework. It must be a class, including a record, an interface, an enum or a structure. Another kind of type is not supported (`UnsupportedSymbolKind`). A type nested in an external type is an external type, if it satisfies the same conditions.
+
+The declaration of an external type is generated by the services that the framework builder uses, with the rules of the CAWD Framework specification for the declarations it generates: its Type Declarations, Method Declarations, Type Parameter Constraints and Property Accessors sections. The only differences are the following:
++ The base class and the interfaces of the declaration are those of the .NET type that are resolved as specified above, in a compilation of the list, in the framework or as external types. The base class, if it is not `System.Object`, must be resolved, otherwise the external type is not supported. An interface that is not resolved is left out, as the framework manifest leaves out some interfaces of the types of .NET.
++ The declared members are the public methods and constructors of the type, declared by the type itself, and the accessors of its public properties other than indexers, whether the catalog has a contract for them or not, as for a class declared in the framework (see the [CAWD Framework](#cawd-framework) section). A member whose declaration cannot be generated, because one of its types cannot be resolved or is not supported, is not declared, as the framework builder excludes it. A use of a member that is not declared is not supported (`SymbolWithoutSource`).
++ An external type has no framework function, is not a collection, has no Dafny model and is not derivable. The reads of its properties are calls of the methods of their accessors, which cannot be used in a condition, an invariant or a lambda (see the [Conditions](#conditions) and [Lambda Expression](#lambda-expression) sections). A `foreach` statement over a value of an external type is not supported, and neither is a class of the compilation that derives from it (see the [Exception Classes](#exception-classes) section).
++ An enum is declared as specified in the [Enums](#enums) section, with the constant values of its fields as its members.
++ A readonly structure is declared as a datatype without fields, as the framework declares `System.Threading.CancellationToken`, so that its default value exists. The values of a structure that is not readonly are not supported, as for the framework (see the [Readonly Structures](#readonly-structures) section), but its static methods can be called.
++ The fields of an external type are not declared, except its `const` fields, whose uses are constants (see the [Constants](#constants) section). The equality operators of an external record are user-defined operators, which are not supported, and so are `with` expressions on an external record or structure.
+
+Whether a method of an external type can throw is decided with its contract in the catalog, with the contract version of its assembly, as for a method declared in the framework (see the [Throwing Methods](#throwing-methods) section). As for the framework, the preconditions, postconditions and invariants of the catalog are not translated: the declarations have no `requires` and no `ensures` clause.
+
+Each external type that the translation uses gives a `DafnyFile`, whose name is the hash of the type with the prefix of its kind, as for a translated type. Its `TokenMap` is empty: as an error reported in the framework, an error reported in the declaration of an external type has no counterpart in the C# source. The names of its declarations are stored in `IdentifiersHashTable`, as the names of translated code, with the C# names they come from.
+
+The assemblies that contain the external types used by the translation are trusted: Dafny doesn't verify the code of their methods, and relies on their declarations alone. They are listed in the `TrustedAssemblies` member of the result (see the [TranslationResult Class](#translationresult-class)).
+
+The following is informative:
++ The contracts of the catalog are those of the documentation of the external assemblies, converted by `adpt`, so the translation library doesn't read the XML documentation files of the referenced assemblies. Supporting a package means adding its documentation to the catalog, and releasing a catalog, and a translation library that uses it (see the [Factory](#the-factory) section).
++ External types are a fallback for classes whose code doesn't need to be verified. A data type, such as a record, is much more useful from the source of its compilation, where it has an equality function, pure getters and invariants: a tool that checks a solution gives the compilations of all its projects.
++ When a compilation of the list targets several frameworks, the client gives the compilation of the target framework that the referencing compilation uses, such as the netstandard2.0 compilation of a library referenced by a net10.0 project. Both compilations have the same assembly name and version, so they can't be in the same list.
+
+### Versioning
+
+This is version 1.0 of the specification.
+
+Future versions of the specification must update the version number as follows:
++ If features are added, only the minor version number is incremented.
++ If existing features are modified or removed, the major version number is incremented, and the minor version number is reset to zero.
+
+## Overall Specifications
+
+The following considerations apply:
++ Unless specified otherwise, classes are thread-compatible:
+  * Public methods of a given instance must not be called concurrently; the client is responsible for serializing these calls. The library behavior is unspecified otherwise.
+  * Calls may be made from any thread, including threads other than the one that created the instance.
+  * Public methods of separate instances can be called concurrently.
++ Properties are thread safe: they can be read at any time, including while a method of the same instance is executing.
++ Unless specified otherwise, all reference types, including `String`, are non-nullable. If a null reference is passed to a public method, the method throws `ArgumentNullException`.
++ Unless specified otherwise, matching two strings is done using ordinal string comparison.
++ When a method validates both its arguments and the instance state, arguments are validated first: if both are invalid, the exception thrown is the one for the arguments.
+
+All names for parameters or members are provided in PascalCase format for simplicity. This doesn't preclude the actual name casing in the implementation. For example, camelCase is a usual choice for parameters. This specification doesn't attempt to enforce casing.
+
+## The Factory
+
+The `TranslatorFactory` class is a static class with one public method, `Create`. This method takes the following parameters:
++ `Options`: a set of options stored in an instance of the `TranslatorOptions` class, described in the [TranslatorOptions Class](#translatoroptions-class).
+
+The method reads the framework manifest embedded in the translation library, and creates the framework description from it (see the [CAWD Framework](#cawd-framework) section). A released translation library always contains a valid manifest. The manifest is missing only in a build made before the first run of the framework builder (see the Embedding in the Translation Library section of the [CAWD Framework specification](CAWD-Framework-Specifications.md)): the method then throws `InvalidOperationException`, with the message `The CAWD framework is missing: run the framework builder, then build the translation library again.` The method also throws `InvalidOperationException` if the version of the contract catalog that the translation library uses, as given by the informational version of the catalog assembly, is not the `CatalogVersion` of the manifest: the contract catalog is a separate package, which NuGet can resolve to another version. The message is `The framework was built with version <manifest> of the contract catalog, but version <loaded> is loaded.`
+
+Then the method creates an instance of the `Translator` class, initializes it with the provided values and the framework description, and returns that instance.
+
+### `TranslatorOptions` Class
+
+This class is public and only contains properties. All properties are set when an instance is created, and cannot be modified later.
++ `DafnyVersion`: A string that represents the version of Dafny to translate to. If not set at creation, the default is `4.11.0`. Only this value is supported. Setting it to a different value throws `NotSupportedException`, an indication to the client that the translation they are trying to attempt is not supported.
++ `NativeIntegerSize`: the size of the `nint` and `nuint` types (see the [Types](#types) section), a value of the public `NativeIntegerSize` enum, which has two values: `Bits32` and `Bits64`. If not set at creation, the default is `Bits64`. Setting it to a value that is not defined in the enum throws `ArgumentOutOfRangeException`.
+
+## `TranslationResult` Class
+
+This class represents the result of a translation. This class is public and only contains properties. All properties are set when an instance is created, and cannot be modified later.
+
+| Name | Type | Comment |
+| ---- | ------ | ------- |
+| `Status` | `TranslationStatus` | The status, indicating success or failure |
+| `DafnyFiles` | `ImmutableArray<DafnyFile>` | The collection of files to give to the Dafny compiler |
+| `IdentifiersHashTable` | `ImmutableDictionary<string, CSharpIdentifier>` | The dictionary that a client can use to recover a C# identifier from a generated Dafny identifier. The hash (with its prefix) is the key, the `CSharpIdentifier` value contains the identifier and the same identifier with all prefixes |
+| `UnsupportedFeature` | `Unsupported` | The unsupported feature message |
+| `TrustedAssemblies` | `ImmutableArray<TrustedAssembly>` | The external assemblies whose types the translation declares from the contract catalog, without translating their code (see the [External Types](#external-types) section), sorted by name with ordinal comparison. Empty if the translation uses no external type |
+
+If `Status` is anything else than `TranslationStatus.Success` the content of `DafnyFiles`, `IdentifiersHashTable` and `TrustedAssemblies` is undefined. It may contain a partial translation, or be empty, and this can change from one implementation to the other.
+
+If `Status` is `TranslationStatus.Unsupported` the content of `UnsupportedFeature` is a plain text message explaining which feature is not supported, and its location. If the C# code contains several different unsupported features it indicates the first one encountered during translation. Otherwise, this member is empty.
+
+`DafnyFiles` contains one file for each translated class or interface, including dependencies that were not listed, and for each external type that the translation uses (see the [Translate](#translate-method) method). The files do not include each other: the client gives all of them to Dafny together, with the [CAWD framework](#cawd-framework), and Dafny treats them as a single program.
+
+### `TranslationStatus` enum
+
+| Name | Meaning |
+| ---- | ------- |
+| Success | Translation was successful |
+| Unsupported | An unsupported feature was encountered during translation |
+
+### `TrustedAssembly` Class
+
+This class represents an external assembly whose types the translation declares without translating their code. This class is public and only contains properties. All properties are set when an instance is created, and cannot be modified later.
+
+| Name | Type | Comment |
+| ---- | ------ | ------- |
+| `Name` | `String` | The name of the assembly, as referenced by the compilation |
+| `Version` | `Version` | The version of the assembly referenced by the compilation |
+| `ContractVersion` | `Version` | The version of the contracts of the assembly in the contract catalog, used for its declarations (see the [External Assemblies](#external-assemblies) section) |
+
+If the compilations of the list reference several versions of the same assembly, each version that the translation uses is listed.
+
+### `DafnyFile` Class
+
+This class represents a file intended to be compiled with the Dafny compiler. This class is public and only contains properties. All properties are set when an instance is created, and cannot be modified later.
+
+| Name | Type | Comment |
+| ---- | ------ | ------- |
+| `Name` | `String` | The file name (not a path): the hash, with its prefix, of the class, interface, enum or structure translated in the file, followed by the `.dfy` extension. For example, the file of class `T:My.Namespace.Foo` is `c_985e960edf4f891a.dfy`. Without the extension, the name is a key of `IdentifiersHashTable`. |
+| `Content` | `String` | The file content |
+| `TokenMap` | `ImmutableArray<TokenMapping>` | The mapping of Dafny tokens in `Content` to their counterparts in the C# source, as specified in the [Token Mapping](#token-mapping) section. Empty for the file of an external type |
+
+### `TokenMapping` Class
+
+This class associates a Dafny token with its counterpart in the C# source. This class is public and only contains properties. All properties are set when an instance is created, and cannot be modified later.
+
+| Name | Type | Comment |
+| ---- | ------ | ------- |
+| `DafnySpan` | `TextSpan` | The span of the token in the `Content` of the `DafnyFile` |
+| `CSharpFilePath` | `String` | The path of the C# file that contains the counterpart, as given by `SyntaxTree.FilePath`. A `DafnyFile` can have counterparts in several C# files, for example with a partial class (see the [Partial Classes and Interfaces](#partial-classes-and-interfaces) section) |
+| `CSharpSpan` | `TextSpan` | The span of the counterpart in the file at `CSharpFilePath`. Its length is zero if the counterpart is approximate |
+
+Spans are used rather than `Location` objects so that a client can keep a translation result without keeping the C# syntax trees alive.
+
+### `CSharpIdentifier` Class
+
+This class represents the various strings used for an identifier. This class is public and only contains properties. All properties are set when an instance is created, and cannot be modified later.
+
+| Name | Type | Comment |
+| ---- | ------ | ------- |
+| `Source` | `String` | The C# identifier (in the case of a method, the bare name, not the signature). |
+| `FullIdentifier` | `String` | The identifier with all prefixes as specified in the [Identifiers](#identifiers) section |
+
+### `Unsupported` Class
+
+This class represents an unsupported feature message. This class is public and only contains properties. All properties are set when an instance is created, and cannot be modified later.
+
+| Name | Type | Comment |
+| ---- | ------ | ------- |
+| `Code` | `UnsupportedCode` | The code of the unsupported feature (see the [Unsupported Feature Codes](#unsupported-feature-codes) section) |
+| `Message` | `String` | The detail of what is not supported |
+| `Location` | `Location` | The location in the C# code of the unsupported feature |
+
+The empty value for the object is `UnsupportedCode.None`, `string.Empty` and `Location.None`.
+
+`Message` begins with the identifier of the code, followed by `: ` and the detail, such as `CAWD4002: goto case is not supported.` The identifier of a code is `CAWD` followed by its value in four decimal digits. The client can show the message as is: the identifier refers the user to the help page of the code. The detail that follows the identifier is chosen by the implementation, and is not part of this specification: it can change from one version to another, while the code and its identifier don't.
+
+### `UnsupportedCode` Enum
+
+This public enum gives a stable code to each unsupported feature, so that a user can find the help page of the feature, which describes it and suggests workarounds. Its members and values are listed in the [Unsupported Feature Codes](#unsupported-feature-codes) section. The following rules apply to all versions of the library:
++ The underlying type is `int`, and each member has an explicit value.
++ The name and the value of a member never change, and a value is never reused for another feature.
++ A member is never removed. When a feature becomes supported, its member remains, but the library no longer uses it: the specification lists it as obsolete, and its help page states that the feature is supported since a given version.
++ A new unsupported feature gets a new member, with the next free value in the range of its area.
++ `None`, with the value 0, is used only by the empty value of `Unsupported`.
+
+Each code has a help page, named after its identifier, such as `CAWD4002.md`, in the documentation of the translation library.
+
+## `Translator` Class
+
+The `Translator` class provides two public methods: [Translate](#translate-method) and [OpenFrameworkLibrary](#openframeworklibrary-method).
+
+### Constructor
+
+The (only) constructor is internal to make sure only the `TranslatorFactory` class can create instances of `Translator`.
+
+It takes as parameters values provided to the `Create` method of `TranslatorFactory`.
+
+### `OpenFrameworkLibrary` method
+
+`static Stream OpenFrameworkLibrary()`
+
+The method is static, so that a client can obtain the library without creating a translator. It returns a new read-only stream on the content of the Dafny library of the framework, `CawdFramework.doo`, embedded in the translation library. The caller disposes of the stream. Each call returns a new stream, positioned at the beginning, so that the method can be called concurrently.
+
+The translation library doesn't write the library to a file. The client writes the content of the stream to a file of its choice, which it can keep between translations of the same version of the translation library, and gives its path to Dafny with the `--library` option. Dafny requires a file with the `.doo` extension.
+
+If the resource is missing, which results from a build made before the first run of the framework builder, or from an error in the packaging of the translation library, the method throws `InvalidOperationException`, with the message of the factory for a missing manifest (see [The Factory](#the-factory) section).
+
+### `Translate` method
+
+`TranslationResult Translate(ReadOnlySpan<Compilation> compilations, ReadOnlySpan<ISymbol> symbols)`
++ `compilations`: the compilations whose code can be translated, such as the compilations of the projects of a solution. If it is empty, if any of its elements is `null`, or if two of its elements have assemblies with the same name, compared case-insensitively, and the same version, the method throws `ArgumentException`.
++ `symbols`: the collection of symbols to translate. It can be empty. If any element of symbols is `null`, the method throws `ArgumentException`.
+
+`TranslationResult Translate(Compilation compilation, ReadOnlySpan<ISymbol> symbols)`
+
+This overload translates with a list that contains only `compilation`. If `compilation` is `null`, it throws `ArgumentNullException`.
+
+It is the responsibility of the caller to ensure that the symbols belong to the compilations. The symbols of the compilations of the list, and the symbols of other assemblies, are resolved as specified in the [Referenced Assemblies](#referenced-assemblies) section.
+
+The method declares the following variables:
++ `LastUnsupportedFeature`: the `Unsupported` object describing which unsupported feature was encountered. Initially empty.
++ `IdentifiersHashTable`: a dictionary associating each hash identifier to its C# origin (see the [Identifiers](#identifiers) section).
+
+The method creates the hash algorithm with `SHA256.Create()` and disposes of it before returning.
+
+The method enumerates symbols in the provided list, and for each of them:
++ If the symbol is an embedded type, there is nothing to translate, and the symbol is skipped, as a symbol declared in the framework: it gives no `DafnyFile`, whether it has a source or not, and whatever its kind. An embedded type is a type that has the `Microsoft.CodeAnalysis.EmbeddedAttribute` attribute, the class `Microsoft.CodeAnalysis.EmbeddedAttribute` itself, which source generators declare without the attribute, or a type nested in an embedded type, at any depth, such as a private helper class of a polyfill (see the [Attributes](#attributes) section).
++ If the symbol type is not supported (see the [Translation To Dafny](#translation-to-dafny) section), the `LastUnsupportedFeature` variable is filled with a message and enumeration breaks. Currently, the supported symbol types are classes, including records (see the [Records](#records) section), interfaces, enums (see the [Enums](#enums) section), and readonly structures, including readonly record structures (see the [Readonly Structures](#readonly-structures) section). Each of them can be a nested type (see the [Nested Types](#nested-types) section).
++ If the symbol has no source, it is resolved as specified in the [Referenced Assemblies](#referenced-assemblies) section:
+  * A symbol of another compilation of the list is replaced by its symbol in that compilation, and the following rules apply to it.
+  * A symbol declared in the [CAWD framework](#cawd-framework) gives nothing to translate, and is skipped.
+  * An external type gives its declarations, in one `DafnyFile`. If they cannot be generated, `LastUnsupportedFeature` is filled, and enumeration breaks.
+  * Otherwise, this is not supported. `LastUnsupportedFeature` is filled with a message and `Location.None`, and enumeration breaks.
++ Otherwise, attempts a translation. See the [Translation To Dafny](#translation-to-dafny) section for details. Each translation emits one `DafnyFile`. If the translation fails, it fills the `LastUnsupportedFeature` variable, and enumeration breaks.
+
+Translating a symbol may require other symbols, its dependencies. Currently, the dependencies of a class, an interface or a structure are:
++ The classes and interfaces in its *bases*.
++ The classes, interfaces, enums and structures used as types in its methods and constructors: parameter types, return types, types of local variables, and types of its fields, including as elements of tuples, arrays and nullable value types.
++ The classes that declare the fields accessed in its methods and constructors (see the [Field Access](#field-access) section).
++ The classes and interfaces used as type arguments or as constraints of type parameters, anywhere in its declaration (see the [Types](#types) and [Type Parameters](#type-parameters) sections).
++ The classes and interfaces that declare the methods called in its methods and constructors (see the [Call](#call) section).
++ The classes created in its methods and constructors (see the [Creation](#creation) section), and the structures whose constructors they call.
+
+An enum has no dependencies. The dependencies of an external type are the types of its declaration: its base class and interfaces, and the types of the signatures of its declared members (see the [External Types](#external-types) section). An embedded type is never a dependency, and neither is the class of a guard polyfill when the only use of the class is a call of a guard polyfill (see the [Argument Guards](#argument-guards) section).
+
+A dependency that is not already translated, or being translated, is translated as if it had been listed, with the same rules, including those for unsupported symbol types and symbols with no source. In particular, a dependency declared in the framework is not translated, and a dependency of another compilation of the list is translated from its source. As a result, a successful translation, together with the framework, is a complete Dafny program: every type that the generated code refers to is defined in `DafnyFiles`, translated or declared as an external type, or in the framework.
+
+The method returns a `TranslationResult` object filled with the result of the translation:
++ `TranslationStatus.Success`, all emitted `DafnyFile` objects, `IdentifiersHashTable` and the trusted assemblies if successful.
++ `TranslationStatus.Unsupported` and the content of `LastUnsupportedFeature` otherwise.
+
+Symbols are translated in the order they are listed, and a dependency that is not listed is translated when it is first needed. Within a symbol, the order of translation is stable for a given version of the library, but may change between versions and is not necessarily the order of appearance in the C# code.
+
+Each symbol is translated at most once: a symbol that is listed several times, or that is a dependency of several symbols, appears only once in the Dafny code.
+
+## Translation To Dafny
+
+A symbol is translated from its syntax node, or from each of its syntax nodes for a partial class or interface (see the [Partial Classes and Interfaces](#partial-classes-and-interfaces) section). For all the properties of that node that represent other nodes or tokens, the following applies:
++ A node that refers to a symbol with no source, such as a base class from another assembly, is not supported, unless the symbol is resolved as specified in the [Referenced Assemblies](#referenced-assemblies) section: in another compilation of the list, in the [CAWD framework](#cawd-framework) or as an external type. The types listed in the [Types](#types) section, such as `int`, are an exception, and so are the constants described in the [Constants](#constants) section.
++ If the translation section specifies how the property is translated, then this specification applies.
++ If the translation section specifies "is ignored" then the property can have any content.
++ Otherwise the property must be "empty", in the following sense:
+  * If a collection of nodes or tokens, the collection must be empty.
+  * If a node, it must be `null`.
+  * If a token, it must be `None`.
+
+For example, class modifiers (`public`, `private` ...) are ignored. Attributes are a general exception, wherever they appear: they are ignored if the [Attributes](#attributes) section lists them, and not supported otherwise. Therefore the section dedicated to translating a `class` will state that "modifiers are ignored" and will not speak about attributes.
+
+For each symbol the section that describes its translation begins with a pattern, which shows the node syntax, and gives the translation result. Patterns and translation results are written in code blocks, with the following convention:
++ `<<entity>>` is an entity. In a pattern, it names a part of the node, and the section explains how that part is translated. In a translation result, it stands for the translated content of that entity.
++ `<<#name>>`, in a translation result, is an identifier replaced by its hash (see the [Identifiers](#identifiers) section).
++ Everything else is literal text, written as shown. Spacing and line breaks show the expected layout, but are not significant to Dafny.
+
+In the text of a section, entities are written in italics, such as *members*.
+
+For example, the pattern that begins the [Class](#class) section is:
+
+```text
+<<modifiers>> class <<name>> : <<bases>> { <<members>> }
+```
+
+This pattern declares that *modifiers*, *name*, *bases* and *members* represent entities, and the section explains how to translate them. For example the sections will state that "*modifiers* are ignored".
+
+The pattern doesn't care whether a keyword or token is optional. In the class example above `:` is optional, but is stated nonetheless so that what *bases* represent is unambiguous.
+
+When the description of a translation uses "must" it means that if the C# code doesn't fulfill the requirement this is unsupported. A corresponding message is emitted in `LastUnsupportedFeature` and translation is aborted. The code of the message is the one that the [Unsupported Feature Codes](#unsupported-feature-codes) section gives for the requirement, or for the section that states it.
+
+For example, the translation result of a method that returns a value, without type parameters, begins with:
+
+```text
+method <<#name>>(<<parameters>>) returns (result: <<returnType>>)
+```
+
+Here `<<#name>>` is the hash of the method signature, with the `m_` prefix, while *parameters* and *returnType* are replaced by their translated content.
+
+### Identifiers
+
+The library translates C# identifiers to Dafny by converting them to "hashed" identifiers, and keeping a dictionary to map them back so that Dafny errors can be converted to their C# identifiers meaningfully. This has the benefit that `result` in Dafny methods returning a value never clashes with a C# name.
+
+The choice of using a hash is to ensure that escaping names that mix `<`, `>` and `.` does not become complicated.
+
+The hashing works as follows:
++ Each identifier has a fully prefixed form, built from the documentation comment ID that Roslyn provides with `ISymbol.GetDocumentationCommentId()`:
+  * A class or an interface is represented by its documentation comment ID, for example `T:My.Namespace.Foo` or `T:My.Namespace.IFoo`.
+  * A method is represented by the signature of its root method. The signature of a method is the part of its documentation comment ID that follows the name of the containing type and its dot. For example, the signature of the method with the documentation comment ID `M:My.Namespace.Foo.test(System.Int32)` is `test(System.Int32)`. The root method is found by following, from the method, the method that it overrides (`OverriddenMethod`) or the interface method that it implements, until a method that does neither is reached, and by taking the `OriginalDefinition` of that method. For a method of a class or an interface declared in the framework, only the base class and the interfaces that the framework manifest declares for it are followed, and for a method of an external type, only those of its declaration (see the [External Types](#external-types) section) (see the [CAWD Framework](#cawd-framework) section): .NET types often implement several interfaces that declare the same member, such as `ICollection<T>.Count` and `IReadOnlyCollection<T>.Count` for `List<T>.Count`, and the framework declares only some of them. A method must have only one root method. The containing type is left out, and the root method is used, so that a method that implements an interface method, or that overrides a base method, has the same Dafny name as that method: Dafny requires it. With generic types, this matters even when the signatures look different: in a class that implements `IBox<int>`, the method `Set(System.Int32)` implements the method of `IBox<T>` with the signature ``Set(`0)``, and both are named after ``Set(`0)``. As a consequence, method names are unique only within a type: methods with the same signature in unrelated types have the same Dafny name.
+  * The implementation method of a virtual or overriding method (see the [Method](#method) section) is represented by the full documentation comment ID of the C# method, for example `M:My.Namespace.Foo.test(System.Int32)`. It is unique for each method, so that no other type declares an implementation method with the same name.
+  * A field is represented by its documentation comment ID, for example `F:My.Namespace.Foo.count`.
+  * The accessors of a property are methods, with their own documentation comment IDs, such as `M:My.Namespace.Foo.get_Count` and `M:My.Namespace.Foo.set_Count(System.Int32)`. They are represented as methods, by the signature of their root method, for example `get_Count`. The backing field of an auto-property is represented by the documentation comment ID of the property, for example `P:My.Namespace.Foo.Count` (see the [Properties](#properties) section).
+  * A constructor is represented by its documentation comment ID, for example `M:My.Namespace.Foo.#ctor(System.Int32)`. The implicit constructor that C# provides for a class with no constructor also has one, `M:My.Namespace.Foo.#ctor`. A constructor gives two Dafny names: a body method and a Dafny constructor (see the [Constructors](#constructors) section).
+  * A parameter or a variable has no documentation comment ID. It is represented by the documentation comment ID of the method or constructor that contains it, followed by a slash `/` and its name.
+  * A parameter of a lambda is represented by the documentation comment ID of the method or constructor that contains the lambda, followed by a slash `/`, the number of the lambda, a slash `/` and the name of the parameter, for example `M:My.Namespace.Foo.test(System.Int32)/2/x`. The lambdas and local functions of a method or a constructor are numbered together from 1, in the order of the source, including nested ones. The number keeps the parameters of different lambdas apart, and cannot be confused with a name, since a C# identifier cannot begin with a digit.
+  * A local function is represented by the documentation comment ID of the method or constructor that contains it, followed by a slash `/`, its number, as for lambdas, a slash `/` and its name, for example `M:My.Namespace.Foo.test(System.Int32)/1/Helper`. Its parameters, local variables and type parameters are represented by the same path, followed by a slash `/` and their name, so that they are distinct from the variables of the containing member, which C# allows them to shadow (see the [Local Function Statement](#local-function-statement) section).
+  * A type parameter of a class or an interface is represented by the documentation comment ID of the class or interface, followed by a slash `/` and its name.
+  * A type parameter of a method is represented by the signature of the root method, followed by a slash `/` and the name of the corresponding type parameter of the root method. Dafny requires an overriding method to use the same names for its type parameters as the method it overrides, when they have bounds, and C# allows different names.
++ A hash of the prefixed identifier is created. The hash algorithm is SHA256, applied to the UTF-8 encoding of the prefixed identifier, and the hash is written in lowercase hexadecimal.
++ Only the first 16 hexadecimal characters of the hash (64 bits) are kept. This length is fixed, so the hash of an identifier doesn't depend on the other identifiers of the translation.
++ The hash is prefixed with `c_` for classes, `i_` for interfaces, `m_` for methods, `b_` for implementation methods, `f_` for fields, `k_` for constructor body methods, `n_` for Dafny constructors, `p_` for parameters, `v_` for variables, `g_` for type parameters. Traits created from class names use the `t_` prefix. The declarations that represent the static state of a class are also named after the hash of the class, with the `z_` prefix for the trait of the static state, `s_` for the function that returns it, and `a_` for the static initializer method (see the [Static Members](#static-members) section). The incoming value of a `ref` parameter uses the `o_` prefix (see the [Reference Parameters](#reference-parameters) section). Enums use the `u_` prefix (see the [Enums](#enums) section), and structures use the `x_` prefix for their datatype and `y_` for the constructor of the datatype (see the [Readonly Structures](#readonly-structures) section). A class or a structure with invariants also gets declarations named after its hash, with the `e_` prefix for the subset type of its values, `d_` for the subset type of the values that can be `null`, and `l_` for its conversion function (see the [Invariants](#invariants) section). This is to help debugging.
+
+For example, variable `x` in method `test(int)` in class `Foo` in namespace `My.Namespace` is `M:My.Namespace.Foo.test(System.Int32)/x` and its hash is `v_5d57c7d78a5c8281`.
+
+When filling `IdentifiersHashTable` the library uses the hash (with its prefix) as key, and in the `CSharpIdentifier` value the `Source` member is the identifier (`x` in this example), while `FullIdentifier` is the fully prefixed one (`M:My.Namespace.Foo.test(System.Int32)/x` in this example).
+
+If the key is already in `IdentifiersHashTable` with a different `FullIdentifier`, two different identifiers have the same hash. This is a collision, and it is not supported: `LastUnsupportedFeature` is filled with a message that names both fully prefixed identifiers, the location of the identifier being added, and translation is aborted. Finding the same key with the same `FullIdentifier` is not a collision.
+
+Trait names generated from classes, and the names with the `z_`, `s_` and `a_` prefixes, are not stored in `IdentifiersHashTable`, they are internal values.
+
+The following is informative. The names of the declarations of the framework are not stored in `IdentifiersHashTable` either, so a collision between the hash of an identifier of the compilation and the name of a declaration of the framework is not detected by the translation library. Dafny would then report a duplicate declaration. With hashes of 64 bits, this is unlikely enough to be ignored. An error reported on a trait is converted to a C# location with the token map (see the [Token Mapping](#token-mapping) section).
+
+### Token Mapping
+
+Each `DafnyFile` that translates a class or an interface has a `TokenMap`, so that a client can convert the position of a Dafny error to a location in the C# source. The file of an external type has an empty `TokenMap`, since it has no C# source (see the [External Types](#external-types) section), and the rules below don't apply to it.
+
+A Dafny token is a sequence of characters emitted as one unit: an identifier (including a hashed identifier), a keyword, a literal, an operator or a punctuation character. Whitespace and line breaks are not tokens.
+
+`TokenMap` contains exactly one `TokenMapping` for each Dafny token of `Content`, sorted by `DafnySpan.Start`. Several Dafny tokens can have the same counterpart, for example when the translation repeats a C# token. C# tokens with no Dafny counterpart, such as access modifiers, have no entry.
+
+The counterpart of a Dafny token is determined by the first of the following rules that applies:
+1. The section that specifies the translation states the counterpart of the token.
+2. A hashed identifier has the C# name it comes from as its counterpart: the identifier of the declaration, or the name, including any qualifier such as a namespace, at the place where the declaration is referenced.
+3. A token that is part of the translation of an entity has the counterpart given by the rules that apply to the translation of that entity.
+4. A token that is literal text of the translation result, and that is written with the same text in the pattern, has the corresponding C# token as its counterpart. For example, `while`, `(`, `{`, `;` and operators written in both. If that C# token is absent, for example because a braceless statement is translated as a block, the next rule applies.
+5. Otherwise, the counterpart is approximate. The `CSharpFilePath` is that of the next Dafny token of the file with a counterpart that is not approximate, and the `CSharpSpan` has a length of zero and starts where the `CSharpSpan` of that token starts. If there is no such next token, the previous Dafny token with a counterpart that is not approximate is used instead, and the `CSharpSpan` starts where the `CSharpSpan` of that token ends.
+
+The following is informative. To report a Dafny error, the client converts the position that Dafny reports to an offset in `Content`, finds the `TokenMapping` whose `DafnySpan` contains this offset, and creates a location from its `CSharpFilePath` and `CSharpSpan`. If Dafny reports a range instead of a position, the client can merge the `CSharpSpan` of the tokens in that range that have the same `CSharpFilePath` as the token at the start of the range, from the smallest start to the largest end. Spans in different files cannot be merged. Since a translation can reorder code (see the [For Statement](#for-statement) section), the merged span can be larger than necessary. An error, or a related location, reported in the framework has no counterpart in the C# source.
+
+### Attributes
+
+An attribute, in an attribute list of a type, a member, an accessor, a parameter, a return value, a type parameter, a local function or a lambda, is ignored if its attribute class, as given by the semantic model, is one of the following. Its arguments are ignored too, including the `typeof` expressions they contain, and the rule on symbols with no source doesn't apply to them. An ignored attribute gives no Dafny code, and has no counterpart. Any other attribute is not supported.
++ Debugger and tooling attributes, which have no effect on what the code does: `System.Diagnostics.DebuggerDisplayAttribute`, `System.Diagnostics.DebuggerBrowsableAttribute`, `System.Diagnostics.DebuggerStepThroughAttribute`, `System.Diagnostics.DebuggerHiddenAttribute`, `System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverageAttribute`, `System.ObsoleteAttribute`, `System.Diagnostics.CodeAnalysis.SuppressMessageAttribute`, `System.CodeDom.Compiler.GeneratedCodeAttribute`, `System.ComponentModel.EditorBrowsableAttribute` and `Microsoft.CodeAnalysis.EmbeddedAttribute`. A type with `EmbeddedAttribute` is not translated at all (see the [Translate](#translate-method) method).
++ Nullable analysis attributes, in the `System.Diagnostics.CodeAnalysis` namespace: `NotNullAttribute`, `NotNullWhenAttribute`, `MaybeNullAttribute`, `MaybeNullWhenAttribute`, `AllowNullAttribute`, `DisallowNullAttribute`, `MemberNotNullAttribute`, `MemberNotNullWhenAttribute`, `NotNullIfNotNullAttribute`, `DoesNotReturnAttribute` and `DoesNotReturnIfAttribute`. They give no Dafny code where they are written, but some of them, on a method, a local function or an accessor of the compilation, or on one of their parameters or return values, give contract clauses to that member (see the [Nullable Analysis Attributes](#nullable-analysis-attributes) section).
++ Caller information attributes on the parameters of a declaration, in the `System.Runtime.CompilerServices` namespace: `CallerArgumentExpressionAttribute`, `CallerMemberNameAttribute`, `CallerFilePathAttribute` and `CallerLineNumberAttribute`. In the body, such a parameter is an ordinary parameter. At a call that omits its argument, the value that C# passes is translated as specified in the [Call](#call) section.
++ Attributes read by libraries through reflection, which have no effect on the code that declares them: the attribute classes of the `System.Text.Json.Serialization`, `System.ComponentModel.DataAnnotations` and `McMaster.Extensions.CommandLineUtils` namespaces, `Microsoft.CodeAnalysis.Diagnostics.DiagnosticAnalyzerAttribute`, `Microsoft.CodeAnalysis.CodeFixes.ExportCodeFixProviderAttribute` and `System.Composition.SharedAttribute`.
++ `System.Diagnostics.CodeAnalysis.SetsRequiredMembersAttribute`, on a constructor, which tells that the constructor assigns the `required` members itself (see the [Object and Collection Initializers](#object-and-collection-initializers) section).
++ `System.FlagsAttribute`, on an enum (see the [Enums](#enums) section).
+
+The attributes that apply to an assembly or a module (`[assembly: ...]` and `[module: ...]`) are not part of a translated symbol, and are not examined.
+
+The following is informative:
++ The attributes that change what the code does remain unsupported, such as `ConditionalAttribute`, which removes calls, `ThreadStaticAttribute`, `MethodImplAttribute`, `StructLayoutAttribute`, `FieldOffsetAttribute` and `ModuleInitializerAttribute`.
++ User code doesn't use `EmbeddedAttribute`, which exists for tools and source generators: it tells the compiler to hide a type from other assemblies. PolySharp marks all its polyfill types with it, such as the attribute classes, `IsExternalInit`, `Index` and `Range` that it adds to a netstandard2.0 compilation, but not the nested helper classes of `Index` and `Range`, nor its declaration of `EmbeddedAttribute`, which is why these count as embedded types too. A client can then list every type of such a compilation. On a target where .NET declares a polyfilled type, PolySharp adds an assembly attribute `TypeForwardedTo` instead of a type, which is not examined. Attributes are matched by the full name of their class, so a polyfill of an attribute, such as `NotNullAttribute` on netstandard2.0, is treated as the .NET attribute, and `IsExternalInit` only appears in the metadata of `init` accessors. The uses of `Index` and `Range` values in code remain subject to the [Ranges and Indices From the End](#ranges-and-indices-from-the-end) section.
++ The nullable analysis attributes that give no clause, and those on members where they give none, such as on fields and properties, are ignored. This is sound, since Dafny uses the declared types, but it can give errors that C# doesn't report. For example, after a call of a method declared in the framework whose parameter of type `object?` has the `NotNull` attribute, Dafny doesn't know that the argument is not `null`.
+
+### Class
+
+```text
+<<modifiers>> class <<name>><<typeParameters>> : <<bases>> <<constraints>> { <<members>> }
+```
+
+*modifiers*: access modifiers, `sealed` and `partial` are ignored. `abstract` and `static` are supported, as specified below and in the [Static Members](#static-members) section. Other modifiers are unsupported.
+
+*typeParameters* and *constraints*: see the [Type Parameters](#type-parameters) section.
+
+*bases* can contain classes or interfaces. *bases*, including the bases of bases, must not contain the same generic class or interface more than once with different type arguments, such as `IBox<int>` and `IBox<bool>`.
+
+A partial class is translated as specified in the [Partial Classes and Interfaces](#partial-classes-and-interfaces) section. A class with a parameter list after its name has a primary constructor (see the [Primary Constructors](#primary-constructors) section).
+
+Two methods with the same signature inherited from different bases, directly or indirectly, must be the same method. For example, a class that implements two unrelated interfaces declaring a method with the same signature is not supported, even if the class has only one method implementing both. Inheriting the same method through several paths, such as two interfaces that derive from a common base interface, is supported. This is because methods are named by their signature (see [Identifiers](#identifiers)), and Dafny rejects a type that inherits two different members with the same name.
+
+*members* must contain only methods, fields, constructors and properties, including static ones (see the [Static Members](#static-members) section), nested types (see the [Nested Types](#nested-types) section), and, in a static class, extension blocks (see the [Extension Blocks](#extension-blocks) section). A method must have a body, unless it is abstract. Partial methods are not supported.
+
+A base class must have source, or be a derivable class declared in the CAWD framework: the constructors of a derived class must initialize the fields of all their base classes (see the [Constructors](#constructors) section), and the framework declares the derivable classes, including the exception classes, without fields (see the [Exception Classes](#exception-classes) section).
+
+A class is translated into two Dafny types, because a Dafny class cannot be extended, only a trait:
++ A trait, whose name is the hash of the class with the `t_` prefix. It contains the fields and methods of the class, with their bodies, and the body methods of its constructors, so that a class that derives from this class inherits them. Other types refer to the class through this trait.
++ A class, whose name is the hash of the class with the `c_` prefix. It extends only the trait, and contains only the Dafny constructors that correspond to the C# constructors. A class with no constructor has the implicit parameterless constructor that C# provides.
+
+Both types are written in the same `DafnyFile`, whose name is based on the hash of the class with the `c_` prefix.
+
+An abstract class is translated into the trait only, and the translation result has no `class` part. C# doesn't allow the creation of an instance of an abstract class, and Dafny rejects a class that extends a trait with a method that has no body. The name of the `DafnyFile` is still based on the hash of the class with the `c_` prefix, and this hash is stored in `IdentifiersHashTable` as for any other class, even though it is not used in the Dafny code.
+
+Translation result:
+
+```text
+trait <<#traitName>><<typeParameters>> extends object<<bases>>
+{
+    <<members>>
+}
+
+class <<#name>><<typeParameters>> extends <<#traitName>><<typeArguments>>
+{
+    <<constructors>>
+}
+```
+
+Here `<<#traitName>>` is the hash of the class with the `t_` prefix, and `<<#name>>` is the same hash with the `c_` prefix.
+
+*typeParameters* is translated as specified in the [Type Parameters](#type-parameters) section, and is the same in both types. *typeArguments* is empty if the class is not generic. Otherwise, it is `<`, followed by the hashes of the type parameters, separated by `, `, and by `>`.
+
+`object` makes the trait a reference type, as C# classes are.
+
+*bases*: each base is translated to `,` followed by its type, translated as specified in the [Types](#types) section, without a `?`. This is the name of its trait (the hash of the base with the `t_` prefix for a class, and with the `i_` prefix for an interface), followed by its type arguments if it is generic. If the class has no bases, *bases* is empty and the trait extends only `object`.
+
+*members*: each method is translated as specified in the [Method](#method) section, each field as specified in the [Fields](#fields) section, each property as specified in the [Properties](#properties) section, and each constructor gives a body method, as specified in the [Constructors](#constructors) section. Static members are translated as specified in the [Static Members](#static-members) section: static methods and static accessor methods are in the trait, while static fields and the static constructor give other declarations, written after the class in the same `DafnyFile`.
+
+*constructors*: each constructor of the class, including the implicit one, gives a Dafny constructor, as specified in the [Constructors](#constructors) section.
+
+Counterparts (see the [Token Mapping](#token-mapping) section): `<<#traitName>>` and the tokens of the translation result that are not part of an entity (`trait`, `extends`, `object`, `class` and braces) have the class name as their counterpart. In *bases*, the `,` has the base that follows it as its counterpart.
+
+### Interface
+
+```text
+<<modifiers>> interface <<name>><<typeParameters>> : <<bases>> <<constraints>> { <<members>> }
+```
+
+*modifiers*: access modifiers and `partial` are ignored, others are unsupported.
+
+*typeParameters* and *constraints*: see the [Type Parameters](#type-parameters) section.
+
+*bases* can contain only interfaces. As for a class, they must not contain the same generic interface more than once with different type arguments.
+
+A partial interface is translated as specified in the [Partial Classes and Interfaces](#partial-classes-and-interfaces) section.
+
+Two methods with the same signature inherited from different bases, directly or indirectly, must be the same method, for the reason given in the [Class](#class) section.
+
+*members* must contain only method and property declarations, with no body. Static members are not supported in an interface.
+
+An interface is translated into a Dafny trait, whose name is the hash of the interface with the `i_` prefix. No class is generated, since an interface cannot be instantiated.
+
+Translation result:
+
+```text
+trait <<#name>><<typeParameters>> extends object<<bases>>
+{
+    <<members>>
+}
+```
+
+*typeParameters* is translated as specified in the [Type Parameters](#type-parameters) section.
+
+`object` makes the trait a reference type, as C# interfaces are.
+
+*bases*: each base is translated to `,` followed by its type, translated as specified in the [Types](#types) section, without a `?`: the hash of the base interface with the `i_` prefix, followed by its type arguments if it is generic. If the interface has no bases, *bases* is empty and the trait extends only `object`.
+
+*members*: each method declaration is translated as specified in the [Method](#method) section, which gives a method without a body. Each property declaration is translated as specified in the [Properties](#properties) section, which gives accessor methods without a body.
+
+Counterparts (see the [Token Mapping](#token-mapping) section): the tokens of the translation result that are not part of an entity (`trait`, `extends`, `object` and braces) have the interface name as their counterpart. In *bases*, the `,` has the base that follows it as its counterpart.
+
+### Partial Classes and Interfaces
+
+A class or an interface with the `partial` modifier can be declared in several parts, possibly in different C# files. The parts are obtained from the `DeclaringSyntaxReferences` property of the symbol. They are translated together, into one `DafnyFile`, as if they formed a single declaration:
++ Each part must satisfy the requirements of the [Class](#class) or [Interface](#interface) section.
++ Modifiers that C# allows on any part, such as `abstract`, are obtained from the symbol rather than from one part. For example, the class is abstract if `IsAbstract` is true.
++ *typeParameters* and *constraints* are obtained from the symbol. C# requires all parts to declare the same type parameters, and allows the constraints to be written in only one part.
++ *bases* is the union of the bases of all parts, as given by the symbol. A base listed in several parts is translated only once, and its counterpart is the place where it is first listed, in the order of the parts.
++ *members* contains the members of all parts. Their order follows the rule for the order of translation within a symbol (see the [Translate](#translate-method) method), except for field initializers, which are evaluated in the order of the parts, in `DeclaringSyntaxReferences` order, and within a part in the order of declaration (see the [Constructors](#constructors) section).
++ Tokens whose counterpart is the class or interface name have as counterpart the name in the first part, in the order of `DeclaringSyntaxReferences`.
+
+Partial methods are still not supported.
+
+The tokens of the resulting `DafnyFile` can have counterparts in several C# files. Each `TokenMapping` records the file of its counterpart (see the [TokenMapping Class](#tokenmapping-class)).
+
+### Nested Types
+
+A class, an interface, a record, an enum or a readonly structure can be declared in another class, record or readonly structure. A nested type is translated as a type declared in a namespace, in its own `DafnyFile`: its documentation comment ID, such as `T:My.Namespace.Outer.Inner`, already distinguishes it from other types, and Dafny has no access control that would require nesting. Declaring a nested type doesn't make it a dependency of the containing type: it is translated if it is listed, or if it is a dependency of a translated symbol (see the [Translate](#translate-method) method).
+
+In C#, a type nested in a generic type has the type parameters of its containing types, which it can use without declaring them: in `Outer<T>.Inner<U>`, `Inner` uses `T` and `U`. Dafny types have no implicit type parameters, so the translation of a nested type declares the type parameters of its containing types, from the outermost, followed by its own: `trait t_xxx<g_yyy, g_zzz>` for `Outer<T>.Inner<U>`, where `g_yyy` is the hash of the type parameter `T` of `Outer`, with its bounds. The type `Outer<int>.Inner<bool>` is translated with all the type arguments, in the same order: `t_xxx<int32, bool>`. These type arguments are obtained from the semantic model, through the containing types of the named type symbol.
+
+The members of a nested type can access the members of its containing types, including private ones, as C# allows: they are translated as accesses to members of other types.
+
+Counterparts (see the [Token Mapping](#token-mapping) section): the added type parameters have the name of the nested type as their counterpart.
+
+### Method
+
+Three patterns are supported: declaration only, normal bodies and expression bodies, with these patterns:
+
+```text
+<<modifiers>> <<returnType>> <<name>><<typeParameters>>(<<parameters>>) <<constraints>>;
+```
+
+```text
+<<modifiers>> <<returnType>> <<name>><<typeParameters>>(<<parameters>>) <<constraints>> { <<body>> }
+```
+
+```text
+<<modifiers>> <<returnType>> <<name>><<typeParameters>>(<<parameters>>) <<constraints>> => <<expressionBody>>;
+```
+
+*expressionBody* is then converted to reduce to a normal body that would be this:
++ `{ return <<expressionBody>>; }` (for a method that returns a value)
++ `{ <<expressionBody>>; }` (for a method that returns `void`)
+
+If *expressionBody* is a throw expression, of the form `throw <<exception>>`, it is converted to `{ throw <<exception>>; }` in both cases (see the [Throw Statement](#throw-statement) section). The same applies to the expression bodies of accessors and constructors, which are converted as for methods.
+
+*modifiers*: access modifiers are ignored. The following modifiers and combinations are supported in a class, as specified in the [Virtual and Overriding Methods](#virtual-and-overriding-methods) and [Abstract Methods](#abstract-methods) sections:
++ `virtual`
++ `override`
++ `sealed override`
++ `abstract`
++ `abstract override`
+
+In an interface, `abstract` is ignored: a method declaration in an interface is already abstract, and the modifier doesn't change its meaning. `virtual` is not supported in an interface: it requires a body, which makes the method a default interface method, and interface members must be declarations only (see the [Interface](#interface) section).
+
+`static` is supported in a class, as specified in the [Static Members](#static-members) section, but not combined with the modifiers above. Other modifiers are unsupported. This excludes, among others, `new`.
+
+Explicit interface implementations are not supported. *name* must be an identifier only.
+
+Method hiding is not supported: a method must not have the same signature as a method of a base class or a base interface, unless it overrides or implements that method. This applies even when the `new` modifier is absent, since C# then only reports a warning. Because methods are named by their signature (see [Identifiers](#identifiers)), a hiding method would have the same Dafny name as the hidden one, and Dafny would treat it as an override.
+
+*parameters* can be empty. `out`, `ref` and `in` parameters are translated as specified in the [Reference Parameters](#reference-parameters) section.
+
+There are different translation results whether the method is only a declaration, and whether it returns a value or not.
+
+For a method declaration, either in an interface or abstract, the result is the same as the implementation case, with `{ <<body>> }` removed.
+
+If the method returns a value, the result is:
+
+```text
+method <<#name>><<typeParameters>>(<<parameters>>) returns (result: <<returnType>>)
+    modifies (iset o: object {:nowarn} | true)
+{
+    <<body>>
+}
+```
+
+If the method doesn't return a value:
+
+```text
+method <<#name>><<typeParameters>>(<<parameters>>)
+    modifies (iset o: object {:nowarn} | true)
+{
+    <<body>>
+}
+```
+
+*name*: the hash of the method signature, with the `m_` prefix (see the [Identifiers](#identifiers) section for the signature of a method that overrides or implements another method).
+
+*typeParameters* and *constraints*: see the [Type Parameters](#type-parameters) section. For a method that overrides or implements another method, C# doesn't allow constraints to be written, and the type parameters inherit the constraints of the root method. The bounds are then obtained from the type parameters of the method symbol, which gives the inherited constraints, since Dafny requires an overriding method to repeat them. If the root method is a method of a type declared in the framework, the type parameters have no bounds, since the framework declares them without bounds (see the [Type Parameters](#type-parameters) section).
+
+*returnType*: `void` gives the result without `returns`. Any other type is translated as specified in the [Types](#types) section.
+
+*parameters*: each parameter is translated as specified in the [Parameters](#parameters) section, and parameters are separated by `, `.
+
+*body*: each statement is translated in order, as specified in the [Statements](#statements) section.
+
+#### Frame
+
+Every Dafny method and constructor generated by the translation, with or without a body, has the following frame clause, written after its signature and before its body:
+
+```text
+modifies (iset o: object {:nowarn} | true)
+```
+
+The clause allows the method to modify any object. Dafny has no shorter form for this. `{:nowarn}` removes a warning about the quantifier, since warnings fail compilation by default. Dafny requires an overriding method to modify no more than the method it overrides, and a caller to be allowed to modify what the called method modifies. Giving the same clause to all methods and constructors satisfies both requirements. Methods don't need a `reads` clause: in Dafny, a method can read any object. Functions, which translate pure getters, need one, and use `reads *` (see the [Pure Getters](#pure-getters) section).
+
+The following is informative. After a call, Dafny assumes that every field of every object may have changed, including the fields of `this`. This is sound, since in C# a call can modify any object it can reach, but Dafny forgets what it knew about the fields. Postconditions of the called method restore some of this knowledge. Two kinds of facts are not affected: a `const` field keeps its value (see the [Fields](#fields) section), and a value whose type cannot be `null` remains non-null, since this is part of its type.
+
+Counterparts (see the [Token Mapping](#token-mapping) section):
++ `method` and the tokens of the frame clause have the method name as their counterpart.
++ `returns`, `result`, `:` and the parentheses around them have the return type as their counterpart.
++ For an expression body, the braces of the body and the `return` added by the conversion have `=>` as their counterpart. The `;` has the `;` that ends the C# method as its counterpart.
+
+#### Abstract Methods
+
+A method with the `abstract` or `abstract override` modifiers is translated as a method declaration, without a body, in the trait of its class. It has no implementation method, since a `base` call cannot target it.
+
+Dafny treats a trait method without a body as abstract, including when it redeclares an inherited method that has a body, as `abstract override` does. A trait that derives from it can leave the method without a body, but a class that derives from it, directly or through other traits, must provide one. C# has the same requirement for overriding methods.
+
+#### Virtual and Overriding Methods
+
+Dafny has no equivalent of the `base` keyword: a method that overrides another method cannot call it. For this reason, a method with the `virtual`, `override` or `sealed override` modifiers is translated into two Dafny methods:
++ A dispatcher method, whose name is the hash of the method signature with the `m_` prefix. Calls to the C# method, and overrides of the method in derived classes, use this name. Its body only calls the implementation method.
++ An implementation method, whose name is the hash of the full documentation comment ID of the method with the `b_` prefix (see the [Identifiers](#identifiers) section). It contains the translated body, and is the target of `base` calls (see the [Call](#call) section).
+
+A method is translated this way even if no `base` call targets it, so that the translation of a class doesn't depend on its derived classes. A method with none of these modifiers is translated as specified in the [Method](#method) section, since it cannot be overridden.
+
+If the method returns a value, the translation result is:
+
+```text
+method <<#name>><<typeParameters>>(<<parameters>>) returns (result: <<returnType>>)
+    modifies (iset o: object {:nowarn} | true)
+{
+    result := <<#implementationName>><<typeArguments>>(<<arguments>>);
+    return;
+}
+
+method <<#implementationName>><<typeParameters>>(<<parameters>>) returns (result: <<returnType>>)
+    modifies (iset o: object {:nowarn} | true)
+{
+    <<body>>
+}
+```
+
+If the method doesn't return a value:
+
+```text
+method <<#name>><<typeParameters>>(<<parameters>>)
+    modifies (iset o: object {:nowarn} | true)
+{
+    <<#implementationName>><<typeArguments>>(<<arguments>>);
+}
+
+method <<#implementationName>><<typeParameters>>(<<parameters>>)
+    modifies (iset o: object {:nowarn} | true)
+{
+    <<body>>
+}
+```
+
+*name*, *typeParameters*, *returnType*, *parameters* and *body* are translated as specified in the [Method](#method) section. Both methods have the same type parameters and parameters.
+
+*typeArguments* is empty if the method is not generic. Otherwise, it is `<`, followed by the hashes of the type parameters, separated by `, `, and by `>`.
+
+*arguments*: the hashes of the parameters, in order, separated by `, `.
+
+Overriding works because methods are named by their signature: the dispatcher method of an overriding method has the same name as the dispatcher method of the method it overrides, and a Dafny trait can redeclare a method of its base trait, including its body. A call through a base type therefore reaches the dispatcher method of the most derived class, as in C#.
+
+Counterparts (see the [Token Mapping](#token-mapping) section): all the tokens of the dispatcher method, and the tokens of the implementation method outside *parameters*, *returnType* and *body*, have the method name as their counterpart. Verification errors in the body are reported in the implementation method, which is mapped to the C# body as specified for the other methods.
+
+The following is informative. The call from the dispatcher method to the implementation method is part of any recursion that goes through a virtual call, for example an overriding method that calls the same method on another object of the base type. If Dafny cannot prove that this recursion terminates, it can report the error on that call, so the error is reported on the C# method name rather than on the recursive call.
+
+#### Methods With Different Nullable Annotations
+
+C# allows a method to override or implement a method whose parameter or return types differ in their nullable annotations, such as `GetHashCode(string)` implementing `IEqualityComparer<string?>.GetHashCode([DisallowNull] string? obj)`, or `string Format(string? text)` implementing `string? Format(string? text)`. Dafny requires a method that implements a trait method to have the same types. A method of the compilation whose translated parameter or return types differ from those of the method that it overrides or implements, the method that the computation of its root method follows (see the [Identifiers](#identifiers) section), constructed with the type arguments of its type, is therefore translated into two Dafny methods, as a virtual method:
++ A dispatcher method, whose name is the hash of the signature of its root method with the `m_` prefix, with the parameter and return types of the overridden or implemented method. It calls the implementation method with its arguments, and returns its result.
++ An implementation method, whose name is the hash of the full documentation comment ID of the method with the `b_` prefix, with the types of the C# method and its translated body.
+
+Dafny checks the conversions between the two sets of types: an argument of a type that can be `null` passed to a parameter that cannot, and a return value that can be `null` returned through a type that cannot, are verification errors unless Dafny proves that the value is not `null`. They correspond to the nullability warnings CS8767 and CS8766 of C#. A parameter of the overridden or implemented method with the `System.Diagnostics.CodeAnalysis.DisallowNullAttribute` attribute is assumed not to be `null`, with `assume {:axiom} <<#parameter>> != null;` at the beginning of the dispatcher, since a type parameter of a generic interface, such as `T` in `IEqualityComparer<T>`, cannot state it: the translation trusts the attribute, as it trusts the declarations of the framework. If the method can throw and returns a value, the dispatcher converts the value of a normal outcome: `var h_1 := <<call>>; result := if h_1.Thrown? then Thrown(h_1.exception) else Normal(h_1.value);`.
+
+The accessors of a property follow the same rules, with the names of accessor methods (see the [Accessor Methods](#accessor-methods) section): a `set` accessor, and a `get` accessor that is not a pure getter, get a dispatcher method. A pure getter that is neither `virtual`, `override` nor `sealed override` gets a dispatcher function, with the type of the overridden or implemented getter and the `reads *` clause, whose body is `<<#implementationName>>()`, and an implementation function, with the type of the property and the expression of the getter (see the [Pure Getters](#pure-getters) section). A read or an assignment of the property through the class or the structure that declares it calls the implementation method or function.
+
+A call of the method through the class or the structure that declares it calls the implementation method, with the types of the C# method, unless the method is `virtual`, `override` or `sealed override`, in which case it calls the dispatcher method, as specified in the [Virtual and Overriding Methods](#virtual-and-overriding-methods) section. A call through the overridden or implemented method calls the dispatcher method.
+
+The following are not supported (`NullableAnnotationConversion`):
++ Types that differ in the nullable annotations of their type arguments or elements, such as `List<string>` and `List<string?>`, which no conversion relates, since Dafny type parameters are invariant.
++ A method or an accessor with differing types that is abstract, or that has `ref` or `out` parameters or contracts, including the clauses given by nullable analysis attributes, since the dispatcher cannot restate them with the types of the overridden or implemented method.
++ An `init` accessor with differing types, which has no method (see the [Auto-Properties](#auto-properties) section), and a `virtual`, `override` or `sealed override` pure getter with differing types, whose functions are in each Dafny class.
+
+Counterparts (see the [Token Mapping](#token-mapping) section): the tokens of the dispatcher method have the name of the C# method as their counterpart, except its parameters and return type, which have those of the C# method.
+
+### Fields
+
+```text
+<<modifiers>> <<type>> <<declarators>>;
+```
+
+*modifiers*: access modifiers and `new` are ignored. `readonly` is supported, as specified below, and `static` and `const` as specified in the [Static Members](#static-members) section. Other modifiers are unsupported. `required` is ignored, with the consequences given in the [Object and Collection Initializers](#object-and-collection-initializers) section. This excludes, among others, `volatile`. Since a field is named after its full documentation comment ID, a field that hides a field of a base class has a different Dafny name, and `new` makes no difference.
+
+*type* is translated as specified in the [Types](#types) section.
+
+*declarators*: each declarator, of the form `<<name>> = <<initializer>>` or `<<name>>`, gives one field in the trait of the class:
+
+```text
+var <<#name>>: <<type>>
+```
+
+If the field is `readonly`:
+
+```text
+const <<#name>>: <<type>>
+```
+
+Here `<<#name>>` is the hash of the field, with the `f_` prefix. *initializer* is not part of the field: it is evaluated by the constructors (see the [Constructors](#constructors) section).
+
+A `readonly` field is translated to a Dafny `const` field because its value remains known after a call (see the [Frame](#frame) section). C# allows a `readonly` field to be assigned only in constructors, and Dafny allows a `const` field to be assigned only once, in the first phase of a Dafny constructor. For this reason, a `readonly` field must get its value as specified in the [Constructors](#constructors) section, and an assignment of a `readonly` field elsewhere is not supported.
+
+The default value of a field is the value it has in C# before any initializer or constructor runs:
+
+| Field type | Default value |
+| ---------- | ------------- |
+| An integer type, `char` or an enum | `0` |
+| `bool` | `false` |
+| A type that can be `null` | `null` |
+| A nullable value type | `NoValue` (see the [Nullable Value Types](#nullable-value-types) section) |
+| A tuple type | The tuple of the default values of its elements, if they all have one |
+| A readonly structure | Its default value, if it has one (see the [Structure Constructors](#structure-constructors) section) |
+
+A field of a type that cannot be `null`, or of a type parameter type, has no default value in Dafny: it must be assigned in the first phase of every Dafny constructor (see the [Constructors](#constructors) section). In exchange, Dafny knows that such a field is never `null`, even after a call.
+
+Counterparts (see the [Token Mapping](#token-mapping) section): `var` or `const`, and `:`, have the field name as their counterpart.
+
+### Constructors
+
+Two patterns are supported, normal bodies and expression bodies:
+
+```text
+<<modifiers>> <<name>>(<<parameters>>) : <<initializer>> { <<body>> }
+```
+
+```text
+<<modifiers>> <<name>>(<<parameters>>) : <<initializer>> => <<expressionBody>>;
+```
+
+*expressionBody* is converted to the normal body `{ <<expressionBody>>; }`.
+
+*modifiers*: access modifiers are ignored, others are unsupported. A static constructor is translated as specified in the [Static Initialization](#static-initialization) section, not as specified here.
+
+*parameters*: translated as for a method (see the [Parameters](#parameters) section). The hash of a parameter is based on the documentation comment ID of the constructor.
+
+*initializer*: empty, `base(<<arguments>>)` or `this(<<arguments>>)`, which calls another constructor of the same class (see the [Constructor Chain](#constructor-chain) section). An empty *initializer* is equivalent to `base()` if the class has a base class with source, and means that no other constructor is called otherwise. If the base class is a class declared in the framework, *initializer* is ignored, including its arguments (see the [Exception Classes](#exception-classes) section). *arguments* is translated as the arguments of a call (see the [Call](#call) section).
+
+A class with no constructor has the implicit parameterless constructor that C# provides. It is translated as a constructor with empty *parameters*, *initializer* and *body*.
+
+#### Two Phases
+
+A Dafny constructor has two phases, separated by the `new;` statement. In the first phase, every field of the object must be assigned, including inherited fields, and `this` cannot be used otherwise: no method of the object can be called, and no field of the object can be read. In the second phase, the object can be used as in a method.
+
+A C# constructor, on the other hand, can use `this` from the beginning, while its fields have their default values, and runs in this order: the field initializers of its class, the constructor of its base class (recursively, with its own field initializers), then its body.
+
+To reconcile both, each C# constructor is translated into two Dafny members:
++ A body method, in the trait of the class, whose name is the hash of the constructor with the `k_` prefix. It contains the body of the constructor, except the statements moved to the first phase (see below). It is in the trait so that the Dafny constructors of derived classes can call it. An abstract class has body methods too.
++ A Dafny constructor, in the class (unless the class is abstract), whose name is the hash of the constructor with the `n_` prefix. It runs the first phase for the class and all its base classes, then calls the body methods.
+
+Constructors cannot throw: a body method has no `Outcome` return value, and an exception that would leave it is translated to `assert false;` (see the [Exception Exits](#exception-exits) section). Dafny must therefore prove that no `throw` statement of the body is reached, and that no call of a method that can throw returns an exception, unless a `try` statement of the body handles it. As a consequence, creations never throw.
+
+The preconditions and postconditions of the constructor give clauses to both members (see the [Contracts of Constructors](#contracts-of-constructors) section). The translation results below show them without clauses.
+
+Body method translation result:
+
+```text
+method <<#bodyName>>(<<parameters>>)
+    modifies (iset o: object {:nowarn} | true)
+{
+    <<remainingBody>>
+}
+```
+
+Dafny constructor translation result:
+
+```text
+constructor <<#constructorName>>(<<parameters>>)
+    modifies (iset o: object {:nowarn} | true)
+{
+    <<defaults>>
+    <<initialization>>
+    new;
+    <<bodyCalls>>
+}
+```
+
+#### Constructor Chain
+
+The entities of the translation results use the constructor chain: K0 is the translated constructor, of class C0. K1 is the constructor that K0 calls with its *initializer*, of class C1, and so on, up to Kn, the constructor of class Cn whose *initializer* calls no constructor with source. With `base(<<arguments>>)`, K(i+1) is a constructor of the base class of Ci. With `this(<<arguments>>)`, K(i+1) is another constructor of the same class, and C(i+1) is Ci: several constructors of the chain can belong to the same class. C# doesn't allow a cycle of `this` initializers.
+
+As in C#, the field initializers of a class are evaluated only once, by the constructor of that class whose *initializer* is not `this(<<arguments>>)`: a constructor that calls another constructor of its class with `this` doesn't evaluate them.
+
+#### Phase One Assignments
+
+The leading statements of a constructor body are the longest sequence of statements, at the beginning of the body, that have the form `<<field>> = <<value>>;` or `this.<<field>> = <<value>>;`, where *field* is a field of the class or of a base class, and *value* doesn't use `this`, explicitly or implicitly, and contains no call. *value* can contain creations. *field* can also be an auto-property whose set accessor, if any, is neither `virtual`, `abstract` nor `override`: the assignment then assigns its backing field, which is equivalent since the accessor does nothing else (see the [Properties](#properties) section).
+
+A field is a phase one field if it is `readonly`, or if it has no default value (see the [Fields](#fields) section). The phase one assignments of a constructor are its leading statements that assign a phase one field. They are moved from the body of the constructor to the first phase of the Dafny constructor, in their order. The other leading statements stay in the body.
+
+For every constructor chain:
++ Each field that has no default value must be assigned in the first phase, by its initializer or by a phase one assignment, unless it is a `required` member (see the [Object and Collection Initializers](#object-and-collection-initializers) section).
++ Each `readonly` field must be assigned at most once in the first phase: it must not have both an initializer and a phase one assignment, nor several phase one assignments. A `readonly` field with neither gets its default value, and a `readonly` field with no default value must be assigned.
++ A `readonly` field must not be assigned in the remaining body of a constructor.
+
+#### Entities
+
+*parameters*: the parameters of K0, translated as for a method.
+
+*remainingBody*: the body of the constructor, without its phase one assignments, translated as the body of a method (see the [Statements](#statements) section).
+
+*defaults*: for each field of the classes of the chain, once for each class, that has a default value and is not `readonly`, the statement `<<#field>> := <<default>>;`, where `<<#field>>` is the hash of the field and *default* its default value.
+
+*initialization*: the following statements, in this order:
+1. For each i from 0 to n:
+   + If the *initializer* of Ki is not `this(<<arguments>>)`, for each field of Ci that has an initializer, in the order of declaration, the statement `<<#field>> := <<initializer>>;`, and for a `readonly` field of Ci with no initializer and no phase one assignment in the constructors of Ci in the chain, the statement `<<#field>> := <<default>>;`.
+   + If i is less than n, for each parameter of K(i+1), the statement `var <<#parameter>>: <<type>> := <<argument>>;`, where *argument* is the corresponding argument of the *initializer* of Ki. The hash of the parameter is that of K(i+1), so that the phase one assignments and the body call of K(i+1) can use it unchanged.
+2. For each i from n down to 0, the phase one assignments of Ki, translated as expression statements (see the [Expression Statement](#expression-statement) section).
+
+*bodyCalls*: for each i from n down to 0, the statement `this.<<#bodyName>>(<<arguments>>);`, where `<<#bodyName>>` is the name of the body method of Ki, and *arguments* contains the hashes of the parameters of Ki, separated by `, `.
+
+Initializers, arguments and values can contain creations and field reads of other objects, which are hoisted into temporary variables (see the [Call Hoisting](#call-hoisting) section). This is allowed in the first phase, since it doesn't use `this`. The calls and creations of field initializers and of phase one assignments are hoisted even in a direct position, since Dafny doesn't allow the result of a method call to be assigned to a field before `new;`. The arguments of an *initializer* are hoisted as the arguments of a call.
+
+The following is informative. The translation keeps the C# order of evaluation, except for phase one assignments of derived classes, which run before the bodies of the constructors of base classes instead of after. The difference is visible only if a base constructor reads such a field, for example through a virtual method, before the derived constructor assigns it: in C#, it would read the default value, or `null` for a field that cannot be `null`.
+
+Counterparts (see the [Token Mapping](#token-mapping) section):
++ The tokens of the Dafny constructor and of the body method outside entities, including `new;`, have the constructor name as their counterpart, or the class name for an implicit constructor.
++ Each statement of *defaults* has the name of the field in its declaration as its counterpart.
++ Each statement for an initializer has the initializer as its counterpart, except for the translated initializer itself, which follows the usual rules. The same applies to each statement for an argument, with the argument.
++ Each statement of *bodyCalls* has the constructor name of Ki as its counterpart for i = 0, and the `base` or `this` keyword of the *initializer* of K(i-1) otherwise.
+
+#### Phase One Facts
+
+The body method of a constructor doesn't see the first phase, which is in the Dafny constructors: without help, Dafny would know nothing, in the body method, of the values assigned there. For this reason, the body method of a constructor K of class C gets a `requires` clause for each phase one fact of K, after the clauses of its preconditions (see the [Contracts of Constructors](#contracts-of-constructors) section), even if K has no contract:
+
+```text
+    requires this.<<#field>> == <<value>>
+```
+
+The phase one facts of K are the following assignments, when the field is `readonly`, and is therefore a `const` field, when it is not the backing field of a property with a normalizing `init` accessor (see the [Properties](#properties) section), nor a member that an object initializer of the compilations gives to an initializer constructor, which assigns it another value (see the [Object and Collection Initializers](#object-and-collection-initializers) section), when *value* is a constant (see the [Constants](#constants) section) or a parameter of K, with the implicit conversion that C# applies, if any, and when Dafny can compare values of the type of the field with `==`, which excludes `Func` types, and tuples and structures that contain them (see the [Function Types](#function-types) section):
++ The phase one assignments of K, `<<field>> = <<value>>;`.
++ If the *initializer* of K is not `this(<<arguments>>)`, the initializers of the `readonly` fields of C, including the backing fields of its auto-properties, `<<field>> = <<value>>`.
++ If K is a primary constructor, the assignments of the fields of its captured parameters (see the [Primary Constructors](#primary-constructors) section).
+
+`<<#field>>` is the hash of the field, and *value* is translated as in the first phase.
+
+The following is informative:
++ A fact holds at each body call of K, in every constructor chain that contains K: a `const` field keeps its value across calls (see the [Frame](#frame) section), and so do a constant and a parameter. For this reason, the facts are limited to `readonly` fields, since the body calls that precede the one of K can modify any other field, and to constants and parameters, since another value, such as `count + 1`, could have changed, or could overflow in the `requires` clause.
++ A `readonly` field that gets its default value is not a fact, since another constructor of the same chain can assign it.
++ With the facts, the remaining body and the postconditions of K can rely on the values assigned in the first phase, for example `Name == name` for a get-only auto-property `Name` assigned from the parameter `name`.
+
+Counterparts (see the [Token Mapping](#token-mapping) section): the tokens of a fact, outside the translated value, have the name of the field in the assignment or in the declaration of the field as their counterpart, or the name of the parameter for a captured parameter.
+
+#### Primary Constructors
+
+```text
+<<modifiers>> class <<name>><<typeParameters>>(<<parameters>>) : <<baseClass>>(<<baseArguments>>), <<interfaces>> <<constraints>> { <<members>> }
+```
+
+A class that is not a record can declare a primary constructor, with a parameter list after its name. Records are translated as specified in the [Records](#records) section, where a positional parameter whose property the record declares follows the rules of this section (see the [Redeclared Positional Properties](#redeclared-positional-properties) section). The primary constructor is translated as a constructor with *parameters*, the *initializer* `base(<<baseArguments>>)`, or an empty *initializer* if the base class has no argument list, and an empty body. *parameters* follow the rules of the [Parameters](#parameters) section, and must have no modifier. As C# requires, the other constructors of the class call the primary constructor with `this(<<arguments>>)`, directly or through other constructors (see the [Constructor Chain](#constructor-chain) section).
+
+In C#, the parameters of a primary constructor are in scope in the whole declaration of the class. A parameter must not be the target of an assignment, an increment or a decrement, nor the argument of an `out` or `ref` parameter, anywhere in the class: otherwise the class is not supported. The uses of a parameter are translated as follows:
++ In *baseArguments* and in the initializers of fields and properties, which C# evaluates during the primary constructor, a parameter is translated as a parameter of the constructor.
++ Anywhere else, such as in a method, an accessor, another constructor or a lambda, the parameter is captured. A captured parameter gives a `const` field in the trait of the class, `const <<#field>>: <<type>>`, where `<<#field>>` is the hash of the parameter, with the `f_` prefix, and *type* its type. The field is assigned from the parameter in the first phase of the primary constructor, before the initializers of the fields of the class: `<<#field>> := <<#parameter>>;`. Each use of the parameter outside the initializers is translated as an access to this field, `this.<<#field>>`.
+
+The following is informative. A parameter that is never assigned has the same value in every member, which is the value of a `readonly` field. As a `const` field, it keeps its value across calls (see the [Frame](#frame) section).
+
+A readonly structure can declare a primary constructor in the same way. A captured parameter then gives a field of the datatype, after the fields of the structure (see the [Readonly Structures](#readonly-structures) section), assigned from the parameter by the static method of the primary constructor. A readonly record structure with positional parameters is translated as specified in the [Readonly Structures](#readonly-structures) section, since its parameters are properties.
+
+Counterparts (see the [Token Mapping](#token-mapping) section): the declaration of the field of a captured parameter, and its assignment in the first phase, have the name of the parameter in the parameter list as their counterpart. Each access to the field has the use of the parameter as its counterpart.
+
+### Properties
+
+```text
+<<modifiers>> <<type>> <<name>> { <<accessors>> } = <<initializer>>;
+```
+
+```text
+<<modifiers>> <<type>> <<name>> => <<expressionBody>>;
+```
+
+The second pattern is equivalent to `<<modifiers>> <<type>> <<name>> { get => <<expressionBody>>; }`.
+
+*modifiers*: as for a method (see the [Method](#method) section), with the same rules for `virtual`, `override`, `sealed override`, `abstract` and `abstract override`, which apply to the accessors. `static` is supported as specified in the [Static Members](#static-members) section. `required` is ignored, as for a field (see the [Fields](#fields) section).
+
+*name* must be an identifier only: indexers and explicit interface implementations are not supported.
+
+*accessors* contains a `get` accessor, a `set` or `init` accessor, or both. Each accessor has the form `<<accessorModifiers>> <<keyword>>;`, `<<accessorModifiers>> <<keyword>> { <<body>> }` or `<<accessorModifiers>> <<keyword>> => <<expressionBody>>;`, where *keyword* is `get`, `set` or `init`, and *accessorModifiers* can contain only access modifiers, which are ignored. An `init` accessor is supported only in an auto-property, where it has no body or is a normalizing `init` accessor (see below).
+
+A property is an auto-property if it is in a class, is not abstract, and none of its accessors has a body, except a normalizing `init` accessor. Otherwise, all its accessors must have a body, unless the property is abstract or is declared in an interface, in which case none has a body. A property that mixes both kinds of accessors in another way, such as with the `field` keyword in a `get` or `set` accessor, is not supported.
+
+A normalizing `init` accessor has one of the forms `init => field = <<normalization>>;` and `init { field = <<normalization>>; }`, where `field` is the keyword of the backing field, in a property whose `get` accessor has no body. *normalization* is an expression that satisfies the rules of the computed expression of a lambda whose only parameter is `value` (see the [Lambda Expression](#lambda-expression) section), such as `value.IsDefault ? [] : value`: it reads no mutable state, and doesn't use `this`. The property is an auto-property, whose backing field gets the normalized value wherever the accessor is used (see the [Auto-Properties](#auto-properties) section).
+
+*initializer* must be empty, except for an auto-property, where it is evaluated by the constructors as the initializer of the backing field (see the [Constructors](#constructors) section).
+
+#### Accessor Methods
+
+Each `get` and `set` accessor is translated to a method, named after the signature of its root method (see the [Identifiers](#identifiers) section), as if it were declared as follows, with the modifiers of the property:
++ A `get` accessor is a method with no parameter that returns *type*.
++ A `set` accessor is a method that returns `void`, with one parameter of type *type*, named `value` as in C#. The hash of this parameter is based on the documentation comment ID of the accessor.
+
+The methods are translated as specified in the [Method](#method) section, including the [Abstract Methods](#abstract-methods) and [Virtual and Overriding Methods](#virtual-and-overriding-methods) sections, except for pure getters, which are translated to functions (see the [Pure Getters](#pure-getters) section). Their bodies are those of the accessors. An expression body of a `get` accessor is converted as for a method that returns a value, and an expression body of a `set` accessor as for a method that returns `void`. An `init` accessor is translated as specified in the [Auto-Properties](#auto-properties) section.
+
+The contracts of an accessor are the tags of the property that apply to it (see the [Contracts](#contracts) section). They give the clauses of its method, as for any method, or of its function for a pure getter (see the [Contracts of Pure Getters](#contracts-of-pure-getters) section).
+
+#### Auto-Properties
+
+An auto-property has a backing field in the trait of its class, whose name is the hash of the documentation comment ID of the property with the `f_` prefix. The backing field follows the rules of the [Fields](#fields) section, including default values. It is `readonly` if the property has no `set` accessor, that is, if it has only a `get` accessor or a `get` and an `init` accessor. It is then translated to a `const` field, and can be assigned only in the first phase of a constructor.
+
+The accessors of an auto-property are given the following bodies, where `<<#field>>` is the name of the backing field:
++ `get`: `result := <<#field>>; return;`
++ `set`: `<<#field>> := <<#value>>;`, where `<<#value>>` is the hash of the `value` parameter.
+
+An `init` accessor gets no method. It can only be used in a constructor, where its assignment is a phase one assignment of the backing field (see the [Constructors](#constructors) section), in an object initializer, where its value is given to an initializer constructor (see the [Object and Collection Initializers](#object-and-collection-initializers) section), and in a `with` expression (see the [With Expression](#with-expression) section). Its preconditions are checked at each of these assignments, as are those of a `set` accessor at an assignment that assigns the backing field directly (see the [Assignments That Bypass Accessors](#assignments-that-bypass-accessors) section).
+
+For a normalizing `init` accessor (see the [Properties](#properties) section), each of these assignments assigns the backing field the translation of *normalization*, in which `value` is translated to the translated value of the assignment, or to the parameter of the member in an initializer constructor, instead of that value. If the translated value is a call or a creation, it is first evaluated into a temporary variable (see the [Temporary Variables](#temporary-variables) section), which then replaces it. The preconditions of the accessor are checked on the value before normalization, since C# checks them when the accessor is called. The tokens of the translated *normalization* follow the usual rules, and keep their counterparts in the accessor.
+
+A `get`-only auto-property can be assigned only in constructors. Such an assignment assigns the backing field, as in C#, and must be a phase one assignment.
+
+An overriding auto-property has its own backing field, as in C#, since the field is named after the overriding property.
+
+Counterparts (see the [Token Mapping](#token-mapping) section): the tokens of an accessor method outside its body and parameters have the property name as their counterpart. The declaration of the backing field has the property name as its counterpart. The tokens of the bodies given to the accessors of an auto-property have the `get` or `set` keyword as their counterpart.
+
+#### Pure Getters
+
+Dafny doesn't allow a method call in an expression that is not in a statement, such as a precondition or a postcondition (see the [Contracts](#contracts) section). For this reason, some `get` accessors, called pure getters, are translated to Dafny functions rather than methods. A function call is an expression: it can be used in contracts, and in code without being hoisted.
+
+A `get` accessor is pure-eligible if one of the following holds:
++ It belongs to an auto-property.
++ It has an expression body, or a body that contains only a `return` statement with a value, and that expression has no part that would be hoisted in a statement (see the [Call Hoisting](#call-hoisting) section): no call, no creation, no throw expression, no `switch` expression and no pattern variable, except reads of pure getters and calls of framework functions, which are translated to function calls. A getter whose expression reads itself, directly or indirectly, is pure-eligible if its expression has no other such part.
+
+Whether a `get` accessor is a pure getter is decided by its root method (see the [Identifiers](#identifiers) section), so that all the accessors that override or implement one another have the same kind:
++ If the root method is abstract, or declared in an interface, the `get` accessor is a pure getter. Every accessor that overrides or implements it must then be pure-eligible.
++ Otherwise, the `get` accessor is a pure getter if its root method is pure-eligible. Every accessor that overrides it must then be pure-eligible too.
+
+An accessor that must be pure-eligible and isn't is not supported. A `get` accessor that is not a pure getter is translated to a method, as specified in the [Accessor Methods](#accessor-methods) section.
+
+A pure getter is translated to a function with no parameter, with the `reads *` clause, which allows it to read any object, as the frame clause of methods allows them to modify any object (see the [Frame](#frame) section):
+
+```text
+function <<#name>>(): <<type>>
+    reads *
+{
+    <<expression>>
+}
+```
+
+Here `<<#name>>` is the name the accessor method would have, and *expression* is the expression of the accessor, or the backing field for an auto-property, translated as specified in the [Expressions](#expressions) section.
+
+A pure getter is state-free if it is neither `virtual`, `override`, `sealed override` nor `abstract`, is not declared in an interface, is its own root method, which excludes a getter that implements an interface getter, and one of the following holds:
++ It belongs to an auto-property whose backing field is `readonly`, that is, a property with no `set` accessor.
++ Its expression satisfies the rules of the computed expression of a lambda (see the [Lambda Expression](#lambda-expression) section), where `this` and the parameters of an extension block (see the [Extension Blocks](#extension-blocks) section) are allowed as parameters are. The reads of other state-free pure getters that this allows are not followed in a cycle: a getter whose expression reads itself, directly or indirectly, is not state-free.
+
+A state-free pure getter reads only `const` fields, and is translated without the `reads *` clause, so that a lambda can read it (see the [Lambda Expression](#lambda-expression) section). The decision doesn't depend on the code that uses the getter, so that the translation of a class doesn't depend on other classes.
+
+The following is informative. A getter that implements an interface getter is not state-free, because Dafny derives the default `decreases` clause of a function from its `reads` clause, and requires the function that implements another one to have a `decreases` clause below or equal to that of the function it implements. Without `reads *`, the implementing function is rejected with the error `function's (possibly automatically generated) decreases clause must be below or equal to that in the trait`, and an explicit `decreases` clause doesn't avoid it.
+
+Dafny allows a trait to implement an inherited function that has no body, but not to redeclare a function that has one. Overriding is therefore translated differently than for methods:
++ A pure getter that is neither `virtual`, `override`, `sealed override` nor `abstract` is translated to the function above, in the trait of its class.
++ A pure getter that is abstract, or declared in an interface, is translated to the function above without its body, in the trait of its class or interface. An `abstract override` pure getter gets no function, since the function it overrides already has no body.
++ For a pure getter that is `virtual`, `override` or `sealed override`, the trait of its class gets an implementation function, whose name is the hash of the full documentation comment ID of the accessor with the `b_` prefix, and whose body is *expression*. If the getter is `virtual`, the trait also gets the function above without its body. Then, each class that is not abstract, and that has this property or inherits it, gets the function above in its Dafny class, with the body `<<#implementationName>>()`, where `<<#implementationName>>` is the name of the implementation function of the most derived override of the getter in that class.
+
+Since the Dafny classes are never extended, giving them the body of the function is equivalent to overriding: a call through a trait reaches the most derived override, as in C#. A `base` access of a pure getter in a derived class is translated to a call of the implementation function of the overridden getter, as for methods (see the [Call](#call) section).
+
+A pure getter has no frame clause. Its contracts give `requires` and `ensures` clauses, as specified in the [Contracts of Pure Getters](#contracts-of-pure-getters) section.
+
+The following is informative. A pure getter that reads a field of an object that can be `null`, or performs an operation that can overflow, is checked by Dafny as any expression: such an error is reported in the getter.
+
+Counterparts (see the [Token Mapping](#token-mapping) section): the tokens of the functions outside *type* and *expression*, including `reads *`, have the property name as their counterpart.
+
+### Static Members
+
+A class can have static methods, fields, properties and a static constructor. Dafny allows static methods and functions in a trait, but has no mutable static state: the static fields of a class are represented by the fields of a single object, its static state, as specified below.
+
+A class with the `static` modifier is a static class. It is translated into the trait only, as an abstract class (see the [Class](#class) section), since C# doesn't allow instances of a static class.
+
+#### Static Methods
+
+A static method is translated as specified in the [Method](#method) section, in the trait of its class, with `static` written before `method`:
+
+```text
+static method <<#name>><<typeParameters>>(<<parameters>>) returns (result: <<returnType>>)
+```
+
+A static method has no `this`, and is its own root method (see the [Identifiers](#identifiers) section). It is named, has a frame clause and contracts, and can throw, as any other method.
+
+A call of a static method has one of the following patterns, the second one being used in the class that declares the method or in a class derived from it:
+
+```text
+<<type>>.<<name>><<typeArguments>>(<<arguments>>)
+```
+
+```text
+<<name>><<typeArguments>>(<<arguments>>)
+```
+
+Translation result:
+
+```text
+<<#type>><<classTypeArguments>>.<<#name>><<typeArguments>>(<<arguments>>)
+```
+
+Here `<<#type>>` is the hash of the class that declares the called method, as given by the semantic model, with the `t_` prefix, or the hash of the structure with the `x_` prefix (see the [Readonly Structures](#readonly-structures) section). *classTypeArguments* contains the type arguments of that class, translated as specified in the [Types](#types) section, and is empty if the class is not generic. *name*, *typeArguments* and *arguments* are translated as in the [Call](#call) section, and the call is translated in place or hoisted with the same rules. `<<#type>>`, *classTypeArguments* and the following `.` have the C# *type* as their counterpart, or the method name in the second pattern.
+
+The class or the structure that declares the called method can be declared in the [CAWD framework](#cawd-framework). A static method of a structure declared in the framework is called with these rules whether the .NET structure is readonly or not, such as `System.HashCode.Combine`: the framework declares the structure as a datatype, which holds its static members. Only the values of a structure that is not readonly are not supported (see the [Readonly Structures](#readonly-structures) section), and the framework declares no instance member for such a structure.
+
+#### Extension Methods
+
+An extension method is a static method of a static class, whose first parameter has the `this` modifier. The modifier is ignored, and the method is translated as any static method.
+
+A call in the reduced form `<<receiver>>.<<name>><<typeArguments>>(<<arguments>>)` calls the static method with *receiver* as its first argument. It is translated as the call `<<type>>.<<name>><<typeArguments>>(<<receiver>>, <<arguments>>)`, where *type* is the static class, the static method is obtained with `IMethodSymbol.ReducedFrom`, and its type arguments are those of the call. As in C#, *receiver* is evaluated first. The rules on *receiver* in the [Call](#call) section don't apply: *receiver* is an argument, which can be `null` if the type of the parameter allows it. The added `,` has the `.` that follows *receiver* as its counterpart.
+
+#### Extension Blocks
+
+```text
+extension<<typeParameters>>(<<receiverType>> <<receiver>>) <<constraints>> { <<members>> }
+```
+
+An extension block declares extension members in a static class. *typeParameters* and *constraints* can be empty, and so can *receiver*, for a block that declares only static members. *receiverType* must have no modifier: a `ref`, `in`, `ref readonly` or `scoped` receiver is not supported. Attributes follow the [Attributes](#attributes) section.
+
+*members* can contain methods and properties, instance or static, with the forms of the [Method](#method) and [Properties](#properties) sections, except that they cannot be `virtual`, `abstract` or `override`. Extension operators and other members are not supported. A static method that is a guard polyfill is accepted and not translated, and its calls are translated as calls of the .NET method (see the [Argument Guards](#argument-guards) section).
+
+C# implements each extension member, and each accessor of an extension property, with a static method of the static class, its implementation method, given by `IMethodSymbol.AssociatedExtensionImplementation`. The implementation method of an instance member has the receiver as an added first parameter, and the type parameters of the block before those of the member. The translation follows this implementation:
++ An extension method, or an accessor of an extension property, is translated as its implementation method, a static method of the static class (see the [Static Methods](#static-methods) section). Its name is the hash of the signature of the implementation method, such as `get_IsValid(My.Namespace.TypeContract)`, its parameters are those of the implementation method, and its body is the body of the member, where *receiver* is translated to the hash of the first parameter, with the `p_` prefix, based on the documentation comment ID of the implementation method.
++ A `get` accessor of an instance extension property that is pure-eligible (see the [Pure Getters](#pure-getters) section) is a pure getter: it is translated to a static function whose only parameter is the receiver, as for a static property (see the [Static Properties](#static-properties) section), without `reads *` if it is state-free.
++ A use of an extension member, such as `<<value>>.<<name>>(<<arguments>>)`, `<<value>>.<<name>>` or `<<type>>.<<name>>(<<arguments>>)`, is translated as a call of its implementation method, with *value* as its first argument for an instance member, as for the reduced form of an extension method (see the [Extension Methods](#extension-methods) section). A read of a pure getter is a function call, translated in place.
++ The contracts of an extension member are those of its documentation comment (see the [Contracts](#contracts) section), and *receiver* is translated in its conditions as in its body.
+
+The following is informative. Since the names come from the implementation methods, which are static methods of the static class, two blocks of the same class that declare members with the same name for different receiver types give different Dafny names.
+
+Counterparts (see the [Token Mapping](#token-mapping) section): the tokens of the translation of a member have the counterparts of a static method or property, and the added receiver parameter has *receiver* as its counterpart, or the `extension` keyword for a block without *receiver*.
+
+#### Static State
+
+A class that has static fields, other than `const` fields, or static auto-properties, has a static state, translated as follows and written after the class in its `DafnyFile`:
+
+```text
+trait <<#stateName>> extends object
+{
+    <<staticFields>>
+}
+
+function {:axiom} <<#stateFunction>>(): <<#stateName>>
+```
+
+Here `<<#stateName>>` is the hash of the class with the `z_` prefix, and `<<#stateFunction>>` is the same hash with the `s_` prefix.
+
+*staticFields*: each static field is translated as an instance field (see the [Fields](#fields) section): `var` for a field, and `const` for a `readonly` field, without the initializer. The backing field of a static auto-property is translated the same way (see the [Auto-Properties](#auto-properties) section). A static field whose type cannot be `null` must have an initializer.
+
+A generic class must not have static fields, other than `const` fields, nor static auto-properties. In C#, each closed type, such as `Box<int>` or `Box<string>`, has its own static fields.
+
+A `const` field doesn't give any declaration: its uses have a constant value, and are translated as specified in the [Constants](#constants) section. Its type must be supported.
+
+The following is informative. A Dafny function always returns the same value for the same arguments, so `<<#stateFunction>>()` is the same object everywhere, as the static fields of a class are shared in C#. `{:axiom}` allows the function to have no body, and the trait has no class, since Dafny never needs to create the object. The static fields follow the rules of instance fields: a call can modify a `var` field, since the frame clause allows a call to modify any object (see the [Frame](#frame) section), while a `const` field keeps its value. A `static readonly` field that holds a single instance, as in the singleton pattern, is therefore known to be the same object across calls.
+
+Counterparts (see the [Token Mapping](#token-mapping) section): the tokens of the translation result outside *staticFields* have the class name as their counterpart.
+
+#### Static Field Access
+
+A static field is accessed as `<<type>>.<<name>>`, or as `<<name>>` in the class that declares it or in a class derived from it. The translation result is:
+
+```text
+<<#stateFunction>>().<<#name>>
+```
+
+Here `<<#stateFunction>>` is the function of the static state of the class that declares the field, and `<<#name>>` is the hash of the field, with the `f_` prefix. The access follows the rules of the [Field Access](#field-access) section, including its hoisting when the statement contains a hoisted call, and can be the target of an assignment (see the [Expression Statement](#expression-statement) section). A `readonly` static field can be assigned only in the static constructor (see the [Static Initialization](#static-initialization) section). A static field access can be used in a condition of a contract.
+
+`<<#stateFunction>>()` and the following `.` have the C# *type* as their counterpart, or the field name in the second form.
+
+#### Static Properties
+
+The accessors of a static property are static methods, translated as specified in the [Accessor Methods](#accessor-methods) and [Static Methods](#static-methods) sections, or static functions for a pure getter (see the [Pure Getters](#pure-getters) section):
+
+```text
+static function <<#name>>(): <<type>>
+    reads *
+{
+    <<expression>>
+}
+```
+
+A static property cannot be `virtual`, `override` or `abstract`. The `get` accessor of a static auto-property is a pure getter, whose *expression* reads the backing field in the static state, as a static field access. The `set` accessor assigns it the same way. A static property access is a call of its accessors, translated as specified in the [Property Access](#property-access) section, with the call forms of the [Static Methods](#static-methods) section.
+
+#### Static Initialization
+
+C# runs the initializers of static fields and the static constructor of a class once, before the first use of the class, at a time that the code doesn't control. The translated code has no corresponding point. For this reason, Dafny knows nothing of the initial values of static fields, beyond their types: no code assumes that the static constructor has run, or has not run.
+
+To verify the initialization code nonetheless, a class that has static fields or static auto-properties with an initializer, or a static constructor, gets a static initializer method, written after the class in its `DafnyFile`. This method is never called:
+
+```text
+method <<#initializerName>>()
+    modifies (iset o: object {:nowarn} | true)
+{
+    <<initialization>>
+    <<body>>
+}
+```
+
+Here `<<#initializerName>>` is the hash of the class with the `a_` prefix.
+
+*initialization*: for each static field and each backing field of a static auto-property, in the order of declaration, with the order of the parts for a partial class (see the [Partial Classes and Interfaces](#partial-classes-and-interfaces) section):
++ For a field that is not `readonly`, with an initializer: `<<#stateFunction>>().<<#field>> := <<initializer>>;`. Without an initializer, if the field has a default value: `<<#stateFunction>>().<<#field>> := <<default>>;`.
++ For a `readonly` field with an initializer: `var _ := <<initializer>>;`. A `const` field cannot be assigned, so the initializer is only evaluated, and verified.
+
+*body*: the body of the static constructor, translated as the body of a method, except that an assignment of a `readonly` static field, `<<target>> = <<value>>;`, is translated to `var _ := <<value>>;`. A static constructor has the pattern `static <<name>>() { <<body>> }` or `static <<name>>() => <<expressionBody>>;`, converted as for a constructor (see the [Constructors](#constructors) section). If the class has no static constructor, *body* is empty.
+
+A static initializer method cannot throw: an exception that would leave it is translated to `assert false;` (see the [Exception Exits](#exception-exits) section). In C#, such an exception makes the class unusable.
+
+The following is informative. The static constructor sees the values that *initialization* assigns to fields that are not `readonly`, as in C#, but not the values of `readonly` fields, which are unknown. This only makes the verification of the static constructor less precise.
+
+Counterparts (see the [Token Mapping](#token-mapping) section): the tokens of the method outside *initialization* and *body* have the name of the static constructor as their counterpart, or the class name if there is none. Each statement of *initialization* has the initializer as its counterpart, or the field name for a default value, except for the translated initializer itself, which follows the usual rules.
+
+### Contracts
+
+The contracts of a method, an instance constructor or an accessor, its code member in the sense of the C#V Analyzer Specification, are the conditions of the `<precondition>` and `<postcondition>` tags that apply to it, as specified in that specification, in the sections on these tags, in the Contract Tags On Properties And Indexers section and in the Condition Validity section:
++ The tags of a method or of a constructor are in its documentation comment. The tags of a primary constructor are in the documentation comment of its type.
++ The tags of an accessor are in the documentation comment of its property. A tag without `accessor` attribute applies to every accessor of the property, a tag with `accessor="get"` to the `get` accessor, and a tag with `accessor="set"` to the `set` or `init` accessor. The `<nothrow>` tag applies to the accessors in the same way.
+
+The translation reads the tags from the syntax of the documentation comment (`DocumentationCommentTriviaSyntax`), not from the XML returned by `ISymbol.GetDocumentationCommentXml()`, so that the positions of the conditions in the source are known (see the counterparts below).
+
+A contract tag that the C#V Analyzer Specification reports as not supported on its member (CSV2000), as malformed, or with an `accessor` attribute that is not valid (CSV2011), or whose condition is not valid according to its Condition Validity section for one of the code members it applies to, is not supported. The condition is bound as specified in that section, including the `result` keyword, for each code member it applies to. The `cref` attribute and the description are ignored. The `<nothrow>` tag is used to decide whether a method or an accessor can throw (see the [Throwing Methods](#throwing-methods) section).
+
+The `<inheritdoc>` tag is not resolved: a method, a constructor or a property has only the contracts written in its own documentation comment. If an overriding method or accessor, or a method or accessor that implements an interface member, doesn't have contracts compatible with those of the member it overrides or implements, Dafny reports an error, mapped to the method or property name.
+
+#### Contract Clauses
+
+Each precondition gives a `requires` clause, and each postcondition an `ensures` clause, in the order of the tags. They are written after the signature of the method, with the `requires` clauses before the frame clause, and the `ensures` clauses after it:
+
+```text
+method <<#name>><<typeParameters>>(<<parameters>>) returns (result: <<returnType>>)
+    requires <<precondition>>
+    modifies (iset o: object {:nowarn} | true)
+    ensures <<postcondition>>
+{
+    <<body>>
+}
+```
+
+This applies to all the forms of the translation of a method: with or without a body, with or without a return value, including the methods of accessors (see the [Accessor Methods](#accessor-methods) section) and static methods. The clauses of constructors, of pure getters, and of the assignments that bypass an accessor are specified in the following sections. For a method translated into a dispatcher method and an implementation method (see the [Virtual and Overriding Methods](#virtual-and-overriding-methods) section), both methods get the same clauses: the body of the implementation method is verified against them, `base` calls rely on them, and the dispatcher method only calls the implementation method.
+
+A postcondition describes a normal return. For a method that can throw (see the [Throwing Methods](#throwing-methods) section), each `ensures` clause is therefore written:
+
+```text
+    ensures result.Normal? ==> (<<postcondition>>)
+```
+
+The added tokens have the `condition` attribute of the tag as their counterpart.
+
+#### Nullable Analysis Attributes
+
+Some attributes of the `System.Diagnostics.CodeAnalysis` namespace state a condition on a normal return, or on the arguments of a call. On a method, a local function or an accessor of the compilation, or on one of their parameters or return values, each of them gives a clause to that member, added after the clauses of its contract tags, and written with the same rules: a `requires` clause before the frame clause, and an `ensures` clause after it, written `ensures result.Normal? ==> (<<condition>>)` for a method that can throw (see the [Contract Clauses](#contract-clauses) section). The clauses of a pure getter follow the [Contracts of Pure Getters](#contracts-of-pure-getters) section, and those of a virtual, overriding or abstract member are written in the same declarations as the clauses of its contract tags. Constructors get no clause from these attributes.
+
+In the following table, *p* is the parameter that carries the attribute, or the parameter named by its argument, and *condition* is a C# condition, translated as specified in the [Conditions](#conditions) section, where `result` is the return value of the member:
+
+| Attribute | Clause |
+| --------- | ------ |
+| `[NotNull]` on a parameter *p* | `ensures p != null` |
+| `[return: NotNull]` | `ensures result != null` |
+| `[NotNullWhen(b)]` on a parameter *p*, in a member that returns `bool` | `ensures result == b ==> p != null` |
+| `[NotNullIfNotNull(nameof(q))]` on the return value | `ensures q != null ==> result != null` |
+| `[NotNullIfNotNull(nameof(q))]` on a `ref` or `out` parameter *p* | `ensures q != null ==> p != null` |
+| `[DisallowNull]` on a parameter *p* that is not `out` | `requires p != null` |
+| `[MemberNotNull(m1, ..., mN)]` on a method or an accessor | `ensures m1 != null && ... && mN != null` |
+| `[MemberNotNullWhen(b, m1, ..., mN)]` on a method or an accessor that returns `bool` | `ensures result == b ==> (m1 != null && ... && mN != null)` |
+| `[DoesNotReturn]` on a method | `ensures false` |
+| `[DoesNotReturnIf(true)]` on a `bool` parameter *p* | `ensures !p` |
+| `[DoesNotReturnIf(false)]` on a `bool` parameter *p* | `ensures p` |
+
+`==>` is translated as the `implies` operator of the [C#V Extensions](#cv-extensions) section, and `!= null` stands for `.HasValue` on a nullable value type. The following rules apply:
++ A clause is not added when its condition always holds, such as `[NotNull]` on a parameter whose type cannot be `null` (see the [Types](#types) section).
++ For a `ref` or `out` parameter, an `ensures` clause applies to its final value, as in a postcondition tag that names the parameter (see the [Reference Parameters](#reference-parameters) section). A `requires` clause of a `ref` parameter applies to its incoming value, and *q* in `NotNullIfNotNull` is the value of that parameter on entry.
++ The members *m1* to *mN* of `MemberNotNull` and `MemberNotNullWhen` are fields of the type, instance or static, or properties whose `get` accessor is a pure getter, as in a condition, where they are accessed through the implicit `this` or the type. Another member is not supported.
++ An attribute used where the table gives no clause, such as `NotNullWhen` in a member that doesn't return `bool`, is ignored, as C# ignores it.
+
+The attributes stay ignored elsewhere, such as on fields and properties, which would need invariants, and so do `MaybeNull`, `MaybeNullWhen` and `AllowNull`: they allow `null` in a type that the translation declares as not `null`, which a clause can't express. The methods declared in the framework get no clause from their attributes, as they get none from their contracts (see the [CAWD Framework](#cawd-framework) section).
+
+The following is informative:
++ Dafny proves each `ensures` clause in the body, and each `requires` clause at each call, so the attributes are checked rather than trusted.
++ `[DoesNotReturn]` describes a method that always throws or never ends: `ensures false` makes Dafny prove that no normal return is reached, and lets the caller know that the code after the call is unreachable. For a method that cannot throw, the `throw` statements of the body are already `assert false;`, and the clause adds nothing to them.
++ An `ensures` clause describes a normal return only: a method with `[NotNull]` on a parameter can still throw when the argument is `null`. A call with a `null` argument is an error only if a precondition states it, such as `[DisallowNull]`, or the precondition needed by a `throw` of an `ArgumentNullException`, which is translated to `assert false;` (see the [Throw Statement](#throw-statement) section).
+
+Counterparts (see the [Token Mapping](#token-mapping) section): the tokens of a clause given by an attribute have the attribute as their counterpart, and so does the name of a member of `MemberNotNull` or `MemberNotNullWhen`, written as a string or with `nameof`.
+
+#### Contracts of Constructors
+
+The contracts of a constructor give clauses to the members of its translation (see the [Constructors](#constructors) section):
++ The Dafny constructor, and each initializer constructor of the C# constructor (see the [Object and Collection Initializers](#object-and-collection-initializers) section), get a `requires` clause for each precondition and an `ensures` clause for each postcondition.
++ The body method gets the same clauses, with the `requires` clauses of the phase one facts of the constructor after those of its preconditions (see the [Phase One Facts](#phase-one-facts) section).
+
+```text
+method <<#bodyName>>(<<parameters>>)
+    requires <<precondition>>
+    requires <<phaseOneFact>>
+    modifies (iset o: object {:nowarn} | true)
+    ensures <<postcondition>>
+{
+    <<remainingBody>>
+}
+
+constructor <<#constructorName>>(<<parameters>>)
+    requires <<precondition>>
+    modifies (iset o: object {:nowarn} | true)
+    ensures <<postcondition>>
+{
+    <<defaults>>
+    <<initialization>>
+    new;
+    <<bodyCalls>>
+}
+```
+
+Constructors cannot throw, so an `ensures` clause is never written with `result.Normal? ==>`. The additional Dafny constructor of a record, used by `with` expressions, gets no clause, since C# doesn't call the constructors of the record in a `with` expression (see the [With Expression](#with-expression) section).
+
+The constructor of a readonly structure is translated to a static method that returns the created value (see the [Structure Constructors](#structure-constructors) section). It gets the clauses of a method that returns a value, and in a postcondition, `this`, explicit or implicit, is translated to `result`.
+
+The following is informative:
++ A precondition of a constructor doesn't use `this`, explicitly or implicitly, as the Condition Validity section of the C#V Analyzer Specification requires. Dafny doesn't allow it in a `requires` clause of a constructor either.
++ Dafny checks the preconditions of K0 at each creation, and the preconditions of K(i), for i from 1 to n, at its body call in *bodyCalls* (see the [Constructor Chain](#constructor-chain) section), where the arguments of the *initializer* of K(i-1) are the parameters of K(i). This is later than in C#, which checks them when K(i) is called, before the field initializers of C(i). The difference is visible only if a precondition depends on state that the first phase or the bodies of the constructors of base classes modify: Dafny may then report an error at the body call, mapped to the `base` or `this` keyword.
++ The postconditions of K(i) apply after its body call: the remaining body of a derived constructor can rely on the postconditions of the constructors of its base classes.
++ A guard clause such as `if (count < 0) throw new ArgumentOutOfRangeException(nameof(count));` is translated to `assert false;` in the `if` block (see the [Throw Statement](#throw-statement) section). The precondition `count >= 0` makes this block unreachable, and Dafny can prove it.
+
+#### Contracts of Pure Getters
+
+A pure getter is translated to a function (see the [Pure Getters](#pure-getters) section). Each precondition gives a `requires` clause, written before `reads *`, and each postcondition an `ensures` clause, written after it. A state-free pure getter has no `reads *` clause (see the [Pure Getters](#pure-getters) section). If the getter has postconditions, the function names its result `result`:
+
+```text
+function <<#name>>(): (result: <<type>>)
+    requires <<precondition>>
+    reads *
+    ensures <<postcondition>>
+{
+    <<expression>>
+}
+```
+
+Each function declared for the getter has the clauses of the getter it is declared for: the function without body in a trait or an interface, the implementation function of a getter that is `virtual`, `override` or `sealed override`, and the function of a Dafny class, which has the clauses of the most derived override whose implementation function it calls. Dafny checks that the clauses of a function are compatible with those of the function it overrides, as for methods.
+
+The following is informative. Dafny proves the postconditions of a function from its body alone. A postcondition of the `get` accessor of an auto-property, such as `result >= 0`, holds only if every assignment of the property keeps it, which Dafny can verify only with class invariants, which this version doesn't support. Such a postcondition can therefore be proven only if it follows from the type of the property.
+
+#### Assignments That Bypass Accessors
+
+Some assignments of an auto-property assign its backing field directly, instead of calling the method of its `set` accessor, and an `init` accessor has no method (see the [Auto-Properties](#auto-properties) section). These assignments bypass the accessor:
++ The phase one assignments of a constructor (see the [Phase One Assignments](#phase-one-assignments) section).
++ The assignments of an auto-property in the constructor of a readonly structure (see the [Structure Constructors](#structure-constructors) section).
++ The members of an object initializer whose values are given to an initializer constructor (see the [Object and Collection Initializers](#object-and-collection-initializers) section).
++ The members of a `with` expression (see the [With Expression](#with-expression) and [Structure With Expression](#structure-with-expression) sections).
+
+At these assignments, the preconditions of the accessor are checked as follows:
++ For a member given to an initializer constructor, each precondition gives a `requires` clause of the initializer constructor, after the clauses of the preconditions of the C# constructor, where `value` is translated to the parameter of the member.
++ Otherwise, each precondition gives the statement `assert <<condition>>;`, written before the assignment, where `value` is translated to the translated value of the assignment. If that value is a call or a creation, it is first evaluated into a temporary variable (see the [Temporary Variables](#temporary-variables) section), which then replaces it in the assignment and in the conditions. For a `with` expression on a record, the statements are written before the creation, with the argument of the member in place of the value. A `with` expression on a structure whose members have accessors with preconditions is hoisted as a creation (see the [Call Hoisting](#call-hoisting) section), so that the statements can be written before it.
+
+A precondition of an accessor that is bypassed in one of these assignments must not use `this`, explicitly or implicitly, as in a precondition of a constructor: Dafny doesn't allow it in a `requires` clause of a constructor nor in the first phase, and the object that C# would give to the accessor doesn't exist yet in the translation of a `with` expression. This applies to every precondition of an `init` accessor.
+
+The postconditions of the accessor are not translated at these assignments: Dafny knows the value of the backing field after the assignment.
+
+The following is informative. The postconditions of a `set` accessor of an auto-property are verified in its method. The postconditions of an `init` accessor are not verified, since the accessor has no method.
+
+Counterparts (see the [Token Mapping](#token-mapping) section): `assert` and `;` have the `condition` attribute of the tag as their counterpart, as `requires` has. The tokens of the condition follow the rules of the [C#V Extensions](#cv-extensions) section, except for `value`, whose translation keeps the counterparts of the translated value, or has the member as its counterpart for the parameter of an initializer constructor.
+
+#### Invariants
+
+The invariants of a class or a structure are the conditions of the `<invariant>` tags of its documentation comment, in all its parts (see the [Partial Classes and Interfaces](#partial-classes-and-interfaces) section), as specified in the C#V Analyzer Specification, and, for a class, the invariants of its base classes. A class or a structure has invariants if this list is not empty. A tag that the C#V Analyzer Specification reports, with CSV2012 to CSV2015, is not supported. In addition, each condition must read no mutable state: it must satisfy the rules of the computed expression of a lambda (see the [Lambda Expression](#lambda-expression) section), where `this` is allowed as a parameter is. The analyzer checks the members used through `this`, and this rule also covers the members of other values, such as `Count` in `Items.Count`.
+
+The invariant of the type is the conjunction of its invariants, separated by ` && `, in this order: the invariants of the base classes, from the most distant one, then the invariants of the type, in the order of the source, with the order of the parts for a partial type. Each condition is translated as specified in the [Conditions](#conditions) section, with `this`, explicit or implicit, translated to `x`.
+
+A class with invariants gets the following declarations, written after the class in its `DafnyFile`:
+
+```text
+type e_<<#name>><<typeParameters>> = x: <<#trait>><<typeArguments>> | <<invariant>> witness *
+type d_<<#name>><<typeParameters>> = x: <<#trait>>?<<typeArguments>> | x != null ==> <<invariant>> witness *
+function {:axiom} l_<<#name>><<typeParameters>>(x: <<#trait>><<typeArguments>>): e_<<#name>><<typeArguments>>
+    ensures l_<<#name>><<typeArguments>>(x) == x
+```
+
+Here `<<#name>>` is the hash of the class, `<<#trait>>` its trait, *typeParameters* the type parameters of the class, and *typeArguments* the same type parameters, used as type arguments. A structure with invariants gets the first and the third declarations, with the datatype of the structure in place of `<<#trait>>`, and no `d_` declaration, since a structure cannot be `null`: a nullable structure type is `Nullable<e_<<#name>>>`.
+
+Wherever the C# type appears, in the type of a field, a parameter, a return value, a local variable, an element of an array or a tuple, or a type argument, it is translated to `e_<<#name>>`, or to `d_<<#name>>` if it can be `null`, as specified in the [Types](#types) section. The trait, the Dafny class and the datatype keep their names in the declaration of the type, in the `extends` clauses of derived types, and in the translation of `this`. Every value of the type is therefore known to satisfy the invariant, including a parameter, the receiver of a call, and the elements of a collection, and Dafny proves the invariant wherever a value is converted to the type:
++ Each Dafny constructor and each initializer constructor of a class with invariants gets the clause `ensures <<invariant>>`, with `x` translated to `this`, after its other `ensures` clauses (see the [Contracts of Constructors](#contracts-of-constructors) section). Dafny proves it in the constructor, and the value of a creation then satisfies it.
++ The additional Dafny constructor of a record, used by `with` expressions, gets no invariant clause, since it cannot prove it from arbitrary parameters. It gets instead, for each field, the clause `ensures this.<<#field>> == <<#parameter>>`, and Dafny proves the invariant where the result of the `with` expression is converted to the record type, from the invariant of the receiver and from the values given, normalized as specified in the [Auto-Properties](#auto-properties) section.
++ The static method of a constructor of a structure with invariants returns `e_<<#name>>`, and Dafny proves the invariant at its return. The default value of such a structure, and the value of a `with` expression on it, are converted to the type where they are used, and Dafny proves the invariant there.
+
+`this`, in a member of a class or a structure with invariants, has the type of the trait or the datatype, which is not known to satisfy the invariant. A use of `this` as a value, other than as the receiver of a member access, is therefore translated to `l_<<#name>><<typeArguments>>(this)`. A conversion to a class with invariants from one of its bases, in a type pattern, an `as` operator or a `catch` clause (see the [Patterns](#patterns), [As Operator](#as-operator) and [Try Statement](#try-statement) sections), converts the value to the trait first, then applies `l_<<#name>><<typeArguments>>` to the result.
+
+A class with invariants used as a bound of a type parameter (see the [Type Parameters](#type-parameters) section) is not supported, since a Dafny bound is a trait and cannot be a subset type.
+
+The following is informative:
++ The function `l_<<#name>>` has no body: it is an axiom, which states that every instance of the type satisfies the invariant. This is true of every instance created by the translated code: the invariant reads only `const` fields, which are assigned in the first phase of a Dafny constructor and never change, and every Dafny constructor ensures the invariant, so it holds from the end of the first phase. The creations of a `with` expression and of the static methods of a structure are converted to the type, and checked, where they are used. Dafny reports an error for a constructor that doesn't establish the invariant, so the axiom holds in a program that Dafny verifies.
++ The prototype that validated this translation, with Dafny 4.11, is described in C-Sharp-V/Analyzer#12.
++ The default value of a structure with invariants, and the elements of an array of such a structure or of a class with invariants created with `new <<type>>[<<size>>]`, may not satisfy the invariant: Dafny reports an error where it cannot prove that they do, as for the elements of an array of a type that cannot be `null` (see the [Array Creation](#array-creation) section).
+
+Counterparts (see the [Token Mapping](#token-mapping) section): the tokens of the declarations of the subset types and of the conversion function, outside the translated conditions, have the name of the type as their counterpart, and the tokens of a translated condition have their counterparts in the `condition` attribute of its tag. The tokens added around a converted value, `l_<<#name>>` and its parentheses, have that value, `this` or the pattern, as their counterpart.
+
+#### Conditions
+
+A condition is translated as specified in the [Expressions](#expressions) section, with the following differences:
++ A condition is not in a statement, so nothing can be hoisted from it: a condition must contain no call and no creation, except calls of framework functions (see the [Framework Function Call](#framework-function-call) section), and LINQ sources, chains and queries (see the [LINQ](#linq) section), which are expressions. Lambdas and invocations of `Func` values are expressions, and can be used (see the [Lambda Expression](#lambda-expression) and [Invocation](#invocation) sections). A property read is supported only if its `get` accessor is a pure getter or a framework function, since it is then a function call (see the [Pure Getters](#pure-getters) and [Property Access](#property-access) sections).
++ In a postcondition, the `result` keyword is translated to `result`, the name of the return value in the translation of the method, including the method of a `get` accessor, or of the result of a pure getter (see the [Contracts of Pure Getters](#contracts-of-pure-getters) section), or to `result.value` if the method can throw (see the [Outcome Type](#outcome-type) section), or to `result.value.0` if it can throw and has `out` or `ref` parameters (see the [Out and Ref Parameters](#out-and-ref-parameters) section). It cannot clash with a translated C# name, since all of them are hashed. `@result` is an identifier, translated as any other name.
++ Parameters are translated to their hashes, which are the same in the dispatcher method and the implementation method, and in the body method and the Dafny constructors of a constructor. The implicit `value` parameter of a `set` accessor is translated to the hash of the parameter of its method (see the [Accessor Methods](#accessor-methods) section), except at an assignment that bypasses the accessor (see the [Assignments That Bypass Accessors](#assignments-that-bypass-accessors) section).
++ `this` is translated as in the members of the type, except in a postcondition of the constructor of a readonly structure (see the [Contracts of Constructors](#contracts-of-constructors) section).
+
+The following is informative. A condition is an expression of the method, the constructor or the accessor, evaluated before the call for a precondition and after the call for a postcondition. Dafny checks that a precondition is met at each call, and that a postcondition holds when the method returns. Since the frame clause allows a call to modify any object (see the [Frame](#frame) section), postconditions are what Dafny knows of the state after a call.
+
+#### C#V Extensions
+
+When the translation library runs in the context of the C#V compiler, conditions can use the extensions of C#V:
++ The `implies` operator is translated to `(<<left>> ==> <<right>>)`. It is also supported in code, as specified in the [Binary Operators](#binary-operators) section.
++ An old value, represented by a dedicated node of the C#V compiler, is translated to `old(<<expression>>)`. This node is not available yet. Until it is, no syntax gives an old value: in particular, a call of a method called `old` is not translated to an old value.
+
+The translation library references the Roslyn assemblies of the stock compiler, and is not built against those of the C#V compiler. The C#V compiler declares its own Roslyn assemblies, with the same names and public key and a higher version, and a caller that creates its compilations with them loads them in place of the stock ones: the library then receives the operations of the C#V compiler. The C#V compiler gives the `implies` operator a binary operation whose operator kind is a value that the stock `BinaryOperatorKind` enum doesn't declare, and that the C#V enum names `Implies`: the library recognizes the operator by that name. Its operands have the type `bool`, since C#V defines it on `bool` only. With the stock compiler, no source gives this operation, and `implies` is not an operator.
+
+Counterparts (see the [Token Mapping](#token-mapping) section):
++ `requires` and `ensures` have the `condition` attribute of their tag as their counterpart.
++ The tokens of a condition have their counterparts in the value of the `condition` attribute, as for any expression. That value is XML text: characters can be escaped, such as `&lt;` for `<` and `&amp;` for `&`, and the value can span several lines of the comment. The condition is parsed from the unescaped text, so the translation keeps, for each character of that text, its position in the source, and converts the spans of the parsed condition to spans of the source with these positions.
+
+### Exceptions
+
+Dafny has no exceptions. A method that can throw returns an `Outcome` value, which is either a normal result or a thrown exception. After each call of such a method, the caller tests the outcome, and either continues or handles the exception: it propagates it to its own caller, or gives it to a `catch` clause (see the [Try Statement](#try-statement) section).
+
+Only exceptions thrown by `throw` statements are represented, in the code of the compilation or in the framework. The following are not exceptions in the translation:
++ An exception of type `System.ArgumentException`, or of a type that derives from it, reports that a precondition is not met. Throwing it is translated to `assert false;`, which requires Dafny to prove that the `throw` statement cannot be reached (see the [Throw Statement](#throw-statement) section).
++ The exceptions that the runtime throws, such as when accessing a field through `null`, on an overflow in a checked context, or on a division by zero, are verification errors: Dafny reports an error if it cannot prove that they do not happen (see the [Types](#types) and [Expressions](#expressions) sections).
+
+#### Throwing Methods
+
+Whether a method can throw is decided as follows:
++ A method declared in the [CAWD framework](#cawd-framework) can throw if its contract in the contract catalog, resolved as specified below, documents an exception that is neither `System.ArgumentException` nor a type that derives from it, unless the contract states that the method doesn't throw, with the `<nothrow>` tag (its `NoThrow` member). The contract of a method is the `Contract` member of its entry, obtained with `TryGetMethodContract`. The contract of an accessor is a member of the entry of its property, obtained with `TryGetPropertyContract` and the documentation comment ID of the property without its `P:` prefix: `GetterContract` for a `get` accessor, and `SetterContract` for a `set` or `init` accessor. An accessor whose property has no entry in the catalog, or whose member is `null`, cannot throw, and neither can a method that has no entry in the catalog, such as `List<T>.Add`, whose documentation states no exception. The same rules apply to a method of an external type, with the contract version of its assembly (see the [External Assemblies](#external-assemblies) section). The framework applies the same rules when it declares the method, so that both agree on its Dafny signature.
+
+  The contract of a framework method or accessor is resolved as follows. The entry of the method or of the property in the catalog can refer to the documentation of another member of the same kind, with its `InheritDoc` member:
+  * `null`: the contract is given by the entry itself.
+  * A `FullMemberName`: the catalog is queried again for that member, with `TryGetMethodContract` for a method and `TryGetPropertyContract` for a property, with the name of the assembly of its type, the assembly in the manifest if the framework declares the type, and the assembly that contains the type otherwise, and the contract version of that assembly in the framework description (see the [CAWD Framework](#cawd-framework) section).
+  * `FullMemberName.Empty`: the inherited member is the method or the property that the member overrides, if any, and otherwise the first interface method or property that it implements, in the order given by Roslyn, that has an entry in the catalog. The catalog is queried again for it.
+
+  The chain is followed until an entry whose `InheritDoc` member is `null`, which gives the contract. If the chain comes back to a member already queried, or if an inherited member has no entry in the catalog, the chain is abandoned, and the contract is given by the entry of the member itself, without the inherited documentation. In both cases the method remains declared, since it has an entry in the catalog or is an accessor.
++ Pure getters (see the [Pure Getters](#pure-getters) section) and framework functions (see the [Framework Function Call](#framework-function-call) section) cannot throw. They are Dafny functions, and the exceptions of a framework function are preconditions.
++ The body methods of constructors and the static initializer methods cannot throw (see the [Constructors](#constructors) and [Static Initialization](#static-initialization) sections).
++ Otherwise, the decision is made by the root method (see the [Identifiers](#identifiers) section), so that a method and the methods that override or implement it, which have the same Dafny name, also have the same Dafny signature:
+  * If the root method has no source, and is declared in the framework, in an external type or in a compilation of the list, the method can throw if the root method can throw, according to the rules of this section, so that both have the same Dafny signature. A root method that the framework excludes doesn't decide, and the following rules apply.
+  * If the root method has a `<nothrow>` tag (see the [Contracts](#contracts) section), the method cannot throw. The `<nothrow>` tag of an accessor is a tag of its property that applies to it.
+  * Otherwise, if the root method is abstract, declared in an interface, or `virtual`, the method can throw, since an override can throw.
+  * Otherwise, the method is its own root method, and it can throw if its body contains a `throw` statement that is not translated to `assert false;` (see the [Throw Statement](#throw-statement) section), or a call of a method that can throw, including a property access or assignment that calls an accessor method that can throw. A call inside a `try` statement counts, even if a `catch` clause handles all exceptions.
+
+The last rule is applied to all methods together: a set of methods that call each other, and that have no other reason to throw, cannot throw.
+
+This applies to accessor methods as to any method. The dispatcher method and the implementation method of a virtual or overriding method (see the [Virtual and Overriding Methods](#virtual-and-overriding-methods) section) have the same Dafny signature, so they both can throw or both cannot.
+
+#### Outcome Type
+
+The framework declares the following datatype, whose names are fixed and not hashed (see the [Types](#types) section):
+
+```text
+datatype Outcome<T> = Normal(value: T) | Thrown(exception: <<#exception>>)
+```
+
+Here `<<#exception>>` is the trait of `System.Exception`: the hash of `T:System.Exception` with the `t_` prefix.
+
+The translation of a method that can throw differs from the translation specified in the [Method](#method) section as follows:
++ If the method returns a value, its return type is `Outcome<<<returnType>>>`, where *returnType* is the translated return type: `returns (result: Outcome<<<returnType>>>)`.
++ If the method doesn't return a value, it gets the return value `returns (result: Outcome<()>)`, where `()` is the Dafny type with a single value, also written `()`. If the method has a body, its translated body begins with the statement `result := Normal(());`.
++ The `return` statement assigns `Normal(<<value>>)` to `result` (see the [Return Statement](#return-statement) section).
++ The dispatcher method of a virtual or overriding method that doesn't return a value assigns the result of the call of the implementation method, as for a method that returns a value: `result := <<#implementationName>><<typeArguments>>(<<arguments>>);`.
+
+Counterparts (see the [Token Mapping](#token-mapping) section): `Outcome<`, `()` and `>` in the return type have the C# return type as their counterpart. `result := Normal(());` at the beginning of the body has the method name as its counterpart.
+
+#### Exception Exits
+
+An exception exit is the translation of a point where an exception leaves the code being executed: a `throw` statement, or a call that returned a thrown exception. Given *exception*, the translated expression of the exception, the translation result of an exception exit is:
++ If the point is in the `try` block or in a `catch` block of a `try` statement, the translation result specified in the [Try Statement](#try-statement) section, for the innermost such `try` statement.
++ Otherwise, in a method that can throw and that has no `<nothrow>` tag: `return Thrown(<<exception>>);`.
++ Otherwise, `assert false;`. This applies to a method that cannot throw, to a method with a `<nothrow>` tag, to the body method of a constructor, and to a static initializer method. Dafny must prove that the point cannot be reached.
+
+`return Thrown(<<exception>>);` leaves the method with an exception. Dafny doesn't require the postconditions of the method to hold, since they apply only to a normal return (see the [Contract Clauses](#contract-clauses) section).
+
+#### Calls of Throwing Methods
+
+A call of a method that can throw is always hoisted into a temporary variable, even in a direct position (see the [Calls and Creations](#calls-and-creations) section). Instead of the statement specified in the [Temporary Variables](#temporary-variables) section, it gives the statements:
+
+```text
+var <<temporary>>: Outcome<<<type>>> := <<call>>;
+if <<temporary>>.Thrown?
+{
+    <<exit>>
+}
+```
+
+Here *type* is the translated return type of the method, or `()` if it doesn't return a value, and *exit* is the exception exit, with `<<temporary>>.exception` as *exception*. The call is then replaced by `<<temporary>>.value`. A call statement of a method that doesn't return a value gives only these statements.
+
+Creations are not affected, since constructors cannot throw.
+
+The following is informative. After the test, Dafny knows that the call returned normally, and the postconditions of the called method apply. In the `if` block, it knows nothing about the exception beyond its type, `System.Exception`, nor about the state of objects, since the call can modify any object (see the [Frame](#frame) section). As a consequence, Dafny cannot prove properties that depend on which exception a call throws, or on the state after it throws.
+
+Counterparts (see the [Token Mapping](#token-mapping) section): the tokens of these statements outside *call* and *exit*, and the tokens of *exit*, have the C# call as their counterpart.
+
+#### Exception Classes
+
+`System.Exception` and all the public classes that derive from it in the reference assemblies of .NET, such as `System.InvalidOperationException` or `System.IO.IOException`, are declared in the framework (see the Exception Classes section of the [CAWD Framework specification](CAWD-Framework-Specifications.md)). The framework declares them without fields, so that they need no initialization in the first phase of a Dafny constructor (see the [Constructors](#constructors) section).
+
+A class of the compilation can derive from a class declared in the framework only if the framework manifest marks it as derivable, and cannot derive from an external type (see the [External Types](#external-types) section). Every exception class is derivable, and so are other classes that the framework declares without fields, such as `Dictionary<TKey, TValue>` (see the Type Declarations section of the [CAWD Framework specification](CAWD-Framework-Specifications.md)). The rules of this section apply to all derivable classes. In the constructor chain of a class that derives from a derivable class, the *initializer* of the constructor whose class derives from the framework class is ignored, including its arguments.
+
+The Dafny class of such a class must implement every method and function without body that its trait inherits from the traits of the framework: Dafny rejects a class that doesn't, with an error such as `class 'c_MyException' does not implement trait method 't_Exception.m_get_Message'`. The methods of the framework have no body, and a class of the compilation overrides few of them, such as the `get` accessor of `Message`. For this reason, the Dafny class of a class that is not abstract, and that derives from a class declared in the framework, directly or indirectly, redeclares each instance method and function of the framework that its trait inherits without body, and that no class of the compilation in its chain of base classes overrides, as the framework does for its own classes (see the Type Declarations section of the [CAWD Framework specification](CAWD-Framework-Specifications.md)):
+
+```text
+method {:axiom} <<#name>><<typeParameters>>(<<parameters>>) returns (result: <<returnType>>)
+    modifies (iset o: object {:nowarn} | true)
+```
+
+The redeclaration has the name, the type parameters, the parameters and the return type of the method of the framework, after substitution of the type arguments of the trait, including an `Outcome` return type if the method can throw (see the [Throwing Methods](#throwing-methods) section), the frame clause of all methods, no `requires` or `ensures` clause, and no body. A function is redeclared in the same way, as `function {:axiom}`, if the framework manifest tells that it has no body, followed by `reads this` unless it reads no mutable state, and the `Elements` function of a collection as `function {:axiom} Elements(): BoundedSeq<<<elementType>>>`, followed by `reads this` unless `ElementsReadsNoState` is set, where *elementType* is the type argument of the `IEnumerable<T>` interface of the class. The framework declares the functions of its derivable classes in this form (see the Derivable Classes section of the [CAWD Framework specification](CAWD-Framework-Specifications.md)). A method or function inherited by several paths is redeclared once.
+
+The redeclaration has no `requires` or `ensures` clause because the framework declares the members of derivable classes without them: the framework specification requires it of the Dafny models of derivable classes, and generated declarations have no contract. Dafny would reject a redeclaration whose clauses don't match those of the declaration it implements.
+
+The following is informative. Since the *initializer* is ignored, Dafny doesn't know what the constructor of the framework class guarantees, for example that a new dictionary is empty, nor what its arguments are, such as the comparer of a dictionary. A class that only names a framework type, such as `sealed class MemberDictionary() : Dictionary<string, List<FullMemberName>>(StringComparer.Ordinal);`, is therefore known to be a dictionary, whose content is unknown after its creation, until the framework declares constructors with contracts.
+
+The tokens of a redeclaration have the name of the class of the compilation as their counterpart (see the [Token Mapping](#token-mapping) section).
+
+### Types
+
+A type is translated as follows. Other types are not supported.
+
+| C# type | Dafny type |
+| ------- | ---------- |
+| `bool` | `bool` |
+| `sbyte` | `int8` |
+| `byte` | `uint8` |
+| `short` | `int16` |
+| `ushort` | `uint16` |
+| `int` | `int32` |
+| `uint` | `uint32` |
+| `long` | `int64` |
+| `ulong` | `uint64` |
+| `nint` | `int32` or `int64`, according to the `NativeIntegerSize` option (see the [TranslatorOptions Class](#translatoroptions-class)) |
+| `nuint` | `uint32` or `uint64`, according to the `NativeIntegerSize` option |
+| `char` | `char16` |
+| `string` | As a class (see the [Strings](#strings) section) |
+| A single-dimensional array, `<<elementType>>[]` | `array<<<elementType>>>`, or `array?<<<elementType>>>` if the type can be `null` (see the [Arrays](#arrays) section) |
+| `System.Func<<<parameterTypes>>, <<resultType>>>` | A total arrow type (see the [Lambda Expression](#lambda-expression) section) |
+| An enum | The hash of the enum with the `u_` prefix (see the [Enums](#enums) section) |
+| A readonly structure | The hash of the structure with the `x_` prefix, followed by *typeArguments* (see the [Readonly Structures](#readonly-structures) section), or with the `e_` prefix if it has invariants (see the [Invariants](#invariants) section) |
+| A tuple type, `(<<type1>>, ..., <<typeN>>)` | `(<<type1>>, ..., <<typeN>>)` (see the [Tuples](#tuples) section) |
+| A nullable value type, `<<type>>?` | `Nullable<<<type>>>` (see the [Nullable Value Types](#nullable-value-types) section) |
+| A class | The hash of the class with the `t_` prefix, followed by `?` if the type can be `null`, then by *typeArguments*. For a class with invariants, the hash of the class with the `e_` prefix, or the `d_` prefix if the type can be `null`, followed by *typeArguments*, without `?` (see the [Invariants](#invariants) section) |
+| An interface | The hash of the interface with the `i_` prefix, followed by `?` if the type can be `null`, then by *typeArguments* |
+| A type parameter | The hash of the type parameter with the `g_` prefix |
+
+*typeArguments* is empty for a type that is not generic. Otherwise, it is `<`, followed by the type arguments, each translated as specified in this section, separated by `, `, and by `>`. For example, `List<Foo?>?` is translated to `t_xxx?<t_yyy?>`, where `xxx` and `yyy` stand for hashes: Dafny writes the `?` of a generic type before its type arguments.
+
+A type parameter type cannot be `null`, and a type parameter with the `?` annotation, such as `T?`, is not supported.
+
+In this specification, the integer types are `sbyte`, `byte`, `short`, `ushort`, `int`, `uint`, `long`, `ulong`, `nint` and `nuint`, and the unsigned integer types are `byte`, `ushort`, `uint`, `ulong` and `nuint`. `char` is not an integer type, although C# converts it implicitly to some of them (see the [Expressions](#expressions) section).
+
+The Dafny types of the integer types are declared in the [CAWD framework](#cawd-framework) as integers with the range of the C# type: for example, `int8` from -128 to 127, `uint32` from 0 to 4294967295, and `int64` from -2<sup>63</sup> to 2<sup>63</sup>-1. `char16` is declared as a UTF-16 code unit, an integer from 0 to 65535. C# `char` is a UTF-16 code unit, while Dafny `char` is a Unicode scalar value, which excludes the surrogates that C# strings can contain. `uint16` and `char16` have the same range but are distinct types, as `ushort` and `char` are in C#.
+
+`nint` and `nuint` are translated to the Dafny types of `int` and `uint`, or of `long` and `ulong`, so a conversion between `nint` and the type of the same size is an identity conversion in Dafny (see the [Expressions](#expressions) section). Pointers are not supported.
+
+Names of types and functions that have a fixed Dafny name, such as `int32`, `char16`, `StringLiteral`, `ArrayLength`, `Outcome`, `Elements` and `Nullable`, are not hashed and are not stored in `IdentifiersHashTable`. They cannot clash with hashed identifiers, which all begin with a one-letter prefix followed by `_`.
+
+A class or an interface can be declared in the framework, rather than translated (see the [Translate](#translate-method) method). Its Dafny names follow the same rules in both cases.
+
+A class is translated to its trait rather than to its Dafny class, so that a variable of that type can refer to an instance of a derived class.
+
+A class or interface type can be `null` unless its `NullableAnnotation` is `NotAnnotated`. For example, in a nullable-enabled context, `Foo` is translated to the trait name and `Foo?` to the trait name followed by `?`. In a nullable-disabled context, the type is always followed by `?`.
+
+The tokens of a translated type, including the `?`, have the C# type as their counterpart. When the C# type is not written, as with `var` or a target-typed `new()`, the counterpart is the `var` keyword or the `new()` expression.
+
+C# integer arithmetic either wraps around on overflow (unchecked context) or throws `OverflowException` (checked context). In Dafny, an operation on the Dafny type of an integer type, such as `int32`, with a result out of range is a verification error. This is intended: the toolchain reports a possible overflow in both contexts. The same applies to conversions between integer types (see the [Expressions](#expressions) section), except for the casts written in an `unchecked` expression, which truncate as in C# (see the [Checked and Unchecked Expressions](#checked-and-unchecked-expressions) section).
+
+Type arguments are translated with their nullable annotations. Dafny type parameters of classes and traits are invariant, so `t_xxx<t_yyy>` and `t_xxx<t_yyy?>` are different types, while C# only reports a warning when converting `List<Foo>` to `List<Foo?>`. For this reason, a conversion between two types whose type arguments differ only in their nullable annotations, at any depth, is not supported (see the [Expressions](#expressions) section).
+
+### Strings
+
+`System.String` is a class declared in the [CAWD framework](#cawd-framework). `string` is translated as any class declared in the framework: to the hash of `T:System.String` with the `t_` prefix, followed by `?` if the type can be `null` (see the [Types](#types) section). Its members have the Dafny names given by the [Identifiers](#identifiers) section.
+
+The translation relies on the following declarations of the framework, whose content is specified in the [CAWD Framework specification](CAWD-Framework-Specifications.md):
++ The `StringLiteral` function, with one parameter of type `seq<char16>`, which returns the string, not `null`, whose characters are the elements of the sequence. It is used to translate string constants (see the [Constants](#constants) section).
++ The following framework functions of `System.String` (see the [Framework Function Call](#framework-function-call) section), used to translate operators, element accesses, interpolated strings and ranges: `op_Equality(System.String,System.String)`, `op_Inequality(System.String,System.String)`, `Concat(System.String,System.String)`, `get_Chars(System.Int32)`, `get_Length`, `Substring(System.Int32)` and `Substring(System.Int32,System.Int32)`.
+
+Other members of `System.String` can be called if the framework declares them, as for any class declared in the framework.
+
+An element access on a string, `<<string>>[<<index>>]`, is a call of the framework function `get_Chars(System.Int32)` (see the [Element Access](#element-access) section). *index* can be an index from the end, `^<<k>>`, and *string* can be followed by a range instead of an index, as specified in the [Ranges and Indices From the End](#ranges-and-indices-from-the-end) section.
+
+A conversion from `string` to another type, such as `object` or an interface that `System.String` implements, is not supported, even if the framework declares that type as a base of `System.String`. `string` is not supported as a type argument for a type parameter with the `class` constraint. Both restrictions prevent comparing strings by reference (see the [Binary Operators](#binary-operators) section): the framework builds strings with functions, and a Dafny function returns the same reference for the same arguments, so two strings with the same characters always have the same reference in Dafny, while in C# they usually don't.
+
+The following is informative. The framework represents a string as an immutable object, whose characters are a `seq<char16>` stored in a `const` field, and declares its members as functions whose bodies or postconditions give their results in terms of these characters. This has the following consequences:
++ A `string` type can be `null`, as in C#, which a Dafny `string` or `seq` cannot.
++ A `const` field needs no `reads` clause, and the frame clause of methods doesn't apply to it (see the [Frame](#frame) section): what Dafny knows about a string is kept across calls.
++ Calls of framework functions are expressions, and can be used in contracts. For example, Dafny can prove that `s.Substring(0, 3) == prefix` holds after `s = prefix + suffix` if `prefix.Length == 3`.
++ The exceptions that a `System.String` method throws for invalid arguments, such as the `ArgumentOutOfRangeException` of `Substring`, are preconditions of the framework function, as with the translation of `throw` (see the [Throw Statement](#throw-statement) section). Dafny reports an error at each call where it cannot prove them.
++ Members whose result depends on the current culture, such as `ToUpper()` or `StartsWith(string)` without a `StringComparison`, can be declared, but Dafny then knows little of their result beyond its type.
+
+#### Interpolated Strings
+
+```text
+$"<<part1>><<part2>>...<<partN>>"
+```
+
+The pattern stands for all the forms of interpolated strings, including verbatim (`$@"..."`) and raw (`$"""..."""`) ones. Each *part* is a text, or a hole `{<<expression>>}`. An interpolated string whose value is a constant, such as `$"{Prefix}{Suffix}"` with `const string` holes, is a constant (see the [Constants](#constants) section). Otherwise:
++ The interpolated string must be converted to `string`, as given by the semantic model. A conversion to `FormattableString`, `IFormattable` or an interpolated string handler is not supported.
++ The *expression* of each hole must have the type `string`, and the hole must have no alignment and no format, as in `{x,10}` or `{x:X2}`.
+
+The interpolated string is then translated as the expression `<<part1>> + <<part2>> + ... + <<partN>>`, evaluated from left to right, where a text is a string constant and a hole is its *expression*, with the `+` operator on strings (see the [Binary Operators](#binary-operators) section). Consecutive texts are first joined into one text, such as the text of an escaped brace and the text that follows it. If there is a single part, which is a hole, the translation is `"" + <<expression>>`, so that a `null` value gives `""`, as in C#.
+
+The following is informative. C# formats a `null` hole as `""`, and so does the `Concat` function of the framework. The translation therefore gives the same string as C#, and Dafny knows its characters, as for a concatenation.
+
+Counterparts (see the [Token Mapping](#token-mapping) section): the translation of each text has the text as its counterpart, the `+` operators and the tokens of the calls of `Concat` added between parts have the `$"` that begins the interpolated string as their counterpart, and each hole is translated with the usual rules.
+
+### Arrays
+
+A single-dimensional array type `<<elementType>>[]` is translated to the Dafny array type `array<<<elementType>>>`, where *elementType* is translated as specified in the [Types](#types) section, including its `?`. If the array type can be `null`, according to the same rule as a class type, it is translated to `array?<<<elementType>>>`: Dafny writes the `?` of an array type before its element type, as for a generic class. For example, `Foo?[]?` is translated to `array?<t_xxx?>`, where `xxx` stands for a hash. An array of arrays, such as `int[][]`, is an array whose element type is an array type.
+
+Multidimensional arrays, such as `int[,]`, are not supported.
+
+The tokens of a translated array type have the C# type as their counterpart.
+
+#### Array Conversions
+
+The only supported conversions to or from an array type are the identity conversion and the conversion of `null` (see the [Expressions](#expressions) section). This excludes:
++ The conversion of an array to `System.Array`, `object` or an interface, such as `IEnumerable<T>` or `IList<T>`. A Dafny array is not a class and cannot implement a trait.
++ Array covariance, such as the conversion of `string[]` to `object[]`. Dafny arrays are invariant, and C# checks the stores of a covariant array at runtime.
++ A conversion between array types whose element types differ only in their nullable annotations, at any depth, such as from `Foo[]` to `Foo?[]`, for the reason given for type arguments in the [Types](#types) section.
+
+#### Array Length
+
+The `Length` property of an array, of the form `<<array>>.Length`, is translated to:
+
+```text
+ArrayLength(<<array>>)
+```
+
+`ArrayLength` is a function declared in the [CAWD framework](#cawd-framework), with a type parameter `T` and one parameter of type `array<T>`, which returns the length of the array as an `int32`. The call is an expression, as for a framework function (see the [Framework Function Call](#framework-function-call) section): it is not hoisted, and can be used in a condition of a contract. Other members of arrays, such as `LongLength`, `Rank` or `Clone()`, are not supported. The methods of `System.Array`, such as `Array.IndexOf`, can be called if the framework declares them, as static methods with parameters of array types.
+
+`ArrayLength` and the parentheses have `Length` as their counterpart.
+
+The following is informative. The length of a Dafny array is an `int`, with no upper bound. The framework declares `ArrayLength` with a postcondition that gives the length as an `int32`, so that Dafny doesn't report an overflow at each use. Arrays are created only by the translated code, with `int32` sizes, so their lengths are always in the range of `int32`. The length of an array never changes, so Dafny keeps it across calls, unlike its elements, which a call can modify (see the [Frame](#frame) section). If *array* can be `null`, Dafny reports an error if it cannot prove that it is not `null`.
+
+#### Array Element Access
+
+```text
+<<array>>[<<index>>]
+```
+
+Translation result:
+
+```text
+<<array>>[<<index>>]
+```
+
+*array* is an expression of an array type, and *index* an expression of an integer type, after the conversions applied by C#. A single index is supported. An index from the end, such as `a[^1]`, and a range, such as `a[1..3]`, are translated as specified in the [Ranges and Indices From the End](#ranges-and-indices-from-the-end) section.
+
+An element access is an expression. It reads the heap, as a field access, and follows the same rules for hoisting (see the [Order of Evaluation](#order-of-evaluation) section). It can be used in a condition of a contract, and as the target of an assignment (see the [Expression Statement](#expression-statement) section).
+
+The following is informative. Dafny reports an error if it cannot prove that *index* is in the range of the array, where C# throws `IndexOutOfRangeException`, and if *array* can be `null`.
+
+Counterparts (see the [Token Mapping](#token-mapping) section): the brackets have the C# brackets as their counterpart.
+
+#### Array Creation
+
+An array creation has one of the following patterns:
+
+```text
+new <<elementType>>[<<size>>]
+```
+
+```text
+new <<elementType>>[<<size>>] { <<elements>> }
+```
+
+The second pattern also stands for its other forms: `new <<elementType>>[] { <<elements>> }`, `new[] { <<elements>> }`, an array initializer `{ <<elements>> }` in a declaration, and a collection expression `[<<elements>>]` whose type is an array type. In all forms, *elementType* is obtained from the semantic model.
+
+Translation results:
+
+```text
+new <<elementType>>[<<size>>]
+```
+
+```text
+new <<elementType>>[<<count>>][<<elements>>]
+```
+
+*elementType* is translated as specified in the [Types](#types) section. *size* is an expression of an integer type. In the second pattern, *count* is the number of elements, in decimal, and *size*, if written, must be a constant equal to it, as C# requires. *elements* are expressions, separated by `, `. A collection expression that contains a spread element is translated as specified below. An empty collection expression `[]` is translated to `new <<elementType>>[0]`.
+
+An array creation is a creation: it is translated in place in a direct position, and hoisted elsewhere (see the [Calls and Creations](#calls-and-creations) section). Calls and creations in *size* and *elements* are hoisted before it.
+
+In the first pattern, the elements of the array get the default value of *elementType*, as in C#. *elementType* must not be a type parameter type, which has no default value in Dafny.
+
+The following is informative:
++ Dafny reports an error if it cannot prove that *size* is not negative, where C# throws `OverflowException`.
++ If *elementType* is a type that cannot be `null`, such as `Foo` in a nullable-enabled context, the elements of a C# array created with the first pattern are `null` nonetheless, although its type says they are not. Dafny has no default value for such a type, and reports an error unless it can prove that *size* is zero. To create such an array, the code can use an element type that can be `null`, such as `Foo?[]`, or the second pattern.
+
+Counterparts (see the [Token Mapping](#token-mapping) section): `new`, the brackets, *count* and the second pair of brackets have the C# creation as their counterpart, or the `{` or `[` that begins the elements for the forms without `new`.
+
+#### Array From Sequence
+
+An array is created from a sequence, a temporary variable `<<sequence>>` of type `seq<<<elementType>>>`, with the following translation result:
+
+```text
+new <<elementType>>[|<<sequence>>|](i requires 0 <= i < |<<sequence>>| => <<sequence>>[i])
+```
+
+The new array has the elements of the sequence, in order. `i` cannot clash with a translated C# name, since all of them are hashed. This creation is hoisted, as any creation (see the [Calls and Creations](#calls-and-creations) section).
+
+The following is informative. Dafny cannot prove that the length of the new array is in the range of `int32` unless the sequence is short enough, which is the case for a sequence built from arrays and collections, whose lengths are bounded (see the [Array Length](#array-length) section). Dafny reports an error otherwise, where C# would throw `OutOfMemoryException` or `OverflowException`.
+
+#### Spread Elements
+
+A collection expression `[<<element1>>, ..., <<elementN>>]` can contain spread elements, `..<<source>>`, where *source* is an expression of an array type or of a framework collection, a class or a structure declared in the framework with an `Elements` function (see the [Foreach Statement](#foreach-statement) section), or a LINQ chain (see the [LINQ](#linq) section). The elements of the collection are the elements of the expression, in order, where each spread element stands for the elements of its *source*, in order, as in C#.
+
+If the type of the collection expression is an array type, the elements and the sources are evaluated in order, each hoisted as needed, and the sequence of the elements is evaluated into a temporary variable:
+
+```text
+var <<temporary>>: seq<<<elementType>>> := <<part1>> + ... + <<partN>>;
+```
+
+Each *part* is `[<<element>>]` for an element, `<<source>>[..]` for a spread element of an array type, which gives the sequence of its elements, and `<<source>>.Elements()` for a spread element of a framework collection, and the sequence of the chain for a LINQ chain. The array is then created from the sequence, as specified in the [Array From Sequence](#array-from-sequence) section.
+
+If the type of the collection expression is a readonly structure that the framework manifest lists as a collection, such as `ImmutableArray<T>`, the framework declares in its datatype a static function with the fixed name `FromElements`, with one parameter of type `seq<<<elementType>>>`, which returns the collection with these elements, in order, and has no precondition. The collection expression, with or without spread elements, is then translated to the expression:
+
+```text
+<<#structure>><<typeArguments>>.FromElements(<<part1>> + ... + <<partN>>)
+```
+
+Here `<<#structure>>` is the translated structure type, *typeArguments* its type arguments, and each *part* is as above, or `[]` alone for an empty collection expression. Since a structure is a value, this is not a creation: it is translated in place, and can be used in a condition of a contract. It reads no mutable state if its parts don't, so that it can be used in a lambda (see the [Lambda Expression](#lambda-expression) section).
+
+If the type of the collection expression is a class, it is translated as specified in the [Object and Collection Initializers](#object-and-collection-initializers) section, where each spread element is translated as the statement `foreach (var <<item>> in <<source>>) <<temporary>>.Add(<<item>>);`, as specified in the [Foreach Statement](#foreach-statement) section, except that the iteration variable *item* is a temporary variable (see the [Temporary Variables](#temporary-variables) section) instead of a hashed local variable.
+
+The following is informative. For an array type, a spread element of an array type reads the elements of *source* when the collection is created, as in C#, since Dafny evaluates `<<source>>[..]` at that point.
+
+Counterparts (see the [Token Mapping](#token-mapping) section): the tokens added for a spread element have `..` as their counterpart, and the other added tokens have the `[` that begins the collection expression.
+
+### Enums
+
+```text
+<<modifiers>> enum <<name>> : <<underlyingType>> { <<members>> }
+```
+
+*modifiers*: access modifiers are ignored, others are unsupported. The `System.FlagsAttribute` attribute is ignored, and so are the other attributes listed in the [Attributes](#attributes) section.
+
+*underlyingType* is obtained from the semantic model, and is `int` if it is not written. It is translated as specified in the [Types](#types) section.
+
+*members*: they give no Dafny code. The value of each member is obtained from the semantic model, and each use of a member is a constant (see the [Constants](#constants) section).
+
+An enum is translated into its own `DafnyFile`, whose name is based on the hash of the enum with the `u_` prefix. Translation result:
+
+```text
+newtype <<#name>> = <<underlyingType>>
+```
+
+Here `<<#name>>` is the hash of the enum with the `u_` prefix. An enum type is translated to this name.
+
+An enum value can be any value of the underlying type, as in C#, including values that are not members.
+
+Expressions of an enum type are translated as follows:
++ A constant, such as a member `Color.Red`, is translated to its numeric value, as for an integer type (see the [Constants](#constants) section).
++ `==`, `!=`, `<`, `<=`, `>` and `>=` with operands of the same enum type are translated as for integer types (see the [Binary Operators](#binary-operators) section).
++ `+` with an operand of the enum type and an operand of the underlying type, and `-` with a left operand of the enum type and a right operand of the underlying type, give the enum type. The operand of the underlying type is converted, with `(<<operand>> as <<#name>>)`, since Dafny requires both operands of an operator to have the same type.
++ `-` with two operands of the enum type gives the underlying type: `((<<left>> - <<right>>) as <<underlyingType>>)`.
++ Increments, decrements and the compound assignments `+=` and `-=` follow the rules above (see the [Expression Statement](#expression-statement) section).
++ A cast between an enum type and an integer type, or between two enum types, is translated as specified in the [Cast Expression](#cast-expression) section.
++ For an enum with the `System.FlagsAttribute` attribute, the bitwise operators `&`, `|` and `^` with two operands of the enum type, the unary operator `~`, the compound assignments `&=`, `|=` and `^=`, and `<<x>>.HasFlag(<<y>>)`, are translated as specified in the [Bitwise Operators on Enums](#bitwise-operators-on-enums) section. Bitwise operators on other enums are not supported.
++ `System.Enum.IsDefined(typeof(<<enum>>), <<value>>)` and `System.Enum.IsDefined<<<enum>>>(<<value>>)`, where *enum* is an enum type, not a type parameter, and *value* has the type *enum*, are translated to `(<<value>> == <<c1>> || ... || <<value>> == <<cN>>)`, where *c1* to *cN* are the distinct values of the members of *enum*, in increasing order, or to `false` if *enum* has no member. *value* is written several times, which is equivalent to evaluating it once, since its calls and creations are hoisted. The translation is an expression, translated in place, which can be used in a condition of a contract. `System.Enum` doesn't need to be declared in the framework, and the rule on symbols with no source doesn't apply to these calls. The tokens of the translation have the call as their counterpart, except for the translated *value*.
+
+The methods of enums, such as `ToString()` or `Enum.Parse`, are not supported unless the framework declares them, except `HasFlag` and `Enum.IsDefined`, as specified above.
+
+The default value of an enum is `0` (see the [Fields](#fields) section).
+
+The following is informative. Dafny reports an error if an operation gives a value out of the range of the underlying type, as for an overflow.
+
+Counterparts (see the [Token Mapping](#token-mapping) section): the tokens of the translation result have the enum name as their counterpart, except *underlyingType*, which has the C# underlying type, or the enum name if it is not written.
+
+#### Bitwise Operators on Enums
+
+The bitwise operators on an enum with the `System.FlagsAttribute` attribute are translated to calls of functions of the framework, whose names are fixed and not hashed. For each integer type *T* of the following list, the framework declares four functions, where *t* is the Dafny name of *T*: `int8`, `uint8`, `int16`, `uint16`, `int32`, `uint32`, `int64` or `uint64` (see the [Types](#types) section).
+
+```text
+function BitAnd_<<t>>(x: <<t>>, y: <<t>>): <<t>>
+function BitOr_<<t>>(x: <<t>>, y: <<t>>): <<t>>
+function BitXor_<<t>>(x: <<t>>, y: <<t>>): <<t>>
+function BitNot_<<t>>(x: <<t>>): <<t>>
+```
+
+Each function gives the result of the C# operator `&`, `|`, `^` or `~` on *T*, computed on the two's complement representation of its operands in the number of bits of *T*. The functions read no mutable state, have no precondition, and can be used in lambdas and contracts. These are the underlying types that C# allows for an enum.
+
+With *u* the translated underlying type of the enum and `<<#enum>>` the translated enum type, the translation results are:
+
+| C# | Translation result |
+| -- | ------------------ |
+| `<<x>> & <<y>>` | `(BitAnd_<<u>>(<<x>> as <<u>>, <<y>> as <<u>>) as <<#enum>>)` |
+| `<<x>> \| <<y>>` | `(BitOr_<<u>>(<<x>> as <<u>>, <<y>> as <<u>>) as <<#enum>>)` |
+| `<<x>> ^ <<y>>` | `(BitXor_<<u>>(<<x>> as <<u>>, <<y>> as <<u>>) as <<#enum>>)` |
+| `~<<x>>` | `(BitNot_<<u>>(<<x>> as <<u>>) as <<#enum>>)` |
+| `<<x>>.HasFlag(<<y>>)` | `(BitAnd_<<u>>(<<x>> as <<u>>, <<y>> as <<u>>) == (<<y>> as <<u>>))` |
+
+*x* and *y* must have the type of the enum. For `HasFlag`, whose parameter has the type `System.Enum`, the argument must have the type of the enum of *x* before its conversion to `System.Enum`: C# throws `ArgumentException` for an argument of another type. *y* is written twice for `HasFlag`, which is equivalent to evaluating it once, since its calls and creations are hoisted. A compound assignment `<<target>> &= <<value>>`, `|=` or `^=` is translated as an expression statement (see the [Expression Statement](#expression-statement) section), with `<<target>> := ` followed by the translation of `<<target>> & <<value>>`, `|` or `^`. The translations are expressions, translated in place, which can be used in a condition of a contract. A constant expression, such as the value `Getter | Setter` of a member, is a constant (see the [Constants](#constants) section).
+
+The following is informative. Converting between an enum and its underlying type, which is the same `newtype` base in Dafny, never fails, and the functions are total, so these translations give no proof obligation. The framework computes the result through bitvector types, and Dafny can reason about the result of a function from its body.
+
+Counterparts (see the [Token Mapping](#token-mapping) section): the name of the function, its parentheses, the `,` and the conversions have the C# operator, or `HasFlag`, as their counterpart. For `HasFlag`, `==` and the second conversion of *y* have `HasFlag` as their counterpart.
+
+### Tuples
+
+A tuple type `(<<type1>>, ..., <<typeN>>)`, including when written `ValueTuple<...>`, is translated to the Dafny tuple type `(<<type1>>, ..., <<typeN>>)`, each type being translated as specified in the [Types](#types) section. The number of elements must be between 2 and 7. Element names, such as in `(int Count, string Name)`, are ignored.
+
+The following expressions are supported:
++ A tuple literal `(<<element1>>, ..., <<elementN>>)` is translated to `(<<element1>>, ..., <<elementN>>)`. Element names are ignored. Calls and creations in the elements are hoisted, as in any expression.
++ An element access, `<<tuple>>.Item<<i>>` or `<<tuple>>.<<elementName>>`, is translated to `<<tuple>>.<<i - 1>>`: Dafny numbers the elements from 0.
++ `==` and `!=` with tuple operands compare the elements one by one, as in C#. `<<left>> == <<right>>` is translated to `(<<equality1>> && ... && <<equalityN>>)`, where *equality* is the translation of `<<left>>.Item<<i>> == <<right>>.Item<<i>>` according to the types of the elements, as specified in the [Binary Operators](#binary-operators) section. If the elements have different types, each element is converted as C# converts the operands of `==`: to the common integer type for elements of different integer types (see the [Expressions](#expressions) section), and to the nullable value type for an element compared with an element of a nullable value type of its type, as `HasValue(<<element>>)`. Elements of other different types are not supported. `!=` is translated to `!` followed by the translation of `==`. *left* and *right* are written several times, which is equivalent to evaluating them once, since their calls and creations are hoisted.
+
+An element of a tuple cannot be assigned: `ValueTuple` is a mutable structure, and mutable structures are not supported (see the [Readonly Structures](#readonly-structures) section).
+
+#### Deconstruction
+
+A deconstruction has one of the following forms:
+
+```text
+var (<<name1>>, ..., <<nameN>>) = <<value>>;
+```
+
+```text
+(<<target1>>, ..., <<targetN>>) = <<value>>;
+```
+
+In the second form, each target is a declaration `<<type>> <<name>>`, an existing local variable, or a discard `_`. A target can itself be a nested deconstruction, such as `var (a, (b, c)) = t;`.
+
+*value* must have a tuple type, or the type of a record or a readonly record structure with positional parameters (see the [Records](#records) and [Readonly Structures](#readonly-structures) sections). Other types, whose deconstruction calls a `Deconstruct` method, are not supported.
+
+Translation result:
+
+```text
+var <<temporary>>: <<type>> := <<value>>;
+<<assignment1>>
+...
+<<assignmentN>>
+```
+
+Here *temporary* is a temporary variable (see the [Temporary Variables](#temporary-variables) section), and *type* is the type of *value*. Each *assignment* is `var <<#name>>: <<elementType>> := <<element>>;` for a declaration, `<<#name>> := <<element>>;` for an existing variable, and nothing for a discard. For a tuple, *element* is `<<temporary>>.<<i - 1>>`. For a record or a readonly record structure, *element* is a read of the corresponding positional property of `<<temporary>>`, including a property that the record declares (see the [Redeclared Positional Properties](#redeclared-positional-properties) section), as specified in the [Property Access](#property-access) section. A nested deconstruction is translated in the same way, with *element* as its value.
+
+A `foreach` statement can deconstruct its elements, as in `foreach (var (key, value) in pairs)`: the iteration variable is then a temporary variable, deconstructed at the beginning of each iteration (see the [Foreach Statement](#foreach-statement) section).
+
+Counterparts (see the [Token Mapping](#token-mapping) section): the declaration of *temporary* has *value* as its counterpart, apart from the translated *value*, and each assignment has its target as its counterpart.
+
+### Nullable Value Types
+
+A nullable value type `<<type>>?`, also written `Nullable<<<type>>>`, where *type* is an integer type, `bool`, `char`, an enum, a tuple type or a readonly structure, is translated to `Nullable<<<type>>>`, where *type* is translated as specified in the [Types](#types) section. `Nullable` is a datatype declared in the [CAWD framework](#cawd-framework), whose names are fixed and not hashed:
+
+```text
+datatype Nullable<T> = NoValue | HasValue(Value: T)
+```
+
+A nullable type parameter, such as `T?` with the `struct` constraint, is not supported, since the `struct` constraint is not supported.
+
+The following expressions are supported. In all of them, operands are written several times, which is equivalent to evaluating them once, since their calls and creations are hoisted.
+
+| C# | Translation result |
+| -- | ------------------ |
+| `null` converted to `<<type>>?` | `NoValue` |
+| An implicit conversion of *value* from *type* to `<<type>>?` | `HasValue(<<value>>)` |
+| A cast `(<<type>>)<<x>>` | `<<x>>.Value` |
+| `<<x>>.HasValue`, `<<x>> != null` | `<<x>>.HasValue?` |
+| `<<x>> == null` | `<<x>>.NoValue?` |
+| `<<x>>.Value` | `<<x>>.Value` |
+| `<<x>>.GetValueOrDefault()` | `(if <<x>>.HasValue? then <<x>>.Value else <<default>>)` |
+| `<<x>>.GetValueOrDefault(<<y>>)` | `(if <<x>>.HasValue? then <<x>>.Value else <<y>>)` |
+| `<<x>> ?? <<y>>`, with *y* of type *type* | `(if <<x>>.HasValue? then <<x>>.Value else <<y>>)` |
+| `<<x>> ?? <<y>>`, with *y* of type `<<type>>?` | `(if <<x>>.HasValue? then <<x>> else <<y>>)` |
+
+Here *default* is the default value of *type* (see the [Fields](#fields) section). For `??`, if *y* contains a hoisted call or creation, or is a throw expression, the expression is hoisted as specified in the [Conditional Evaluation](#conditional-evaluation) section, with the condition `<<x>>.HasValue?`.
+
+The operators that C# lifts to nullable value types, as given by the semantic model, are translated as follows, where *operator* is translated as for *type*:
+
+| C# | Translation result |
+| -- | ------------------ |
+| A unary operator, `<<operator>><<x>>` | `(if <<x>>.HasValue? then HasValue(<<operator>><<x>>.Value) else NoValue)` |
+| An arithmetic operator, `<<x>> <<operator>> <<y>>` | `(if <<x>>.HasValue? && <<y>>.HasValue? then HasValue(<<x>>.Value <<operator>> <<y>>.Value) else NoValue)` |
+| A comparison, `<<x>> <<operator>> <<y>>`, with `<`, `<=`, `>` or `>=` | `(<<x>>.HasValue? && <<y>>.HasValue? && <<x>>.Value <<operator>> <<y>>.Value)` |
+| `<<x>> == <<y>>` | `(<<x>>.HasValue? == <<y>>.HasValue? && (<<x>>.NoValue? \|\| <<equality>>))` |
+| `<<x>> != <<y>>` | `!` followed by the translation of `==` |
+
+Here *equality* is the translation of `<<x>>.Value == <<y>>.Value` for *type*. An operand of type *type* in a lifted operator is first converted to `<<type>>?` by C#, and therefore translated to `HasValue(<<operand>>)`. The lifted `&` and `|` on `bool?`, which have a three-valued logic, are not supported.
+
+The default value of a nullable value type is `NoValue` (see the [Fields](#fields) section).
+
+The following is informative. Dafny reports an error if it cannot prove that `<<x>>.Value` is applied to a `HasValue` value, where C# throws `InvalidOperationException`.
+
+Counterparts (see the [Token Mapping](#token-mapping) section): the tokens added by these translations have the C# operator, member name or conversion as their counterpart.
+
+### Records
+
+A record class, declared with `record` or `record class`, is translated as a class (see the [Class](#class) section), together with some of the members that C# generates for it, as given by the semantic model:
++ For a record with positional parameters, such as `record Person(string Name, int Age)`, each positional parameter gives an auto-property with `get` and `init` accessors, unless the record declares a property with the same name, and the primary constructor assigns them. They are translated as auto-properties and a constructor written in the source, whose body assigns each property from its parameter. A positional parameter whose property the record declares is covered below.
++ The equality operators and the `Equals(<<record>>)` method are translated to an equality function, as specified below.
++ A record gets an additional Dafny constructor, used by `with` expressions, as specified below.
+
+The other generated members, such as `ToString()`, `GetHashCode()`, `Equals(object)`, `PrintMembers` and the copy constructor, are not translated, and calling them is not supported. `Deconstruct` is not translated either, but a deconstruction of a record is supported (see the [Deconstruction](#deconstruction) section). The interface `IEquatable<<<record>>>` that C# adds to the bases of a record is not one of its bases in the translation, unless it is written in the base list: it is left out of *bases*, and of the checks of the [Class](#class) section, since the framework doesn't declare it, and the record gets the equality function specified below instead.
+
+A record must not derive from another record, nor be the base of another record, so that `EqualityContract` is always the type of the record. It must not be abstract, and must not declare its own copy constructor or equality operators. It can declare its own `Equals(<<record>>)` method, and its own `GetHashCode()` method, as specified in the [Record Equality](#record-equality) section.
+
+#### Redeclared Positional Properties
+
+A record can declare a property with the name of one of its positional parameters, such as `public string Name { get; init; } = Name ?? string.Empty;` in `record Person(string Name)`. C# then generates no property for that parameter, and the parameter is only a parameter of the primary constructor. It follows the rules of the [Primary Constructors](#primary-constructors) section: it is translated as a parameter of the constructor in the initializers of fields and properties, and captured anywhere else. A captured parameter is an instance field of the record: it is compared by the equality function, as in C#, and copied by `with` expressions (see the [Record Equality](#record-equality) and [With Expression](#with-expression) sections).
+
+The declared property is translated as any property (see the [Properties](#properties) section), including a normalizing `init` accessor and its initializer, such as `Items.IsDefault ? [] : Items`, which the primary constructor evaluates in its first phase. The body of the primary constructor assigns only the properties that C# generates.
+
+A deconstruction or a positional pattern on the record reads the declared property, as C# does through `Deconstruct` (see the [Deconstruction](#deconstruction) and [Patterns](#patterns) sections). The positional properties of a record are, in this specification, the properties that C# generates for its positional parameters and the properties that it declares with their names, in the order of the parameters.
+
+The following is informative. The C#V projects redeclare the `string` and `ImmutableArray<T>` positional properties of their records, to replace a `null` or default value by an empty one, so that the invariants of the records hold. The parameter is then used only in the initializer, and is not captured.
+
+#### Record Equality
+
+The trait of the record gets the equality function:
+
+```text
+static predicate <<#name>>(<<#left>>: <<#trait>>?, <<#right>>: <<#trait>>?)
+    reads *
+{
+    <<#left>> == <<#right>> || (<<#left>> != null && <<#right>> != null && <<fieldEqualities>>)
+}
+```
+
+Here `<<#name>>` is the hash of the signature of the `op_Equality` operator of the record with the `m_` prefix, `<<#left>>` and `<<#right>>` are the hashes of its parameters with the `p_` prefix, and `<<#trait>>?` stands for the type of the record that can be `null`, translated as specified in the [Types](#types) section, such as `t_xxx?<g_yyy>` for a generic record. In the call below, `<<#trait>>` is the trait name with its type arguments, without `?`. *fieldEqualities* contains, for each instance field of the record, including the backing fields of its auto-properties and the fields of its captured parameters (see the [Redeclared Positional Properties](#redeclared-positional-properties) section), in the order of declaration, followed by the captured parameters, in the order of the parameters, the translation of `<<left>>.<<field>> == <<right>>.<<field>>` according to the type of the field, as specified in the [Binary Operators](#binary-operators) section, separated by ` && `. If the record has no instance field, *fieldEqualities* is `true`. If `==` is not supported for the type of a field, the record is not supported. This is the comparison that C# performs with `EqualityComparer<T>.Default`, since the classes of the compilation cannot override `Equals`.
+
+The equality function is state-free if every instance field of the record, including the backing fields of its auto-properties, is `readonly`, and if *fieldEqualities*, or the expression of the `Equals` method described below, reads no mutable state: it compares values of integer types, `bool`, `char`, enums, strings, references, nullable value types and tuples of such values, and records and structures whose equality function is state-free, and it calls only framework functions that read no mutable state and state-free pure getters. A state-free equality function reads only `const` fields, and is declared without the `reads *` clause, so that `==` and `!=` on the record can be used in a lambda (see the [Lambda Expression](#lambda-expression) section), and in the equality function of another record.
+
+If the record declares its own `Equals(<<record>>)` method, its expression replaces the comparison of the fields: the function is the same, with this body:
+
+```text
+    <<#left>> == <<#right>> || (<<#left>> != null && <<#right>> != null && <<equality>>)
+```
+
+The method must have an expression body, or a body that contains only a `return` statement with a value, and this expression must have the form `<<other>> is not null && <<equality>>` or `<<other>> != null && <<equality>>`, where *other* is the parameter of the method, possibly followed by more operands of `&&`. *equality* is the rest of the expression, translated as specified in the [Expressions](#expressions) section, where `this` is translated to `<<#left>>`, the parameter to `<<#right>>`, and `EqualityContract == <<other>>.EqualityContract`, or the same comparison with `this.EqualityContract`, to `true`, since a record cannot derive from another record. *equality* must satisfy the rules of the computed expression of a lambda (see the [Lambda Expression](#lambda-expression) section), with `this` and the parameter allowed as parameters are, so that the function reads no mutable state other than through framework functions and state-free pure getters. Otherwise the record is not supported.
+
+The tokens of the body translated from *equality* have their counterparts in the `Equals` method, and the tokens added around it have the name of the method as their counterpart.
+
+A `GetHashCode()` method that the record declares is accepted and not translated, as the generated one. Calling it is not supported.
+
+The following is informative. C# calls the `Equals(<<record>>)` method of the record for `==`, `!=` and `Equals`, so translating its expression keeps the meaning of the C# code, including a comparison of collections with `SequenceEqual` once the framework declares it as a function.
+
+`<<left>> == <<right>>` with operands of the record type, `<<left>>.Equals(<<right>>)` with the generated `Equals(<<record>>)` method, and `!=`, are translated to a call of the equality function, preceded by `!` for `!=`:
+
+```text
+<<#trait>>.<<#name>>(<<left>>, <<right>>)
+```
+
+As a call of a framework function, this call is an expression, not hoisted, and it can be used in a condition of a contract (see the [Framework Function Call](#framework-function-call) section). The counterparts of its tokens are those of the operator, or of `Equals`.
+
+#### With Expression
+
+The class of the record gets an additional Dafny constructor, which assigns all the instance fields of the record from its parameters:
+
+```text
+constructor <<#withName>>(<<#parameter1>>: <<type1>>, ..., <<#parameterN>>: <<typeN>>)
+    modifies (iset o: object {:nowarn} | true)
+{
+    <<#field1>> := <<#parameter1>>;
+    ...
+    <<#fieldN>> := <<#parameterN>>;
+    new;
+}
+```
+
+Here `<<#withName>>` is the hash of the copy constructor that C# generates for the record, such as `M:My.Namespace.Person.#ctor(My.Namespace.Person)`, with the `n_` prefix. There is one parameter for each instance field of the record, including the backing fields of its auto-properties and the fields of its captured parameters, in the order of *fieldEqualities* (see the [Record Equality](#record-equality) section). The hash of a parameter is based on the documentation comment ID of the copy constructor, followed by `/` and the name of the field, with the `p_` prefix.
+
+```text
+<<receiver>> with { <<member1>> = <<value1>>, ..., <<memberK>> = <<valueK>> }
+```
+
+Each *member* must be a field or an auto-property of the record. A `with` expression is a creation (see the [Calls and Creations](#calls-and-creations) section), whose translation result is:
+
+```text
+new <<#class>><<typeArguments>>.<<#withName>>(<<argument1>>, ..., <<argumentN>>)
+```
+
+*receiver* is first hoisted into a temporary variable, of the record type, which cannot be `null`. Each *argument* is the *value* given for the corresponding field, or for the auto-property whose backing field it is, or `<<temporary>>.<<#field>>` if none is given. The values are evaluated in the order of the C# expression, with the usual rules for hoisting.
+
+The additional constructor has no `requires` or `ensures` clause. The preconditions of the `init` or `set` accessor of each auto-property given a value are checked before the creation (see the [Assignments That Bypass Accessors](#assignments-that-bypass-accessors) section). As stated in the C#V Analyzer Specification, the preconditions of the primary constructor of a positional record are not checked, since C# doesn't call it.
+
+Counterparts (see the [Token Mapping](#token-mapping) section): the tokens of the additional constructor have the record name as their counterpart. In a `with` expression, the tokens outside *receiver* and the values have the `with` keyword as their counterpart.
+
+The following is informative. C# creates the copy by calling the copy constructor, then the `init` accessors of the members. The translation assigns the same values directly, which is equivalent, since the copy constructor only copies the fields, and the accessors of auto-properties only assign their backing field, after the normalization of a normalizing `init` accessor, which the translation applies to the argument (see the [Auto-Properties](#auto-properties) section).
+
+### Readonly Structures
+
+A readonly structure, declared with `readonly struct` or `readonly record struct`, is translated to a Dafny datatype. Mutable structures, declared with `struct` or `record struct` without `readonly`, are not supported: their translation would require rewriting every modification of a copy. The same applies to the values of a structure declared in the framework that is not readonly in .NET, such as `System.HashCode`, while its static methods can be called (see the [Static Methods](#static-methods) section).
+
+```text
+<<modifiers>> readonly struct <<name>><<typeParameters>> : <<bases>> <<constraints>> { <<members>> }
+```
+
+*modifiers*: access modifiers and `partial` are ignored, others are unsupported. A partial structure is translated as a partial class (see the [Partial Classes and Interfaces](#partial-classes-and-interfaces) section).
+
+*typeParameters* and *constraints*: as for a class, except that constraints are not supported, other than `notnull`.
+
+*bases* must be empty: a structure that implements an interface is not supported, since a Dafny datatype cannot extend a trait whose values are references. The interface `IEquatable<<<structure>>>` that C# adds to a readonly record structure is not one of its bases, unless it is written in the base list, as for a record (see the [Records](#records) section).
+
+*members* can contain methods, fields, constructors, properties and static members. A structure is translated into its own `DafnyFile`, whose name is based on the hash of the structure with the `x_` prefix. Translation result:
+
+```text
+datatype <<#name>><<typeParameters>> = <<#constructorName>>(<<fields>>)
+{
+    <<members>>
+}
+```
+
+Here `<<#name>>` is the hash of the structure with the `x_` prefix, and `<<#constructorName>>` is the same hash with the `y_` prefix. A structure type is translated to `<<#name>>`, followed by its type arguments if it is generic.
+
+*fields*: for each instance field of the structure, including the backing fields of its auto-properties, in the order of declaration, `<<#field>>: <<type>>`, separated by `, `, where `<<#field>>` is the hash of the field with the `f_` prefix. A field access `<<value>>.<<field>>` is translated to `<<value>>.<<#field>>`, and `this.<<field>>` or `<<field>>` in a member to `this.<<#field>>`. Fields of a readonly structure cannot be assigned, except in its constructors.
+
+*members*:
++ An instance method is translated as specified in the [Method](#method) section, in the datatype, where `this` is the value of the structure. It cannot be `virtual` or `abstract`. It is called as a method of a class, with a receiver of the structure type.
++ A property is translated as specified in the [Properties](#properties) section. An auto-property has `get` and `init` accessors, or only a `get` accessor: its `get` accessor is a pure getter that returns its backing field.
++ Static members are translated as specified in the [Static Members](#static-members) section, with the hash of the structure in place of the hash of the class: static methods and functions are in the datatype, and are called with `<<#name>>` in place of the trait name.
++ Constructors are translated as specified below.
+
+#### Structure Constructors
+
+Each constructor of the structure is translated to a static method of the datatype:
+
+```text
+static method <<#name>>(<<parameters>>) returns (result: <<#structure>><<typeArguments>>)
+    modifies (iset o: object {:nowarn} | true)
+{
+    var <<#field1>>: <<type1>> := <<initial1>>;
+    ...
+    var <<#fieldN>>: <<typeN>> := <<initialN>>;
+    <<body>>
+    result := <<#constructorName>>(<<#field1>>, ..., <<#fieldN>>);
+}
+```
+
+Here `<<#name>>` is the hash of the constructor with the `n_` prefix. For each instance field, in the order of declaration, *initial* is its initializer, or its default value (see the [Fields](#fields) section). A field with neither is declared without a value, `var <<#field>>: <<type>>;`, and Dafny reports an error if the body doesn't assign it on all paths.
+
+*body* is the body of the constructor, translated as the body of a method, except that an assignment of a field or of an auto-property of `this`, and a read of such a field, use the local variable of the field. Any other use of `this`, such as `this.Validate()` or passing `this` as an argument, is translated to the value `<<#constructorName>>(<<#field1>>, ..., <<#fieldN>>)`, built from the current values of the local variables of the fields: C# requires all the fields to be assigned before `this` is used in this way, and the methods of a readonly structure cannot modify it, so the value is the same. A `return;` statement is translated to `result := <<#constructorName>>(<<#field1>>, ..., <<#fieldN>>); return;`. A constructor initializer `this(<<arguments>>)` calls another constructor of the structure first: the declarations of the local variables of the fields are then replaced by `var <<temporary>>: <<#structure>><<typeArguments>> := <<#structure>><<typeArguments>>.<<#otherName>>(<<arguments>>);`, followed by `var <<#field>>: <<type>> := <<temporary>>.<<#field>>;` for each field, where `<<#otherName>>` is the name of the called constructor. As in C#, the field initializers are then not evaluated. `this()` without a declared parameterless constructor uses the default value of the structure instead of a call. For a readonly record structure with positional parameters, the primary constructor assigns each positional property from its parameter.
+
+A structure constructor cannot throw, as a class constructor: an exception that would leave it is translated to `assert false;` (see the [Exception Exits](#exception-exits) section). Its contracts give the clauses of the static method (see the [Contracts of Constructors](#contracts-of-constructors) section). An assignment of an auto-property in *body* assigns the local variable of its backing field, and the preconditions of its `set` or `init` accessor are checked before it (see the [Assignments That Bypass Accessors](#assignments-that-bypass-accessors) section).
+
+A creation `new <<structure>>(<<arguments>>)` is a call of this method: `<<#structure>><<typeArguments>>.<<#name>>(<<arguments>>)`, translated in place in a direct position and hoisted elsewhere, as a call (see the [Calls and Creations](#calls-and-creations) section). `new <<structure>>()` without a declared parameterless constructor, and the default value of the structure, are translated to `<<#constructorName>>(<<default1>>, ..., <<defaultN>>)`, with the default values of the fields. If a field has no default value, the structure has no default value, and these expressions are not supported. A readonly structure without source has a default value if the framework manifest marks it with `HasDefault`, such as `System.Threading.CancellationToken` or `System.Collections.Immutable.ImmutableArray<T>`, and if it is an external readonly structure, which is declared as a datatype without fields (see the [External Types](#external-types) section): its default value is `<<#structure>><<typeArguments>>.<<#constructorName>>`, the constructor of its datatype without fields. Another structure without source has no default value.
+
+#### Structure With Expression
+
+`<<value>> with { <<member1>> = <<value1>>, ..., <<memberK>> = <<valueK>> }`, with *value* of a structure type, is translated to the datatype update:
+
+```text
+<<value>>.(<<#field1>> := <<value1>>, ..., <<#fieldK>> := <<valueK>>)
+```
+
+Each *member* must be a field or an auto-property, whose backing field is then used. The expression is not a creation, and is translated in place, unless the accessor of a member has preconditions, which are checked before the expression (see the [Assignments That Bypass Accessors](#assignments-that-bypass-accessors) section).
+
+#### Structure Equality
+
+`==`, `!=` and `Equals(<<structure>>)` are supported for a readonly record structure only, with an equality function, as for a record (see the [Record Equality](#record-equality) section), declared in the datatype:
+
+```text
+static predicate <<#name>>(<<#left>>: <<#structure>><<typeArguments>>, <<#right>>: <<#structure>><<typeArguments>>)
+    reads *
+{
+    <<fieldEqualities>>
+}
+```
+
+Structure values cannot be `null`, so the function only compares the fields. As for a record, the function is state-free, and declared without the `reads *` clause, if its comparisons read no mutable state. For a structure that is not a record, these operators are not defined unless the structure declares them, and user-defined operators are not supported.
+
+The following is informative:
++ A conversion of a structure to `object` or to an interface, which copies it into a heap object, is not supported, since a structure cannot implement an interface.
++ A datatype value is not stored in the heap. A local variable of a structure type therefore keeps all that Dafny knows about it across calls, unlike an object, whose fields a call can modify (see the [Frame](#frame) section). A field of a structure type in an object follows the rule of the other fields.
++ The framework can declare structures, such as `KeyValuePair<TKey, TValue>`, as datatypes that follow these rules.
+
+Counterparts (see the [Token Mapping](#token-mapping) section): the tokens of the datatype declaration outside entities have the structure name as their counterpart. In a constructor, the declarations of the local variables of the fields have the field names as their counterpart, and the final assignment of `result` has the constructor name. In a datatype update, the added tokens have the `with` keyword as their counterpart.
+
+### Type Parameters
+
+```text
+<<variance>> <<name>>
+```
+
+*variance*: `in` and `out` are ignored. A conversion that relies on variance is not supported anyway, since it is neither an identity conversion nor a conversion to a base (see the [Expressions](#expressions) section). Dafny only supports invariant type parameters for traits.
+
+Translation result:
+
+```text
+<<#name>><<characteristics>><<bounds>>
+```
+
+Here `<<#name>>` is the hash of the type parameter, with the `g_` prefix. *characteristics* is `(==)` if the type parameter has the `class` constraint, and empty otherwise.
+
+The *typeParameters* entity of a class, an interface or a method is empty if there are no type parameters. Otherwise, it is translated to `<`, followed by the translation of each type parameter, separated by `, `, and by `>`.
+
+*bounds* is obtained from the constraints of the type parameter, written in a `where` clause of the *constraints* entity of the class, the interface or the method. Each constraint is translated as follows, and the translations are concatenated: The type parameters of the types and methods declared in the framework have no bounds: the framework declares them without their constraints, as specified in the Type Declarations and Method Declarations sections of the [CAWD Framework specification](CAWD-Framework-Specifications.md). Their constraints are not checked against the rules of this section.
+
+| C# constraint | Translation |
+| ------------- | ----------- |
+| `class` | Empty, and *characteristics* is `(==)` |
+| `notnull` | Empty |
+| A class or an interface type | ` extends ` followed by the type, translated as specified in the [Types](#types) section, without a `?` |
+
+Other constraints are not supported. This excludes, among others, `class?`, `struct`, `unmanaged`, `new()`, `default`, a type parameter, and a class or interface type with the `?` annotation.
+
+A class or interface used as a constraint must have no bases, directly or in the CAWD framework: an interface with no base interface, or a class with no base class and no interface. This avoids an internal error of Dafny 4.11, which fails to verify code that uses a value of a type parameter whose bound is a trait with a parent other than `object`. This restriction can be lifted when Dafny is fixed.
+
+Dafny requires the `--type-system-refresh` option for bounds to be used (see the [CAWD Framework](#cawd-framework) section). With it, a value of a type parameter can be converted to one of its bounds, but its members cannot be accessed directly: a call on such a value goes through an explicit conversion (see the [Call](#call) section).
+
+`notnull` is ignored because a type parameter type cannot be `null` in Dafny (see the [Types](#types) section). `class` gives the equality characteristic `(==)`, so that values of the type parameter can be compared by reference (see the [Binary Operators](#binary-operators) section). Dafny reference types support equality, and arrow types don't, which rejects a `Func` type argument (see the [Function Types](#function-types) section).
+
+The following is informative. The bound ` extends object`, which would state that the type parameter is a reference type, is not used: Dafny 4.11 rejects `object` and `object?` as bounds of a type parameter, with the error `type parameter passed to type must meet type bound 'object'`, even in the declaration of the type parameter.
+
+Counterparts (see the [Token Mapping](#token-mapping) section): in *bounds*, `extends` and the translated type have the C# constraint as their counterpart. In *typeParameters* and *typeArguments*, `<`, `>` and `,` have the corresponding C# tokens as their counterparts if they exist, and the class, interface or method name otherwise.
+
+### Parameters
+
+```text
+<<modifiers>> <<type>> <<name>> = <<default>>
+```
+
+*modifiers* must be empty, except for `this` on the first parameter of an extension method, which is ignored (see the [Extension Methods](#extension-methods) section), and for `ref`, `out`, `in` and `ref readonly`, which are translated as specified in the [Reference Parameters](#reference-parameters) section. A `params` parameter is supported if its type is a single-dimensional array, and is then translated as a parameter of that type (see the [Arrays](#arrays) section). This excludes `params` parameters of other collection types, and `scoped`. A constructor cannot have `out` or `ref` parameters, since a Dafny constructor has no return values: `in` and `ref readonly` are its only supported modifiers.
+
+*default* is ignored: the values of omitted optional arguments are added at the calls that omit them (see the [Call](#call) section).
+
+Translation result:
+
+```text
+<<#name>>: <<type>>
+```
+
+Here `<<#name>>` is the hash of the parameter, with the `p_` prefix, and *type* is translated as specified in the [Types](#types) section.
+
+Counterparts (see the [Token Mapping](#token-mapping) section): `:` has the parameter name as its counterpart.
+
+Dafny parameters cannot be assigned. For this reason, a statement that assigns a parameter is not supported (see the [Statements](#statements) section), unless it is a `ref` or `out` parameter.
+
+### Reference Parameters
+
+C# passes a `ref`, `out` or `in` argument by reference: the method reads and writes the variable of the caller. Dafny has no references to variables. The translation copies the value of a `ref` argument into the method, and the values of `ref` and `out` parameters back to the caller when the method returns. This is equivalent to passing by reference under the rules on arguments given below.
+
+#### Out and Ref Parameters
+
+An `out` parameter is translated to an additional return value of the method, and is not a Dafny parameter. A `ref` parameter is translated to both: a parameter, which receives the value of the argument, and an additional return value, which gives the value of the variable at the end of the method.
+
+For a method that cannot throw (see the [Throwing Methods](#throwing-methods) section), the additional return values follow `result`, or replace it for a method that returns `void`, in the order of the parameters:
+
+```text
+method <<#name>><<typeParameters>>(<<parameters>>) returns (result: <<returnType>>, <<#name1>>: <<type1>>, ..., <<#nameN>>: <<typeN>>)
+```
+
+Here each `<<#name>>` is the hash of an `out` or `ref` parameter, with the `p_` prefix, and *type* its type. In *parameters*, a `ref` parameter is translated as `<<#incoming>>: <<type>>`, where `<<#incoming>>` is the same hash with the `o_` prefix, and an `out` parameter is left out. The body of the method begins with `<<#name>> := <<#incoming>>;` for each `ref` parameter. In the body, the parameter is then the return value `<<#name>>`, which can be assigned, as a local variable.
+
+For a method that can throw, the values of `out` and `ref` parameters are part of the normal result: the return type is `Outcome<(<<returnType>>, <<type1>>, ..., <<typeN>>)>`, with `()` as *returnType* for a method that returns `void` (see the [Outcome Type](#outcome-type) section). In the body, each `out` or `ref` parameter is a local variable, declared at the beginning of the body: `var <<#name>>: <<type>>;` for an `out` parameter, and `var <<#name>>: <<type>> := <<#incoming>>;` for a `ref` parameter. A normal return assigns `result := Normal((<<value>>, <<#name1>>, ..., <<#nameN>>));`, with `()` as *value* for a method that returns `void`, and the statement `result := Normal(());` at the beginning of the body of a `void` method is not written. Instead, in a `void` method, `return;` is preceded by this assignment, and the body ends with it, for the paths that reach the end of the body. An exception carries no value for the parameters.
+
+The following is informative. C# requires an `out` parameter to be assigned before each normal return. Dafny checks the same for a variable of a type that has no default value. On an exceptional path, no value is needed, which is why the values are in the `Outcome` rather than in separate return values.
+
+In the conditions of contracts (see the [Conditions](#conditions) section), a `ref` parameter is translated to `<<#incoming>>` in a precondition, its value when the method is called, and to `<<#name>>` in a postcondition, its value when the method returns, or to `result.value.<<i>>` for a method that can throw, where *i* is the position of the parameter in the tuple. An `out` parameter cannot be used in a precondition, and is translated in the same way in a postcondition. A C#V old value of a `ref` parameter is translated to `<<#incoming>>`.
+
+A dispatcher method passes the incoming values to the implementation method and returns its return values (see the [Virtual and Overriding Methods](#virtual-and-overriding-methods) section). Documentation comment IDs distinguish `ref` and `out` parameters from others with `@`, such as `M(System.Int32@)`, so signatures and hashes need no change.
+
+#### Calls With Out and Ref Arguments
+
+An argument for an `out` parameter is `out <<target>>`, and an argument for a `ref` parameter is `ref <<target>>`. *target* must be one of the following:
++ A local variable, or a `ref` or `out` parameter of the calling method, which is a variable in the translation.
++ For an `out` argument, a declaration `out <<type>> <<name>>` or `out var <<name>>`, which declares a local variable, or a discard `out _`.
+
+The targets of a call must be distinct variables. A field, a property, an array element or a parameter that is neither `ref` nor `out` is not supported as a target. In addition, in the `try` block of a `try` statement, a target of a call of a method that can throw must be a variable declared in that `try` block.
+
+The following is informative. With these rules, the called method cannot reach the variable of a target other than through its parameter: a lambda or a local function only captures variables that are never assigned, and C# doesn't allow capturing `ref` and `out` parameters. Copying the values in and out therefore gives the same results as passing by reference. The only difference is on an exceptional path: by reference, the method can have assigned the variable before throwing, while the copy doesn't assign it. The rule on `try` blocks makes this difference unobservable, since the variable is out of scope in the `catch` and `finally` blocks and after the `try` statement.
+
+A call with `out` or `ref` arguments is always hoisted, even in a direct position (see the [Calls and Creations](#calls-and-creations) section). For a method that cannot throw, it gives the statements:
+
+```text
+var <<temporary0>>: <<returnType>>, <<temporary1>>: <<type1>>, ..., <<temporaryN>>: <<typeN>> := <<call>>;
+<<assignment1>>
+...
+<<assignmentN>>
+```
+
+The declaration of `<<temporary0>>` is not written for a method that returns `void`. In *call*, the arguments of `ref` parameters are the targets, translated as variables, in their positions, and the arguments of `out` parameters are left out. Each *assignment* gives the value of a temporary to its target: `<<#target>> := <<temporary>>;` for an existing variable, `<<#target>> := <<temporary>>;` for a declaration, whose variable is declared before the statement that contains the call, without a value, as a pattern variable (see the [Is Pattern Expression](#is-pattern-expression) section), so that it stays in scope when the call is hoisted under a condition (see the [Conditional Evaluation](#conditional-evaluation) section), and nothing for a discard. The call is then replaced by `<<temporary0>>`.
+
+For a method that can throw, the call gives the statements specified in the [Calls of Throwing Methods](#calls-of-throwing-methods) section, followed by the assignments, where the value of the *i*-th target is `<<temporary>>.value.<<i>>`. The call is then replaced by `<<temporary>>.value.0`.
+
+Counterparts (see the [Token Mapping](#token-mapping) section): each assignment has its target as its counterpart, and the declarations of the temporaries have the call as their counterpart.
+
+#### In Parameters
+
+An `in` or `ref readonly` parameter is translated as a parameter without modifier: the method cannot modify it, so passing a copy of its value is equivalent to passing a reference, unless the variable of the argument is modified during the call through another path. For this reason, the argument must be one of the following:
++ A local variable, a parameter, or a `readonly` field, which is a `const` field in the translation (see the [Fields](#fields) section).
++ An expression that is not a variable, for which C# passes a reference to a temporary copy.
+
+A field that is not `readonly` or an array element is not supported as the argument of an `in` or `ref readonly` parameter. The `in` or `ref` modifier of the argument, if written, is ignored.
+
+### Statements
+
+The statements described in this section are supported. Other statements are not.
+
+When the statement that follows `if`, `else`, `while` or `for` is not a block, it is translated as if it were a block that contains only that statement, because Dafny requires braces in these places.
+
+Some statements contain a *value*, which is an expression, translated as specified in the [Expressions](#expressions) section. When a value is a call or a creation, it is translated as specified in the [Calls and Creations](#calls-and-creations) section. Calls and creations elsewhere in a statement are hoisted, as specified in the [Call Hoisting](#call-hoisting) section.
+
+#### Block
+
+```text
+{ <<statements>> }
+```
+
+Translation result:
+
+```text
+{
+    <<statements>>
+}
+```
+
+*statements*: each statement is translated in order.
+
+#### Empty Statement
+
+```text
+;
+```
+
+The translation result is empty.
+
+#### Local Variable Declaration
+
+```text
+<<modifiers>> <<type>> <<declarators>>;
+```
+
+*modifiers* must be empty, except `using`, which makes the declaration a using declaration (see the [Using Statement](#using-statement) section), and `const`. This excludes `await using` and `ref` declarations.
+
+A declaration with the `const` modifier gives no Dafny statement: each use of a local constant has a constant value, and is translated as specified in the [Constants](#constants) section. The type of the constant must be supported.
+
+*type* is ignored. The type of each variable is obtained from the semantic model, so that `var` is supported, and translated as specified in the [Types](#types) section.
+
+*declarators*: each declarator, of the form `<<name>> = <<value>>` or `<<name>>`, gives one Dafny statement:
+
+```text
+var <<#name>>: <<type>> := <<value>>;
+```
+
+```text
+var <<#name>>: <<type>>;
+```
+
+Here `<<#name>>` is the hash of the variable, with the `v_` prefix, and *value* is translated as specified at the beginning of the [Statements](#statements) section.
+
+Counterparts (see the [Token Mapping](#token-mapping) section): `var` and `:` have the C# *type* as their counterpart, `:=` has the `=` of the declarator, and `;` has the `;` of the declaration.
+
+#### Expression Statement
+
+An expression statement must have one of the forms of the following table, where *target* must be a local variable, a field access, a property access, an array element access or an element access of a framework collection, and *value* is an expression. In the first form, a *value* that is itself a call or a creation is translated in place. Otherwise, calls and creations in *value* are hoisted (see the [Call Hoisting](#call-hoisting) section).
+
+| C# form | Translation result |
+| ------- | ------------------ |
+| `<<target>> = <<value>>;` | `<<target>> := <<value>>;` |
+| `<<target>> += <<value>>;` | `<<target>> := <<target>> + (<<value>>);` |
+| `<<target>> -= <<value>>;` | `<<target>> := <<target>> - (<<value>>);` |
+| `<<target>> *= <<value>>;` | `<<target>> := <<target>> * (<<value>>);` |
+| `<<target>> /= <<value>>;` | `<<target>> := <<target>> / (<<value>>);` |
+| `<<target>> %= <<value>>;` | `<<target>> := <<target>> % (<<value>>);` |
+| `<<target>>++;` or `++<<target>>;` | `<<target>> := <<target>> + 1;` |
+| `<<target>>--;` or `--<<target>>;` | `<<target>> := <<target>> - 1;` |
+| `<<call>>;` for a method that returns `void` | `<<call>>;` |
+| `<<call>>;` for a method that returns a value, or `<<creation>>;` | `var _ := <<call>>;` or `var _ := <<creation>>;` |
+| `_ = <<value>>;`, where `_` is a discard | `var _ := <<value>>;` |
+
+*target*:
++ A local variable is translated to the hash of the variable, with the `v_` prefix.
++ A field access, of the form `<<receiver>>.<<name>>` or `<<name>>`, is translated as specified in the [Field Access](#field-access) section. *receiver* must not be of a type parameter type, since Dafny cannot assign a field through a conversion. If *receiver* is not `this`, a parameter or a local variable, it is hoisted into a temporary variable before the statement (see the [Call Hoisting](#call-hoisting) section), so that it is evaluated once and first, as in C#, even when the translation result repeats *target*. A `readonly` field cannot be a target, except in the phase one assignments of a constructor (see the [Constructors](#constructors) section).
++ A property access, of the form `<<receiver>>.<<name>>` or `<<name>>`, is translated as for a field access, with the same rule for *receiver*, and with these differences: each occurrence of *target* that is read in the translation result, such as the right one in `<<target>> := <<target>> + 1;`, is a call of the `get` accessor (see the [Property Access](#property-access) section), which is hoisted; and the assignment `<<target>> := <<expression>>;` of the translation result becomes a call of the `set` accessor, `<<receiver>>.<<#setName>>(<<expression>>);`, or `<<#setName>>(<<expression>>);` without a receiver, where `<<#setName>>` is the name of the method of the `set` accessor. For example, `o.Count += 2;` is translated to `var h_1: int32 := p_o.m_xxx(); p_o.m_yyy(h_1 + (2));`, where `m_xxx` and `m_yyy` stand for the names of the accessor methods. In a constructor, an assignment of a `get`-only auto-property, or an assignment of an auto-property that is a phase one assignment, assigns the backing field instead (see the [Auto-Properties](#auto-properties) section).
++ An array element access, of the form `<<array>>[<<index>>]`, is translated as specified in the [Array Element Access](#array-element-access) section. If *array* or *index* is not a parameter, a local variable or a constant, it is hoisted into a temporary variable before the statement, so that both are evaluated once and first, as in C#, *array* before *index*.
++ An element access of a class or a structure declared in the framework, of the form `<<collection>>[<<index>>]`, is a call of the `set` accessor of its indexer, which must be declared in the framework, such as the `set_Item` accessor of `Dictionary<TKey, TValue>`. It is translated as a property access, with *collection* and *index* hoisted as *array* and *index* are for an array element access: the assignment `<<target>> := <<expression>>;` of the translation result becomes `<<collection>>.<<#setName>>(<<index>>, <<expression>>);`, where `<<#setName>>` is the name of the `set` accessor, and each occurrence of *target* that is read is an element access, which must be supported (see the [Element Access](#element-access) section). The call follows the rules of calls, including those of the [Calls of Throwing Methods](#calls-of-throwing-methods) section.
++ A target that is a parameter, or anything else, is not supported. A discard `_`, as given by the semantic model, is supported only in the form `_ = <<value>>;`, which evaluates *value* for its effects, such as the throw expression of `_ = x ?? throw new ArgumentNullException(nameof(x));` (see the [Null-Coalescing Operator](#null-coalescing-operator) section). A variable named `_` is a local variable, not a discard. Dafny allows several `var _` declarations in the same scope.
+
+An expression statement that calls `System.Diagnostics.Debug.Assert` is translated as specified in the [Assertions](#assertions) section, an expression statement that calls a throw helper of an argument exception, as specified in the [Argument Guards](#argument-guards) section, and an expression statement that is a null-conditional call, as specified in the [Null-Conditional Operators](#null-conditional-operators) section.
+
+When *target* has the type `string`, the `+` of the `+=` translation result is translated as the `+` operator on strings (see the [Binary Operators](#binary-operators) section): `<<target>> := <<#string>>.<<#name>>(<<target>>, <<value>>);`. The parentheses around *value* are then not written.
+
+The operator of a compound assignment is the binary operator that C# applies, as given by the semantic model, and must be supported as specified in the [Binary Operators](#binary-operators) section, with its operand types. For example, `/=` is supported only if the operator applies to an unsigned integer type. C# can convert *target* before the operation, and convert the result back to the type of *target*: for example, with a `byte` *target*, `b += 1` computes `(byte)(b + 1)` in `int`. These conversions, given by the semantic model (`ICompoundAssignmentOperation.InConversion` and `OutConversion`), are translated as an implicit conversion and as a cast, respectively (see the [Expressions](#expressions) and [Cast Expression](#cast-expression) sections). For example, `b += i`, with a `byte` `b` and an `int` `i`, is translated to `v_b := (((v_b as int32) + (v_i)) as uint8);`. Dafny then reports a result out of range, as for an overflow (see the [Types](#types) section). Increments and decrements need no conversion, since C# defines them on every integer type and on `char`.
+
+Counterparts (see the [Token Mapping](#token-mapping) section):
++ Each occurrence of *target* has the C# *target* as its counterpart. For a property, the call of the `set` accessor, including its parentheses, has the C# operator as its counterpart.
++ `:=`, the operator added by a compound assignment, an increment or a decrement, the parentheses around *value* and the `1` have the C# operator (`=`, `+=`, `++` and so on) as their counterpart.
++ `var`, `_` and `:=` added before a call or a creation have the C# call or creation as their counterpart.
+
+#### Assertions
+
+```text
+System.Diagnostics.Debug.Assert(<<condition>>, <<arguments>>);
+```
+
+An expression statement that is a call of one of the `Assert` methods of `System.Diagnostics.Debug`, as given by the semantic model, is translated to:
+
+```text
+assert <<condition>>;
+```
+
+*condition* is the first argument, an expression of type `bool`, translated as specified in the [Expressions](#expressions) section. Nothing can be hoisted from it: it must contain no call, no creation and no pattern variable, except calls of framework functions and reads of pure getters, which are expressions, and no throw expression. *arguments*, the message and the other arguments that the overload takes, if any, are ignored and not evaluated. `System.Diagnostics.Debug` doesn't need to be declared in the framework, and the rule on symbols with no source doesn't apply to these calls.
+
+The following is informative:
++ The `Assert` methods have the `Conditional("DEBUG")` attribute: C# removes their calls, including the evaluation of their arguments, unless the `DEBUG` symbol is defined. The translation verifies the condition whatever the configuration, as a proof obligation: Dafny reports an error if it cannot prove that the condition holds, and then assumes it. Ignoring the other arguments gives the behavior of a build without `DEBUG`.
++ `Debug.Assert(false)` states that a point cannot be reached, as `assert false;` does in the translation of a `throw` statement (see the [Throw Statement](#throw-statement) section).
+
+Counterparts (see the [Token Mapping](#token-mapping) section): `assert` and `;` have the call as their counterpart, and the translated *condition* follows the usual rules.
+
+#### Argument Guards
+
+The static throw helpers of the argument exceptions check a condition on an argument, and throw an exception that derives from `System.ArgumentException` if it doesn't hold. A `throw` statement of such an exception is translated to `assert false;` (see the [Throw Statement](#throw-statement) section), so these helpers are translated in the same way, as the assertion of the condition that they check. An expression statement that is a call of one of the following methods, as given by the semantic model, is translated to `assert <<condition>>;`, where *condition* is the translation of the C# expression of the table, with *x* and *y* the translated arguments:
+
+| Method | Asserted C# condition |
+| ------ | --------------------- |
+| `ArgumentNullException.ThrowIfNull(x)` | `x != null`, or `x.HasValue` for a nullable value type |
+| `ArgumentException.ThrowIfNullOrEmpty(x)` | `x != null && x.Length > 0` |
+| `ArgumentException.ThrowIfNullOrWhiteSpace(x)` | `!string.IsNullOrWhiteSpace(x)` |
+| `ArgumentOutOfRangeException.ThrowIfZero(x)` | `x != 0` |
+| `ArgumentOutOfRangeException.ThrowIfNegative(x)` | `x >= 0` |
+| `ArgumentOutOfRangeException.ThrowIfNegativeOrZero(x)` | `x > 0` |
+| `ArgumentOutOfRangeException.ThrowIfEqual(x, y)` | `x != y` |
+| `ArgumentOutOfRangeException.ThrowIfNotEqual(x, y)` | `x == y` |
+| `ArgumentOutOfRangeException.ThrowIfGreaterThan(x, y)` | `x <= y` |
+| `ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(x, y)` | `x < y` |
+| `ArgumentOutOfRangeException.ThrowIfLessThan(x, y)` | `x >= y` |
+| `ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(x, y)` | `x > y` |
+
+The classes of these methods are declared in the framework as exception classes, but the methods don't need to be, and the rule on symbols with no source doesn't apply to these calls. The argument *x* of `ThrowIfNull` has the type `object?`: its type before the conversion to `object` must be a class, an interface, `string`, an array or a nullable value type. If that type cannot be `null`, the translation is empty, since the condition always holds. The arguments *x* and *y* of the other methods must have an integer type or `char`, for `ThrowIfZero`, `ThrowIfNegative` and `ThrowIfNegativeOrZero` and the ordered comparisons, and a type for which `==` is supported (see the [Binary Operators](#binary-operators) section), for `ThrowIfEqual` and `ThrowIfNotEqual`. `ThrowIfNullOrWhiteSpace` requires the framework to declare `string.IsNullOrWhiteSpace` as a framework function. Other uses of these methods, and other throw helpers, are not supported.
+
+The calls and creations in the arguments are hoisted before the statement, and the other arguments, such as the parameter name that C# gives with `CallerArgumentExpression`, are ignored and not evaluated.
+
+On netstandard2.0, where .NET doesn't have these methods, a compilation can declare them itself, as static members of an extension block on the exception class, such as `extension(ArgumentNullException) { public static void ThrowIfNull([NotNull] object? argument, [CallerArgumentExpression(nameof(argument))] string? paramName = null) { ... } }`. The calls then bind to these members. A guard polyfill is a static member of an extension block of the compilation (see the [Extension Blocks](#extension-blocks) section) that satisfies all of the following:
++ The block has no *receiver*, and its *receiverType* is `System.ArgumentNullException`, `System.ArgumentException` or `System.ArgumentOutOfRangeException`.
++ The member is a method with the name of a method of the table above for that class, and the same number of parameters as the .NET method.
++ Its last parameter has the type `string?` and the `CallerArgumentExpression` attribute.
++ Each of its other parameters has the type of the corresponding parameter of the .NET method, `object?` for `ThrowIfNull`, or a type that the rules above accept for that argument, such as `int` for `ThrowIfNegative`, where .NET declares a type parameter.
+
+A call of a guard polyfill is translated as a call of the .NET method, with the same rules on the types of the arguments. The declaration of a guard polyfill is accepted and not translated, as a `GetHashCode()` method declared by a record (see the [Record Equality](#record-equality) section), and is not a dependency. The other members of its class are translated as usual, such as a private helper of the polyfill of `ArgumentOutOfRangeException` that formats a value. A member that doesn't satisfy these conditions is an ordinary extension member, and a call of it is an ordinary call.
+
+The following is informative. The translation trusts a guard polyfill to check the condition of the .NET method and to throw its exception, as it trusts the .NET method: it checks only the signature of the polyfill, not its body. The caller information attributes of the declaration are ignored (see the [Attributes](#attributes) section), so that a member that is not a guard polyfill can still be translated.
+
+The following is informative. Dafny then checks that the condition holds at the call, as for a precondition of the method that contains it, and knows that it holds after the call. A precondition tag that states the same condition makes it provable, and documents it for the callers.
+
+Counterparts (see the [Token Mapping](#token-mapping) section): `assert`, the tokens of the operators and constants added by the condition, and `;`, have the call as their counterpart, and the translated arguments follow the usual rules.
+
+#### Return Statement
+
+```text
+return <<value>>;
+```
+
+If *value* is empty, the translation result is:
+
+```text
+return;
+```
+
+Otherwise, the translation result is:
+
+```text
+result := <<value>>;
+return;
+```
+
+Dafny doesn't allow a call in a `return` statement, so the value is always assigned to `result` first.
+
+In a method that can throw (see the [Outcome Type](#outcome-type) section), `result := <<value>>;` is replaced by `result := Normal(<<value>>);`, or by the assignment of a tuple that includes the values of `out` and `ref` parameters (see the [Out and Ref Parameters](#out-and-ref-parameters) section), and *value* is not a direct position: a call or a creation in it is hoisted (see the [Call Hoisting](#call-hoisting) section). The added `Normal(` and `)` have the `return` keyword as their counterpart.
+
+Inside a `try` statement that has a `finally` block, `return;` is replaced by the translation result specified in the [Try Statement](#try-statement) section, so that the `finally` block runs before the method returns.
+
+Counterparts (see the [Token Mapping](#token-mapping) section): `result` and `:=` have the `return` keyword as their counterpart. Both `;` have the `;` of the C# statement as their counterpart.
+
+#### If Statement
+
+```text
+if (<<condition>>) <<then>> else <<else>>
+```
+
+Translation result:
+
+```text
+if <<condition>>
+{
+    <<then>>
+}
+else
+{
+    <<else>>
+}
+```
+
+*condition* is an expression of type `bool`.
+
+*then* and *else* are statements. If *else* is empty, the translation result has no `else` part. An `else if` is translated as an `else` part that contains only an `if` statement.
+
+#### While Statement
+
+```text
+while (<<condition>>) <<body>>
+```
+
+Translation result:
+
+```text
+while <<condition>>
+{
+    <<body>>
+}
+```
+
+*condition* is an expression of type `bool`. If it contains calls or creations, they are hoisted as specified in the [Loop Conditions](#loop-conditions) section.
+
+The translation has no `decreases` clause. Dafny attempts to guess one, and reports an error if it cannot prove that the loop terminates. This is intended, since the detection of infinite loops is one of the purposes of the toolchain. As a consequence, a loop meant to run forever, such as `while (true)` with a `break`, is reported as an error.
+
+#### For Statement
+
+```text
+for (<<initializers>>; <<condition>>; <<incrementors>>) <<body>>
+```
+
+Translation result:
+
+```text
+{
+    <<initializers>>
+    while <<condition>>
+    {
+        <<body>>
+        <<incrementors>>
+    }
+}
+```
+
+*initializers*: either a local variable declaration, translated as specified in the [Local Variable Declaration](#local-variable-declaration) section, or a list of expressions, each translated as specified in the [Expression Statement](#expression-statement) section. The outer block limits the scope of variables declared in *initializers*, as in C#.
+
+*condition*: an expression of type `bool`. If it is empty, it is translated to `true`. If it contains calls or creations, they are hoisted as specified in the [Loop Conditions](#loop-conditions) section.
+
+*incrementors*: each incrementor is translated as specified in the [Expression Statement](#expression-statement) section.
+
+*body* must not contain a `continue` statement that applies to this loop, since in the translation `continue` would skip the incrementors. A `continue` statement in a nested loop is supported.
+
+The comments on termination in the [While Statement](#while-statement) section also apply.
+
+Counterparts (see the [Token Mapping](#token-mapping) section): the outer braces and `while` have the `for` keyword as their counterpart, so that an error on the termination of the loop is reported on `for`. If *condition* is empty, `true` also has the `for` keyword as its counterpart.
+
+#### Foreach Statement
+
+```text
+foreach (<<type>> <<name>> in <<collection>>) <<body>>
+```
+
+*type* is ignored: the type of the iteration variable is obtained from the semantic model, so that `var` is supported, and translated as specified in the [Types](#types) section. *name* is an identifier, or a deconstruction, as in `foreach (var (a, b) in pairs)`. For a deconstruction, the iteration variable is a temporary variable (see the [Temporary Variables](#temporary-variables) section), and the deconstruction is translated at the beginning of *body*, as specified in the [Deconstruction](#deconstruction) section. `ref` iteration variables and `await foreach` are not supported.
+
+The type of *collection*, as given by the semantic model, must be one of the following, which have a known number of elements:
++ A single-dimensional array type (see the [Arrays](#arrays) section).
++ A class or a readonly structure declared in the [CAWD framework](#cawd-framework), such as `string`, `List<T>` or `ImmutableArray<T>`, that the framework manifest lists as a collection. The framework declares in the trait of the class, or in the datatype of the structure, a function with the fixed name `Elements`, with no parameter, which returns the elements of the collection, in the order of enumeration, as a `seq` of the element type.
+
+*collection* can also be a LINQ chain, which is translated as a collection that is not an array, with its sequence in place of `<<collection>>.Elements()` (see the [LINQ](#linq) section).
+
+Other types are not supported, including `IEnumerable<T>` and the other interfaces, since an implementation can produce its elements on demand, without end, and classes of the compilation that provide their own enumeration. The element type must be supported. For example, `Dictionary<TKey, TValue>` can be enumerated if the framework declares it as a collection, and `KeyValuePair<TKey, TValue>` as a readonly structure (see the [Readonly Structures](#readonly-structures) section). The conversion from the element type to the type of the iteration variable must be an implicit conversion supported as specified in the [Expressions](#expressions) section: C# allows an explicit conversion there, which is not supported.
+
+The `foreach` statements of a method or a constructor are numbered from 1, in the order of the source, and *k* is the number of the translated statement. For a collection that is not an array, the translation result is:
+
+```text
+{
+    var q_<<k>>: seq<<<elementType>>> := <<collection>>.Elements();
+    var j_<<k>>: int := 0;
+    while j_<<k>> < |q_<<k>>|
+    {
+        var <<#name>>: <<type>> := q_<<k>>[j_<<k>>];
+        j_<<k>> := j_<<k>> + 1;
+        <<body>>
+    }
+}
+```
+
+For an array, the translation result is:
+
+```text
+{
+    var q_<<k>>: <<arrayType>> := <<collection>>;
+    var j_<<k>>: int := 0;
+    while j_<<k>> < ArrayLength(q_<<k>>) as int
+    {
+        var <<#name>>: <<type>> := q_<<k>>[j_<<k>>];
+        j_<<k>> := j_<<k>> + 1;
+        <<body>>
+    }
+}
+```
+
+Here *elementType* is the element type of the collection and *arrayType* the type of *collection*, translated as specified in the [Types](#types) section. `<<#name>>` is the hash of the iteration variable, with the `v_` prefix, and *type* is its type. If the conversion from the element type to *type* is not an identity conversion, `q_<<k>>[j_<<k>>]` is converted as specified in the [Expressions](#expressions) section. *collection* is evaluated once, before the loop: its calls and creations are hoisted before the declaration of `q_<<k>>`, and translated in place if *collection* is itself a call. The names `q_` and `j_` followed by a decimal number cannot clash with hashed identifiers, and are not stored in `IdentifiersHashTable`.
+
+*body* is a statement, translated as a block if it is not one. It can contain `break` and `continue` statements that apply to the `foreach` statement: `j_<<k>>` is incremented before *body*, so `continue` doesn't skip the increment.
+
+The following is informative:
++ Dafny proves that the loop terminates, since `j_<<k>>` increases up to a bound that doesn't change: the length of the sequence, or the length of the array, which never changes.
++ The length of a Dafny array or sequence is an unbounded `int`. For an array, the condition uses `ArrayLength` (see the [Array Length](#array-length) section), whose postcondition tells Dafny that the length fits in an `int32`, as in C#. For a collection, the framework declares `Elements` with the same guarantee (see the Requirements of the Translation Library section of the [CAWD Framework specification](CAWD-Framework-Specifications.md)). Without it, a loop invariant could not exclude an overflow of a counter that is bounded by the number of elements, such as `count = count + 1` for each element.
++ If *collection* can be `null`, Dafny reports an error if it cannot prove that it is not `null`.
++ For an array, C# reads each element when the loop reaches it, so a change to a later element in *body* is visible, and the translation reads `q_<<k>>[j_<<k>>]` at each iteration in the same way. For other collections, the translation iterates over the elements as they were when the loop started. C# throws `InvalidOperationException` instead if the collection is modified during the loop, which is always an error in the code. The translation doesn't represent this exception, and the method is not considered to throw because of it: the verification doesn't detect such a modification, which is a known limit.
++ The enumerator of a framework collection, and its `Dispose` method, have no effect that the translation needs to represent, so they are not translated.
+
+Counterparts (see the [Token Mapping](#token-mapping) section):
++ The outer braces, `while`, its condition and the statement that increments `j_<<k>>` have the `foreach` keyword as their counterpart, so that an error on the termination of the loop is reported on `foreach`.
++ The declarations of `q_<<k>>` and `j_<<k>>`, apart from the translated *collection*, have *collection* as their counterpart. `.Elements()` has *collection* as its counterpart.
++ The declaration of `<<#name>>` has *name* as its counterpart, and `q_<<k>>[j_<<k>>]` has the `in` keyword.
+
+#### Break and Continue Statements
+
+```text
+break;
+```
+
+```text
+continue;
+```
+
+The translation result is identical. These statements must apply to a `while`, `do`, `for` or `foreach` statement, except a `break` statement that applies to a `switch` statement (see the [Do Statement](#do-statement) and [Switch Statement](#switch-statement) sections). A `break` or `continue` statement in a `try` block or a `catch` block must not apply to a loop outside that `try` statement if the `try` statement has a `finally` block, since the `finally` block would not run.
+
+#### Throw Statement
+
+```text
+throw <<exception>>;
+```
+
+If the type of *exception*, as given by the semantic model, is `System.ArgumentException` or a type that derives from it, the translation result is `assert false;`, and *exception* is ignored: no Dafny code is generated for it, so it can be any expression, including a creation of an exception class that is not declared in the framework.
+
+`assert false;` requires Dafny to prove that the statement cannot be reached. An `ArgumentException` reports that a precondition is not met, as the C#V Analyzer Specification assumes. The preconditions of the method must make the `throw` statement unreachable: typically, the statement is in a guard clause that checks a precondition, such as `if (x < 0) throw new ArgumentOutOfRangeException(nameof(x));` with a precondition `x >= 0`. If no precondition covers the check, Dafny reports that the assertion might not hold, on the `throw` statement. This applies even in a `try` statement whose `catch` clauses would handle the exception.
+
+Otherwise, *exception* is evaluated into a temporary variable, with the statement `var <<temporary>>: <<type>> := <<exception>>;`, as for a hoisted call (see the [Temporary Variables](#temporary-variables) section). *type* is the type of *exception*, translated as specified in the [Types](#types) section, without a `?`: Dafny reports an error if it cannot prove that *exception* is not `null`, where C# would throw a `NullReferenceException`. The type must be `System.Exception` or a class that derives from it. The statement is followed by an exception exit, with `<<temporary>>` as *exception* (see the [Exception Exits](#exception-exits) section). Calls and creations in *exception* are hoisted before the statement, or translated in place if *exception* is itself a call or a creation.
+
+*exception* can be empty only in a `catch` block (see the [Try Statement](#try-statement) section).
+
+A throw expression, such as in `x ?? throw new ArgumentNullException(nameof(x))` or `c ? a : throw new InvalidOperationException()`, is translated as a `throw` statement in the branch where it is evaluated (see the [Throw Expression](#throw-expression) section).
+
+Counterparts (see the [Token Mapping](#token-mapping) section): the tokens of the translation result, outside the translated *exception*, have the `throw` keyword as their counterpart.
+
+#### Try Statement
+
+```text
+try <<block>> <<catches>> finally <<finally>>
+```
+
+*block* and *finally* are blocks. *catches* contains zero or more `catch` clauses, and `finally <<finally>>` is optional. A `try` statement has at least one `catch` clause or a `finally` block. Each `catch` clause has the form:
+
+```text
+catch (<<type>> <<name>>) when (<<filter>>) <<handler>>
+```
+
+*type* is optional, with the parentheses: a `catch` clause without a type handles all exceptions, as with `System.Exception`. If present, *type* must be `System.Exception` or a class that derives from it. *name* is optional. `when (<<filter>>)` is optional: *filter* is an expression of type `bool`, which must not contain a call of a method that can throw (see the [Throwing Methods](#throwing-methods) section) nor a throw expression. *handler* is a block.
+
+The `try` statements of a method or a constructor are numbered from 1, in the order of the source, and *k* is the number of the translated statement. Translation result:
+
+```text
+var e_<<k>>: <<#exception>>? := null;
+var w_<<k>>: bool := false;
+label l_<<k>>:
+{
+    <<block>>
+}
+label d_<<k>>:
+{
+    <<catchClauses>>
+}
+<<finally>>
+if e_<<k>> != null
+{
+    <<exit>>
+}
+if w_<<k>>
+{
+    <<returnExit>>
+}
+```
+
+Here `<<#exception>>` is the trait of `System.Exception` (see the [Outcome Type](#outcome-type) section). `e_<<k>>` holds the exception being propagated, and `w_<<k>>` is true when a `return` statement is pending. The names `e_`, `w_`, `l_` and `d_` followed by a decimal number cannot clash with hashed identifiers, since a hash has 16 hexadecimal characters. They are not stored in `IdentifiersHashTable`.
+
+`var w_<<k>>`, `if w_<<k>>` and its block are written only if the statement has a `finally` block. `label d_<<k>>` and its block are written only if the statement has `catch` clauses.
+
+*catchClauses*: the `catch` clauses, in order, as an `if` statement with an `else if` part for each clause after the first:
+
+```text
+if e_<<k>> != null && e_<<k>> is <<type>>
+{
+    var r_<<k>>: <<#exception>> := e_<<k>>;
+    var <<#name>>: <<type>> := e_<<k>> as <<type>>;
+    e_<<k>> := null;
+    <<handler>>
+}
+```
+
+*type* is translated as specified in the [Types](#types) section, without a `?`. For a clause without a type, or with the type `System.Exception`, the condition is `e_<<k>> != null`, and the declaration of `<<#name>>` has no `as`. If *name* is empty, the declaration of `<<#name>>` is not written. `<<#name>>` is the hash of the variable, with the `v_` prefix. `r_<<k>>` keeps the handled exception, for `throw;`. As in C#, at most one `catch` clause handles an exception, the first one whose type matches and whose filter, if any, is true.
+
+If a clause has a filter, the clauses are written as consecutive `if` statements rather than as an `else if` chain: a clause that handles the exception assigns `null` to `e_<<k>>`, so that the conditions of the following clauses are false, and an exception exit in its handler leaves the block `d_<<k>>`. A clause with a filter is translated as follows:
+
+```text
+if e_<<k>> != null && e_<<k>> is <<type>>
+{
+    var <<#name>>: <<type>> := e_<<k>> as <<type>>;
+    <<filterStatements>>
+    if <<filter>>
+    {
+        var r_<<k>>: <<#exception>> := e_<<k>>;
+        e_<<k>> := null;
+        <<handler>>
+    }
+}
+```
+
+*filterStatements* are the statements of the temporary variables of *filter* (see the [Call Hoisting](#call-hoisting) section), which run only when the type matches, as C# evaluates a filter only in that case. *filter* is translated as specified in the [Expressions](#expressions) section, where *name* is the variable declared above. If *name* is empty, its declaration is not written, and for a clause without a type, or with the type `System.Exception`, the condition and the declaration are written as for a clause without a filter. A clause without a filter, among clauses with filters, is translated as above, without *filterStatements*, and with `true` as *filter*, so that its block contains the statements of the nested `if` block directly.
+
+The following is informative. C# evaluates the filters of a `try` statement before the `finally` blocks of the `try` statements nested in its `try` block run, while the translation evaluates them after. The difference is visible only if a filter reads state that such a `finally` block modifies. A filter such as `args is not OutOfMemoryException` is useful in the translation too, since the framework can exit with an `OutOfMemoryException`, for example when a concatenation would exceed the maximum length of a string.
+
+*exit* is the exception exit of the `try` statement itself, with `e_<<k>>` as *exception* (see the [Exception Exits](#exception-exits) section): an exception that no `catch` clause handled, or that a `catch` block threw, leaves the statement after the `finally` block.
+
+In *block* and in the `catch` blocks, the following points are translated differently, unless they are inside a nested `try` statement, whose own rules apply:
++ An exception exit in *block* gives `e_<<k>> := <<exception>>; break l_<<k>>;`. The `catch` clauses are then tested.
++ An exception exit in a `catch` block gives `e_<<k>> := <<exception>>; break d_<<k>>;`. The `finally` block then runs, and the exception leaves the statement.
++ `throw;` is an exception exit with `r_<<k>>` as *exception*, where *k* is the number of the innermost `try` statement that has a `catch` block that contains it.
++ If the statement has a `finally` block, a `return` statement gives `w_<<k>> := true; break l_<<k>>;` in *block*, and `w_<<k>> := true; break d_<<k>>;` in a `catch` block, after the assignment of `result` if it returns a value (see the [Return Statement](#return-statement) section). The `catch` clauses are not tested, since `e_<<k>>` is `null`.
+
+*returnExit* is the translation of `return;` at the position of the `try` statement: `return;`, or the translation above for an enclosing `try` statement that has a `finally` block, so that all the `finally` blocks run before the method returns.
+
+*finally* is translated as a block, and its exception exits are those of the position of the `try` statement: an exception thrown in the `finally` block replaces the exception being propagated, as in C#.
+
+The following is informative. Dafny knows nothing of a propagated exception beyond its type (see the [Calls of Throwing Methods](#calls-of-throwing-methods) section), so it cannot prove which `catch` clause handles it: each `catch` block is verified as reachable, and so is the path where no `catch` clause matches.
+
+Counterparts (see the [Token Mapping](#token-mapping) section):
++ The tokens of the translation result outside entities have the `try` keyword as their counterpart.
++ The `if` of a `catch` clause and its condition have the `catch` keyword of the clause as their counterpart, the declaration of `r_<<k>>` and the assignment `e_<<k>> := null;` too. The `if` of a filter has the `when` keyword as its counterpart, and the translated *filter* follows the usual rules. The declaration of `<<#name>>` has *name* as its counterpart, or the `catch` keyword if *name* is empty.
++ The statements added for exception exits and `return` statements in *block* and in the `catch` blocks have the `throw` or `return` keyword, or the call, as their counterpart, as outside a `try` statement.
+
+#### Do Statement
+
+```text
+do <<body>> while (<<condition>>);
+```
+
+Translation result:
+
+```text
+label dw_<<k>>:
+{
+    label dc_<<k>>:
+    {
+        <<body>>
+    }
+    while <<condition>>
+    {
+        <<body>>
+    }
+}
+```
+
+The `do` statements of a method or a constructor are numbered from 1, in the order of the source, and *k* is the number of the translated statement. *body* is translated twice: the first copy is the first iteration, which C# runs before testing *condition*, and the second copy is the body of the loop. *condition* is an expression of type `bool`. If it contains calls or creations, they are hoisted as specified in the [Loop Conditions](#loop-conditions) section: the first copy of their statements is written after the block `dc_<<k>>`, before `while`.
+
+In the first copy of *body*, a `break` statement that applies to the `do` statement is translated to `break dw_<<k>>;`, and a `continue` statement that applies to it to `break dc_<<k>>;`, which goes to the evaluation of *condition*. In the second copy, they are translated as in a `while` statement. The names `dw_` and `dc_` followed by a decimal number cannot clash with hashed identifiers.
+
+The following is informative. Dafny cannot guess a termination measure for a loop whose condition is `first || <<condition>>`, which would avoid the copy. With the copy, the loop is a `while` statement, and the comments on termination of the [While Statement](#while-statement) section apply. An error in *body* can be reported twice, once for each copy, at the same C# location.
+
+Counterparts (see the [Token Mapping](#token-mapping) section): the labels, the braces and `while` have the `do` keyword as their counterpart. Both copies of *body* have the C# *body* as their counterpart.
+
+#### Switch Statement
+
+```text
+switch (<<value>>) { <<sections>> }
+```
+
+Each section has one or more labels, followed by statements. A label is `case <<pattern>>:`, `case <<pattern>> when <<guard>>:` or `default:`. *pattern* is translated as specified in the [Patterns](#patterns) section, and *guard* is an expression of type `bool`. `goto case` and `goto default` are not supported. A section with several labels must not declare pattern variables, which C# would not let it use.
+
+The `switch` statements of a method or a constructor are numbered from 1, in the order of the source, and *k* is the number of the translated statement. Translation result:
+
+```text
+var <<temporary>>: <<type>> := <<value>>;
+label sw_<<k>>:
+{
+    <<tests>>
+}
+```
+
+Here *temporary* is a temporary variable (see the [Temporary Variables](#temporary-variables) section), and *type* is the type of *value*. *tests* tests the sections in the order of the source, except that the `default` section, if any, comes last, as in C#. For each section, the test is:
+
+```text
+var <<test>>: bool := <<condition>>;
+if <<test>>
+{
+    <<bindings>>
+    <<test>> := <<guard>>;
+}
+if <<test>>
+{
+    <<statements>>
+}
+else
+{
+    <<nextTests>>
+}
+```
+
+Here *test* is a temporary variable, *condition* and *bindings* are the condition and the bindings of *pattern*, tested against *temporary* (see the [Patterns](#patterns) section), and *nextTests* contains the tests of the following sections. The pattern variables of the label, if any, are declared before *test*, without a value, as for an `is` expression (see the [Is Pattern Expression](#is-pattern-expression) section). The first `if` statement is written only if the label has bindings or a *guard*, and the assignment of *guard* only if it has a *guard*. For a section with several labels, *condition* is the conditions of its labels, joined with `||`, and the section has no *guard*. For the `default` section, the test is only *statements*. If there is no `default` section, the last `else` part is empty and is not written. The statements of temporary variables of *condition*, *bindings* and *guard* are written immediately before the statement that uses them, so that a pattern or a guard is evaluated only if the previous sections don't match.
+
+*statements*: the statements of the section, translated in order. A `break` statement that applies to the `switch` statement, including the `break` that usually ends a section, is translated to `break sw_<<k>>;`. A `continue` statement applies to the enclosing loop, as in C#. C# doesn't allow the end of a section to be reached, so there is no fall-through to translate. The name `sw_` followed by a decimal number cannot clash with hashed identifiers.
+
+A `break` statement that applies to a `switch` statement and that is in a `try` block or a `catch` block of a `try` statement inside the `switch` statement must not leave a `try` statement that has a `finally` block, as for loops (see the [Break and Continue Statements](#break-and-continue-statements) section).
+
+Counterparts (see the [Token Mapping](#token-mapping) section): the declaration of *temporary* and the label have the `switch` keyword as their counterpart, apart from the translated *value*. The tokens of each test outside entities have the `case` or `default` keyword of the label as their counterpart.
+
+#### Using Statement
+
+```text
+using (<<resource>>) <<body>>
+```
+
+```text
+using <<declaration>>;
+```
+
+*resource* is a local variable declaration, or an expression. In the second form, a using declaration, *declaration* is a local variable declaration, and *body* is the rest of the enclosing block, after the declaration. `await using` is not supported.
+
+The type of the resource must be a class or an interface that implements `System.IDisposable`, declared in the [CAWD framework](#cawd-framework). The `Dispose` method that C# calls is obtained from the semantic model.
+
+A `using` statement is translated to the declaration of the resource, followed by the translation of the `try` statement `try <<body>> finally { <<disposal>> }` (see the [Try Statement](#try-statement) section). The declaration of the resource is:
+
+```text
+var <<#name>>: <<type>> := <<value>>;
+```
+
+For a declaration, `<<#name>>` is the hash of the declared variable, with the `v_` prefix, and *value* its initializer. For an expression, `<<#name>>` is a temporary variable (see the [Temporary Variables](#temporary-variables) section) and *value* is the expression. *disposal* is a call of the `Dispose` method on the resource, written as an expression statement (see the [Expression Statement](#expression-statement) section). If the type of the resource can be `null`, the call is in `if <<#name>> != null { ... }`, as in C#. A declaration with several declarators gives nested `using` statements, one for each declarator, in order. A `using` statement is numbered as a `try` statement.
+
+The resource variable cannot be assigned, as in C#.
+
+Counterparts (see the [Token Mapping](#token-mapping) section): the tokens of the `try` statement and of *disposal* that have no other counterpart have the `using` keyword as their counterpart.
+
+#### Lock Statement
+
+```text
+lock (<<expression>>) <<body>>
+```
+
+The type of *expression* must be a class or an interface, or `System.Threading.Lock`. The translation result follows the statements that C# generates for a `lock` statement:
+
+```text
+var <<temporary>>: <<type>> := <<expression>>;
+<<enter>>
+```
+
+The declaration of the temporary variable is followed by *enter*, then by the translation of the `try` statement `try <<body>> finally { <<exit>> }` (see the [Try Statement](#try-statement) section). Here *temporary* is a temporary variable (see the [Temporary Variables](#temporary-variables) section), and *type* is the type of *expression*, translated without `?`. *enter* and *exit* are calls of methods declared in the [CAWD framework](#cawd-framework), with *temporary* as their argument, or as their receiver for `System.Threading.Lock`, translated as specified in the [Static Methods](#static-methods) and [Call](#call) sections:
++ For a `System.Threading.Lock`, the instance methods `Enter()` and `Exit()` of `System.Threading.Lock`.
++ Otherwise, the static methods `System.Threading.Monitor.Enter(object)` and `System.Threading.Monitor.Exit(object)`. The conversion of *temporary* to `object` is supported for this call only.
+
+A `lock` statement is numbered as a `try` statement.
+
+The following is informative:
++ Dafny reports an error if it cannot prove that *expression* is not `null`, where C# throws `ArgumentNullException`.
++ The translated code is never executed, so it doesn't matter that the lock is not acquired. What matters for the verification is that `Enter` and `Exit`, as any method, have a frame clause that allows them to modify any object (see the [Frame](#frame) section). After each of them, Dafny forgets what it knew about the fields of objects, as if other threads had run, which they can do before the lock is acquired and after it is released. What Dafny knew about local variables is kept, since other threads cannot modify them. As a consequence, a field tested before the `lock` statement and used in *body*, which is a race condition, is not known to have kept its value in *body*.
++ In *body*, Dafny reasons as if nothing else modified the state, which holds for the data that all threads access only under the same lock. A call in *body*, such as `Monitor.Wait`, which releases the lock while it waits, can modify any object, as any call.
++ The verification doesn't detect deadlocks, nor accesses to shared data that some code makes without the lock (see the [Shared State Between Threads](#shared-state-between-threads) section).
+
+Counterparts (see the [Token Mapping](#token-mapping) section): the tokens of the translation result that have no other counterpart have the `lock` keyword as their counterpart.
+
+#### Local Function Statement
+
+```text
+<<modifiers>> <<returnType>> <<name>><<typeParameters>>(<<parameters>>) <<constraints>> <<body>>
+```
+
+*modifiers*: `static` is supported. Other modifiers, such as `async` or `unsafe`, are not supported. Attributes follow the [Attributes](#attributes) section. *body* is a block or an expression body, converted as for a method (see the [Method](#method) section).
+
+A local function is translated to a method of the trait of the class, or of the datatype of the structure, that contains the member where it is declared, as specified in the [Method](#method) section, with the following differences:
++ Its name is the hash of the local function, with the `m_` prefix (see the [Identifiers](#identifiers) section).
++ It is a static method if it has the `static` modifier, if the containing member is static, or if it doesn't use `this`.
++ Its type parameters are those of the containing method, if it is generic, then those of the local functions that contain it, from the outermost, followed by its own.
++ Its parameters are its own, followed by one parameter for each captured variable, as specified below.
++ It has no contract tags, since a local function has no documentation comment, but its nullable analysis attributes give clauses (see the [Nullable Analysis Attributes](#nullable-analysis-attributes) section). Whether it can throw is decided as for a method that is its own root method (see the [Throwing Methods](#throwing-methods) section).
+
+A local function can use the following variables of the containing member, or of a containing local function, which it captures:
++ Parameters.
++ Local variables that are initialized in their declaration and that are not the target of an assignment, an increment or a decrement anywhere in the containing member, as for lambdas (see the [Lambda Expression](#lambda-expression) section).
+
+A local function with the `static` modifier captures nothing. A local function that uses any other variable of the containing member, or that assigns a captured variable, is not supported. The captured variables of a local function also include those of the local functions it calls, so that it can pass them on.
+
+Each captured variable gives a parameter, in the order of declaration of the variables in the containing member. The parameter has the same hash as the variable, so that the body of the local function uses it unchanged.
+
+A call of a local function, `<<name>><<typeArguments>>(<<arguments>>)`, is translated as a call of the method (see the [Call](#call) and [Static Methods](#static-methods) sections), with the type parameters of the containing method and of the local functions that contain it, followed by *typeArguments*, and with the captured variables added after *arguments*, as the hashes of the variables. A local function converted to a delegate, as a method group, is not supported.
+
+Counterparts (see the [Token Mapping](#token-mapping) section): as for a method, with the local function name in place of the method name. The added parameters and arguments have the local function name as their counterpart.
+
+### Calls and Creations
+
+Dafny allows a call or a creation only as a statement on its own, or as the whole right side of an assignment or of a local variable declaration. In the translation, these are the direct positions:
++ The *value* of a local variable declarator.
++ The *value* of an assignment with `=`, not a compound assignment.
++ The *value* of a `return` statement, which is translated to an assignment of `result`, in a method that cannot throw.
++ An expression statement that is only a call or a creation.
++ The *exception* of a `throw` statement, which is evaluated into a temporary variable (see the [Throw Statement](#throw-statement) section).
+
+A call or a creation in a direct position is translated in place, as specified in this section. Anywhere else, including in the receiver or the arguments of another call, it is hoisted (see the [Call Hoisting](#call-hoisting) section). A call of a framework function is an exception: it is an expression, translated in place wherever it is (see the [Framework Function Call](#framework-function-call) section). A call of a method that can throw is another exception: it is always hoisted, even in a direct position (see the [Calls of Throwing Methods](#calls-of-throwing-methods) section). So is a call with `out` or `ref` arguments (see the [Calls With Out and Ref Arguments](#calls-with-out-and-ref-arguments) section).
+
+#### Call
+
+```text
+<<receiver>>.<<name>><<typeArguments>>(<<arguments>>)
+```
+
+```text
+<<name>><<typeArguments>>(<<arguments>>)
+```
+
+Translation results:
+
+```text
+<<receiver>>.<<#name>><<typeArguments>>(<<arguments>>)
+```
+
+```text
+<<#name>><<typeArguments>>(<<arguments>>)
+```
+
+The called method is obtained from the semantic model. It must be a method of a class or an interface, and is a dependency (see the [Translate](#translate-method) method). This section applies to instance methods. A call of a static method, including an extension method, is translated as specified in the [Static Methods](#static-methods) and [Extension Methods](#extension-methods) sections.
+
+*typeArguments*: in C#, the type arguments of a generic method can be written or inferred. In both cases, they are obtained from the semantic model (`IMethodSymbol.TypeArguments`), and always written in the translation: `<`, followed by each type argument translated as specified in the [Types](#types) section, separated by `, `, and by `>`. If the method is not generic, *typeArguments* is empty. Counterparts: if the type arguments are written in C#, each translated type argument has the C# type argument as its counterpart; otherwise, the tokens of *typeArguments* have the method name as their counterpart.
+
+*receiver*: an expression of a class, interface or type parameter type, including `this`, or `base`. *receiver* can also have an integer type or `char`, if the called method is a member of `System.Int32`, `System.Char` or another structure of these types that the framework declares as a member of the Dafny type of the receiver, such as `ToString(System.IFormatProvider)` for `int`: the framework declares these types as newtypes, which can have members. A call with the null-conditional operator `?.` is translated as specified in the [Null-Conditional Operators](#null-conditional-operators) section.
+
+If the type of *receiver* is a type parameter, Dafny doesn't allow its members to be accessed directly, even with a bound that declares the method (see the [Type Parameters](#type-parameters) section). *receiver* is then translated to:
+
+```text
+(<<receiver>> as <<containingType>>)
+```
+
+Here *containingType* is the type that contains the called method, as given by the semantic model, translated as specified in the [Types](#types) section, without a `?`. It must be one of the bounds of the type parameter. The parentheses, `as` and *containingType* have *receiver* as their counterpart.
+
+A call with `base` as *receiver* is translated without the receiver:
++ If the called method is `virtual`, `override` or `sealed override`, the call targets its implementation method, and `<<#name>>` is replaced by the hash of the full documentation comment ID of the called method, with the `b_` prefix (see the [Virtual and Overriding Methods](#virtual-and-overriding-methods) section). The implementation method belongs to the trait of a base class, which the trait of the calling class inherits.
++ Otherwise, the called method cannot be overridden, and the call is translated as if *receiver* were `this`.
+
+In both cases, the `base` keyword and the following `.` have no Dafny counterpart.
+
+*name*: the hash of the signature of the called method, with the `m_` prefix.
+
+*arguments*: each argument is an expression, and arguments are separated by `, `. Arguments with `ref`, `out` or `in` are translated as specified in the [Reference Parameters](#reference-parameters) section. The following forms are also supported:
++ Named arguments. The arguments are written in the order of the parameters. C# evaluates them in the order of the source: if an argument is written before an argument of an earlier parameter, the arguments, from the first one written out of order, are hoisted into temporary variables in the order of the source (see the [Call Hoisting](#call-hoisting) section), then passed in the order of the parameters.
++ Omitted optional arguments. Each omitted argument is replaced by the value that C# passes, as given by the semantic model: the `IArgumentOperation` of the parameter, whose `ArgumentKind` is `DefaultValue`, and whose value is a constant, translated as specified in the [Constants](#constants) section. This value is the default value declared by the method that the call binds to, which matters when an overriding method declares a different default value, or, for a parameter with a caller information attribute, `CallerMemberName`, `CallerLineNumber`, `CallerFilePath` or `CallerArgumentExpression`, the name, line number or file path of the call, or the source text of the argument that the attribute names. The parameters that carry these attributes are ordinary parameters in the declaration (see the [Attributes](#attributes) section). A default value given by `default` or `new <<structure>>()` is the default value of the type (see the [Fields](#fields) section).
++ Arguments for a `params` array parameter given separately, as in `M(1, 2, 3)`. They are translated to an array creation, `new <<elementType>>[<<count>>][<<arguments>>]`, hoisted as any creation (see the [Array Creation](#array-creation) section). An array passed directly is translated as an ordinary argument.
+
+The tokens added for omitted arguments and for the creation of a `params` array have the call as their counterpart.
+
+The following is informative. As for loops (see the [While Statement](#while-statement) section), the translation of a method has no `decreases` clause, and Dafny reports an error if it cannot prove that a recursive call terminates. If the type of *receiver* can be `null` (see the [Types](#types) section), Dafny reports an error if it cannot prove that *receiver* is not `null` at the call. Like overflows, these errors are reported by the verification, and the translation itself succeeds.
+
+#### Framework Function Call
+
+A framework function is a method of a class or an interface declared in the [CAWD framework](#cawd-framework), that the framework manifest lists as a Dafny function. A framework function can be static, such as `string.Concat`.
+
+A call of an instance framework function has the same patterns and translation results as in the [Call](#call) section, with the same rules for *receiver*, *name*, *typeArguments* and *arguments*. A call of a static framework function has the patterns and translation result of the [Static Methods](#static-methods) section, where `<<#type>>` has the `i_` prefix if the type that declares the function is an interface.
+
+A call of a framework function is an expression: it is translated in place wherever it is, and is not hoisted, including in the receiver or the arguments of another call. A framework function can read fields, however, so its calls follow the rule for field accesses in the [Order of Evaluation](#order-of-evaluation) section. Calls of framework functions are the only calls supported in contracts (see the [Conditions](#conditions) section).
+
+The following is informative. The preconditions of a framework function are checked by Dafny at each call, as for a method. Since the call is not hoisted, an error on a precondition is reported on the call, even in a condition of a contract.
+
+#### Creation
+
+```text
+new <<type>>(<<arguments>>)
+```
+
+Translation result:
+
+```text
+new <<#name>><<typeArguments>>.<<#constructorName>>(<<arguments>>)
+```
+
+The created type is obtained from the semantic model, so that target-typed `new()` is supported. It must be a class, and is a dependency (see the [Translate](#translate-method) method). An array creation is translated as specified in the [Array Creation](#array-creation) section, and follows the same rules on hoisting as other creations. `<<#name>>` is the hash of the class with the `c_` prefix. *typeArguments* contains the type arguments of the created type, translated as specified in the [Types](#types) section, and is empty if the class is not generic. Its tokens have the C# *type* as their counterpart, or the `new` keyword for a target-typed `new()`.
+
+The called constructor is obtained from the semantic model, and `<<#constructorName>>` is its hash with the `n_` prefix (see the [Constructors](#constructors) section). If the class has no constructor, this is the implicit parameterless constructor.
+
+*arguments*: translated as the arguments of a call (see the [Call](#call) section).
+
+A creation with an object or collection initializer is translated as specified in the [Object and Collection Initializers](#object-and-collection-initializers) section.
+
+Counterparts (see the [Token Mapping](#token-mapping) section): `<<#name>>`, `.` and `<<#constructorName>>` have the C# *type* as their counterpart, or the `new` keyword for a target-typed `new()`.
+
+#### Object and Collection Initializers
+
+```text
+new <<type>>(<<arguments>>) { <<member1>> = <<value1>>, ..., <<memberN>> = <<valueN>> }
+```
+
+```text
+new <<type>>(<<arguments>>) { <<element1>>, ..., <<elementN>> }
+```
+
+The first pattern is an object initializer, and the second a collection initializer. The parentheses can be omitted when there is no argument, and *type* when the creation is target-typed. A creation with an initializer is always hoisted, even in a direct position: the object is created into a temporary variable, the initializer is applied to it, and the creation is replaced by the temporary variable, as in C#, where the target of `var x = new Foo { A = 1 };` is assigned only after the initializer.
+
+In an object initializer, each *member* is a field or a property of the created class, assigned in order. A nested initializer, as in `{ Address = { City = "Paris" } }`, and an index initializer, as in `{ ["key"] = 1 }`, are not supported.
++ A member that is a field that is not `readonly`, or a property with a `set` accessor, is assigned after the creation, with the statement `<<temporary>>.<<member>> = <<value>>;`, translated as specified in the [Expression Statement](#expression-statement) section.
++ A member that is an auto-property with an `init` accessor, whose backing field is a `const` field (see the [Auto-Properties](#auto-properties) section), cannot be assigned after the creation in Dafny. Its value is given to an initializer constructor, as specified below. Its *value* must contain no call, since it is evaluated before the constructor runs, rather than after as in C#. A property with an `init` accessor that has a body is not supported, except a normalizing `init` accessor, whose property is an auto-property (see the [Properties](#properties) section).
+
+A member with the `required` modifier is a field or an auto-property of the class or of a base class. C# checks that each creation assigns it in its object initializer, unless the called constructor has the `System.Diagnostics.CodeAnalysis.SetsRequiredMembersAttribute` attribute. A `required` member whose type has no default value (see the [Fields](#fields) section), such as a reference type that cannot be `null`, is given to an initializer constructor as an `init` auto-property is, whether it has an `init` accessor, a `set` accessor, or is a field, and with the same rule on its value. It doesn't need to be assigned by the constructor chain, since every creation gives its value. A `required` member that is a property with accessors that have a body is not supported. A constructor with the `SetsRequiredMembers` attribute follows the usual rules, and must assign the member itself. The Dafny constructor of a C# constructor without this attribute is not written if the class has `required` members without default value, since no creation can use it.
+
+If the object initializer assigns `init` auto-properties, or `required` members without default value, the creation uses an initializer constructor instead of the Dafny constructor of the C# constructor. The class gets an initializer constructor for each combination of a C# constructor and a set of such members that the creations of the compilation use. It is translated as the Dafny constructor of the C# constructor (see the [Constructors](#constructors) section), with these differences:
++ Its name is the hash, with the `n_` prefix, of the documentation comment ID of the C# constructor, followed by `/init/` and the names of the members, in the order of their declaration, from the base classes to the created class, separated by `,`, such as `M:My.Namespace.Person.#ctor/init/Name,Age`.
++ Its parameters are the parameters of the C# constructor, followed by one parameter for each member, whose hash is based on the name of the constructor, followed by `/` and the name of the member, with the `p_` prefix.
++ In the first phase, the field of each member, or its backing field for an auto-property, is assigned from its parameter. If the field also has an initializer or a phase one assignment in the constructor chain, that value is evaluated, with `var _ := <<value>>;`, but not assigned, since a `const` field is assigned only once.
++ After the clauses of the preconditions of the C# constructor, it gets the `requires` clauses of the preconditions of the accessors of its members (see the [Assignments That Bypass Accessors](#assignments-that-bypass-accessors) section). Its other clauses are those of the Dafny constructor (see the [Contracts of Constructors](#contracts-of-constructors) section).
+
+The translation result of the creation is then `new <<#class>><<typeArguments>>.<<#initializerConstructor>>(<<arguments>>, <<value1>>, ..., <<valueM>>)`, with the values of the `init` auto-properties in the order of their declaration, followed by the assignments of the other members. The values are hoisted as for any argument.
+
+An object initializer of a readonly structure creation assigns fields and auto-properties of the structure, whose backing fields are then used. The structure is created into a temporary variable, as for a class, and the creation is translated to the datatype update `<<temporary>>.(<<#field1>> := <<value1>>, ..., <<#fieldK>> := <<valueK>>)`, as for a `with` expression (see the [Structure With Expression](#structure-with-expression) section). A collection initializer of a structure is not supported.
+
+In a collection initializer, each *element* is an expression, or a list `{ <<argument1>>, ..., <<argumentK>> }`, as for a dictionary. For each element, in order, the `Add` method that C# calls, as given by the semantic model, is called on the temporary variable, with the element or the arguments of the list as arguments. The call is translated as an expression statement (see the [Expression Statement](#expression-statement) section), and follows the rules of calls, including those of the [Calls of Throwing Methods](#calls-of-throwing-methods) section. The created type is usually a collection declared in the framework, such as `List<T>`.
+
+A collection expression `[<<element1>>, ..., <<elementN>>]` whose type is a class, as given by the semantic model, is translated as `new <<type>>() { <<element1>>, ..., <<elementN>> }`, if the class has a parameterless constructor and an `Add` method, as `List<T>` does. A spread element, `..<<source>>`, is translated as specified in the [Spread Elements](#spread-elements) section. A collection expression whose type is an array is translated as specified in the [Array Creation](#array-creation) section, a collection expression whose type is a framework collection that is a readonly structure, such as `ImmutableArray<T>`, as specified in the [Spread Elements](#spread-elements) section, and other collection expressions, such as those of an interface type, are not supported.
+
+The following is informative. C# runs the constructor first, then assigns the `init` auto-properties. With an initializer constructor, the bodies of the constructors of the chain see the final values of these properties instead of the values they had before. The difference is visible only if a constructor body reads such a property, which is of little use, since the object initializer replaces the value.
+
+Counterparts (see the [Token Mapping](#token-mapping) section): the declaration of the temporary variable has the creation as its counterpart. Each assignment and each call of `Add` has its member or its element as its counterpart, and each added argument of an initializer constructor has its member. The tokens of an initializer constructor have the class name as their counterpart.
+
+### Call Hoisting
+
+A call or a creation that is not in a direct position (see the [Calls and Creations](#calls-and-creations) section) is hoisted: it is evaluated into a temporary variable, declared before the statement that contains it, and replaced by that variable.
+
+#### Temporary Variables
+
+A hoisted call or creation gives the statement:
+
+```text
+var <<temporary>>: <<type>> := <<call>>;
+```
+
+*temporary* is `h_` followed by a decimal number, starting at 1 for each method or constructor and incremented for each temporary variable, so that the names of temporary variables are unique in the method. They are not hashed and not stored in `IdentifiersHashTable`. They cannot clash with hashed identifiers, since no hash has the `h_` prefix.
+
+*type* is the type of the call or creation, as given by the semantic model, translated as specified in the [Types](#types) section.
+
+*call* is the call or creation, translated in place as specified in the [Calls and Creations](#calls-and-creations) section. Its own receiver and arguments can contain hoisted calls and creations, which are hoisted before it.
+
+#### Order of Evaluation
+
+The statements of temporary variables are written immediately before the translation of the statement that contains the hoisted expressions, in the same block, and in the order in which C# evaluates the expressions: from left to right, the receiver of a call before its arguments, and the arguments of a call before the call itself.
+
+The other parts of an expression are evaluated after the hoisted calls. This doesn't change their value as long as a call cannot modify them: a call cannot modify a local variable or a parameter, but it can modify a field. For this reason, when a statement contains a hoisted call or creation, every field access, every read of a pure getter and every call of a framework function of the statement is hoisted too, in the same order of evaluation, with the statement:
+
+```text
+var <<temporary>>: <<type>> := <<fieldAccess>>;
+```
+
+Here *type* is the type of the field, the property or the call, and *fieldAccess* is translated as specified in the [Field Access](#field-access), [Property Access](#property-access) or [Framework Function Call](#framework-function-call) section.
+
+An `else if` is translated as an `else` part that contains only an `if` statement (see the [If Statement](#if-statement) section). The statements of temporary variables of its condition are therefore written in the `else` part, and are evaluated only when the first condition is false, as in C#.
+
+#### Conditional Evaluation
+
+In C#, the right operand of `&&`, `||`, `??` and the C#V `implies` operator (see the [C#V Extensions](#cv-extensions) section) and the branches of `?:` are evaluated only under a condition. If such an operand or branch contains a hoisted call or creation, a hoisted `is` or `switch` expression (see the [Is Pattern Expression](#is-pattern-expression) and [Switch Expression](#switch-expression) sections), or is a throw expression (see the [Throw Expression](#throw-expression) section), the whole operator expression is hoisted into a temporary variable, with the following translation results, and replaced by that variable. The hoisted statements of the left operand or of the condition are written before these statements, and those of the right operand or of a branch inside the corresponding block.
+
+For `<<left>> && <<right>>`:
+
+```text
+var <<temporary>>: bool := <<left>>;
+if <<temporary>>
+{
+    <<temporary>> := <<right>>;
+}
+```
+
+For `<<left>> || <<right>>`:
+
+```text
+var <<temporary>>: bool := <<left>>;
+if !<<temporary>>
+{
+    <<temporary>> := <<right>>;
+}
+```
+
+For `<<left>> implies <<right>>`, which is `!<<left>> || <<right>>`:
+
+```text
+var <<temporary>>: bool := !(<<left>>);
+if !<<temporary>>
+{
+    <<temporary>> := <<right>>;
+}
+```
+
+For `<<condition>> ? <<whenTrue>> : <<whenFalse>>`:
+
+```text
+var <<temporary>>: <<type>>;
+if <<condition>>
+{
+    <<temporary>> := <<whenTrue>>;
+}
+else
+{
+    <<temporary>> := <<whenFalse>>;
+}
+```
+
+For `<<left>> ?? <<right>>`, when the type of *left* can be `null` (see the [Null-Coalescing Operator](#null-coalescing-operator) section):
+
+```text
+var <<temporary>>: <<type>>;
+if <<left>> != null
+{
+    <<temporary>> := <<left>>;
+}
+else
+{
+    <<temporary>> := <<right>>;
+}
+```
+
+Here *type* is the type of the conditional or null-coalescing expression, as given by the semantic model. *left* is written twice, which is equivalent to evaluating it once, since its calls and creations are hoisted before these statements. `&`, `|` and `^` on `bool` evaluate both operands, so they need no special translation.
+
+When a branch or the right operand is a throw expression, the assignment `<<temporary>> := ...;` of its block is replaced by the translation of the statement `throw <<exception>>;` (see the [Throw Statement](#throw-statement) section). `<<temporary>>` is then not assigned on that path. Dafny accepts this, since the path ends with `return`, `break` or `assert false;`.
+
+#### Loop Conditions
+
+The condition of a `while` statement, and of the `while` statement that translates a `for` statement, is evaluated before each iteration. If it contains hoisted calls or creations, the statements of its temporary variables are written before the loop, and again at the end of the loop body, after the incrementors of a `for` statement. In the second copy, the declarations `var <<temporary>>: <<type>> := <<value>>;` become assignments `<<temporary>> := <<value>>;`, and the declarations `var <<temporary>>: <<type>>;` are removed.
+
+The loop body must not contain a `continue` statement that applies to the loop, since it would skip the evaluation of the condition.
+
+The following is informative. Dafny can rarely guess a `decreases` clause for a condition that depends on a temporary variable, so such a loop is usually reported as an error on termination, unless postconditions of the called methods give enough information.
+
+Counterparts (see the [Token Mapping](#token-mapping) section):
++ In the statement of a temporary variable, `var`, *temporary*, `:`, *type*, `:=` and `;` have the hoisted call, creation or field access as their counterpart.
++ Each use of a temporary variable has the hoisted expression as its counterpart.
++ The tokens of the conditional evaluation translation results outside entities have the whole operator expression as their counterpart.
+
+### Expressions
+
+An expression that has a constant value is always translated as specified in the [Constants](#constants) section, whatever its kind. Any other expression is translated according to its kind, as specified in this section. Calls and creations are translated as specified in the [Calls and Creations](#calls-and-creations) and [Call Hoisting](#call-hoisting) sections. Other kinds of expressions are not supported. This excludes, among others, assignments and increments used as values, `/` and `%` on signed integer types (Dafny division rounds differently from C# for negative operands), casts other than those of the [Cast Expression](#cast-expression) section, `typeof` expressions outside ignored attributes (see the [Attributes](#attributes) section) and `Enum.IsDefined` (see the [Enums](#enums) section), and the `??=` operator. The `is` operator is supported with the patterns of the [Patterns](#patterns) section, the `as` operator as specified in the [As Operator](#as-operator) section, the `?.` and `?[]` operators as specified in the [Null-Conditional Operators](#null-conditional-operators) section, interpolated strings as specified in the [Interpolated Strings](#interpolated-strings) section, the bitwise and shift operators on integer types as specified in the [Bitwise and Shift Operators](#bitwise-and-shift-operators) section, and `checked` and `unchecked` expressions as specified in the [Checked and Unchecked Expressions](#checked-and-unchecked-expressions) section.
+
+The type of each expression must be supported, as specified in the [Types](#types) section, or be the type of `null`. An implicit conversion must be one of the following, and Dafny performs them without any added syntax:
++ An identity conversion.
++ A conversion from a class or interface to one of its bases, directly or indirectly, except from `string` (see the [Strings](#strings) section).
++ A conversion from a type parameter to one of its bounds (see the [Type Parameters](#type-parameters) section).
++ A conversion of `null` to a class, interface or array type.
+
+An implicit numeric conversion from an integer type or `char` to an integer type is also supported, such as from `int` to `long` or from `byte` to `int`. C# applies these conversions, among others, to the operands of arithmetic and comparison operators, which it defines only on `int`, `uint`, `long`, `ulong`, `nint` and `nuint`: in `c >= 'a'` with a `char` `c`, or in `b1 + b2` with `byte` operands, the operands are converted to `int`. The translation result is:
+
+```text
+(<<expression>> as <<type>>)
+```
+
+Here *type* is the destination type, translated as specified in the [Types](#types) section. The parentheses, `as` and *type* have *expression* as their counterpart. If the source and destination types have the same Dafny type, such as `int` and `nint` when `NativeIntegerSize` is `Bits32`, the conversion is an identity conversion and nothing is added. A conversion of a constant is not translated this way, since the converted value is itself a constant (see the [Constants](#constants) section).
+
+The following is informative. Dafny checks that the converted value is in the range of *type*, which always holds for an implicit numeric conversion.
+
+In addition, the type arguments of the source and destination types must be identical, including their nullable annotations, at any depth (see the [Types](#types) section). For example, a conversion from `List<Foo>` to `List<Foo?>` is not supported, while a conversion from `Box<int>` to `IBox<int>?` is supported, since only the nullable annotation of the type itself changes.
+
+#### Constants
+
+An expression of type `bool`, of an integer type or of an enum type that has a constant value, as given by the semantic model, is translated to that value: `true`, `false`, or the decimal integer, enclosed in parentheses if it is negative, such as `(-5)`. This applies to literals, whatever their suffix (`L`, `U`, `UL`), to constants such as `int.MaxValue`, and to constant expressions such as `1 + 2` or `unchecked((byte)300)`, whose value is `44`. The parts of the expression are not translated, so that the rule on symbols with no source doesn't apply to them. All tokens of the translation, including the parentheses and `-` of a negative value, have the whole C# expression as their counterpart (see the [Token Mapping](#token-mapping) section).
+
+An expression of type `char` that has a constant value is translated to the decimal value of its UTF-16 code unit, such as `97` for `'a'`.
+
+An expression of type `string` that has a constant value is translated to a call of the `StringLiteral` function declared in the framework (see the [Strings](#strings) section), with the sequence of the UTF-16 code units of the value, in decimal and separated by `, `. For example, `"abc"` is translated to `StringLiteral([97, 98, 99])`, and `""` to `StringLiteral([])`. If the constant value is `null`, such as for a `const string` field initialized with `null`, the expression is translated to `null`. The `string.Empty` field, which is not a constant in C#, is translated as the constant `""`.
+
+These two rules apply to literals, to constants and to constant expressions, as for `bool` and integer types, and so do the rules on the parts of the expression and on counterparts.
+
+`nint.MinValue`, `nint.MaxValue`, `nuint.MinValue` and `nuint.MaxValue` are not constants in C#, since their values depend on the platform. They are translated as constants, with the values for the size given by the `NativeIntegerSize` option (see the [TranslatorOptions Class](#translatoroptions-class)).
+
+The `null` literal is translated to `null`.
+
+#### Names
+
+| C# | Translation result |
+| -- | ------------------ |
+| A local variable | The hash of the variable, with the `v_` prefix |
+| A parameter | The hash of the parameter, with the `p_` prefix |
+| `this` | `this` |
+
+#### Field Access
+
+```text
+<<receiver>>.<<name>>
+```
+
+```text
+<<name>>
+```
+
+Translation results:
+
+```text
+<<receiver>>.<<#name>>
+```
+
+```text
+<<#name>>
+```
+
+The field is obtained from the semantic model. It must be a field of a class, and its class is a dependency (see the [Translate](#translate-method) method). `<<#name>>` is the hash of the field, with the `f_` prefix. The second form, with no receiver, accesses a field of `this`. This section applies to instance fields. A static field is accessed as specified in the [Static Field Access](#static-field-access) section, and the use of a `const` field is a constant (see the [Constants](#constants) section).
+
+*receiver*: an expression of a class or type parameter type, including `this`, or `base`. With `base`, the access is translated as if *receiver* were `this`, since fields are not virtual and are inherited by the trait of the class. An access with the null-conditional operator `?.` is translated as specified in the [Null-Conditional Operators](#null-conditional-operators) section.
+
+If the type of *receiver* is a type parameter, *receiver* is translated as for a call, to `(<<receiver>> as <<containingType>>)`, where *containingType* is the class that declares the field, which must be one of the bounds of the type parameter (see the [Call](#call) section).
+
+The following is informative. If the type of *receiver* can be `null`, Dafny reports an error if it cannot prove that *receiver* is not `null`. When the statement that contains a field access also contains a hoisted call, the field access is hoisted too (see the [Order of Evaluation](#order-of-evaluation) section).
+
+#### Property Access
+
+```text
+<<receiver>>.<<name>>
+```
+
+```text
+<<name>>
+```
+
+A property access that is read is a call of the `get` accessor of the property, with no argument. It is translated as specified in the [Call](#call) section, as if it were written `<<receiver>>.get_<<name>>()` or `get_<<name>>()`, with the same rules for *receiver*, including `base` and type parameter types. Like any call, it is translated in place in a direct position, for example in `int count = o.Count;`, and hoisted elsewhere (see the [Call Hoisting](#call-hoisting) section). The `Length` property of an array is an exception, translated as specified in the [Array Length](#array-length) section.
+
+If the `get` accessor is a pure getter (see the [Pure Getters](#pure-getters) section) or a framework function (see the [Framework Function Call](#framework-function-call) section), the read is a function call instead, `<<receiver>>.<<#name>>()` or `<<#name>>()`, which is an expression: it is translated in place wherever it is, and is not hoisted. It reads fields, however, so it follows the rule for field accesses in the [Order of Evaluation](#order-of-evaluation) section.
+
+A property access that is assigned is translated as specified in the [Expression Statement](#expression-statement) section.
+
+The property is obtained from the semantic model, and the class or interface that declares it is a dependency (see the [Translate](#translate-method) method).
+
+Counterparts (see the [Token Mapping](#token-mapping) section): the parentheses of the call have the property name as their counterpart.
+
+#### Element Access
+
+```text
+<<receiver>>[<<index>>]
+```
+
+An element access is a call of the `get` accessor of an indexer, with *index* as its argument. It is supported only if that accessor is a framework function (see the [Framework Function Call](#framework-function-call) section), such as `get_Chars(System.Int32)` for a `string`. An element access that is assigned calls the `set` accessor instead, as specified in the [Expression Statement](#expression-statement) section. An element access on an array is translated as specified in the [Array Element Access](#array-element-access) section. Other element accesses are not supported.
+
+Translation result:
+
+```text
+<<receiver>>.<<#name>>(<<index>>)
+```
+
+*receiver* and `<<#name>>` are translated as in the [Call](#call) section, and *index* as an argument.
+
+The following is informative. For a `string`, Dafny checks the precondition of `get_Chars`, and reports an error if it cannot prove that *index* is in range.
+
+Counterparts (see the [Token Mapping](#token-mapping) section): `.` and `<<#name>>` have `[` as their counterpart, `(` has `[` and `)` has `]`.
+
+#### Ranges and Indices From the End
+
+```text
+<<receiver>>[^<<k>>]
+```
+
+```text
+<<receiver>>[<<start>>..<<end>>]
+```
+
+*receiver* must be an array or a `string`. An index from the end, `^<<k>>`, and a range, `<<start>>..<<end>>`, are supported only when written directly in the brackets: a variable or an expression of type `System.Index` or `System.Range` is not supported. *start* and *end* can each be omitted, and each can be an index from the end. *k*, *start* and *end* are expressions of type `int`.
+
+If *receiver* is used more than once in the translation result, and is not a local variable, a parameter or a constant, it is first evaluated into a temporary variable (see the [Temporary Variables](#temporary-variables) section), which then replaces it, so that it is evaluated once, before *k*, *start* and *end*, as in C#.
+
+*length* stands for `ArrayLength(<<receiver>>)` for an array (see the [Array Length](#array-length) section), and for the call of the framework function `get_Length` for a string. An index from the end `^<<k>>` is translated to `(<<length>> - <<k>>)`, as an index, as *start* or as *end*. An omitted *start* is `0`, and an omitted *end* is *length*.
+
+An index from the end on an array or a string is then an element access, translated as specified in the [Array Element Access](#array-element-access) or [Element Access](#element-access) section, with `(<<length>> - <<k>>)` as *index*.
+
+A range on a string is a call of the framework function `Substring(System.Int32)`, if *end* is omitted, and `Substring(System.Int32,System.Int32)` otherwise, as C# does:
+
+```text
+<<receiver>>.<<#substring>>(<<start>>)
+```
+
+```text
+<<receiver>>.<<#substring>>(<<start>>, (<<end>> - <<start>>))
+```
+
+It is an expression, translated in place, which can be used in a condition of a contract. *start* is written twice in the second form, which is equivalent to evaluating it once, since its calls and creations are hoisted.
+
+A range on an array creates a new array, with the elements of the range, as C# does. The range is first evaluated into a temporary variable of the sequence type `seq<<<elementType>>>`, where *elementType* is the element type of the array, translated as specified in the [Types](#types) section, and the array is created from it as specified in the [Array From Sequence](#array-from-sequence) section:
+
+```text
+var <<temporary>>: seq<<<elementType>>> := <<receiver>>[<<start>>..<<end>>];
+```
+
+A Dafny slice of an array gives the sequence of its elements, and Dafny checks that `0 <= <<start>> <= <<end>> <= <<length>>`, where C# throws `ArgumentOutOfRangeException`. The creation is hoisted, as any creation (see the [Calls and Creations](#calls-and-creations) section).
+
+The following is informative. For a string, the preconditions of `Substring` give the same checks. The subtraction `<<end>> - <<start>>` can overflow only when these checks fail, so Dafny reports the overflow, if it cannot prove that it doesn't happen, in the same cases as the precondition.
+
+Counterparts (see the [Token Mapping](#token-mapping) section): the tokens added for *length*, for an omitted bound, and for the subtraction, have `^` or `..` as their counterpart. The tokens of the call of `Substring` have `[` as their counterpart, and the closing parenthesis has `]`.
+
+#### Parenthesized Expression
+
+```text
+(<<expression>>)
+```
+
+The translation result is identical, with *expression* translated.
+
+#### Unary Operators
+
+| C# | Operand type | Translation result |
+| -- | ------------ | ------------------ |
+| `!<<operand>>` | `bool` | `!<<operand>>` |
+| `-<<operand>>` | `int`, `long`, `nint` | `-<<operand>>` |
+| `+<<operand>>` | `int`, `uint`, `long`, `ulong`, `nint`, `nuint` | `<<operand>>` |
+
+The operand type is the type of the operand after the implicit conversions applied by C#: for example, `-b` with a `byte` `b` converts `b` to `int`, and `-u` with a `uint` `u` converts `u` to `long` (see the [Expressions](#expressions) section).
+
+#### Binary Operators
+
+```text
+<<left>> <<operator>> <<right>>
+```
+
+Translation result:
+
+```text
+(<<left>> <<operator>> <<right>>)
+```
+
+The parentheses keep the order of evaluation of C#, since Dafny has different precedence rules and requires parentheses to mix `&&` and `||`.
+
+*operator* is translated as follows, and other operators are not supported:
+
+| C# operator | Operand type | Dafny operator |
+| ----------- | ------------ | -------------- |
+| `+`, `-`, `*` | An integer type | Same |
+| `/`, `%` | An unsigned integer type | Same |
+| `<`, `<=`, `>`, `>=` | An integer type | Same |
+| `==`, `!=` | An integer type, `bool`, an enum, a class or interface other than `string` and records, an array | Same |
+| `&&`, `\|\|` | `bool` | Same |
+| `&` | `bool` | `&&` |
+| `\|` | `bool` | `\|\|` |
+| `^` | `bool` | `!=` |
+| `implies` | `bool` | `==>` |
+
+`&` and `|` on `bool` can be translated to their short-circuit equivalents because a translated expression has no side effects. `implies` is the operator of C#V (see the [C#V Extensions](#cv-extensions) section). Like `&&`, it evaluates its right operand only when its left operand is `true`, as `==>` does in Dafny.
+
+The operand type is the type of both operands after the implicit conversions applied by C#, which C# chooses so that both operands have the same type. For example, in `i + u` with an `int` `i` and a `uint` `u`, both operands are converted to `long` (see the [Expressions](#expressions) section). Operators on integer types are defined by C# only for `int`, `uint`, `long`, `ulong`, `nint` and `nuint`, so the operands of a smaller type are always converted.
+
+`/` and `%` are supported on unsigned integer types only: for non-negative operands, the Euclidean division of Dafny gives the same results as the truncating division of C#.
+
+The following is informative. Dafny reports an error if it cannot prove that the right operand is not zero, where C# throws `DivideByZeroException`. As for an overflow, the toolchain reports it.
+
+Counterparts (see the [Token Mapping](#token-mapping) section): the parentheses have the whole C# expression as their counterpart, and the Dafny operator has the C# operator as its counterpart, even when they are written differently.
+
+`==` and `!=` with class, interface or array operands compare references. The type of one operand must be the type of the other operand, one of its bases, directly or indirectly, or the type of `null`.
+
+`==` and `!=` on other types are translated as specified in their sections: strings (see the [Strings](#strings) section), records (see the [Record Equality](#record-equality) section), readonly record structures (see the [Structure Equality](#structure-equality) section), tuples (see the [Tuples](#tuples) section) and nullable value types (see the [Nullable Value Types](#nullable-value-types) section). Enums are compared as integers (see the [Enums](#enums) section).
+
+`==` and `!=` with an operand of a type parameter type are supported only if the type parameter has the `class` constraint, which gives it the equality characteristic `(==)` (see the [Type Parameters](#type-parameters) section), and if both operands have that type parameter type. The values are then compared by reference, with the following translation result:
+
+```text
+(<<left>> <<operator>> <<right>>)
+```
+
+A type parameter type cannot be `null`, so the comparison of such an operand with `null` is not supported, for the reason given below. A comparison with `null` is supported only if the other operand has a type that can be `null` (see the [Types](#types) section): otherwise Dafny reports a warning that the comparison always gives the same result, and warnings fail compilation by default.
+
+When an operand of `==`, `!=` or `+` has the type `string`, the operator is translated to a call of a framework function of `System.String` (see the [Strings](#strings) section), with the following translation result:
+
+```text
+<<#string>>.<<#name>>(<<left>>, <<right>>)
+```
+
+Here `<<#string>>` is the hash of `T:System.String` with the `t_` prefix, and `<<#name>>` is the hash, with the `m_` prefix, of the following signature:
+
+| C# operator | Signature |
+| ----------- | --------- |
+| `==` | `op_Equality(System.String,System.String)` |
+| `!=` | `op_Inequality(System.String,System.String)` |
+| `+` | `Concat(System.String,System.String)` |
+
+Each operand must have the type `string` or be `null`. This excludes, for example, `"a" + 1`, where C# converts the `int` operand to `object`. `==` and `!=` compare the characters of the strings, as in C#, and `+` concatenates them, with `null` treated as `""`. A comparison with `null` is translated the same way, and is supported whether the other operand can be `null` or not.
+
+Counterparts (see the [Token Mapping](#token-mapping) section): `<<#string>>`, `.`, `<<#name>>`, the parentheses and `,` have the C# operator as their counterpart.
+
+When the whole binary expression has a constant value, such as `"a" + "b"`, it is translated as a constant instead (see the [Constants](#constants) section).
+
+An operator declared by a class or a structure declared in the framework, other than `System.String`, as given by the semantic model, such as `op_LessThan(System.Version,System.Version)` for `<` on `System.Version`, is supported if the framework manifest lists it as a framework function. It is translated in the same way, with `<<#type>>` the name of the trait of the class, or of the datatype of the structure, and `<<#name>>` the hash, with the `m_` prefix, of the signature of the operator. A unary operator is translated in the same way, with one argument. This includes `==` and `!=` on such a class, which then compare as the operator does, rather than by reference. Other user-defined operators are not supported.
+
+#### Bitwise and Shift Operators
+
+The bitwise operators `&`, `|`, `^` and `~` on integer types, and the shift operators `<<`, `>>` and `>>>`, are translated to calls of functions of the framework, whose names are fixed and not hashed. C# defines these operators only on `int`, `uint`, `long`, `ulong`, `nint` and `nuint`, and converts the operands of smaller types, as for the arithmetic operators (see the [Binary Operators](#binary-operators) section). *t* is the translated type of the result: `int32`, `uint32`, `int64` or `uint64`. The bitwise operators on `bool` are translated as specified in the [Binary Operators](#binary-operators) section, and those on enums as specified in the [Bitwise Operators on Enums](#bitwise-operators-on-enums) section.
+
+| C# | Translation result |
+| -- | ------------------ |
+| `<<x>> & <<y>>` | `BitAnd_<<t>>(<<x>>, <<y>>)` |
+| `<<x>> \| <<y>>` | `BitOr_<<t>>(<<x>>, <<y>>)` |
+| `<<x>> ^ <<y>>` | `BitXor_<<t>>(<<x>>, <<y>>)` |
+| `~<<x>>` | `BitNot_<<t>>(<<x>>)` |
+| `<<x>> << <<n>>` | `ShiftLeft_<<t>>(<<x>>, <<n>>)` |
+| `<<x>> >> <<n>>` | `ShiftRight_<<t>>(<<x>>, <<n>>)` |
+| `<<x>> >>> <<n>>` | `UnsignedShiftRight_<<t>>(<<x>>, <<n>>)` |
+
+The bitwise functions are those of the [Bitwise Operators on Enums](#bitwise-operators-on-enums) section. For each type *t* of the list above, the framework also declares:
+
+```text
+function ShiftLeft_<<t>>(x: <<t>>, count: int32): <<t>>
+function ShiftRight_<<t>>(x: <<t>>, count: int32): <<t>>
+function UnsignedShiftRight_<<t>>(x: <<t>>, count: int32): <<t>>
+```
+
+Each function gives the result of the C# operator: the count is masked to its 5 low-order bits for a 32-bit type, and to its 6 low-order bits for a 64-bit type, and the bits shifted out are discarded, without overflow. `>>` shifts in copies of the sign bit for a signed type, and zeros for an unsigned type, and `>>>` always shifts in zeros. *n* has the type `int`, after the conversion that C# applies. The functions read no mutable state and have no precondition. The translations are expressions, translated in place, which can be used in a condition of a contract and in a lambda.
+
+A compound assignment `&=`, `|=`, `^=`, `<<=`, `>>=` or `>>>=` is translated as specified in the [Expression Statement](#expression-statement) section, with the translation above for its operator, and with the conversions that C# applies to the target. A constant expression, such as `1 << 4`, is a constant (see the [Constants](#constants) section).
+
+The following is informative. Dafny reasons about the results of these functions through their bodies, written with bitvector types, which can be slow to verify. The conversion of a result back to a smaller type, as in `b |= 1` with a `byte` `b`, is checked as any conversion: Dafny reports an error where it cannot prove that the result is in the range of the type.
+
+Counterparts (see the [Token Mapping](#token-mapping) section): the name of the function, its parentheses and its `,` have the C# operator as their counterpart.
+
+#### Checked and Unchecked Expressions
+
+```text
+checked(<<expression>>)
+```
+
+```text
+unchecked(<<expression>>)
+```
+
+A `checked` expression is translated as *expression*: the toolchain already reports every possible overflow, in both contexts (see the [Types](#types) section).
+
+An `unchecked` expression is translated as *expression*, except for the casts between integer types, `char` and enums in *expression*, outside of lambdas, which truncate the value as C# does, instead of being checked: such a cast `(<<type>>)<<value>>` is translated to `Wrap_<<t>>(<<value>> as int)` for an integer type or `char`, where *t* is the translated *type*, and to `(Wrap_<<u>>(<<value>> as int) as <<#enum>>)` for an enum whose underlying type is translated to *u*. The other operations of *expression*, such as `+` or `*`, are still checked: an overflow is reported, as in a checked context.
+
+For each integer type *t* from `int8` to `uint64`, and for `char16`, the framework declares the function `function Wrap_<<t>>(x: int): <<t>>`, which gives the value of *t* that is equal to *x* modulo 2<sup>n</sup>, where *n* is the number of bits of *t*, as an unchecked conversion of C# does. It reads no mutable state and has no precondition.
+
+`checked` and `unchecked` statements, which apply to a block, are not supported (see the [Statements](#statements) section). The value of a constant expression, such as `unchecked((byte)300)`, is computed by C# and is a constant (see the [Constants](#constants) section).
+
+The following is informative. A cast that is meant to truncate, such as `(byte)(value >> 8)` to get a byte of a value, is reported by Dafny unless it can prove that the value is in range. Writing it in an `unchecked` expression, `unchecked((byte)(value >> 8))`, states the intent and gives the C# result.
+
+Counterparts (see the [Token Mapping](#token-mapping) section): `Wrap_<<t>>`, its parentheses, `as int` and the conversion to the enum have the cast as their counterpart. The `checked` or `unchecked` keyword and its parentheses have no Dafny counterpart.
+
+#### Conditional Operator
+
+```text
+<<condition>> ? <<whenTrue>> : <<whenFalse>>
+```
+
+Translation result:
+
+```text
+(if <<condition>> then <<whenTrue>> else <<whenFalse>>)
+```
+
+*condition* is an expression of type `bool`.
+
+Counterparts (see the [Token Mapping](#token-mapping) section): the parentheses and `if` have the whole C# expression as their counterpart, `then` has `?`, and `else` has `:`.
+
+#### Null-Coalescing Operator
+
+```text
+<<left>> ?? <<right>>
+```
+
+*left* must have a class, interface, `string` or array type. For a nullable value type, such as `int?`, see the [Nullable Value Types](#nullable-value-types) section.
+
+If the type of *left* cannot be `null` (see the [Types](#types) section), the translation result is *left*, and *right* is ignored: no Dafny code is generated for it. This is the case of a guard clause on a parameter whose type cannot be `null`, such as `name ?? throw new ArgumentNullException(nameof(name))` in a nullable-enabled context. Dafny already knows that *left* is not `null`, so *right* cannot be evaluated, and a comparison of *left* with `null` would give a warning (see the [Binary Operators](#binary-operators) section).
+
+Otherwise, the translation result is:
+
+```text
+(if <<left>> != null then <<left>> else <<right>>)
+```
+
+If *right* contains a hoisted call or creation, or is a throw expression, the expression is hoisted instead, as specified in the [Conditional Evaluation](#conditional-evaluation) section.
+
+The following is informative. If *left* is a `string`, `!= null` compares references, as for any class, and not characters: this is the meaning of `??` in C#, and it is not affected by the rules on the `==` and `!=` operators on strings.
+
+Counterparts (see the [Token Mapping](#token-mapping) section): the parentheses, `if`, `!=`, `null`, `then` and `else` have `??` as their counterpart. Both copies of *left* have the C# *left* as their counterpart.
+
+#### Null-Conditional Operators
+
+```text
+<<receiver>>?<<access>>
+```
+
+*access* begins with `.<<name>>` or `[<<index>>]`, and continues with the rest of the chain, such as `.B.C` in `a?.B.C`, or `.M(x)` in `a?.M(x)`, as given by the syntax of the conditional access (`ConditionalAccessExpressionSyntax.WhenNotNull`). *access* applied to a value *v* is the expression obtained by replacing the leading `.` or `[` with `<<v>>.` or `<<v>>[`, and must be supported, as a field access, a property access, a call, an element access or a chain of them. A null-conditional operator used as the target of an assignment, as in `a?.B = c`, is not supported.
+
+*receiver* must have a class, interface, `string` or array type, or a nullable value type. Its value *r* is evaluated once: if *receiver* is not a local variable, a parameter or a constant, it is first evaluated into a temporary variable, which is *r* (see the [Temporary Variables](#temporary-variables) section). *r* is then tested:
++ For a type that can be `null`, the test is `<<r>> != null`, and *access* is applied to *r*.
++ For a nullable value type, the test is `<<r>>.HasValue?`, and *access* is applied to `<<r>>.Value` (see the [Nullable Value Types](#nullable-value-types) section).
++ For a type that cannot be `null`, there is no test: the translation result is *access* applied to *r*, as for `??` (see the [Null-Coalescing Operator](#null-coalescing-operator) section).
+
+The type of the expression is given by the semantic model, and *none* depends on the type of *access*:
++ For a type that can be `null`, the expression has the same type, and *none* is `null`.
++ For a nullable value type, the expression has the same type, and *none* is `NoValue`.
++ For another value type, the expression has the corresponding nullable value type, such as `int?` for `s?.Length`, *none* is `NoValue`, and the value of *access* is converted to it, as `HasValue(<<access>>)` in the translation results below.
+
+If *access* applied to *r* contains no hoisted call or creation, and no null-conditional operator whose receiver is evaluated into a temporary variable, which must be evaluated only when *r* is not `null`, the translation result is the expression:
+
+```text
+(if <<test>> then <<access>> else <<none>>)
+```
+
+Otherwise, the expression is hoisted into a temporary variable of its type, as for the [Conditional Evaluation](#conditional-evaluation) section, with the hoisted statements of *access* inside the block:
+
+```text
+var <<temporary>>: <<type>>;
+if <<test>>
+{
+    <<temporary>> := <<access>>;
+}
+else
+{
+    <<temporary>> := <<none>>;
+}
+```
+
+An expression statement that is a null-conditional call of a method that returns `void`, such as `a?.Dispose();`, is translated to `if <<test>> { <<access>>; }`, with the statements of the call inside the block.
+
+As in C#, the whole chain *access* is skipped when *r* is `null`: in `a?.B.C`, `.C` is not applied to `null` when `a` is `null`. A `?.` or `?[]` inside *access* is translated with the same rules, applied to the value of the access that precedes it.
+
+Counterparts (see the [Token Mapping](#token-mapping) section): the tokens of *test*, `if`, `then`, `else`, *none*, and of the statements added around *access*, have `?` as their counterpart. *access* follows the usual rules, with *r* as the receiver of its first part.
+
+#### Throw Expression
+
+```text
+throw <<exception>>
+```
+
+A throw expression is supported in the following positions, where C# allows it:
++ As *whenTrue* or *whenFalse* of a conditional operator (see the [Conditional Operator](#conditional-operator) section).
++ As *right* of a null-coalescing operator (see the [Null-Coalescing Operator](#null-coalescing-operator) section).
++ As the expression body of a method, an accessor or a constructor (see the [Method](#method) section).
++ As the result of an arm of a `switch` expression, which is then hoisted (see the [Switch Expression](#switch-expression) section).
+
+A throw expression in a lambda is not supported, since a supported lambda cannot contain one (see the [Lambda Expression](#lambda-expression) section). A throw expression in the condition of a contract is not supported, since nothing can be hoisted from a condition (see the [Conditions](#conditions) section).
+
+In an operator, the operator expression is hoisted, and the throw expression is translated as the `throw` statement `throw <<exception>>;` in the block of its branch (see the [Conditional Evaluation](#conditional-evaluation) section). An expression body is converted to a body with that statement. In both cases, the `throw` statement is translated as specified in the [Throw Statement](#throw-statement) section: to `assert false;` for an `ArgumentException`, and to an exception exit otherwise.
+
+#### Lambda Expression
+
+```text
+<<modifiers>> (<<parameters>>) => <<body>>
+```
+
+The pattern also stands for the form with a single parameter and no parentheses, `<<name>> => <<body>>`.
+
+A lambda is supported only if it just computes a value: it reads no mutable state, has no effect, and its result depends only on its parameters and on values that don't change. This is checked as follows.
+
+The lambda must be converted to a `System.Func` type, as given by the semantic model (see the [Function Types](#function-types) section). A lambda converted to `Action`, to another delegate type or to an expression tree is not supported, nor is an anonymous method written with the `delegate` keyword.
+
+*modifiers*: `static` is ignored, and other modifiers, such as `async`, are not supported.
+
+*parameters*: the type of each parameter is obtained from the semantic model, whether it is written or not. A parameter must have no modifier, no attribute other than those that the [Attributes](#attributes) section ignores, and no default value, and must not be a discard `_`.
+
+*body*: an expression, or a block that contains only a `return` statement with a value. This expression is the computed expression. It can contain only:
++ Constants, the parameters of the lambda, and the parameters of the enclosing method or of enclosing lambdas.
++ Local variables of the enclosing method, if the variable is initialized in its declaration, and is not the target of an assignment, an increment or a decrement anywhere in the method. This includes `foreach` iteration variables, and `catch` variables.
++ Accesses to `readonly` fields, instance or static, including through `this`, since they are translated to `const` fields, which can be read without reading mutable state.
++ The operators of the [Unary Operators](#unary-operators), [Binary Operators](#binary-operators), [Bitwise and Shift Operators](#bitwise-and-shift-operators), [Conditional Operator](#conditional-operator) and [Null-Coalescing Operator](#null-coalescing-operator) sections, and the conversions of the [Expressions](#expressions) and [Cast Expression](#cast-expression) sections, except `==` and `!=` on records and structures whose equality function is not state-free (see the [Record Equality](#record-equality) section).
++ Calls of framework functions that the framework manifest lists as reading no mutable state, such as most members of `System.String`, and `ArrayLength`.
++ Indices from the end and ranges on a `string`, such as `s[^1]` or `s[..n]`, which are calls of the framework functions `get_Length`, `get_Chars(System.Int32)` and `Substring` (see the [Ranges and Indices From the End](#ranges-and-indices-from-the-end) section), when these functions read no mutable state. Indices from the end and ranges on an array read its elements, and a range creates an array: they are not supported.
++ Reads of properties whose `get` accessor is a state-free pure getter (see the [Pure Getters](#pure-getters) section), such as a get-only or `init` auto-property of a record.
++ LINQ chains and queries (see the [LINQ](#linq) section), whose arguments satisfy these rules, on a source whose sequence reads no mutable state: a framework collection whose `Elements` function the framework manifest lists as reading no mutable state, such as an immutable collection, or a chain on such a source. The sequence of an array reads its elements, which can change.
++ Collection expressions of a framework collection that is a readonly structure, such as `[]` for `ImmutableArray<T>`, and the `ToImmutableArray()` materialization, whose parts satisfy these rules (see the [Spread Elements](#spread-elements) section).
++ Other lambdas, which must satisfy the same rules, and invocations of `Func` values (see the [Invocation](#invocation) section).
+
+This excludes, among others, the access to a field that is not `readonly` or to an array element, any property access other than a call of a framework function or a read of a state-free pure getter, calls of methods, creations, assignments and throw expressions. Since none of them can occur, nothing is hoisted from a lambda, and a lambda cannot throw.
+
+Translation result:
+
+```text
+((<<#parameter1>>: <<type1>>, ..., <<#parameterN>>: <<typeN>>) => <<expression>>)
+```
+
+Here each `<<#parameter>>` is the hash of a parameter, with the `p_` prefix (see the [Identifiers](#identifiers) section), each *type* is its type, translated as specified in the [Types](#types) section, and *expression* is the computed expression, translated as specified in the [Expressions](#expressions) section. A lambda with no parameter gives `(() => <<expression>>)`.
+
+A lambda is an expression, translated in place: it is not hoisted, and it can be used in a condition of a contract.
+
+The following is informative:
++ C# captures variables, not values: a lambda sees the assignments made to a captured variable after its creation. Dafny captures values. The rule on captured local variables makes both identical, since a captured variable never changes after its declaration, and parameters are never assigned (see the [Parameters](#parameters) section).
++ A total arrow type requires the lambda to be defined for all the values of its parameters. Dafny reports an error, in the lambda, for an expression that can overflow or that calls a framework function whose precondition may not hold, for some values of the parameters. For example, `x => x + 1` is reported, since `x + 1` overflows if `x` is `int.MaxValue`.
++ A lambda that needs a value read from mutable state, such as a field, can be written with that value first copied to a local variable that is never assigned again.
+
+Counterparts (see the [Token Mapping](#token-mapping) section): the outer parentheses and `=>` have the C# `=>` as their counterpart. Each parameter declaration has the parameter name as its counterpart, and the inner parentheses have the C# parentheses, or the parameter name for a single parameter without parentheses.
+
+#### Function Types
+
+`System.Func<<<parameterTypes>>, <<resultType>>>` is translated to a total arrow type:
+
+| C# type | Translation |
+| ------- | ----------- |
+| `Func<<<resultType>>>` | `() -> <<resultType>>` |
+| `Func<<<parameterType>>, <<resultType>>>` | `<<parameterType>> -> <<resultType>>` |
+| `Func<<<parameterType1>>, ..., <<parameterTypeN>>, <<resultType>>>` | `(<<parameterType1>>, ..., <<parameterTypeN>>) -> <<resultType>>` |
+
+Each type is translated as specified in the [Types](#types) section. A parameter type or a result type that is itself an arrow type is enclosed in parentheses, such as `int32 -> (int32 -> bool)`.
+
+A Dafny arrow type cannot be `null`. A `Func` type that can be `null` (see the [Types](#types) section) is therefore not supported, nor is a comparison of a `Func` value with `null` or with another `Func` value. A `Func` type cannot be the type argument of a type parameter with the `class` constraint, since an arrow type is not a reference type.
+
+Other delegate types, including `Action`, `Predicate<T>`, `Comparison<T>` and declared delegate types, are not supported, nor are events. The conversion of a method group to a `Func` type, such as `Func<int, int> f = Math.Abs;`, is not supported, nor are conversions between `Func` types that rely on variance.
+
+The tokens of a translated function type have the C# type as their counterpart.
+
+#### Invocation
+
+```text
+<<function>>(<<arguments>>)
+```
+
+```text
+<<function>>.Invoke(<<arguments>>)
+```
+
+*function* is an expression of a `Func` type. Translation result:
+
+```text
+<<function>>(<<arguments>>)
+```
+
+*arguments* are translated as the arguments of a call (see the [Call](#call) section). An invocation is an expression: it is translated in place, and not hoisted, since a lambda has no effect. It can be used in a condition of a contract. If *function* is a field access, the rule for field accesses of the [Order of Evaluation](#order-of-evaluation) section applies to it.
+
+Counterparts (see the [Token Mapping](#token-mapping) section): the parentheses have the C# parentheses as their counterpart. `.Invoke` has no Dafny counterpart.
+
+#### LINQ
+
+A LINQ call is a call of an extension method of `System.Linq.Enumerable` or of `System.Linq.ImmutableArrayExtensions`, or of the extension method `ToImmutableArray` of `System.Collections.Immutable.ImmutableArray`, as given by the semantic model, in its reduced form `<<source>>.<<name>>(<<arguments>>)`. These classes don't need to be declared in the framework, and the rule on symbols with no source doesn't apply to these calls. LINQ calls are translated to Dafny expressions on sequences, so that nothing is evaluated lazily, and only the methods listed in this section are supported, with the overloads described.
+
+A source is one of the following, each with its sequence, an expression of type `seq<<<elementType>>>`:
++ An expression of a single-dimensional array type, whose sequence is `<<source>>[..]`.
++ An expression of a framework collection, a type that the framework manifest lists as a collection (see the [Foreach Statement](#foreach-statement) section), whose sequence is `<<source>>.Elements()`.
++ A chain, whose sequence is given below.
+
+A chain is a call of one of the following methods on a source. Its sequence is given by the table, where *s* is the sequence of the source, *f* and *p* are the translations of the lambda or the `Func` value given as argument (see the [Lambda Expression](#lambda-expression) and [Function Types](#function-types) sections), *x* is the translation of an element, *t* is the sequence of another source, and *n* is the translation of an expression of type `int`:
+
+| C# | Sequence |
+| -- | -------- |
+| `Select(<<f>>)` | `LinqSelect(<<s>>, <<f>>)` |
+| `Where(<<p>>)` | `LinqWhere(<<s>>, <<p>>)` |
+| `Append(<<x>>)` | `(<<s>> + [<<x>>])` |
+| `Concat(<<t>>)` | `(<<s>> + <<t>>)` |
+| `Skip(<<n>>)` | `<<s>>[LinqClamp(<<n>>, \|<<s>>\|)..]` |
+| `Take(<<n>>)` | `<<s>>[..LinqClamp(<<n>>, \|<<s>>\|)]` |
+| `Reverse()` | `LinqReverse(<<s>>)` |
+
+A chain must be consumed in the expression where it is written: it must be the source of another chain, the source of a query, the source of a materialization, the source of a spread element (see the [Spread Elements](#spread-elements) section), or the collection of a `foreach` statement. A chain that is stored, passed as an argument or returned, as a value of type `IEnumerable<T>`, is not supported. The overloads of `Select` and `Where` whose lambda takes the index of the element are not supported.
+
+A query is a call of one of the following methods on a source, translated to an expression of the type of its result, where *eq(a, b)* is the translation of `<<a>> == <<b>>` for the element type, as specified in the [Binary Operators](#binary-operators) section, which must be supported, as `EqualityComparer<T>.Default` compares them in C#:
+
+| C# | Translation result |
+| -- | ------------------ |
+| `Any()` | `(\|<<s>>\| > 0)` |
+| `Any(<<p>>)` | `(exists i_<<m>> {:nowarn} \| 0 <= i_<<m>> < \|<<s>>\| :: <<p>>(<<s>>[i_<<m>>]))` |
+| `All(<<p>>)` | `(forall i_<<m>> {:nowarn} \| 0 <= i_<<m>> < \|<<s>>\| :: <<p>>(<<s>>[i_<<m>>]))` |
+| `Count()` | `(\|<<s>>\| as int32)` |
+| `Count(<<p>>)` | `(\|LinqWhere(<<s>>, <<p>>)\| as int32)` |
+| `Contains(<<x>>)` | `(exists i_<<m>> {:nowarn} \| 0 <= i_<<m>> < \|<<s>>\| :: eq(<<s>>[i_<<m>>], <<x>>))` |
+| `First()` | `<<s>>[0]` |
+| `First(<<p>>)` | `LinqWhere(<<s>>, <<p>>)[0]` |
+| `FirstOrDefault()` | `(if \|<<s>>\| > 0 then <<s>>[0] else <<default>>)` |
+| `FirstOrDefault(<<p>>)` | `(if \|LinqWhere(<<s>>, <<p>>)\| > 0 then LinqWhere(<<s>>, <<p>>)[0] else <<default>>)` |
+| `SequenceEqual(<<t>>)` | `(\|<<s>>\| == \|<<t>>\| && forall i_<<m>> {:nowarn} \| 0 <= i_<<m>> < \|<<s>>\| :: eq(<<s>>[i_<<m>>], <<t>>[i_<<m>>]))` |
+
+*default* is the default value of the element type (see the [Fields](#fields) section), which must have one: for a type that cannot be `null`, the result of `FirstOrDefault` has the type that can be `null`, as given by the semantic model, and *default* is `null`. The overloads that take an `IEqualityComparer<T>` or a default value are not supported, except when the comparer is an optional parameter whose argument is omitted, or `null`, which selects the default comparer, as for `ImmutableArrayExtensions.SequenceEqual`.
+
+A materialization is a call of `ToArray()`, `ToList()` or `ToImmutableArray()` on a source, translated as the collection expression `[..<<source>>]` of the result type, as specified in the [Spread Elements](#spread-elements) section. Other materializations, such as `ToDictionary` or `ToHashSet`, are not supported.
+
+In a `foreach` statement, a chain as *collection* is translated as a collection that is not an array, with its sequence in place of `<<collection>>.Elements()` (see the [Foreach Statement](#foreach-statement) section).
+
+Sources, chains and queries are expressions, translated in place and not hoisted, which can be used in a condition of a contract. *s* and *t* are written several times, which is equivalent to evaluating them once, since their calls and creations are hoisted and a translated lambda has no effect. The calls and creations in the sources and in the arguments are hoisted before the statement, in the order of evaluation of C#, and a source that reads fields or array elements follows the rule for field accesses (see the [Order of Evaluation](#order-of-evaluation) section). A materialization to an array or a class is a creation, which is hoisted as any creation, while a materialization to a structure is an expression.
+
+`i_<<m>>` is a bound variable, where *m* is a decimal number, starting at 1 for each method or constructor and incremented for each bound variable. The names `i_` followed by a decimal number cannot clash with hashed identifiers, and are not stored in `IdentifiersHashTable`. The attribute `{:nowarn}` silences the warning that Dafny reports for a quantifier without trigger, which happens when *s* contains a lambda, since a term that contains a lambda cannot be a trigger.
+
+The translation relies on the following functions of the framework, whose names are fixed and not hashed:
++ `LinqWhere<T>(s: seq<T>, p: T -> bool): seq<T>`, which returns the elements of *s* for which *p* is true, in order. Its postconditions state that its length is at most that of *s*, and that each of its elements is an element of *s* for which *p* is true.
++ `LinqClamp(n: int32, length: int): int`, which returns `0` if *n* is negative, *length* if *n* is greater than *length*, and *n* otherwise, as `Skip` and `Take` handle a count out of range.
++ `LinqSelect<T, R>(s: seq<T>, f: T -> R): seq<R>`, which returns the results of *f* on the elements of *s*, in order. Its postconditions state that its length is that of *s*, and that each of its elements is the result of *f* on the element of *s* at the same index.
++ `LinqReverse<T>(s: seq<T>): seq<T>`, which returns the elements of *s* in reverse order. Its postconditions state that its length is that of *s*, and that its element at index *i* is the element of *s* at index `|s| - 1 - i`.
+
+`Select` and `Reverse` are translated to functions rather than to sequence constructors such as `seq(|<<s>>|, i => <<f>>(<<s>>[i]))`, since *s* would then be read in a lambda, and Dafny requires a `reads` clause for a lambda that reads the elements of an array, as in `<<array>>[..]`, while a translated `Func` lambda that contains a chain must read no mutable state.
+
+The following is informative:
++ `First()` and `First(<<p>>)` throw `InvalidOperationException` in C# when no element matches. In the translation, Dafny reports an error if it cannot prove that the sequence is not empty, as for an index out of range.
++ `Count()` and `Count(<<p>>)` convert the length to `int32`. Dafny reports an error if it cannot prove that the length is in the range of `int32`, which holds for arrays and framework collections, but not necessarily for a chain built with `Append` or `Concat`, where C# throws `OverflowException`.
++ In C#, a chain consumed by `foreach` is evaluated as the loop runs, so that a change to the source in the body can be visible in later iterations. The translation evaluates it once, before the loop, as for the elements of a framework collection (see the [Foreach Statement](#foreach-statement) section). For an array source, the translation therefore doesn't see a change to a later element made in the body, which C# would see.
++ Since the lambdas given to LINQ calls are total functions without effects, the number of times C# calls them, and their order, cannot be observed, and translating a chain to a sequence gives the same elements.
+
+Counterparts (see the [Token Mapping](#token-mapping) section): the tokens of the translation of a LINQ call, outside the translated source and arguments, have the name of the method as their counterpart. For a source, `[..]` and `.Elements()` have the source as their counterpart.
+
+#### Patterns
+
+A pattern is tested against a value, which is a temporary variable or a translated expression. Its translation is a *condition*, a Dafny expression of type `bool` that is true if the value matches the pattern, and *bindings*, the assignments of the pattern variables, which are written only where the condition is known to be true.
+
+| Pattern | Condition for *value* | Bindings |
+| ------- | --------------------- | -------- |
+| A discard `_` | `true` | None |
+| `var <<name>>` | `true` | `<<#name>> := <<value>>;` |
+| A constant *c*, including `null` | The translation of `<<value>> == <<c>>`, as specified in the [Binary Operators](#binary-operators) section, or, for a nullable value type, `<<value>>.NoValue?` for `null` and `(<<value>>.HasValue? && (<<value>>.Value == <<c>>))` for another constant | None |
+| A relational pattern `<<operator>> <<c>>`, with `<`, `<=`, `>` or `>=` | The translation of `<<value>> <<operator>> <<c>>` | None |
+| A type pattern `<<type>>`, or a declaration pattern `<<type>> <<name>>` | See below | `<<#name>> := <<converted>>;` for a declaration pattern |
+| `not <<pattern>>` | `!(<<condition>>)` | None, since C# allows no variable there |
+| `<<pattern1>> and <<pattern2>>` | `(<<condition1>> && <<condition2>>)` | The bindings of both |
+| `<<pattern1>> or <<pattern2>>` | `(<<condition1>> \|\| <<condition2>>)` | None, since C# allows no variable there |
+| `(<<pattern>>)` | The condition of *pattern* | The bindings of *pattern* |
+| A property pattern `<<type>> { <<member1>>: <<pattern1>>, ... } <<name>>` | See below | See below |
+| A positional pattern `<<type>>(<<pattern1>>, ..., <<patternN>>) <<name>>` | See below | See below |
+
+`<<#name>>` is the hash of the pattern variable, with the `v_` prefix: a pattern variable is a local variable of the method (see the [Identifiers](#identifiers) section).
+
+For a type pattern, *type* must be the type of *value*, a class, an interface, or the underlying type of a nullable value type, and *converted* is the value converted to *type*:
++ If *value* has a nullable value type whose underlying type is *type*, the condition is `<<value>>.HasValue?`, and *converted* is `<<value>>.Value`.
++ If *type* is the type of *value*, and that type cannot be `null`, such as `int` in `case int x when x < 0`, the condition is `true`, and *converted* is *value*.
++ If the type of *value* can be converted implicitly to *type* (see the [Expressions](#expressions) section), the condition is `<<value>> != null` if the type of *value* can be `null`, and `true` otherwise, and *converted* is *value*.
++ Otherwise, *type* must be a class or an interface that derives from the type of *value*, directly or indirectly. The condition is `(<<value>> != null && <<value>> is <<type>>)`, or `(<<value>> is <<type>>)` if the type of *value* cannot be `null`, since Dafny warns about a comparison with `null` that always gives the same result (see the [Binary Operators](#binary-operators) section), and *converted* is `(<<value>> as <<type>>)`, where *type* is translated without `?`.
+
+For a property pattern, the condition is the condition of the type pattern `<<type>>` if *type* is written, or `<<value>> != null` if the type of *value* can be `null` and `true` otherwise, followed by `&&` and the condition of each *pattern*, tested against the corresponding member of *converted*. A member is a field, a property whose `get` accessor is a pure getter or a framework function, or a chain of them such as `Name.Length`, translated as specified in the [Field Access](#field-access) and [Property Access](#property-access) sections. The bindings are those of the sub-patterns, and `<<#name>> := <<converted>>;` if *name* is written. A positional pattern is translated in the same way, where the members are the elements of a tuple, or the positional properties of a record, including those it declares (see the [Redeclared Positional Properties](#redeclared-positional-properties) section), or of a readonly record structure, in order.
+
+Since `&&` short-circuits, each part of a condition is evaluated only if the previous parts are true. Dafny uses this to check that `as` is applied to a value of the right type, and that a member is accessed on a value that is not `null`.
+
+List patterns, such as `[1, .., 3]`, are not supported.
+
+#### Is Pattern Expression
+
+```text
+<<expression>> is <<pattern>>
+```
+
+If *pattern* has no pattern variable, the translation result is the condition of *pattern*, tested against *expression*. It is an expression, translated in place, and it can be used in a condition of a contract.
+
+If *pattern* has pattern variables, the expression is hoisted, with the following statements, and replaced by *test*:
+
+```text
+var <<#name1>>: <<type1>>;
+...
+var <<#nameN>>: <<typeN>>;
+var <<test>>: bool := <<condition>>;
+if <<test>>
+{
+    <<bindings>>
+}
+```
+
+Here *test* is a temporary variable, and each `<<#name>>` is a pattern variable, declared without a value. As in C#, the variables are in scope in the enclosing block, after the statement that contains the expression, so that `if (!(x is Foo f)) return;` can be followed by a use of `f`. If *expression* is not a variable or a parameter, it is first evaluated into a temporary variable, which is then the tested value. An expression with pattern variables cannot be used in a condition of a contract, since nothing can be hoisted from it, and its hoisting under a condition follows the [Conditional Evaluation](#conditional-evaluation) section.
+
+The following is informative. A pattern variable has no value when the pattern doesn't match. Dafny checks that every use of the variable is on a path where it is assigned, as C# does with its definite assignment rules.
+
+Counterparts (see the [Token Mapping](#token-mapping) section): the tokens of the condition and of the declarations have the `is` keyword as their counterpart, except for the translated *expression* and constants. Each binding has the pattern variable as its counterpart.
+
+#### Switch Expression
+
+```text
+<<value>> switch { <<pattern1>> when <<guard1>> => <<result1>>, ..., <<patternN>> when <<guardN>> => <<resultN>> }
+```
+
+Each `when <<guard>>` is optional. Each *result* is an expression, or a throw expression (see the [Throw Expression](#throw-expression) section).
+
+If the last arm has the pattern `_` without a guard, and no arm has pattern variables, a guard or a result that contains a hoisted call or creation, or a throw expression, the translation result is the expression:
+
+```text
+(if <<condition1>> then <<result1>> else if <<condition2>> then <<result2>> ... else <<resultN>>)
+```
+
+Here each *condition* is the condition of the pattern of the arm, combined with `&&` and its guard if it has one, tested against *value*. *value* is written several times, which is equivalent to evaluating it once, since its calls and creations are hoisted.
+
+Otherwise, the expression is hoisted. *value* is evaluated into a temporary variable, and the arms are tested as the sections of a `switch` statement (see the [Switch Statement](#switch-statement) section), where the statements of an arm assign *result* to a temporary variable of the type of the expression, which replaces the expression, or are the translation of the `throw` statement for a throw expression. If the last arm can fail to match, the last `else` part is `assert false;`: C# throws `SwitchExpressionException` when no arm matches, which is always an error, and Dafny must prove that it cannot happen.
+
+Counterparts (see the [Token Mapping](#token-mapping) section): the tokens of the translation outside entities have the `switch` keyword as their counterpart, or the `=>` of an arm for the tokens of that arm.
+
+#### Cast Expression
+
+```text
+(<<type>>)<<expression>>
+```
+
+Translation result:
+
+```text
+(<<expression>> as <<type>>)
+```
+
+*type* and the type of *expression* must each be an integer type, `char` or an enum. A cast from a nullable value type to its underlying type is translated as specified in the [Nullable Value Types](#nullable-value-types) section. Other casts are not supported. *type* is translated as specified in the [Types](#types) section. If both types have the same Dafny type, the translation result is *expression* alone.
+
+The following is informative. Dafny checks that the converted value is in the range of *type*, and reports an error if it cannot prove it. In C#, a cast of a value out of range truncates it in an unchecked context, and throws `OverflowException` in a checked context. As for an overflow, the toolchain reports it in both contexts (see the [Types](#types) section), except in an `unchecked` expression, where the cast truncates as in C# (see the [Checked and Unchecked Expressions](#checked-and-unchecked-expressions) section). A cast of a constant, such as `unchecked((byte)300)`, is translated as a constant (see the [Constants](#constants) section), with the value computed by C#.
+
+Counterparts (see the [Token Mapping](#token-mapping) section): the parentheses of the translation result have the whole C# expression as their counterpart, and `as` and *type* have the C# *type*.
+
+#### As Operator
+
+```text
+<<expression>> as <<type>>
+```
+
+*type* must be a class or an interface, and *expression* must have a class or interface type. The type of the result is *type*, which can be `null`.
+
+If the type of *expression* can be converted implicitly to *type* (see the [Expressions](#expressions) section), the translation result is *expression*, with that conversion.
+
+Otherwise, *type* must be a class or an interface that derives from the type of *expression*, directly or indirectly, as for a type pattern (see the [Patterns](#patterns) section), and the translation result is:
+
+```text
+(if <<expression>> != null && <<expression>> is <<type>> then <<expression>> as <<type>> else null)
+```
+
+Here *type* is translated without `?`, and `<<expression>> != null &&` is not written if the type of *expression* cannot be `null`. *expression* is written several times, which is equivalent to evaluating it once, since its calls and creations are hoisted. The result is an expression, translated in place, which can be used in a condition of a contract.
+
+Counterparts (see the [Token Mapping](#token-mapping) section): the tokens of the translation result outside the copies of *expression* have `as` as their counterpart, and the translated *type* has the C# *type*.
+
+## Future Features
+
+This section lists C# features that are not supported in this version of the specification, and that are planned to be supported when the conditions given for each are met. Until then, as for any unsupported feature, the translation of code that uses them fails with `TranslationStatus.Unsupported`.
+
+### Floating Point
+
+`float` and `double` are not supported. Dafny 4.11 has no floating-point type, and its `real` type represents exact mathematical reals: translating `float` or `double` to `real` would let Dafny prove properties that do not hold for the C# code, because of rounding, `NaN` and infinities.
+
+The `fp32` and `fp64` types, which represent IEEE 754 binary32 and binary64 numbers, are under development in Dafny. When a released version of Dafny includes them, a future version of this specification will translate `float` to `fp32` and `double` to `fp64`. .NET follows IEEE 754 on x64, so the translation can be close to direct, with these points to specify then: `==` and `!=` translated to the IEEE equality of these types (`fp64.Equal`), since Dafny's `==` on them has other rules; literals that cannot be represented exactly; conversions to and from integer types; and the `System.Math` methods that have an equivalent, such as `Math.Sqrt`.
+
+### Arrays Filled With a Value
+
+C# has no syntax to create an array whose elements all have a given value, other than listing the elements. With an element type that cannot be `null`, `new Foo[n]` is reported by Dafny (see the [Array Creation](#array-creation) section). The usual one-statement alternative is `Enumerable.Repeat(<<value>>, <<count>>).ToArray()`, which .NET optimizes into a single allocation filled with `Array.Fill`.
+
+A future version of the translation library will recognize this expression, when both calls are those of `System.Linq.Enumerable`, and translate it without LINQ, to the statements:
+
+```text
+var <<temporary>>: <<elementType>> := <<value>>;
+var <<array>>: array<<<elementType>>> := new <<elementType>>[<<count>>](_ => <<temporary>>);
+```
+
+The expression is then replaced by `<<array>>`. Dafny accepts a creation with an initializer function whatever the element type, and knows that all the elements are equal to *value*. This is not implemented in this version: the expression is not supported, since `Repeat` is not one of the LINQ methods of the [LINQ](#linq) section.
+
+### Loop Invariants
+
+The translation of a loop has no `invariant` clause. Dafny verifies a loop body for any state that satisfies the invariants of the loop, and after the loop it knows only these invariants and the negation of the condition. Without invariants, Dafny knows nothing, in the body and after the loop, about the variables and fields that the body modifies, beyond their types. As a consequence, a property that depends on what a loop computed, such as a postcondition on the result of a summation or the absence of overflow in a counter, is usually reported as an error, even when it holds.
+
+C# has no syntax for loop invariants. A future version of the C#V compiler can provide a dedicated node for them, as for old values (see the [C#V Extensions](#cv-extensions) section). The invariant of a `foreach` statement often relates a variable to the number of elements already processed, such as `count <= <<index>>`, but C# gives no name to this number: the node, or another C#V extension, will have to provide one, translated to `j_<<k>>`. A future version of this specification will then translate each invariant of a loop to an `invariant` clause of the translated `while` statement, including the `while` statements that translate `for`, `foreach` and `do` statements, with the same rules as the conditions of contracts (see the [Conditions](#conditions) section). This is not implemented in this version: the work needed in the C#V compiler is planned for a later time.
+
+### Iterators and Lazy Sequences
+
+Methods that use `yield`, and values of type `IEnumerable<T>` and the other enumeration interfaces, are not supported (see the [Foreach Statement](#foreach-statement) and [LINQ](#linq) sections). In C#, the elements of such a sequence are produced on demand, while the code that consumes them runs, and the sequence can be infinite. Translating an iterator to a method that builds all its elements first would be unsound when the consumer modifies the state that the iterator reads, or stops early on an infinite sequence.
+
+A future version will need a model of enumeration: for example, an iterator translated to a Dafny `iterator` or to a class with a state and a `MoveNext` method, and a `foreach` statement over an interface translated to calls of these methods, with a `decreases` clause for termination. LINQ chains stored as `IEnumerable<T>` values would then be supported in the same way.
+
+### Delegates Other Than Func
+
+`Action`, `Predicate<T>`, `Comparison<T>`, declared delegate types and events are not supported (see the [Function Types](#function-types) section). A `Func` value is translated to a Dafny function, which has no effect, while these delegates are mostly used for callbacks that have effects, such as `Action<string> reportProblem`.
+
+A future version can translate them by closure conversion: a delegate type becomes a trait of the framework with an `Invoke` method, which can modify any object, and each lambda converted to it becomes a class of the translation that implements the trait, whose fields hold the captured values. A captured variable that the lambda or the enclosing method assigns after the creation of the lambda must then be shared through an object, so that both see the same variable, as in C#.
+
+### More .NET Types
+
+The framework declares a first wave of .NET types (see the Requirements of the Translation Library section of the [CAWD Framework specification](CAWD-Framework-Specifications.md)). The following types are used by the C#V projects, and are not declared yet:
++ `System.Xml.Linq.XElement` and `XAttribute`, whose members often return `IEnumerable<T>` values (see the [Iterators and Lazy Sequences](#iterators-and-lazy-sequences) section).
++ `System.IO.Stream`, `File` and `Path`, and `System.Text.Json.Utf8JsonReader`, for input and output.
++ `System.Span<T>` and `System.ReadOnlySpan<T>`, which are `ref struct` types, and the ranges on them.
++ `System.Threading.Tasks.Task` and `Task<T>`, which are mostly used with `async` methods, which stay left out (see the [Asynchronous Code](#asynchronous-code) section).
+
+### More Interpolation Holes
+
+A hole of an interpolated string must have the type `string`, without alignment and format (see the [Interpolated Strings](#interpolated-strings) section). A future version can support holes of integer types, `char`, `bool` and enum types, converted to strings with functions of the framework, whose results depend on the current culture for numbers, and alignments and formats, with functions that apply them.
+
+### More LINQ Methods
+
+`OrderBy`, `ThenBy`, `GroupBy`, `SelectMany`, `Aggregate` and `Sum` are not supported (see the [LINQ](#linq) section).
+
+### Precise Frames and Mutable Invariants
+
+Every method of the translation has a frame clause that allows it to modify any object (see the [Frame](#frame) section). After a call, Dafny therefore knows nothing of the fields that are not `const`, of any object. This is sound, but it prevents the verification of properties of mutable state across calls, and in particular of class invariants over mutable state: a method that makes a call cannot prove, at its exit, an invariant that reads a field the call may have modified, and a caller cannot prove the invariant of the object it calls.
+
+Invariants that read only state that never changes after construction don't have this problem, since a call cannot modify a `const` field. Invariants over mutable state need, in this order:
+1. Precise frames: each method states, or the translation infers, the objects it may modify, as a new kind of contract supported by the C#V Analyzer, the data model and the contract catalog for .NET methods, the framework, and this specification. Inference is possible within a compilation, but virtual and interface calls make it coarse, so a documentation tag such as `<modifies>` is likely needed.
+2. Ownership: an invariant that reads the state of another object, such as the number of elements of a `List<T>` field, holds only if no other code modifies that object. Dafny represents this with dynamic frames, a ghost set of the objects that an instance owns, and C# gives no ownership information: it needs annotations or a convention, such as owning the objects referenced by `private readonly` fields.
+3. The invariant protocol: a `Valid()` predicate that reads the owned objects, required and ensured by the public members of the class, and ensured by its constructors, with rules for re-entrancy, inheritance, and public mutable fields, which an invariant must not read.
+
+An invariant over immutable state is then a particular case, which owns no object. Each needs a function of the framework with a specification of its own: the sort of `OrderBy` and `ThenBy` is stable and uses a comparer, `GroupBy` gives groups in the order of their first element, `SelectMany` concatenates sequences, and `Sum` throws `OverflowException` on overflow in C#, which Dafny would report as an overflow.
+
+## Features Left Out
+
+This section lists C# features that are not supported, and that are not planned to be supported in the foreseeable future, because they cannot be translated in a way that allows a meaningful verification. As for any unsupported feature, the translation of code that uses them fails with `TranslationStatus.Unsupported`.
+
+### Asynchronous Code
+
+`async` methods and the `await` operator are not supported, nor are the constructs that depend on them, such as `await foreach`, `await using` and asynchronous iterators.
+
+Dafny verifies sequential code: it assumes that nothing else modifies the state of the program between two statements of a method. At each `await`, other code can run and modify any object that the method uses, so this assumption doesn't hold. Taking this into account would require reasoning about concurrency in the middle of the code, which is not possible with realistic verification.
+
+### Shared State Between Threads
+
+`volatile` fields (see the [Fields](#fields) section) and the methods of the `System.Threading.Interlocked` class are not supported, and the `Interlocked` class is not to be declared in the CAWD framework.
+
+Both exist only to share state with other threads while the code runs: a `volatile` field can be modified by another thread at any time, and an `Interlocked` operation is atomic with respect to other threads. For the reason given in the [Asynchronous Code](#asynchronous-code) section, this cannot be verified with Dafny, which assumes that nothing else modifies the state of the program while a method runs. The `lock` statement is supported, since the code it protects runs without interference from the threads that use the same lock (see the [Lock Statement](#lock-statement) section).
+
+## Unsupported Feature Codes
+
+This section lists the members of the `UnsupportedCode` enum (see the [UnsupportedCode Enum](#unsupportedcode-enum) section). Each unsupported case of this specification is reported with the code of the feature it belongs to. The codes are grouped in ranges by area: 1000 for type declarations and identifiers, 2000 for members, 3000 for types and conversions, 4000 for statements, 5000 for expressions, and 6000 for contracts and the features left out. A case that matches no specific code is reported with the general code of its area: `UnsupportedModifier`, `UnsupportedAttribute`, `UnsupportedMemberKind`, `UnsupportedType`, `UnsupportedStatement` or `UnsupportedExpression`.
+
+A code marked *Obsolete* is no longer used: the feature is supported since the version given. The `LocalConstant` and `CheckedExpression` codes are obsolete since version 1.0 of this specification, in which local constants and `checked` and `unchecked` expressions became supported before the codes were first released.
+
+### Type Declarations and Identifiers
+
+| Value | Name | Feature | Section |
+| ----- | ---- | ------- | ------- |
+| 0 | `None` | No unsupported feature: the empty value of `Unsupported` | [Unsupported Class](#unsupported-class) |
+| 1001 | `UnsupportedSymbolKind` | A listed symbol, or a dependency, that is not a class, a record, an interface, an enum or a readonly structure, such as a delegate type | [Translate](#translate-method) |
+| 1002 | `SymbolWithoutSource` | A symbol with no source that is not in a compilation of the list, not declared in the CAWD framework, and not an external type or a declared member of one, such as a type of an assembly that the contract catalog doesn't know, or a .NET type that the framework doesn't declare | [Referenced Assemblies](#referenced-assemblies), [Translate](#translate-method), [Translation To Dafny](#translation-to-dafny) |
+| 1003 | `UnsupportedModifier` | A modifier that is not listed as supported or ignored | All sections with *modifiers* |
+| 1004 | `UnsupportedAttribute` | An attribute that the Attributes section doesn't list as ignored | [Attributes](#attributes) |
+| 1005 | `HashCollision` | Two different identifiers with the same hash | [Identifiers](#identifiers) |
+| 1006 | `SeveralRootMethods` | A method that overrides or implements several root methods | [Identifiers](#identifiers) |
+| 1007 | `GenericBaseTwice` | The same generic class or interface in the bases with different type arguments | [Class](#class), [Interface](#interface) |
+| 1008 | `InheritedSignatureConflict` | Two different inherited methods with the same signature | [Class](#class), [Interface](#interface) |
+| 1009 | `UnsupportedMemberKind` | A member of an interface that is not a method or a property, such as a nested type | [Interface](#interface) |
+| 1010 | `PartialMethod` | A partial method | [Class](#class) |
+| 1011 | `FrameworkBaseClass` | A base class declared in the framework that the framework manifest doesn't list as derivable, or an external type used as a base class | [Class](#class), [Exception Classes](#exception-classes) |
+| 1012 | `InterfaceStaticMember` | A static member in an interface | [Interface](#interface) |
+| 1013 | `InterfaceMemberWithBody` | A default interface method or accessor, including a `virtual` member of an interface | [Interface](#interface), [Method](#method) |
+| 1014 | `MutableStructure` | A structure or a record structure without `readonly`, or a value of a structure declared in the framework that is not readonly in .NET | [Readonly Structures](#readonly-structures) |
+| 1015 | `StructureWithBases` | A structure that implements an interface | [Readonly Structures](#readonly-structures) |
+| 1016 | `RecordInheritance` | A record that derives from a record, or that is the base of a record | [Records](#records) |
+| 1017 | `AbstractRecord` | An abstract record | [Records](#records) |
+| 1018 | `RecordCustomEquality` | A record that declares its own copy constructor or equality operators, or an `Equals` method whose expression is not supported | [Records](#records), [Record Equality](#record-equality) |
+| 1019 | `RecordFieldWithoutEquality` | A record with a field whose type has no supported `==` | [Record Equality](#record-equality) |
+
+### Members
+
+| Value | Name | Feature | Section |
+| ----- | ---- | ------- | ------- |
+| 2001 | `ExplicitInterfaceImplementation` | An explicit implementation of an interface method or property | [Method](#method), [Properties](#properties) |
+| 2002 | `MethodHiding` | A method with the signature of a base method that it doesn't override or implement | [Method](#method) |
+| 2003 | `MethodWithoutBody` | A method without body that is not abstract, such as an `extern` method | [Class](#class) |
+| 2004 | `ReadonlyFieldAssignment` | An assignment of a `readonly` field outside the first phase of a constructor, or of a `readonly` static field outside the static constructor | [Fields](#fields), [Phase One Assignments](#phase-one-assignments), [Static Field Access](#static-field-access) |
+| 2005 | `FieldNotInitialized` | A field without default value that is not assigned in the first phase of a constructor | [Phase One Assignments](#phase-one-assignments) |
+| 2006 | `ReadonlyFieldAssignedTwice` | A `readonly` field assigned more than once in the first phase | [Phase One Assignments](#phase-one-assignments) |
+| 2007 | `StaticFieldWithoutInitializer` | A static field without default value and without initializer | [Static State](#static-state) |
+| 2008 | `StaticFieldInGenericType` | A static field or static auto-property in a generic class | [Static State](#static-state) |
+| 2009 | `IndexerDeclaration` | An indexer declared in a class of the compilation | [Properties](#properties) |
+| 2010 | `PropertyWithMixedAccessors` | A property with accessors with and without body, such as with the `field` keyword in a `get` or `set` accessor | [Properties](#properties) |
+| 2011 | `PropertyInitializer` | An initializer on a property that is not an auto-property | [Properties](#properties) |
+| 2012 | `InitAccessorWithBody` | An `init` accessor with a body that is not a supported normalization, or a `required` property whose accessors have a body | [Properties](#properties), [Object and Collection Initializers](#object-and-collection-initializers) |
+| 2013 | `PureGetterNotEligible` | A `get` accessor that must be a pure getter and is not pure-eligible | [Pure Getters](#pure-getters) |
+| 2014 | `AssignedPrimaryConstructorParameter` | A primary constructor parameter that is assigned or passed as `ref` or `out` | [Primary Constructors](#primary-constructors) |
+| 2015 | `UnsupportedParameterModifier` | A parameter modifier that is not supported, such as `scoped`, `params` on a type that is not an array, an `out` or `ref` parameter of a constructor, or a modifier on a primary constructor or lambda parameter | [Parameters](#parameters), [Primary Constructors](#primary-constructors), [Lambda Expression](#lambda-expression) |
+| 2016 | `ParameterAssignment` | An assignment of a parameter that is neither `ref` nor `out` | [Parameters](#parameters) |
+| 2017 | `LocalFunctionCapture` | A local function that uses a variable it cannot capture, or assigns a captured variable | [Local Function Statement](#local-function-statement) |
+| 2018 | `MethodGroupConversion` | A method or a local function used as a delegate | [Local Function Statement](#local-function-statement), [Function Types](#function-types) |
+| 2019 | `UserDefinedOperator` | A user-defined operator or conversion, declared or used, other than an operator of a framework type that the framework declares as a framework function | [Structure Equality](#structure-equality), [Class](#class), [Binary Operators](#binary-operators) |
+| 2020 | `EventDeclaration` | An event, declared or used | [Function Types](#function-types) |
+| 2021 | `Finalizer` | A finalizer | [Class](#class) |
+| 2022 | `RefReturnOrLocal` | A `ref` return, a `ref` local, or a `ref` iteration variable | [Foreach Statement](#foreach-statement), [Local Variable Declaration](#local-variable-declaration) |
+| 2023 | `UnsupportedExtensionMember` | An extension operator, an extension member that is `virtual`, `abstract` or `override`, or an extension block with a `ref`, `in`, `ref readonly` or `scoped` receiver | [Extension Blocks](#extension-blocks) |
+
+### Types and Conversions
+
+| Value | Name | Feature | Section |
+| ----- | ---- | ------- | ------- |
+| 3001 | `UnsupportedType` | A type that is not listed, such as `object` or `dynamic` | [Types](#types) |
+| 3002 | `FloatingPoint` | `float` or `double` | [Floating Point](#floating-point) |
+| 3003 | `DecimalType` | `decimal` | [Types](#types) |
+| 3004 | `PointerType` | A pointer or a function pointer | [Types](#types) |
+| 3005 | `NullableTypeParameter` | A type parameter with the `?` annotation | [Types](#types), [Nullable Value Types](#nullable-value-types) |
+| 3006 | `NullableAnnotationConversion` | A conversion between types that differ only in the nullable annotations of their type arguments or elements, or a method whose types differ from those of the method that it overrides or implements in these annotations, or at the top level for a method that is abstract, an `init` accessor, a virtual or overriding pure getter, or has `ref` or `out` parameters or contracts | [Types](#types), [Array Conversions](#array-conversions), [Methods With Different Nullable Annotations](#methods-with-different-nullable-annotations) |
+| 3007 | `VarianceConversion` | A conversion that relies on variance, including array covariance | [Type Parameters](#type-parameters), [Array Conversions](#array-conversions), [Function Types](#function-types) |
+| 3008 | `StringConversion` | A conversion of `string` to another type, or `string` as the type argument of a type parameter with the `class` constraint | [Strings](#strings) |
+| 3009 | `ArrayConversion` | A conversion of an array to `System.Array`, `object` or an interface | [Array Conversions](#array-conversions) |
+| 3010 | `StructureBoxing` | A conversion of a structure to `object` or to an interface | [Structure Equality](#structure-equality) |
+| 3011 | `MultidimensionalArray` | A multidimensional array | [Arrays](#arrays) |
+| 3012 | `UnsupportedArrayMember` | A member of an array other than `Length`, such as `LongLength`, `Rank` or `Clone()` | [Array Length](#array-length) |
+| 3013 | `TypeParameterArrayCreation` | `new T[n]` with a type parameter `T` | [Array Creation](#array-creation) |
+| 3014 | `TupleArity` | A tuple with fewer than 2 or more than 7 elements | [Tuples](#tuples) |
+| 3015 | `TupleElementAssignment` | An assignment of an element of a tuple | [Tuples](#tuples) |
+| 3016 | `UnsupportedConstraint` | A constraint that is not supported, such as `struct`, `unmanaged`, `new()` or a type parameter, or a constraint on a structure | [Type Parameters](#type-parameters), [Readonly Structures](#readonly-structures) |
+| 3017 | `ConstraintWithBases` | A class or interface constraint that has bases | [Type Parameters](#type-parameters) |
+| 3018 | `NullableFunction` | A `Func` type that can be `null` | [Function Types](#function-types) |
+| 3019 | `UnsupportedDelegateType` | A delegate type other than `Func`, including `Action`, and an expression tree | [Function Types](#function-types), [Lambda Expression](#lambda-expression) |
+| 3020 | `StructureWithoutDefault` | The default value of a structure that has a field without default value | [Structure Constructors](#structure-constructors) |
+
+### Statements
+
+| Value | Name | Feature | Section |
+| ----- | ---- | ------- | ------- |
+| 4001 | `UnsupportedStatement` | A statement that is not listed, such as `goto`, a labeled statement, a `checked` or `unchecked` block, `unsafe` or `fixed` | [Statements](#statements) |
+| 4002 | `GotoCase` | `goto case` or `goto default` | [Switch Statement](#switch-statement) |
+| 4003 | `ContinueInFor` | `continue` in a `for` loop | [For Statement](#for-statement) |
+| 4004 | `ContinueWithHoistedCondition` | `continue` in a loop whose condition contains a hoisted call | [Loop Conditions](#loop-conditions) |
+| 4005 | `JumpOutOfFinally` | A `break` or `continue` that leaves a `try` statement that has a `finally` block | [Break and Continue Statements](#break-and-continue-statements), [Switch Statement](#switch-statement) |
+| 4006 | `ExceptionFilter` | An exception filter that calls a method that can throw, or that contains a throw expression | [Try Statement](#try-statement) |
+| 4007 | `UnsupportedCollection` | A `foreach` over a collection that is not an array, a framework collection or a LINQ chain, such as `IEnumerable<T>` | [Foreach Statement](#foreach-statement) |
+| 4008 | `ForeachExplicitConversion` | A `foreach` whose iteration variable needs an explicit conversion | [Foreach Statement](#foreach-statement) |
+| 4009 | `LocalConstant` | *Obsolete since 1.0.* A local `const` declaration | [Local Variable Declaration](#local-variable-declaration) |
+| 4010 | `SwitchSectionVariables` | A `switch` section with several labels that declares pattern variables | [Switch Statement](#switch-statement) |
+| 4011 | `UnsupportedResource` | A `using` resource that is not a class or interface implementing `IDisposable` | [Using Statement](#using-statement) |
+| 4012 | `UnsupportedLockType` | A `lock` on an expression that is not a class, an interface or `System.Threading.Lock` | [Lock Statement](#lock-statement) |
+| 4013 | `UnsupportedAssignmentTarget` | An assignment target that is not supported, such as a field of a type parameter receiver | [Expression Statement](#expression-statement) |
+| 4014 | `RefArgumentTarget` | A `ref` or `out` argument that is not a local variable, a `ref` or `out` parameter, a declaration or a discard | [Calls With Out and Ref Arguments](#calls-with-out-and-ref-arguments) |
+| 4015 | `DuplicateRefArgument` | The same variable passed twice as `ref` or `out` in a call | [Calls With Out and Ref Arguments](#calls-with-out-and-ref-arguments) |
+| 4016 | `RefArgumentInTry` | A `ref` or `out` argument of a method that can throw, in a `try` block, declared outside that block | [Calls With Out and Ref Arguments](#calls-with-out-and-ref-arguments) |
+| 4017 | `InArgumentAliasing` | An `in` or `ref readonly` argument that is a field that is not `readonly`, or an array element | [In Parameters](#in-parameters) |
+| 4018 | `Iterator` | A method that uses `yield` | [Statements](#statements) |
+| 4019 | `AssertionNeedsHoisting` | The condition of a `Debug.Assert` call that contains a call, a creation, a pattern variable or a throw expression | [Assertions](#assertions) |
+| 4020 | `UnsupportedArgumentGuard` | A throw helper of an argument exception that is not listed, used other than as an expression statement, or with arguments of a type that is not supported | [Argument Guards](#argument-guards) |
+
+### Expressions
+
+| Value | Name | Feature | Section |
+| ----- | ---- | ------- | ------- |
+| 5001 | `UnsupportedExpression` | An expression that is not listed, such as a query expression or `sizeof` | [Expressions](#expressions) |
+| 5002 | `AssignmentAsValue` | An assignment, an increment or a decrement used as a value | [Expressions](#expressions) |
+| 5003 | `SignedDivision` | `/` or `%` on a signed integer type | [Binary Operators](#binary-operators) |
+| 5004 | `BitwiseOperator` | A bitwise operator on an enum without the `Flags` attribute | [Bitwise Operators on Enums](#bitwise-operators-on-enums), [Bitwise and Shift Operators](#bitwise-and-shift-operators) |
+| 5005 | `UnsupportedCast` | A cast that is not between integer types, `char`, enums, or from a nullable value type | [Cast Expression](#cast-expression) |
+| 5006 | `CheckedExpression` | *Obsolete since 1.0.* A `checked` or `unchecked` expression that is not constant | [Checked and Unchecked Expressions](#checked-and-unchecked-expressions) |
+| 5007 | `InterpolatedString` | An interpolated string with a hole that is not a `string`, with an alignment or a format, or converted to another type than `string` | [Interpolated Strings](#interpolated-strings) |
+| 5008 | `AsOperator` | The `as` operator with a type that is not a class or an interface, or between types that are not related | [As Operator](#as-operator) |
+| 5009 | `NullCoalescingAssignment` | The `??=` operator | [Expressions](#expressions) |
+| 5010 | `NullConditional` | A `?.` or `?[]` operator used as the target of an assignment, or on a receiver whose type is not supported | [Null-Conditional Operators](#null-conditional-operators) |
+| 5011 | `UnsupportedOperator` | An operator, or an operand type of an operator, that is not listed, such as `+` with a `string` and an `int` | [Binary Operators](#binary-operators), [Unary Operators](#unary-operators) |
+| 5012 | `NullComparison` | A comparison with `null` of a value whose type cannot be `null` | [Binary Operators](#binary-operators) |
+| 5013 | `TypeParameterEquality` | `==` or `!=` on a type parameter without the `class` constraint, or with an operand of another type | [Binary Operators](#binary-operators) |
+| 5014 | `UnsupportedElementAccess` | An element access other than on an array or through a framework function | [Element Access](#element-access) |
+| 5015 | `RangeOrIndexFromEnd` | A range or an index from the end on a type other than an array or a `string`, or a value of type `System.Index` or `System.Range` | [Ranges and Indices From the End](#ranges-and-indices-from-the-end) |
+| 5016 | `SpreadElement` | A spread element `..` whose source is not an array, a framework collection or a LINQ chain | [Spread Elements](#spread-elements), [Object and Collection Initializers](#object-and-collection-initializers) |
+| 5017 | `NestedInitializer` | A nested initializer or an index initializer | [Object and Collection Initializers](#object-and-collection-initializers) |
+| 5018 | `InitializerValueWithCall` | A call in the value of an `init` or `required` member in an object initializer | [Object and Collection Initializers](#object-and-collection-initializers) |
+| 5019 | `UnsupportedCollectionExpression` | A collection expression whose type is not an array or a class with `Add` | [Object and Collection Initializers](#object-and-collection-initializers) |
+| 5020 | `ThrowExpressionPosition` | A throw expression in a lambda, a `switch` expression arm that cannot be hoisted, or a contract | [Throw Expression](#throw-expression) |
+| 5021 | `LambdaWithState` | A lambda that reads mutable state, calls a method, creates an object, assigns, or captures a variable that is assigned | [Lambda Expression](#lambda-expression) |
+| 5022 | `FunctionComparison` | A comparison of a `Func` value with `null` or with another `Func` value | [Function Types](#function-types) |
+| 5023 | `ListPattern` | A list pattern | [Patterns](#patterns) |
+| 5024 | `UnsupportedPattern` | A pattern that is not listed, or a type pattern on a type that is not supported | [Patterns](#patterns) |
+| 5025 | `LiftedBooleanLogic` | `&` or `\|` on `bool?` | [Nullable Value Types](#nullable-value-types) |
+| 5026 | `UnsupportedDeconstruction` | A deconstruction that calls a `Deconstruct` method | [Deconstruction](#deconstruction) |
+| 5027 | `RecordGeneratedMemberCall` | A call of a member generated for a record and not translated, such as `ToString()` | [Records](#records) |
+| 5028 | `TypeParameterReceiver` | A member accessed on a type parameter value through a type that is not one of its bounds | [Call](#call), [Field Access](#field-access) |
+| 5029 | `NullCoalescingOperand` | `??` with a left operand of a type that is not supported | [Null-Coalescing Operator](#null-coalescing-operator) |
+| 5030 | `UnsupportedLinqCall` | A LINQ method or overload that is not listed, a chain that is not consumed in the expression where it is written, or a source that is not an array, a framework collection or a chain | [LINQ](#linq) |
+
+### Contracts and Features Left Out
+
+| Value | Name | Feature | Section |
+| ----- | ---- | ------- | ------- |
+| 6001 | `InvalidContractTag` | A contract tag that is malformed, on a member that doesn't support it, with an `accessor` attribute that is not valid, or whose condition is not valid, or an `<invariant>` tag that the analyzer reports | [Contracts](#contracts), [Invariants](#invariants) |
+| 6002 | `ConditionNeedsHoisting` | A condition of a contract that contains a call, a creation or a pattern variable | [Conditions](#conditions) |
+| 6003 | `AsynchronousCode` | `async`, `await`, `await foreach`, `await using` and asynchronous iterators | [Asynchronous Code](#asynchronous-code) |
+| 6004 | `SharedState` | A `volatile` field or a method of `System.Threading.Interlocked` | [Shared State Between Threads](#shared-state-between-threads) |
+| 6005 | `BypassedAccessorPreconditionWithThis` | A precondition that uses `this` on an `init` accessor, or on a `set` accessor bypassed by an assignment of the backing field | [Assignments That Bypass Accessors](#assignments-that-bypass-accessors) |
+| 6006 | `InvariantReadsMutableState` | An invariant whose condition reads mutable state through another value, such as the number of elements of a list | [Invariants](#invariants) |
+| 6007 | `InvariantTypeAsBound` | A class with invariants used as a bound of a type parameter | [Invariants](#invariants) |
+| 6008 | `UnsupportedNotNullMember` | A member named by `MemberNotNull` or `MemberNotNullWhen` that is not a field or a property whose `get` accessor is a pure getter | [Nullable Analysis Attributes](#nullable-analysis-attributes) |

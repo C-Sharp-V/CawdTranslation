@@ -1,0 +1,15 @@
+// The declarations with a fixed name that the translated code uses for exceptions, nullable value types, arrays and collections.
+
+// The result of a method that can throw (see the Outcome Type section of the translation library specification). The exception is the trait of System.Exception.
+datatype Outcome<T> = Normal(value: T) | Thrown(exception: t_505f6dde21d68468)
+
+// A nullable value type (see the Nullable Value Types section).
+datatype Nullable<T> = NoValue | HasValue(Value: T)
+
+// The length of an array, which arrays created by the translated code always have in the range of int32 (see the Array Length section).
+function {:axiom} ArrayLength<T>(a: array<T>): int32
+    ensures ArrayLength(a) as int == a.Length
+
+// The sequence of the elements of a .NET collection, which cannot have 2^31 elements or more. A derivable collection, and System.String, guarantee this
+// bound with this type rather than with a postcondition (see the Derivable Classes section of the framework specification).
+type BoundedSeq<T> = s: seq<T> | |s| < 0x8000_0000 witness []

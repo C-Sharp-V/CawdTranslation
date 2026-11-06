@@ -1,0 +1,347 @@
+# Contract Analysis With Dafny - Framework - Specifications
+
+This is the specification document for the framework library that is part of the Contract Analysis With Dafny (CAWD) toolchain.
+
+## Summary
+
+This section is informative only. It provides some context.
+
+The Dafny language supports features related to code verification that C# lacks: preconditions and postconditions, static analysis of the execution flow, detection of infinite recursions, and so on. Rather than trying to add support for them using a dedicated system, the CAWD toolchain converts C# source to its Dafny equivalent, then verifies the code, and finally converts Dafny errors back to C#.
+
+Most C# code uses the .NET runtime one way or another, for instance with collections like `List<T>`. Since `List<T>` is not in the code to be translated, a naive verification with Dafny would report undefined symbols.
+
+To solve this problem, the CAWD framework provides a pre-compiled Dafny library that declares these symbols. By combining the translated code and the framework library, Dafny can verify the program. The contract catalog of C#V tells which .NET methods the framework declares. In this version, the declarations of .NET methods have no preconditions and no postconditions (see the [Future Features](#future-features) section).
+
+This is a proof of concept. Not every method of the runtime or of third-party libraries is available at first, only a subset.
+
+## Architecture
+
+The framework is built by a .NET tool, the framework builder, targeting .NET 10. It is run every time the framework must be regenerated, typically after a change in the CAWD translation library, in the contract catalog, or in the resources of the builder.
+
+The builder produces two files, written in the resource directory of the translation library project, which embeds them:
++ `CawdFramework.doo`, the Dafny library of the framework.
++ `CawdFramework.json`, the framework manifest (see the [Framework Manifest](#framework-manifest) section).
+
+Any client of the translation library therefore has the framework available (see the [Embedding in the Translation Library](#embedding-in-the-translation-library) section). The client obtains `CawdFramework.doo` with the `OpenFrameworkLibrary` method of the translation library, writes it to a file, and gives it to Dafny with the `--library` option, as specified in the CAWD Framework section of the [CAWD Translation Library specification](CAWD-TranslationLibrary-Specifications.md). The translation library reads `CawdFramework.json` itself.
+
+For this proof of concept, the framework is a single Dafny library. This avoids dependencies between libraries, which Dafny requires to be built in order, each with the libraries it depends on.
+
+All classes of the builder are grouped in the `CSharpV.Cawd.Framework` namespace.
+
+The builder is the `CawdFramework` project of the CawdTranslation solution, in the `CawdFramework` directory, next to the `CawdTranslation` project of the translation library, with the assembly name `CSharpV.Cawd.Framework`. It is not packaged: it is only run from the solution. Its resources, the manifest source and the Dafny models, are in that project, and its tests are in the `Test/CawdFramework.Test` project. The translation library makes its internal services visible to the builder with `[InternalsVisibleTo("CSharpV.Cawd.Framework")]`, and to the tests of the builder.
+
+### Versioning
+
+This is version 1.0 of the specification.
+
+Future versions of the specification must update the version number as follows:
++ If features are added, only the minor version number is incremented.
++ If existing features are modified or removed, the major version number is incremented, and the minor version number is reset to zero.
+
+The framework is embedded in the CAWD translation library, so it is released with it, at the same version, and is built with that version of the translation library. It is also built with one version of the contract catalog package, recorded in the manifest. The translation library must use the same version of the contract catalog: otherwise, the catalog could have contracts for methods that the framework doesn't declare, or the reverse.
+
+## Overall Specifications
+
+The following considerations apply:
++ Unless specified otherwise, matching two strings is done using ordinal string comparison.
++ The builder reports errors and warnings on the standard error stream, as specified in the [Messages](#messages) section.
+
+All names for parameters or members are provided in PascalCase format for simplicity. This doesn't preclude the actual name casing in the implementation. For example, camelCase is a usual choice for parameters. This specification doesn't attempt to enforce casing.
+
+## Resources
+
+The builder has the following inputs.
+
+### Contract Catalog
+
+The builder references the contract catalog package (`CSharpV.Contracts.Catalog`), and queries it with `TryGetAssemblyVersionList`, `TryGetMethodContract` and `TryGetPropertyContract`. The version of the package is recorded in the manifest.
+
+### Reference Assemblies
+
+The builder loads the reference assemblies of .NET 10 into a Roslyn compilation that has no source, so that the symbols of the declared types and methods can be obtained from their documentation comment IDs. Their signatures are those that the code to translate refers to.
+
+The reference assemblies come from the `Microsoft.NETCore.App.Ref` package, at a version fixed in the builder project, rather than from the SDK installed on the machine, so that two builds give the same result. The builder project downloads the package with a `PackageDownload` item, and the builder reads the assemblies from the `ref/net10.0` directory of the package, in the global packages folder of NuGet: the directory given by the `NUGET_PACKAGES` environment variable if it is set, and `.nuget/packages` in the profile directory of the user otherwise. The version of the package is recorded in the manifest, as `ReferencePackVersion`.
+
+### Manifest Source
+
+The manifest source is an embedded resource, `ManifestSource.json`, written by hand. It has the format of the framework manifest (see the [Framework Manifest](#framework-manifest) section), without the members that the builder computes: `CatalogVersion`, `ReferencePackVersion`, `RuntimeAssemblies`, `Assemblies` and `ExcludedMethods`, and the `Assembly` of each type and the `HasBody` of each function. It lists the declared types, with the base class and the interfaces that the framework declares for them, the collections and those whose `Elements` function reads no mutable state, the derivable classes (see the [Derivable Classes](#derivable-classes) section), and the framework functions.
+
+The members of a declared type are not listed: they are obtained from the reference assemblies. Its public methods, constructors and property accessors are declared, whether the contract catalog has a contract for them or not, unless their declaration cannot be generated (see the [Operations](#operations) section). The catalog only has an entry for the methods whose documentation states a condition or an exception, and its contracts only decide whether a method can throw.
+
+### Dafny Models
+
+The Dafny models are embedded resources, `.dfy` files written by hand, grouped in subdirectories named after the assembly that contains the .NET types they model, such as `System.Runtime` or `System.Collections`. The names of the subdirectories make it easier to locate a type based on the .NET documentation, and have no other effect.
+
+The Dafny models contain what cannot be generated from the contract catalog, because the translation library cannot produce it:
++ The declarations with a fixed name required by the translation library: the integer types (`int8` to `uint64`), `char16`, `StringLiteral`, `ArrayLength`, `Outcome`, `Nullable`, the LINQ functions `LinqWhere`, `LinqSelect`, `LinqReverse` and `LinqClamp`, the bitwise functions `BitAnd_<<t>>`, `BitOr_<<t>>`, `BitXor_<<t>>` and `BitNot_<<t>>` for each integer type *t*, the shift functions `ShiftLeft_<<t>>`, `ShiftRight_<<t>>` and `UnsignedShiftRight_<<t>>` for `int32`, `uint32`, `int64` and `uint64`, and the truncation functions `Wrap_<<t>>` for each integer type and for `char16`.
++ The members of the integer types and of `char16` that the translated code calls, such as `ToString(System.IFormatProvider)` of `System.Int32`, declared in the newtype with the name given by the translation library (see the [Names](#names) section).
++ The types that have a Dafny model, rather than generated declarations, and their members. For example, `System.String` is a trait with a `const Value: seq<char16>` field, and its framework functions, such as `Substring`, have bodies or postconditions written in terms of `Value`. A collection, such as `List<T>`, declares the `Elements` function.
+
+A Dafny model uses the names that the translation library gives to the type and to its members (see the [Names](#names) section). A type whose trait is declared in a Dafny model is marked as such in the manifest source, and the builder doesn't generate its declaration. The model declares all the members of the type that the framework declares: Dafny has no partial types, so the builder cannot add generated members to a trait, a class or a datatype written in a model. The other public methods, constructors and accessors of a modeled type are not declared, and the builder lists them in `ExcludedMethods`, so that the translation library reports their uses as not supported. For example, the model of `System.HashCode` declares only `Combine<T1, T2>`, and its other overloads of `Combine`, `Add` and `ToHashCode` are excluded.
+
+A method of a model whose contract in the catalog states no exception, or that has no entry in the catalog, such as `Combine<T1, T2>`, cannot throw, and its declaration in the model returns its result directly rather than an `Outcome`, as the translation library requires (see the Throwing Methods section of its specification).
+
+## Operations
+
+The builder executes the following operations, in order:
+1. Read the manifest source, and check it. An unknown documentation comment ID, a type listed twice, a base class or an interface that the type doesn't have in .NET, a derivable type that is not a class or whose declared base class is not derivable, a type whose `Elements` function reads no mutable state but that is not a collection, and a type with a default value that is not a modeled readonly structure, and a type that is not modeled whose declared base class or interface is modeled, are errors. A generated declaration cannot extend a modeled type, since it would have to redeclare the members of the model with their clauses.
+2. For each assembly that contains a declared type, select the contract version: the highest version returned by `TryGetAssemblyVersionList` for the name of the assembly that is not greater than the version of the reference assembly. If there is none, the assembly has no contracts: the methods of its types are declared as those of any assembly, and none of them can throw.
+3. Add the exception classes to the declared types (see the [Exception Classes](#exception-classes) section). For each declared type that is not modeled, generate its declaration (see the [Type Declarations](#type-declarations) section).
+4. For each declared type that is not modeled, and for each public method and constructor of the type that is declared by the type itself rather than inherited, such as from `object`, generate the declaration of the method (see the [Method Declarations](#method-declarations) section), whether the contract catalog has a contract for it or not. The contract, queried with the assembly name, the contract version and the documentation comment ID of the method without its `M:` prefix, only decides whether the method can throw. The accessors of each public property of the type, other than an indexer, and the `set` accessor of the indexer of a collection, that are declared by the type itself, are generated in the same way, as specified in the [Property Accessors](#property-accessors) section. For a modeled type, each of these members that its model doesn't declare is added to `ExcludedMethods` in the manifest. If the declaration cannot be generated, because the translation library doesn't support the member, its signature or one of its types, the method is excluded: it is added to `ExcludedMethods` in the manifest, and the builder reports a warning that names it and gives the code of the unsupported feature. This applies, for example, to explicit interface implementations, and to operators and conversions.
+
+   The builder generates no fields, and no protected members: the translation library doesn't use them (see the CAWD Framework section of the translation library specification). Events are not supported by the translation library, and are not generated.
+
+   The following is informative. Whether a declaration can be generated depends on the framework description: a method with a parameter of a type that is not declared is excluded, and becomes generated when the type is added to the manifest source. Since the builder and the translation library use the same description, they always agree on the excluded methods.
+
+5. Build the library with Dafny, from the generated files and the Dafny models (see the [Dafny Build](#dafny-build) section).
+6. Write the manifest.
+7. Copy `CawdFramework.doo` and `CawdFramework.json` to the `Resources` directory of the translation library project, in the solution. The path of the solution is given to the builder as its only command-line argument.
+
+### Names
+
+The names of the generated declarations are computed by the translation library, with the rules of the Identifiers section of its specification: the hash of the documentation comment ID of a type, with the `t_` prefix for the trait of a class, `c_` for its class and `i_` for an interface, and the hash of the signature of the root method of a method, with the `m_` prefix. The root method is computed with the base class and the interfaces declared in the manifest. The names are therefore the names that the translation library uses in the translated code, which refers to the same .NET symbols.
+
+The signature of a declaration must be the exact signature of the .NET method: a declaration that differs, even by a parameter type or a `ref` marker, would have another hash, and would not be found by the translated code. This is why declarations are generated from the symbols of the reference assemblies, rather than written by hand. A Dafny model must follow the same rule. The builder checks that each method, function, predicate, lemma and constructor that a model declares in the declaration of a modeled type, such as its trait, its class or its datatype, has the name of a member of that type that the framework declares, of one of its framework functions, or one of the fixed names `Elements` and `FromElements`. Otherwise this is an error (see the [Messages](#messages) section). The helpers of a model, such as a function that compares two versions, are declared outside the declarations of the types.
+
+### Translation Library Services
+
+The builder uses services of the translation library that are not part of its public API, and are made visible to the builder only, with the `InternalsVisibleTo` attribute. Their names and signatures are left to the implementation, since the builder and the translation library are released together. Given a symbol of a reference assembly, they give:
++ The name of a type, a method or a parameter.
++ The translation of a type.
++ Whether a method can throw, according to the rule of the Throwing Methods section of the translation library specification, including the resolution of inherited documentation (`InheritDoc`) in the contract catalog.
+
+These rules depend on what the framework declares: the names of methods depend on their root methods, computed with the interfaces declared for their type, a parameter type can be translated only if it is declared, and whether a method can throw depends on the contract version of its assembly. In the translation library, they take a framework description as input, which holds the content of a framework manifest (see the CAWD Framework section of the translation library specification). The builder creates this description from the manifest source and from the contract versions it selected in step 2 of the [Operations](#operations) section, before the framework manifest exists, and passes it to the services. The translation library creates the same description from the framework manifest when it translates code, so that both apply the same rules to the same content.
+
+A service that cannot translate what it is given returns an `Unsupported` object with the code of the unsupported feature, rather than throwing. The builder then excludes the method, as specified in step 4 of the [Operations](#operations) section.
+
+The translation library uses the same services, at translation time, to generate the declarations of external types, the types of referenced assemblies that the contract catalog knows (see the Referenced Assemblies section of the translation library specification). These declarations follow the rules of this specification for generated declarations, with the differences stated there, so that a type has the same declaration whether the framework or the translation library generates it.
+
+### Type Declarations
+
+A declared class is translated to a trait and a class, and a declared interface to a trait, with the names given by the translation library and with the type parameters of the type, without bounds (see the [Type Parameter Constraints](#type-parameter-constraints) section). The trait extends `object`, the trait of the base class declared in the manifest, if any, and the traits of the interfaces declared in the manifest, with their type arguments. The declaration has no fields. An abstract class, a static class and an interface have no class.
+
+Dafny requires a class to implement every method and function of the traits it extends, directly or indirectly, that has no body: a class that doesn't is rejected (`class 'c_List' does not implement trait method`). Since the methods of the framework have no body, the class of a declared type redeclares each of them: each instance method and function without body of its trait, of the traits of the base classes declared in the manifest, and of the traits of the declared interfaces, including those of Dafny models. A redeclaration has the same name, type parameters, parameters and return type as the declaration it implements, after substitution of the type arguments of the trait, the same clauses, no body, and the `{:axiom}` attribute, which tells Dafny that the absence of a body is intended. For a generated declaration, which has no contract, the redeclaration is:
+
+```text
+method {:axiom} <<#name>><<typeParameters>>(<<parameters>>) returns (result: <<returnType>>)
+    modifies (iset o: object {:nowarn} | true)
+```
+
+A method declared in several traits with the same name, such as a method of the type that implements a method of an interface, is redeclared once. A method or function that has a body in a Dafny model is inherited, and is not redeclared. Static methods and constructors are not inherited, and are declared only in their own type.
+
+The following is informative. The translated code refers to a framework class through its trait (see the Types section of the translation library specification), and only creates instances with its Dafny constructors. A call through the trait reaches the redeclaration in the class, whose clauses are those of the trait, so Dafny verifies the call with the clauses of the method, including those of Dafny models.
+
+### Exception Classes
+
+The builder declares `System.Exception` and every public class of the reference assemblies that derives from it, directly or indirectly, such as `System.InvalidOperationException` or `System.IO.IOException`, whether a declared method documents it or not. This allows any `catch` clause on a .NET exception, and any exception class of the compilation that derives from a .NET exception class (see the Exception Classes section of the translation library specification).
+
+These types are not written in the manifest source: the builder adds them to the framework description, and writes them in the framework manifest, with:
++ `BaseClass`: the base class of the type in .NET, or `null` for `System.Exception`.
++ `Interfaces`: empty. The interfaces of exception classes, such as `ISerializable`, are not needed.
++ `IsCollection`, `ElementsReadsNoState`, `IsModeled` and `HasDefault`: `false`, unless the manifest source lists the type with other values, for example to model it in a Dafny file.
++ `IsDerivable`: `true`, so that a class of the compilation can derive from any exception class.
+
+An exception class is declared as any declared type (see the [Type Declarations](#type-declarations) section), without fields, as the translation library specification requires. An abstract exception class has a trait and no class. Its constructors and the accessors of its properties, such as `Message`, are generated as specified in the [Method Declarations](#method-declarations) and [Property Accessors](#property-accessors) sections, as the members of any declared type. A constructor or an accessor whose declaration cannot be generated is excluded, as any method.
+
+Exception classes are derivable classes, and follow the rules of the [Derivable Classes](#derivable-classes) section.
+
+### Derivable Classes
+
+A class of the compilation can derive from a class declared in the framework only if the framework manifest marks it as derivable, with `IsDerivable`. The builder marks every exception class as derivable, and the manifest source can mark other classes, such as `System.Collections.Generic.Dictionary<TKey, TValue>`.
+
+The Dafny class of a class of the compilation that derives from a derivable class redeclares, without body, the methods and functions of the framework that it inherits without body, with the frame clause, the `reads` clause of a function, and without `requires` or `ensures` clause, and its constructors give no value to the fields of the framework class (see the Exception Classes section of the translation library specification). For this reason, a derivable class, and each of its base classes, which must be derivable too, must be declared:
++ Without fields in its trait, whether it is generated or written in a Dafny model.
++ With its methods and functions that have no body declared without `requires` or `ensures` clause, so that these redeclarations match them. In particular, the `Elements` function of a derivable collection guarantees the bound on the length of its result with a bounded sequence type, not with a postcondition (see the [Requirements of the Translation Library](#requirements-of-the-translation-library) section).
+
+The translation library writes these redeclarations from the symbols of the class and from the manifest, without the text of the models, so the functions without body of the Dafny model of a derivable class must have the form that it writes:
++ The `Elements` function of a collection has no body, and is declared `function Elements(): BoundedSeq<<<elementType>>>`, followed by `reads this` unless `ElementsReadsNoState` is set.
++ A framework function without body has the parameters and the return type of a generated declaration (see the [Method Declarations](#method-declarations) section), and is followed by `reads this` unless it reads no mutable state.
+
+A framework function of a derivable class can have a body, such as `get_Count`, which returns the length of `Elements()`: it is inherited, and not redeclared. The manifest tells which framework functions have a body (see the [Framework Manifest](#framework-manifest) section).
+
+Generated declarations have no field and no contract, and always follow these rules. For the Dafny models, the builder checks them: for each derivable class declared in a Dafny model, it writes a probe class that derives from it, with the redeclarations that the translation library writes for a class of the compilation that derives from it, and runs `dafny resolve --type-system-refresh` with the generated files, the models and the probe. An error is an error of the builder (see the [Messages](#messages) section), and the output of Dafny is copied to the standard error stream. The probe is not part of the library.
+
+### Method Declarations
+
+A method is declared in the trait of its type, without body, as a method of an interface in the translation library specification, with:
++ The name given by the translation library, and its type parameters, without bounds (see the [Type Parameter Constraints](#type-parameter-constraints) section), and its parameters, translated by the translation library.
++ The return type, or the `Outcome` return type if the method can throw.
++ The frame clause of all methods, `modifies (iset o: object {:nowarn} | true)`.
+
+A method that overrides or implements a method of a base that the manifest declares for its type, the method that the computation of its root method follows (see the [Names](#names) section), is declared with the parameter types and the return type of that method, after substitution of the type arguments of the base, rather than with its own. Dafny requires the same types, while .NET allows them to differ in their nullable annotations: for example, `StringComparer.GetHashCode(string)` implements `IEqualityComparer<string?>.GetHashCode(string?)`, and is declared with a parameter of type `string?`. A method that follows several methods has several root methods, and is excluded.
+
+A static method is declared with `static`. A constructor is declared in the class as a Dafny constructor without body, with the `{:axiom}` attribute, with the same clauses and the name of its Dafny constructor (`n_` prefix). A framework function is declared in a Dafny model, not generated.
+
+A generated declaration has no `requires` and no `ensures` clause: the preconditions and postconditions of the contract are not used in this version (see the [Future Features](#future-features) section). The exceptions documented by the contract are used only by the rule that decides whether the method can throw.
+
+### Type Parameter Constraints
+
+The `where` constraints of the type parameters of a declared type or of a generated method are not translated: the generated declarations have no bounds, whatever the constraints, including those that the translation library doesn't support, such as `struct`, `unmanaged` or `new()`, and those that don't follow its restriction on bounds with bases. A type or a method is therefore never excluded because of its constraints.
+
+The following is informative. This is sound because the generated declarations have no body, in which a bound could be used, and because the C# compiler has already checked that the type arguments of the translated code satisfy the constraints. A Dafny model can declare bounds, but a type parameter of a framework method that is the root method of a method of the compilation must have none, since the translation library gives no bounds to the type parameters of such a method (see the Method section of the translation library specification).
+
+### Property Accessors
+
+The documentation of a property is written under its `P:` member, and not under its accessors. The contract catalog has no entry for accessors: it gives the contract of each accessor in the entry of its property, obtained with `TryGetPropertyContract` and the documentation comment ID of the property without its `P:` prefix, as the `GetterContract` and `SetterContract` members of a `PropertyContract` object. So that the properties of the declared types can be used, the builder declares the accessors of each public property, other than an indexer, whether the catalog has an entry for the property or not. Each accessor is declared as any method, and whether it can throw is decided by the contract of the accessor in the entry of its property, resolved as specified in the Throwing Methods section of the translation library specification. An accessor whose property has no entry, or whose contract member is `null`, cannot throw, and its return type is not an `Outcome`.
+
+The `get` accessor of an indexer is declared only as a framework function. The `set` accessor of an indexer of a collection, such as `Dictionary<TKey, TValue>`, is declared as the accessors of a property are, so that the translated code can assign an element (see the Expression Statement section of the translation library specification).
+
+The translation library applies the same rules (see the CAWD Framework and Throwing Methods sections of its specification). A `get` accessor that the manifest lists as a framework function is declared in a Dafny model, as any framework function. An accessor whose declaration cannot be generated is excluded, as any method.
+
+The following is informative. As for methods, the preconditions and postconditions of the accessors are not used in this version (see the [Future Features](#future-features) section): an accessor tells Dafny nothing about its result, and a `get` accessor declared as a method cannot be used in a contract. If an accessor whose property the catalog doesn't document throws in .NET, for example `IEnumerator<T>.Current` before the first call of `MoveNext`, its callers are verified as if it returned normally.
+
+### Dafny Build
+
+The library is built with the Dafny version and the options that the translation library specification requires of its clients: Dafny 4.11, with the `--type-system-refresh` option. Dafny records them in the `.doo` file, and checks at verification time that the client uses compatible options.
+
+The builder runs the `dafny` command, found in the directories of the `PATH` environment variable. It first runs `dafny --version`: if the command cannot be run, or if the version doesn't begin with `4.11.`, this is an error. It then runs:
+
+```text
+dafny build --type-system-refresh --target lib --output <temporary>/CawdFramework.doo <files>
+```
+
+Here `<temporary>` is the temporary directory of the [Output Files](#output-files) section, and `<files>` are the generated files and the Dafny models, in the order given in that section. Dafny also creates a `CawdFramework-lib` directory next to the library, which is not used.
+
+The arguments that follow the command, here `build`, are passed in a response file, so that the length of the command line doesn't depend on the number of files: the builder writes them to `<temporary>/<command>.rsp`, one per line, each in double quotes, since Dafny splits the lines of a response file at spaces, and runs `dafny <command> @<temporary>/<command>.rsp`. The `dafny resolve` command of the derivable classes check (see the [Derivable Classes](#derivable-classes) section) is run in the same way.
+
+All the declarations of the framework, generated or written in a Dafny model, are in the default module of Dafny: a Dafny model must not declare a module. The translated code uses the names of the framework without a module prefix, and is in the default module too.
+
+Building the library verifies the Dafny models. Generated declarations have no body and no contract, and there is nothing to verify in them. An error reported by Dafny is an error of the builder, and the output of Dafny is copied to the standard error stream.
+
+### Output Files
+
+The builder writes its files in a new temporary directory, created in the temporary directory of the user with a random name, and deleted when the builder ends, whether it succeeds or not:
++ For each declared type that is not modeled, a file named after the trait of the type, such as `t_xxx.dfy` for a class or `i_xxx.dfy` for an interface, where `xxx` stands for the hash, which contains the declaration of the type and of its generated members.
++ A copy of each Dafny model, with the path of its resource, such as `System.Runtime/String.dfy`.
++ `CawdFramework.doo`, built by Dafny, and `CawdFramework.json`, the manifest.
+
+The output of the builder is deterministic: two builds with the same inputs give the same files. For this purpose:
++ Types are processed in the ordinal order of their documentation comment IDs, and members in the ordinal order of theirs.
++ The files are given to Dafny in the ordinal order of their paths in the temporary directory.
++ The arrays of the manifest are sorted in the ordinal order of their `Id` member, or of their value for `ExcludedMethods`, and `Assemblies` in the ordinal order of the assembly names.
++ The manifest is written in UTF-8 without byte order mark, indented with 2 spaces, with Windows line endings.
+
+## Messages
+
+The builder writes its messages on the standard error stream, one message per line. An error message begins with `error: `, and a warning message with `warning: `. The messages are:
+
+| Kind | Message |
+| ---- | ------- |
+| Error | `Usage: CawdFrameworkBuilder <solution directory>` |
+| Error | `The manifest source is not valid: <detail>` |
+| Error | `Unknown documentation comment ID in the manifest source: <id>` |
+| Error | `Type listed more than once in the manifest source: <id>` |
+| Error | `'<base>' is not a base of '<id>' in .NET` |
+| Error | `'<name>' in '<model>' is not the name of a member of '<id>'` |
+| Error | `The reference assemblies were not found in '<path>'` |
+| Error | `Dafny cannot be run: <detail>` |
+| Error | `Dafny 4.11 is required, found <version>` |
+| Error | `Dafny reported errors when building the framework` |
+| Error | `The Dafny models of the derivable classes don't declare the members that the translation library redeclares` |
+| Error | `The files cannot be copied to '<path>': <detail>` |
+| Warning | `'<id>' is excluded: <message>` |
+
+Here `<id>` is a documentation comment ID, `<name>` a name declared in a Dafny model, `<model>` the path of the resource of the model, such as `System.Runtime/String.dfy`, `<detail>` the message of the exception or a description of the problem, and `<message>` the message of the `Unsupported` object returned by the translation library, which begins with the code of the unsupported feature.
+
+The exit code of the builder is:
++ 0 if the framework is built, with or without warnings.
++ 1 for an error in the command line, in the manifest source or in a Dafny model.
++ 2 for an error of the environment: reference assemblies not found, Dafny that cannot be run or has the wrong version, files that cannot be copied.
++ 3 if Dafny reports errors when building the library.
+
+## Embedding in the Translation Library
+
+The two files of the framework are embedded resources of the translation library. This creates a cycle between the two projects: the builder uses the services of the translation library to generate the framework, and the translation library embeds the output of the builder. The cycle is broken by committing the generated files:
++ `CawdFramework.doo` and `CawdFramework.json` are committed in the `Resources` directory of the translation library project, as generated files. The translation library is built with the committed files, and doesn't run the builder.
++ The builder is run on demand, against the current translation library, whenever an input of the framework changes: the rules of the translation library, the contract catalog package, the reference pack, the manifest source or the Dafny models. Its output replaces the committed files.
++ The continuous integration runs the builder, and compares its output with the committed files. If they differ, the build fails: the committed framework is out of date. The comparison relies on the determinism of the builder (see the [Output Files](#output-files) section).
++ Before the first run of the builder, there are no committed files. The two resources are therefore optional in the translation library project: each is included only if its file exists, and the project builds without them. The translation library then reports the missing framework at run time, as specified in its Factory and `OpenFrameworkLibrary` sections. The builder doesn't need them: it uses the internal services of the translation library, not `TranslatorFactory`, and creates its framework description from its manifest source. The first framework is therefore obtained by building the solution, running the builder, and building the translation library again.
+
+The following is informative. Since the framework is part of the translation library, a client cannot use a framework that doesn't match its version of the translation library. The only version that can still differ is that of the contract catalog package, which the translation library checks when a translator is created (see The Factory section of the translation library specification).
+
+## Tests
+
+The tests of the builder check, in addition to the rules of this specification:
++ That two builds with the same inputs give the same files.
++ That the manifest can be read by the translation library, which creates the same framework description from it as the builder.
++ A reference program, a test resource that uses `List<T>`, `string`, arrays, exceptions and a `lock` statement, is translated with the translation library, using the built framework, and verified by Dafny with the built library given with the `--library` option, without errors.
+
+## Framework Manifest
+
+The framework manifest, `CawdFramework.json`, is a JSON file read by the translation library. The root is an object with the following properties:
+
+| Property | Type | Content |
+| -------- | ---- | ------- |
+| `CatalogVersion` | String | The version of the contract catalog package used to build the framework, such as `1.0.3`. |
+| `ReferencePackVersion` | String | The version of the `Microsoft.NETCore.App.Ref` package whose reference assemblies were used, such as `10.0.0`. |
+| `RuntimeAssemblies` | Array of strings | The names of the reference assemblies of that package, sorted with ordinal comparison, such as `System.Runtime`. The translation library declares the types of these assemblies only through the framework, and never as external types (see the Referenced Assemblies section of the translation library specification). |
+| `Assemblies` | Array | For each assembly that contains a declared type, an object with `Name`, the assembly name, and `ContractVersion`, the contract version selected for it, in four parts, or `null` if it has no contracts. |
+| `Types` | Array | The declared types, as objects described below. |
+| `Functions` | Array | The framework functions, as objects described below. |
+| `ExcludedMethods` | Array of strings | The documentation comment IDs of the public methods, constructors and accessors of the declared types that are not declared: those whose declaration cannot be generated, and those of a modeled type that its model doesn't declare. |
+
+Each element of `Types` is an object with:
+
+| Property | Type | Content |
+| -------- | ---- | ------- |
+| `Id` | String | The documentation comment ID of the type, such as ``T:System.Collections.Generic.List`1``. |
+| `Assembly` | String | The name of the reference assembly that contains the type, such as `System.Collections`, computed by the builder. The translation library queries the contract catalog for the methods of the type with this name, whatever assembly contains the type in the translated compilation. It is one of the names of `Assemblies`. |
+| `BaseClass` | String or `null` | The base class declared for the type, as a type reference in the format of documentation comment IDs, such as ``System.Collections.Generic.Comparer{`0}``, or `null` if the framework declares none. |
+| `Interfaces` | Array of strings | The interfaces declared for the type, as type references, such as ``System.Collections.Generic.IReadOnlyList{`0}``. |
+| `IsCollection` | Boolean | Whether the type is a collection, with an `Elements` function. |
+| `ElementsReadsNoState` | Boolean | Whether the `Elements` function of a collection reads no mutable state, so that a lambda can use it. It is then declared without `reads` clause. Always `false` if `IsCollection` is `false`. |
+| `IsDerivable` | Boolean | Whether a class of the compilation can derive from the class (see the [Derivable Classes](#derivable-classes) section). Always `false` for a type that is not a class. |
+| `IsModeled` | Boolean | Whether the trait of the type is declared in a Dafny model. |
+| `HasDefault` | Boolean | Whether a readonly structure declared in a Dafny model has a default value, which is the constructor of its datatype without fields, named with the `y_` prefix (see the Readonly Structures section of the translation library specification). Always `false` for a type that is not a readonly structure. |
+
+Each element of `Functions` is an object with:
+
+| Property | Type | Content |
+| -------- | ---- | ------- |
+| `Id` | String | The documentation comment ID of the method or accessor, such as `M:System.String.Substring(System.Int32,System.Int32)`. |
+| `ReadsNoState` | Boolean | Whether the function reads no mutable state, so that a lambda can call it. |
+| `HasBody` | Boolean | Whether the declaration of the function in its Dafny model has a body, computed by the builder. A class of the compilation that derives from a derivable class redeclares its functions without body (see the [Derivable Classes](#derivable-classes) section). |
+
+Property names are case-sensitive. A missing property, a property that is not listed above, and a value of the wrong type are errors.
+
+## Requirements of the Translation Library
+
+The following list gathers the declarations that the translation library specification requires of the framework, with the section of that specification that describes them. The builder must provide all of them, in Dafny models or by generation:
++ The integer types `int8`, `uint8`, `int16`, `uint16`, `int32`, `uint32`, `int64` and `uint64`, and `char16` (Types).
++ `System.String`, with a `const` field of type `seq<char16>` bounded in length, `StringLiteral`, and the framework functions `op_Equality`, `op_Inequality`, `Concat(System.String,System.String)`, `get_Chars(System.Int32)`, `get_Length`, `Substring(System.Int32)`, `Substring(System.Int32,System.Int32)` and `Elements` (Strings, Interpolated Strings, Ranges and Indices From the End). `Substring` must have the preconditions of its .NET contract on its arguments. The bound on the length of a string is an axiom: a concatenation that would exceed it throws `OutOfMemoryException` in C#, and the axiom treats it as an exit with an exception.
++ `ArrayLength` (Array Length).
++ `BoundedSeq<T>`, the subset type of the sequences whose length is less than 2<sup>31</sup>, used by the `Elements` function of derivable collections (Exception Classes).
++ `Outcome`, `System.Exception` and the exception classes, without fields (Exceptions).
++ `Nullable` (Nullable Value Types).
++ `System.IDisposable` (Using Statement), `System.Threading.Monitor` and `System.Threading.Lock` (Lock Statement).
++ The collections, with `Elements`, such as `List<T>`, and `KeyValuePair<TKey, TValue>` as a readonly structure (Foreach Statement, Readonly Structures). Each `Elements` function must guarantee that the length of the sequence it returns is less than 2<sup>31</sup>, with a postcondition such as `ensures |Elements()| < 0x8000_0000` or with a bounded sequence type, as for `System.String`: a .NET collection cannot have more elements, and without this guarantee Dafny could not exclude the overflow of a counter of elements in a `foreach` statement. A derivable collection uses a bounded sequence type (see the [Derivable Classes](#derivable-classes) section).
++ For a collection that is a readonly structure, such as `ImmutableArray<T>`, the static function `FromElements`, with one parameter of type `seq<T>` and no precondition, whose result has these elements, in order, as `Elements()` (Spread Elements).
++ `LinqWhere<T>(s: seq<T>, p: T -> bool): seq<T>`, with a body, whose result has the elements of *s* for which *p* is true, in order, `LinqSelect<T, R>(s: seq<T>, f: T -> R): seq<R>`, with a body, whose result has the results of *f* on the elements of *s*, in order, `LinqReverse<T>(s: seq<T>): seq<T>`, with a body, whose result has the elements of *s* in reverse order, and `LinqClamp(n: int32, length: int): int`, with a body (LINQ). None of them reads mutable state.
++ For each integer type *t* from `int8` to `uint64`, the functions `BitAnd_<<t>>`, `BitOr_<<t>>`, `BitXor_<<t>>` and `BitNot_<<t>>`, with bodies that compute the C# operators `&`, `|`, `^` and `~` on the two's complement representation of their operands, through the bitvector type of the same number of bits (Bitwise Operators on Enums, Bitwise and Shift Operators). They read no mutable state and have no precondition.
++ For `int32`, `uint32`, `int64` and `uint64`, the functions `ShiftLeft_<<t>>`, `ShiftRight_<<t>>` and `UnsignedShiftRight_<<t>>`, with a parameter `count` of type `int32`, and with bodies that compute the C# operators `<<`, `>>` and `>>>`: the count masked to its 5 or 6 low-order bits, the bits shifted out discarded, and copies of the sign bit shifted in by `>>` for a signed type (Bitwise and Shift Operators). They read no mutable state and have no precondition.
++ For each integer type *t* from `int8` to `uint64`, and for `char16`, the function `Wrap_<<t>>(x: int): <<t>>`, with a body that gives the value of *t* equal to *x* modulo 2<sup>n</sup>, where *n* is the number of bits of *t* (Checked and Unchecked Expressions). It reads no mutable state and has no precondition.
+
+The following types form the first wave of .NET types that the manifest source declares, so that the code of the C#V projects can be translated. They are not required by the translation library, which works with any content of the manifest, but they determine what code can be translated:
++ `System.Collections.Immutable.ImmutableArray<T>`, as a readonly structure that is a collection, with `ElementsReadsNoState`, `FromElements`, and the framework functions `get_IsDefault`, `get_Length` and `get_Item(System.Int32)`, which read no mutable state, so that they can be used in lambdas, in invariants and in the equality functions of records. `FromElements` ensures that its result is not the default value, and that its elements are those of its parameter. Its default value, whose `IsDefault` is true, is not equal to the result of `FromElements([])`. It is the constructor of the datatype without fields, and the manifest source lists the type with `HasDefault`. C# throws `NullReferenceException` when the default value is enumerated or its length is read, so `Elements`, `get_Length` and `get_Item(System.Int32)` have the precondition that the value is not the default value, and Dafny reports an error where it cannot prove it.
++ `System.Collections.Generic.Dictionary<TKey, TValue>`, as a derivable collection of `KeyValuePair<TKey, TValue>` elements, and `System.Collections.Generic.HashSet<T>`, as a collection.
++ `System.Version`, as a class whose comparison operators (`op_Equality`, `op_Inequality`, `op_LessThan`, `op_LessThanOrEqual`, `op_GreaterThan`, `op_GreaterThanOrEqual`) and the getters of `Major`, `Minor`, `Build` and `Revision` are framework functions that read no mutable state.
++ `System.Threading.CancellationToken`, as a readonly structure without fields, so that its default value exists, with `HasDefault`, whose members are methods.
++ `System.StringComparer`, with the getter of its static property `Ordinal`.
+
+The following types are needed by the ReaderWriter project of ContractCatalog, which reads and writes code contracts in a binary format:
++ `System.Collections.Immutable.ImmutableArray`, the static class, with its method `CreateBuilder<T>()`, and `System.Collections.Immutable.ImmutableArray<T>.Builder`, as a class that is a collection, with its methods `Add` and `ToImmutable`. `ToImmutable` ensures that the elements of its result, which is not the default value, are those of the builder.
++ `System.Text.Encoding`, with the getter of its static property `UTF8` and its method `GetBytes(System.String)`, and `System.Text.UTF8Encoding`, derived from `Encoding`, with its constructor `#ctor(System.Boolean,System.Boolean)` and its method `GetString(System.Byte[],System.Int32,System.Int32)`. Its contract documents `DecoderFallbackException`, which derives from `System.ArgumentException`: by the rule of the Throwing Methods section of the translation library specification, this exception is not represented, and the method cannot throw.
++ `System.IFormatProvider`, and `System.Globalization.CultureInfo`, which implements it, with the getter of its static property `InvariantCulture`.
++ The member `ToString(System.IFormatProvider)` of `System.Int32`, declared in the `int32` newtype as a framework function that reads no mutable state, so that it can be used in an interpolated string (see the Interpolated Strings section of the translation library specification).
++ `System.IO.InvalidDataException`, which is declared as an exception class.
+
+The following type is needed by the DataModel.Models project of DataModel, whose records compute the hash code of their collections:
++ `System.HashCode`, listed in the manifest source and modeled in a Dafny file of the `System.Runtime` subdirectory, since the builder only generates the declarations of classes and interfaces. It is a datatype without fields, with the names that the translation library gives to a structure, although the .NET structure is not readonly: the translation library supports only calls of its static methods (see the Static Methods section of the translation library specification). The datatype declares the static method `Combine<T1, T2>(T1, T2)`, which returns `int32` and has no contract. It is a method, not a framework function: its result depends on the `GetHashCode` methods of its arguments, which can read mutable state. The other overloads of `Combine`, and the instance members `Add` and `ToHashCode`, are not declared: the builder lists them in `ExcludedMethods`, as the members of a modeled type that its model doesn't declare. On netstandard2.0, `System.HashCode` comes from the `Microsoft.Bcl.HashCode` package, with the same documentation comment ID, so that the same declaration applies.
+
+## Future Features
+
+### Contracts of .NET Methods
+
+In this version, the declarations generated for .NET methods have no `requires` and no `ensures` clause: Dafny checks nothing at a call of a .NET method, and knows nothing of its result, beyond its type and the rule that decides whether it can throw. The Dafny models are not affected: their declarations can have contracts.
+
+A future version will translate the preconditions and postconditions of the contract catalog into these clauses, including those of the accessors, from the `GetterContract` and `SetterContract` members of the entries of properties. The conditions of the catalog are C# text. To translate them, the builder must parse each condition with the C#V compiler, which knows the `result` keyword and the `implies` operator, and bind it in the context of the method, whose symbol comes from a reference assembly and has no source: its parameters, `this` and `result`. The way to do this, for example through a source method generated for each condition in a compilation that references the reference assemblies, or through speculative binding, and the case of the conditions that cannot be translated, remain to be specified. The translation of a bound condition then follows the Conditions section of the translation library specification.

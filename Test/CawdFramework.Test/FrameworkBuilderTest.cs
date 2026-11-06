@@ -1,0 +1,387 @@
+namespace CSharpV.Cawd.Framework.Test;
+
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using CSharpV.Cawd.Translation;
+using NUnit.Framework;
+
+[TestFixture]
+internal class FrameworkBuilderTest
+{
+    private const string Source = """
+        {
+          "Types": [
+            { "Id": "T:System.Version", "BaseClass": null, "Interfaces": [], "IsCollection": false, "ElementsReadsNoState": false, "IsDerivable": false, "IsModeled": false, "HasDefault": false },
+            { "Id": "T:System.IDisposable", "BaseClass": null, "Interfaces": [], "IsCollection": false, "ElementsReadsNoState": false, "IsDerivable": false, "IsModeled": false, "HasDefault": false },
+            { "Id": "T:System.IO.IOException", "BaseClass": null, "Interfaces": [], "IsCollection": false, "ElementsReadsNoState": false, "IsDerivable": false, "IsModeled": false, "HasDefault": false },
+            { "Id": "T:System.HashCode", "BaseClass": null, "Interfaces": [], "IsCollection": false, "ElementsReadsNoState": false, "IsDerivable": false, "IsModeled": true, "HasDefault": false }
+          ],
+          "Functions": [
+            { "Id": "M:System.Version.get_Major", "ReadsNoState": true }
+          ]
+        }
+        """;
+
+    [Test]
+    public void TestBuild()
+    {
+        string Output = Builder.CreateTemporaryDirectory();
+
+        try
+        {
+            string CombineName = Builder.GetName(IdentifierKind.Method, "Combine``2(``0,``1)");
+            DafnyModel HashCodeModel = new("System.Runtime/HashCode.dfy", $"datatype {Builder.GetName(IdentifierKind.Datatype, "T:System.HashCode")} = HashCode()\n{{\n    static method {CombineName}<T1, T2>(value1: T1, value2: T2) returns (result: int32)\n}}\n");
+            BuilderExitCode ExitCode = Builder.Run(Builder.CreateInputs(Source, Output, Builder.Prelude, HashCodeModel), out string Messages);
+            using FileStream Stream = File.OpenRead(Path.Combine(Output, "CawdFramework.json"));
+            FrameworkManifest Manifest = FrameworkManifestReader.Read(Stream);
+            ManifestType Version = Manifest.Types.Single(p => p.Id == "T:System.Version");
+            ManifestType Exception = Manifest.Types.Single(p => p.Id == "T:System.Exception");
+            ManifestType InvalidOperation = Manifest.Types.Single(p => p.Id == "T:System.InvalidOperationException");
+
+            using IDisposable Scope = Assert.EnterMultipleScope();
+            Assert.That(ExitCode, Is.EqualTo(BuilderExitCode.Success), Messages);
+            Assert.That(new FileInfo(Path.Combine(Output, "CawdFramework.doo")).Length, Is.GreaterThan(0));
+            Assert.That(Manifest.CatalogVersion, Is.EqualTo("1.2.3"));
+            Assert.That(Manifest.ReferencePackVersion, Is.EqualTo(Builder.ReferencePackVersion));
+            Assert.That(Manifest.RuntimeAssemblies, Has.Member("System.Runtime").And.Ordered.Using((IComparer<string>)StringComparer.Ordinal));
+            Assert.That(Version.Assembly, Is.EqualTo("System.Runtime"));
+            Assert.That(Manifest.Assemblies.Select(p => p.Name), Has.Member("System.Runtime"));
+            Assert.That(Manifest.Types.Select(p => p.Id), Is.Ordered.Using((IComparer<string>)StringComparer.Ordinal));
+            Assert.That(Manifest.Functions.Select(p => p.Id), Is.EqualTo(["M:System.Version.get_Major"]));
+            Assert.That((Exception.BaseClass, Exception.IsDerivable), Is.EqualTo(((string?)null, true)), "System.Exception is declared as a derivable class.");
+            Assert.That((InvalidOperation.BaseClass, InvalidOperation.IsDerivable), Is.EqualTo(("System.SystemException", true)), "An exception class has its base class in .NET.");
+            Assert.That(Manifest.Types.Where(p => p.Id == "T:System.IO.IOException").Select(p => (p.BaseClass, p.IsDerivable)), Is.EqualTo([((string?)null, true)]), "An exception class that the manifest source lists keeps its values, and is derivable.");
+            Assert.That(Manifest.ExcludedMethods, Has.Member("M:System.Version.#ctor(System.String)").And.Member("M:System.Version.op_Equality(System.Version,System.Version)"));
+            Assert.That(Manifest.ExcludedMethods, Has.Member("M:System.HashCode.ToHashCode").And.No.Member("M:System.HashCode.Combine``2(``0,``1)"), "The members of a modeled type that its model doesn't declare are excluded.");
+            Assert.That(Manifest.ExcludedMethods, Is.Ordered.Using((IComparer<string>)StringComparer.Ordinal));
+            Assert.That(Messages, Does.Contain("warning: 'M:System.Version.#ctor(System.String)' is excluded: CAWD1002: ").And.Contain("warning: 'M:System.Version.op_Equality(System.Version,System.Version)' is excluded: CAWD2019: "));
+            Assert.That(Messages, Does.Not.Contain("HashCode"), "No warning is reported for a member of a modeled type.");
+        }
+        finally
+        {
+            Directory.Delete(Output, recursive: true);
+        }
+    }
+
+    [Test]
+    public void TestModelNamesOfEachType()
+    {
+        const string CollectionSource = """
+            {
+              "Types": [
+                { "Id": "T:System.Collections.Generic.List`1", "BaseClass": null, "Interfaces": [], "IsCollection": false, "ElementsReadsNoState": false, "IsDerivable": false, "IsModeled": true, "HasDefault": false },
+                { "Id": "T:System.Collections.Generic.HashSet`1", "BaseClass": null, "Interfaces": [], "IsCollection": false, "ElementsReadsNoState": false, "IsDerivable": false, "IsModeled": true, "HasDefault": false }
+              ],
+              "Functions": []
+            }
+            """;
+
+        string Output = Builder.CreateTemporaryDirectory();
+
+        try
+        {
+            string AddName = Builder.GetName(IdentifierKind.Method, "Add(`0)");
+            string ListName = Builder.GetName(IdentifierKind.Trait, "T:System.Collections.Generic.List`1");
+            string SetName = Builder.GetName(IdentifierKind.Trait, "T:System.Collections.Generic.HashSet`1");
+
+            // Add(`0) is declared for List<T>, and is not a member of HashSet<T>, whose declaration has no body, although its Add method has the same name.
+            DafnyModel ListModel = new("System.Collections/List.dfy", $"trait {ListName}<T> extends object\n{{\n    method {AddName}(item: T)\n}}\n");
+            DafnyModel SetModel = new("System.Collections/HashSet.dfy", $"// A set {{ with no members.\ndatatype {SetName}<T> = Empty\nfunction Zero(): int32\n{{\n    0\n}}\n");
+            BuilderExitCode ExitCode = Builder.Run(Builder.CreateInputs(CollectionSource, Output, Builder.Prelude, ListModel, SetModel), out string Messages);
+            using FileStream Stream = File.OpenRead(Path.Combine(Output, "CawdFramework.json"));
+            FrameworkManifest Manifest = FrameworkManifestReader.Read(Stream);
+
+            using IDisposable Scope = Assert.EnterMultipleScope();
+            Assert.That(ExitCode, Is.EqualTo(BuilderExitCode.Success), Messages);
+            Assert.That(Manifest.ExcludedMethods, Has.Member("M:System.Collections.Generic.HashSet`1.Add(`0)").And.No.Member("M:System.Collections.Generic.List`1.Add(`0)"));
+        }
+        finally
+        {
+            Directory.Delete(Output, recursive: true);
+        }
+    }
+
+    [Test]
+    public void TestModelNameNotOfTheType()
+    {
+        string HashCodeName = Builder.GetName(IdentifierKind.Datatype, "T:System.HashCode");
+        string CombineName = Builder.GetName(IdentifierKind.Method, "Combine``2(``0,``1)");
+        DafnyModel HashCodeModel = new("System.Runtime/HashCode.dfy", $"datatype {HashCodeName} = HashCode()\n{{\n    static method {CombineName}<T1, T2>(value1: T1, value2: T2) returns (result: int32)\n    static function Helper(): int32 {{ 0 }}\n}}\n");
+        BuilderExitCode ExitCode = Builder.Run(Builder.CreateInputs(Source, Path.Combine(Path.GetTempPath(), "unused"), Builder.Prelude, HashCodeModel), out string Messages);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(ExitCode, Is.EqualTo(BuilderExitCode.InvalidInput));
+        Assert.That(Messages, Does.EndWith("error: 'Helper' in 'System.Runtime/HashCode.dfy' is not the name of a member of 'T:System.HashCode'" + Environment.NewLine));
+    }
+
+    [TestCase("BoundedSeq<T>", BuilderExitCode.Success)]
+    [TestCase("seq<T>", BuilderExitCode.InvalidInput)]
+    public void TestDerivableModel(string elementsType, BuilderExitCode expected)
+    {
+        const string SetSource = """
+            {
+              "Types": [
+                { "Id": "T:System.Collections.Generic.HashSet`1", "BaseClass": null, "Interfaces": [], "IsCollection": true, "ElementsReadsNoState": false, "IsDerivable": true, "IsModeled": true, "HasDefault": false }
+              ],
+              "Functions": [
+                { "Id": "M:System.Collections.Generic.HashSet`1.Contains(`0)", "ReadsNoState": false },
+                { "Id": "M:System.Collections.Generic.HashSet`1.get_Count", "ReadsNoState": false }
+              ]
+            }
+            """;
+
+        string Output = Builder.CreateTemporaryDirectory();
+
+        try
+        {
+            string SetName = Builder.GetName(IdentifierKind.Trait, "T:System.Collections.Generic.HashSet`1");
+            string ContainsName = Builder.GetName(IdentifierKind.Method, "Contains(`0)");
+            string CountName = Builder.GetName(IdentifierKind.Method, "get_Count");
+            string Model = $"type BoundedSeq<T> = s: seq<T> | |s| < 0x8000_0000 witness []\ntrait {SetName}<T> extends object\n{{\n    function Elements(): {elementsType}\n        reads this\n    function {ContainsName}(item: T): bool\n        reads this\n    function {CountName}(): int32\n        reads this\n    {{\n        0\n    }}\n}}\n";
+            DafnyModel SetModel = new("System.Collections/HashSet.dfy", Model);
+            BuilderExitCode ExitCode = Builder.Run(Builder.CreateInputs(SetSource, Output, Builder.Prelude, SetModel), out string Messages);
+
+            Assert.That(ExitCode, Is.EqualTo(expected), Messages);
+
+            if (expected != BuilderExitCode.Success)
+            {
+                Assert.That(Messages, Does.EndWith("error: The Dafny models of the derivable classes don't declare the members that the translation library redeclares" + Environment.NewLine));
+                return;
+            }
+
+            using FileStream Stream = File.OpenRead(Path.Combine(Output, "CawdFramework.json"));
+            FrameworkManifest Manifest = FrameworkManifestReader.Read(Stream);
+
+            Assert.That(Manifest.Functions.Select(p => (p.Id, p.HasBody)), Is.EqualTo([("M:System.Collections.Generic.HashSet`1.Contains(`0)", false), ("M:System.Collections.Generic.HashSet`1.get_Count", true)]));
+        }
+        finally
+        {
+            Directory.Delete(Output, recursive: true);
+        }
+    }
+
+    [Test]
+    public void TestDeterminism()
+    {
+        string First = Builder.CreateTemporaryDirectory();
+        string Second = Builder.CreateTemporaryDirectory();
+
+        try
+        {
+            BuilderExitCode FirstCode = Builder.Run(Builder.CreateInputs(Source, First, Builder.Prelude, CreateHashCodeModel()), out _);
+            BuilderExitCode SecondCode = Builder.Run(Builder.CreateInputs(Source, Second, Builder.Prelude, CreateHashCodeModel()), out _);
+            string Manifest = File.ReadAllText(Path.Combine(First, "CawdFramework.json"));
+
+            using IDisposable Scope = Assert.EnterMultipleScope();
+            Assert.That((FirstCode, SecondCode), Is.EqualTo((BuilderExitCode.Success, BuilderExitCode.Success)));
+            Assert.That(File.ReadAllBytes(Path.Combine(Second, "CawdFramework.json")), Is.EqualTo(File.ReadAllBytes(Path.Combine(First, "CawdFramework.json"))));
+            Assert.That(File.ReadAllBytes(Path.Combine(Second, "CawdFramework.doo")), Is.EqualTo(File.ReadAllBytes(Path.Combine(First, "CawdFramework.doo"))));
+            Assert.That(Manifest, Does.StartWith("{\r\n  \"CatalogVersion\": \"1.2.3\",\r\n").And.EndWith("}\r\n"), "The manifest is indented with 2 spaces, with Windows line endings.");
+            Assert.That(File.ReadAllBytes(Path.Combine(First, "CawdFramework.json"))[0], Is.EqualTo((byte)'{'), "The manifest has no byte order mark.");
+        }
+        finally
+        {
+            Directory.Delete(First, recursive: true);
+            Directory.Delete(Second, recursive: true);
+        }
+    }
+
+    [TestCase("not json", "error: The manifest source is not valid: ")]
+    [TestCase("""{"Types":[],"Functions":[],"Extra":1}""", "error: The manifest source is not valid: The framework manifest has an unknown property $.Extra.")]
+    [TestCase("""{"Types":[{"Id":"T:System.Version","Assembly":"x","BaseClass":null,"Interfaces":[],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":false,"IsModeled":false, "HasDefault": false}],"Functions":[]}""", "error: The manifest source is not valid: The framework manifest has an unknown property $.Types[0].Assembly.")]
+    [TestCase("""{"Types":[{"Id":"T:System.Nothing","BaseClass":null,"Interfaces":[],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":false,"IsModeled":false, "HasDefault": false}],"Functions":[]}""", "error: Unknown documentation comment ID in the manifest source: T:System.Nothing")]
+    [TestCase("""{"Types":[],"Functions":[{"Id":"M:System.Version.Nothing","ReadsNoState":true}]}""", "error: Unknown documentation comment ID in the manifest source: M:System.Version.Nothing")]
+    [TestCase("""{"Types":[{"Id":"T:System.Version","BaseClass":null,"Interfaces":[],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":false,"IsModeled":false, "HasDefault": false},{"Id":"T:System.Version","BaseClass":null,"Interfaces":[],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":false,"IsModeled":false, "HasDefault": false}],"Functions":[]}""", "error: Type listed more than once in the manifest source: T:System.Version")]
+    [TestCase("""{"Types":[{"Id":"T:System.Version","BaseClass":null,"Interfaces":["System.IDisposable"],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":false,"IsModeled":false, "HasDefault": false}],"Functions":[]}""", "error: 'System.IDisposable' is not a base of 'T:System.Version' in .NET")]
+    [TestCase("""{"Types":[{"Id":"T:System.HashCode","BaseClass":null,"Interfaces":[],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":false,"IsModeled":false, "HasDefault": false}],"Functions":[]}""", "error: The manifest source is not valid: the type T:System.HashCode is not a class or an interface, and must be modeled.")]
+    [TestCase("""{"Types":[{"Id":"T:System.Version","BaseClass":null,"Interfaces":[],"IsCollection":false,"ElementsReadsNoState":true,"IsDerivable":false,"IsModeled":false, "HasDefault": false}],"Functions":[]}""", "error: The manifest source is not valid: the type T:System.Version has an Elements function that reads no mutable state, but is not a collection.")]
+    [TestCase("""{"Types":[{"Id":"T:System.Version","BaseClass":null,"Interfaces":[],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":false,"IsModeled":false,"HasDefault":true}],"Functions":[]}""", "error: The manifest source is not valid: the type T:System.Version has a default value, but is not a modeled readonly structure.")]
+    [TestCase("""{"Types":[{"Id":"T:System.IDisposable","BaseClass":null,"Interfaces":[],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":false,"IsModeled":true,"HasDefault":false},{"Id":"T:System.IO.Stream","BaseClass":null,"Interfaces":["System.IDisposable"],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":false,"IsModeled":false,"HasDefault":false}],"Functions":[]}""", "error: The manifest source is not valid: the generated type T:System.IO.Stream declares the modeled base System.IDisposable.")]
+    [TestCase("""{"Types":[{"Id":"T:System.IDisposable","BaseClass":null,"Interfaces":[],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":true,"IsModeled":false, "HasDefault": false}],"Functions":[]}""", "error: The manifest source is not valid: the derivable type T:System.IDisposable is not a class.")]
+    [TestCase("""{"Types":[{"Id":"T:System.IO.Stream","BaseClass":null,"Interfaces":[],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":false,"IsModeled":false, "HasDefault": false},{"Id":"T:System.IO.FileStream","BaseClass":"System.IO.Stream","Interfaces":[],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":true,"IsModeled":false, "HasDefault": false}],"Functions":[]}""", "error: The manifest source is not valid: the base class System.IO.Stream of the derivable type T:System.IO.FileStream is not derivable.")]
+    public void TestInvalidSource(string source, string expected)
+    {
+        BuilderExitCode ExitCode = Builder.Run(Builder.CreateInputs(source, Path.Combine(Path.GetTempPath(), "unused")), out string Messages);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(ExitCode, Is.EqualTo(BuilderExitCode.InvalidInput));
+        Assert.That(Messages, Does.StartWith(expected));
+    }
+
+    [Test]
+    public void TestReferencesNotFound()
+    {
+        const string Missing = @"C:\nowhere\ref";
+
+        BuilderInputs Inputs = Builder.CreateInputs(Builder.EmptySource, Path.Combine(Path.GetTempPath(), "unused")) with { ReferenceDirectory = Missing };
+        BuilderExitCode ExitCode = Builder.Run(Inputs, out string Messages);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(ExitCode, Is.EqualTo(BuilderExitCode.EnvironmentError));
+        Assert.That(Messages, Is.EqualTo($"error: The reference assemblies were not found in '{Missing}'{Environment.NewLine}"));
+    }
+
+    [Test]
+    public void TestDafnyNotFound()
+    {
+        BuilderInputs Inputs = Builder.CreateInputs(Builder.EmptySource, Path.Combine(Path.GetTempPath(), "unused")) with { DafnyCommand = "no-such-dafny-command" };
+        BuilderExitCode ExitCode = Builder.Run(Inputs, out string Messages);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(ExitCode, Is.EqualTo(BuilderExitCode.EnvironmentError));
+        Assert.That(Messages, Does.EndWith(Environment.NewLine).And.Contain("error: Dafny cannot be run: "));
+    }
+
+    [Test]
+    public void TestWrongDafnyVersion()
+    {
+        string Directory = Builder.CreateTemporaryDirectory();
+
+        try
+        {
+            string Command = Path.Combine(Directory, "dafny.cmd");
+            File.WriteAllText(Command, "@echo 4.10.0\r\n");
+
+            BuilderInputs Inputs = Builder.CreateInputs(Builder.EmptySource, Path.Combine(Directory, "output")) with { DafnyCommand = Command };
+            BuilderExitCode ExitCode = Builder.Run(Inputs, out string Messages);
+
+            using IDisposable Scope = Assert.EnterMultipleScope();
+            Assert.That(ExitCode, Is.EqualTo(BuilderExitCode.EnvironmentError));
+            Assert.That(Messages, Does.EndWith($"error: Dafny 4.11 is required, found 4.10.0{Environment.NewLine}"));
+        }
+        finally
+        {
+            System.IO.Directory.Delete(Directory, recursive: true);
+        }
+    }
+
+    [Test]
+    public void TestDafnyErrors()
+    {
+        BuilderExitCode ExitCode = Builder.Run(Builder.CreateInputs(Builder.EmptySource, Path.Combine(Path.GetTempPath(), "unused"), new DafnyModel("Bad.dfy", "method {")), out string Messages);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(ExitCode, Is.EqualTo(BuilderExitCode.DafnyError));
+        Assert.That(Messages, Does.EndWith($"error: Dafny reported errors when building the framework{Environment.NewLine}"));
+    }
+
+    [Test]
+    public void TestModelPathWithSpace()
+    {
+        const string Model = "function Helper(): int32 { 0 }\n";
+
+        string Output = Builder.CreateTemporaryDirectory();
+
+        try
+        {
+            // Dafny receives its arguments in a response file, where a path with a space must be quoted.
+            BuilderExitCode ExitCode = Builder.Run(Builder.CreateInputs(Builder.EmptySource, Output, Builder.Prelude, new DafnyModel("My Models/Helper.dfy", Model)), out string Messages);
+
+            using IDisposable Scope = Assert.EnterMultipleScope();
+            Assert.That(ExitCode, Is.EqualTo(BuilderExitCode.Success), Messages);
+            Assert.That(new FileInfo(Path.Combine(Output, "CawdFramework.doo")).Length, Is.GreaterThan(0));
+        }
+        finally
+        {
+            Directory.Delete(Output, recursive: true);
+        }
+    }
+
+    [Test]
+    public void TestCopyFailure()
+    {
+        string Directory = Builder.CreateTemporaryDirectory();
+
+        try
+        {
+            // A file where the output directory should be makes the copy fail.
+            string Output = Path.Combine(Directory, "output");
+            File.WriteAllText(Output, string.Empty);
+
+            BuilderExitCode ExitCode = Builder.Run(Builder.CreateInputs(Builder.EmptySource, Output), out string Messages);
+
+            using IDisposable Scope = Assert.EnterMultipleScope();
+            Assert.That(ExitCode, Is.EqualTo(BuilderExitCode.EnvironmentError));
+            Assert.That(Messages, Does.Contain($"error: The files cannot be copied to '{Output}': "));
+        }
+        finally
+        {
+            System.IO.Directory.Delete(Directory, recursive: true);
+        }
+    }
+
+    [Test]
+    public void TestUsage()
+    {
+        TextWriter Previous = Console.Error;
+        using StringWriter Error = new();
+
+        Console.SetError(Error);
+
+        try
+        {
+            int ExitCode = Program.Main([]);
+
+            using IDisposable Scope = Assert.EnterMultipleScope();
+            Assert.That(ExitCode, Is.EqualTo((int)BuilderExitCode.InvalidInput));
+            Assert.That(Error.ToString(), Is.EqualTo($"error: Usage: CawdFrameworkBuilder <solution directory>{Environment.NewLine}"));
+        }
+        finally
+        {
+            Console.SetError(Previous);
+        }
+    }
+
+    [Test]
+    public void TestMain()
+    {
+        string Solution = Builder.CreateTemporaryDirectory();
+        TextWriter Previous = Console.Error;
+        using StringWriter Error = new();
+
+        Console.SetError(Error);
+
+        try
+        {
+            int ExitCode = Program.Main([Solution]);
+
+            // The builder reads its embedded resources, the manifest source and the Dafny models, and the reference assemblies, and runs Dafny.
+            Assert.That(ExitCode, Is.EqualTo((int)BuilderExitCode.Success), Error.ToString());
+        }
+        finally
+        {
+            Console.SetError(Previous);
+            Directory.Delete(Solution, recursive: true);
+        }
+    }
+
+    [Test]
+    public void TestReferenceDirectory()
+    {
+        const string PackageRoot = @"C:\packages";
+
+        string? Previous = Environment.GetEnvironmentVariable("NUGET_PACKAGES");
+
+        try
+        {
+            Environment.SetEnvironmentVariable("NUGET_PACKAGES", PackageRoot);
+            string Configured = Program.GetReferenceDirectory("1.2.3");
+
+            Environment.SetEnvironmentVariable("NUGET_PACKAGES", null);
+            string Default = Program.GetReferenceDirectory("1.2.3");
+
+            using IDisposable Scope = Assert.EnterMultipleScope();
+            Assert.That(Configured, Is.EqualTo(Path.Combine(PackageRoot, "microsoft.netcore.app.ref", "1.2.3", "ref", "net10.0")));
+            Assert.That(Default, Is.EqualTo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".nuget", "packages", "microsoft.netcore.app.ref", "1.2.3", "ref", "net10.0")));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("NUGET_PACKAGES", Previous);
+        }
+    }
+
+    private static DafnyModel CreateHashCodeModel()
+        => new("System.Runtime/HashCode.dfy", $"datatype {Builder.GetName(IdentifierKind.Datatype, "T:System.HashCode")} = HashCode()\n{{\n    static method {Builder.GetName(IdentifierKind.Method, "Combine``2(``0,``1)")}<T1, T2>(value1: T1, value2: T2) returns (result: int32)\n}}\n");
+}

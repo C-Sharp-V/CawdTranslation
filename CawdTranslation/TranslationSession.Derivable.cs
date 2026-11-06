@@ -1,0 +1,148 @@
+namespace CSharpV.Cawd.Translation;
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Microsoft.CodeAnalysis;
+
+/// <summary>
+/// Translates the redeclarations of the framework methods and functions that a class derived from a derivable class of the framework inherits without body (see
+/// the Exception Classes section of the specification).
+/// </summary>
+internal sealed partial class TranslationSession
+{
+    // The subset type of the sequences of elements of a derivable collection, declared by the framework.
+    private const string BoundedSequenceName = "BoundedSeq";
+
+    /// <summary>
+    /// Writes, in the Dafny class of a class that is not abstract and that derives from a class declared in the framework, the redeclaration without body of each
+    /// instance method and function of the framework that its trait inherits without body, and that no class of the compilation in its chain of base classes
+    /// overrides (see the Exception Classes section of the specification).
+    /// </summary>
+    /// <param name="writer">The writer.</param>
+    /// <param name="type">The class.</param>
+    /// <param name="counterpart">The counterpart of the tokens, the name of the class.</param>
+    /// <param name="isFirst">Whether no member has been written yet, updated when a member is written.</param>
+    private void WriteFrameworkRedeclarations(DafnyWriter writer, INamedTypeSymbol type, Counterpart counterpart, ref bool isFirst)
+    {
+        if (type.IsAbstract)
+            return;
+
+        HashSet<ISymbol> OverriddenSet = new(SymbolEqualityComparer.Default);
+        INamedTypeSymbol? FrameworkBase = type;
+
+        for (; FrameworkBase is not null && !FrameworkBase.DeclaringSyntaxReferences.IsEmpty; FrameworkBase = FrameworkBase.BaseType)
+            foreach (IMethodSymbol Method in FrameworkBase.GetMembers().OfType<IMethodSymbol>())
+                for (IMethodSymbol? Overridden = Method.OverriddenMethod; Overridden is not null; Overridden = Overridden.OverriddenMethod)
+                    _ = OverriddenSet.Add(Overridden.OriginalDefinition);
+
+        if (FrameworkBase is not null)
+            WriteInheritedFrameworkMembers(writer, FrameworkBase, OverriddenSet, counterpart, ref isFirst);
+    }
+
+    /// <summary>
+    /// Writes the redeclarations without body, with the <c>{:axiom}</c> attribute, of the instance methods and functions without body of a class declared in the
+    /// framework and of its base classes, except those in a set of overridden methods: the methods of the framework, the <c>Elements</c> function of a collection,
+    /// with the <see cref="BoundedSequenceName"/> type of its elements, and the framework functions without body, with the <c>reads this</c> clause unless they
+    /// read no mutable state. The framework builder uses the same redeclarations to check the Dafny models of derivable classes.
+    /// </summary>
+    /// <param name="writer">The writer.</param>
+    /// <param name="frameworkBase">The class declared in the framework, constructed with the type arguments of the derived class.</param>
+    /// <param name="overriddenSet">The methods that a class of the compilation overrides, which are not redeclared.</param>
+    /// <param name="counterpart">The counterpart of the tokens.</param>
+    /// <param name="isFirst">Whether no member has been written yet, updated when a member is written.</param>
+    public void WriteInheritedFrameworkMembers(DafnyWriter writer, INamedTypeSymbol frameworkBase, HashSet<ISymbol> overriddenSet, Counterpart counterpart, ref bool isFirst)
+    {
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(frameworkBase);
+        ArgumentNullException.ThrowIfNull(overriddenSet);
+
+        HashSet<string> WrittenSet = new(StringComparer.Ordinal);
+
+        // The trait of a class that derives only from System.Object extends the Dafny object type, rather than the trait of System.Object.
+        for (INamedTypeSymbol? Base = frameworkBase; Base is not null && Base.SpecialType != SpecialType.System_Object && framework.TryGetType(Base.OriginalDefinition, out ManifestType? DeclaredType); Base = Base.BaseType)
+        {
+            if (DeclaredType.IsCollection && WrittenSet.Add(ElementsName))
+                WriteElementsRedeclaration(writer, Base, DeclaredType, counterpart, ref isFirst);
+
+            foreach (IMethodSymbol Method in Base.GetMembers().OfType<IMethodSymbol>().Where(p => !overriddenSet.Contains(p.OriginalDefinition)))
+            {
+                ManifestFunction? Function = null;
+                bool IsMethod = IsRedeclared(Method);
+                bool IsFunction = !IsMethod && IsRedeclaredFunction(Method, out Function);
+
+                if (!IsMethod && !IsFunction)
+                    continue;
+
+                string Name = GetName(IdentifierKind.Method, Identifiers.GetSignature(GetRootMethod(Method.OriginalDefinition)), Method.Name, Location.None);
+
+                if (!WrittenSet.Add(Name))
+                    continue;
+
+                WriteSeparator(writer, ref isFirst);
+
+                if (IsFunction)
+                {
+                    WriteFunctionRedeclaration(writer, Method, Name, Function?.ReadsNoState ?? false, counterpart);
+                    continue;
+                }
+
+                writer.WriteText("method {:axiom} ", counterpart);
+                writer.Write(Name, counterpart);
+                WriteMethodTypeParameters(writer, Method, syntax: null, counterpart);
+                WriteParameters(writer, Method, syntax: null);
+                WriteReturns(writer, Method.ReturnsVoid ? null : Method.ReturnType, GetReferenceParameters(Method), counterpart, Location.None, FrameworkMethodCanThrow(Method));
+                writer.WriteLine();
+                WriteFrame(writer, counterpart);
+            }
+        }
+    }
+
+    // A public instance method or accessor that the framework declares as a method.
+    private bool IsRedeclared(IMethodSymbol method)
+        => !method.IsStatic &&
+           method.MethodKind is MethodKind.Ordinary or MethodKind.PropertyGet or MethodKind.PropertySet &&
+           framework.IsDeclaredMethod(method.OriginalDefinition) &&
+           !framework.IsFunction(method.OriginalDefinition, out _);
+
+    // An instance framework function without body in its Dafny model.
+    private bool IsRedeclaredFunction(IMethodSymbol method, out ManifestFunction? function)
+        => framework.TryGetFunction(method.OriginalDefinition, out function) && !method.IsStatic && !function.HasBody;
+
+    // function {:axiom} Elements(): BoundedSeq<<<elementType>>>, with reads this unless the function reads no mutable state.
+    private void WriteElementsRedeclaration(DafnyWriter writer, INamedTypeSymbol collection, ManifestType declaredType, Counterpart counterpart, ref bool isFirst)
+    {
+        ITypeSymbol ElementType = GetEnumerableElementType(collection) ?? throw new InvalidOperationException($"The collection {collection.ToDisplayString()} has no element type.");
+
+        WriteSeparator(writer, ref isFirst);
+        writer.WriteText($"function {{:axiom}} {ElementsName}(): {BoundedSequenceName}<", counterpart);
+        WriteType(writer, ElementType, counterpart, Location.None);
+        writer.Write(">", counterpart);
+        writer.WriteLine();
+        WriteReadsThis(writer, declaredType.ElementsReadsNoState, counterpart);
+    }
+
+    // function {:axiom} <<#name>><<typeParameters>>(<<parameters>>): <<returnType>>, with reads this unless the function reads no mutable state.
+    private void WriteFunctionRedeclaration(DafnyWriter writer, IMethodSymbol method, string name, bool readsNoState, Counterpart counterpart)
+    {
+        writer.WriteText("function {:axiom} ", counterpart);
+        writer.Write(name, counterpart);
+        WriteMethodTypeParameters(writer, method, syntax: null, counterpart);
+        WriteParameters(writer, method, syntax: null);
+        writer.WriteText(": ", counterpart);
+        WriteType(writer, method.ReturnType, counterpart, Location.None);
+        writer.WriteLine();
+        WriteReadsThis(writer, readsNoState, counterpart);
+    }
+
+    private static void WriteReadsThis(DafnyWriter writer, bool readsNoState, Counterpart counterpart)
+    {
+        if (readsNoState)
+            return;
+
+        writer.Indent();
+        writer.WriteText("reads this", counterpart);
+        writer.WriteLine();
+        writer.Unindent();
+    }
+}

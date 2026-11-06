@@ -1,0 +1,46 @@
+namespace CSharpV.Cawd.Translation;
+
+using System;
+using System.Collections.Immutable;
+
+/// <summary>
+/// Represents the result of a translation.
+/// </summary>
+public class TranslationResult
+{
+    #region Init
+    /// <summary>
+    /// Gets the empty instance, with all members set to their default value.
+    /// </summary>
+    public static TranslationResult Empty { get; } = new();
+    #endregion
+
+    #region Properties
+    /// <summary>
+    /// Gets the status of the translation. The default is <see cref="TranslationStatus.Success"/>.
+    /// </summary>
+    public TranslationStatus Status { get; init; }
+
+    /// <summary>
+    /// Gets the files to give to the Dafny compiler, together with the CAWD framework. Undefined if <see cref="Status"/> is not <see cref="TranslationStatus.Success"/>. The default is empty.
+    /// </summary>
+    public ImmutableArray<DafnyFile> DafnyFiles { get; init => field = value.IsDefault ? [] : value; } = [];
+
+    /// <summary>
+    /// Gets the table that gives the C# origin of each hashed Dafny identifier, whose key is the hash with its prefix. Undefined if <see cref="Status"/> is not <see cref="TranslationStatus.Success"/>. The default is empty.
+    /// </summary>
+    /// <exception cref="ArgumentNullException">The value is <see langword="null"/>.</exception>
+    public ImmutableDictionary<string, CSharpIdentifier> IdentifiersHashTable { get; init => field = value ?? throw new ArgumentNullException(nameof(value)); } = ImmutableDictionary.Create<string, CSharpIdentifier>();
+
+    /// <summary>
+    /// Gets the first unsupported feature encountered if <see cref="Status"/> is <see cref="TranslationStatus.Unsupported"/>, and <see cref="Unsupported.Empty"/> otherwise. The default is <see cref="Unsupported.Empty"/>.
+    /// </summary>
+    /// <exception cref="ArgumentNullException">The value is <see langword="null"/>.</exception>
+    public Unsupported UnsupportedFeature { get; init => field = value ?? throw new ArgumentNullException(nameof(value)); } = Unsupported.Empty;
+
+    /// <summary>
+    /// Gets the external assemblies whose types the translation declares from the contract catalog, without translating their code, sorted by name. Undefined if <see cref="Status"/> is not <see cref="TranslationStatus.Success"/>. The default is empty.
+    /// </summary>
+    public ImmutableArray<TrustedAssembly> TrustedAssemblies { get; init => field = value.IsDefault ? [] : value; } = [];
+    #endregion
+}

@@ -1,0 +1,248 @@
+namespace CSharpV.Cawd.Translation.Test;
+
+using System;
+using System.Linq;
+using Microsoft.CodeAnalysis;
+using NUnit.Framework;
+
+[TestFixture]
+internal class ExternalTypeTest
+{
+    // The contract catalog knows version 1.0.0.0 of this assembly.
+    private const string FakeAssemblyName = "fake0123456789";
+    private const string FakeVersion = "1.0.0.0";
+
+    private const string FakeTypes = """
+            public enum Mode { Off, On }
+
+            public interface ITwo { void Second(); }
+
+            public class Target
+            {
+                public const int Max = 5;
+                public int Field;
+                public Target(int x) { }
+                public void Run() { }
+                public int Value { get; set; }
+                public static int Make(int x) => x;
+                public void Untranslatable(object o) { }
+                protected void Hidden() { }
+            }
+
+            public class Implementer : Target, ITwo
+            {
+                public Implementer() : base(0) { }
+                public void Second() { }
+                public static int Add(int a, int b) => a + b;
+                public void Spread(params System.ReadOnlySpan<int> items) { }
+            }
+
+            public abstract class Shape { public abstract int Area(); }
+
+            public readonly struct Point
+            {
+                public Point(int x) { X = x; }
+                public int X { get; }
+            }
+
+            public struct Mutable
+            {
+                public int X;
+                public static int Make() => 1;
+                public int Get() => X;
+            }
+
+            public record Info(int A);
+        """;
+
+    [Test]
+    public void TestClass()
+    {
+        TranslationResult Result = Translate("Target t = new Target(1); t.Run(); t.Value = 2; return t.Value + Target.Make(Target.Max);");
+        string Trait = Names.Get(IdentifierKind.Trait, "T:Fake0123456789.Target");
+        string Class = Names.Get(IdentifierKind.Class, "T:Fake0123456789.Target");
+        string Constructor = Names.Get(IdentifierKind.Constructor, "M:Fake0123456789.Target.#ctor(System.Int32)");
+        string X = Names.Get(IdentifierKind.Parameter, "M:Fake0123456789.Target.#ctor(System.Int32)/x");
+        string Run = Names.Get(IdentifierKind.Method, "Run");
+        string GetValue = Names.Get(IdentifierKind.Method, "get_Value");
+        string SetValue = Names.Get(IdentifierKind.Method, "set_Value(System.Int32)");
+        string Make = Names.Get(IdentifierKind.Method, "Make(System.Int32)");
+        string Value = Names.Get(IdentifierKind.Parameter, "M:Fake0123456789.Target.set_Value(System.Int32)/value");
+        string MakeX = Names.Get(IdentifierKind.Parameter, "M:Fake0123456789.Target.Make(System.Int32)/x");
+        const string Frame = "        modifies (iset o: object {:nowarn} | true)\n";
+        string Expected = $"trait {Trait} extends object\n{{\n" +
+                          $"    static method {Make}({MakeX}: int32) returns (result: int32)\n{Frame}" +
+                          $"    method {Run}()\n{Frame}" +
+                          $"    method {GetValue}() returns (result: int32)\n{Frame}" +
+                          $"    method {SetValue}({Value}: int32)\n{Frame}" +
+                          $"}}\n\nclass {Class} extends {Trait}\n{{\n" +
+                          $"    constructor {{:axiom}} {Constructor}({X}: int32)\n{Frame}" +
+                          $"    method {{:axiom}} {Run}()\n{Frame}" +
+                          $"    method {{:axiom}} {GetValue}() returns (result: int32)\n{Frame}" +
+                          $"    method {{:axiom}} {SetValue}({Value}: int32)\n{Frame}" +
+                          "}\n";
+        DafnyFile File = Result.DafnyFiles.Single(p => p.Name == $"{Class}.dfy");
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(File.Content, Is.EqualTo(Expected), "A member whose declaration cannot be generated, and a protected member, are not declared.");
+        Assert.That(File.TokenMap, Is.Empty, "The declaration of an external type has no counterpart.");
+        Assert.That(Result.TrustedAssemblies.Select(p => (p.Name, p.Version, p.ContractVersion)), Is.EqualTo([(FakeAssemblyName, new Version(FakeVersion), new Version(FakeVersion))]));
+    }
+
+    [Test]
+    public void TestDerivedClass()
+    {
+        TranslationResult Result = Translate("Implementer i = new Implementer(); i.Second(); ITwo two = i; two.Second(); return 0;");
+        string Trait = Names.Get(IdentifierKind.Trait, "T:Fake0123456789.Implementer");
+        string BaseTrait = Names.Get(IdentifierKind.Trait, "T:Fake0123456789.Target");
+        string Interface = Names.Get(IdentifierKind.Interface, "T:Fake0123456789.ITwo");
+        string Class = Names.Get(IdentifierKind.Class, "T:Fake0123456789.Implementer");
+        string Run = Names.Get(IdentifierKind.Method, "Run");
+        string Second = Names.Get(IdentifierKind.Method, "Second");
+        string Content = Result.DafnyFiles.Single(p => p.Name == $"{Class}.dfy").Content;
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Content, Does.StartWith($"trait {Trait} extends object, {BaseTrait}, {Interface}\n"), "The trait extends the traits of the base class and of the interfaces.");
+        Assert.That(Content, Does.Contain($"    method {{:axiom}} {Run}()\n"), "The class redeclares the methods of the base class.");
+        Assert.That(Regex(Content, $@"method \{{:axiom\}} {Second}\(\)"), Is.EqualTo(1), "A method of the type that implements a method of an interface is redeclared once.");
+        Assert.That(Result.DafnyFiles.Select(p => p.Name), Has.Member($"{Interface}.dfy"));
+        Assert.That(Content, Does.Contain($"({Names.Get(IdentifierKind.Parameter, "M:Fake0123456789.Implementer.Add(System.Int32,System.Int32)/a")}: int32, {Names.Get(IdentifierKind.Parameter, "M:Fake0123456789.Implementer.Add(System.Int32,System.Int32)/b")}: int32)"));
+        Assert.That(Content, Does.Not.Contain(Names.Get(IdentifierKind.Method, "Spread(System.ReadOnlySpan{System.Int32})")), "A params parameter that is not an array is not supported.");
+    }
+
+    [Test]
+    public void TestAbstractClass()
+    {
+        TranslationResult Result = Translate("return 0;\n}\n/// <nothrow/>\npublic static int Measure(Shape s) { return s.Area();");
+        string Class = Names.Get(IdentifierKind.Class, "T:Fake0123456789.Shape");
+        string Trait = Names.Get(IdentifierKind.Trait, "T:Fake0123456789.Shape");
+        string Content = Result.DafnyFiles.Single(p => p.Name == $"{Class}.dfy").Content;
+
+        Assert.That(Content, Does.Not.Contain("class ").And.StartWith($"trait {Trait} extends object\n"), "An abstract class has no class.");
+    }
+
+    [Test]
+    public void TestStructures()
+    {
+        TranslationResult Result = Translate("Point p = new Point(1); return p.X + Mutable.Make();");
+        string Point = Names.Get(IdentifierKind.Datatype, "T:Fake0123456789.Point");
+        string PointConstructor = Names.Get(IdentifierKind.DatatypeConstructor, "T:Fake0123456789.Point");
+        string Constructor = Names.Get(IdentifierKind.Constructor, "M:Fake0123456789.Point.#ctor(System.Int32)");
+        string X = Names.Get(IdentifierKind.Parameter, "M:Fake0123456789.Point.#ctor(System.Int32)/x");
+        string GetX = Names.Get(IdentifierKind.Method, "get_X");
+        string Mutable = Names.Get(IdentifierKind.Datatype, "T:Fake0123456789.Mutable");
+        string Get = Names.Get(IdentifierKind.Method, "Get");
+        const string Frame = "        modifies (iset o: object {:nowarn} | true)\n";
+        string PointContent = Result.DafnyFiles.Single(p => p.Name == $"{Point}.dfy").Content;
+        string MutableContent = Result.DafnyFiles.Single(p => p.Name == $"{Mutable}.dfy").Content;
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(PointContent, Is.EqualTo($"datatype {Point} = {PointConstructor}()\n{{\n    static method {Constructor}({X}: int32) returns (result: {Point})\n{Frame}    method {GetX}() returns (result: int32)\n{Frame}}}\n"), "A readonly structure is a datatype without fields.");
+        Assert.That(MutableContent, Does.Not.Contain(Get), "Only the static methods of a structure that is not readonly are declared.");
+    }
+
+    [Test]
+    public void TestEnum()
+    {
+        TranslationResult Result = Translate("Mode m = Mode.On; return m == Mode.Off ? 0 : 1;");
+        string Mode = Names.Get(IdentifierKind.Enum, "T:Fake0123456789.Mode");
+
+        Assert.That(Result.DafnyFiles.Single(p => p.Name == $"{Mode}.dfy").Content, Is.EqualTo($"newtype {Mode} = int32\n"));
+    }
+
+    [Test]
+    public void TestRecord()
+    {
+        TranslationResult Result = Translate("Info i = new Info(1); return i.A;");
+        string Class = Names.Get(IdentifierKind.Class, "T:Fake0123456789.Info");
+
+        Assert.That(Result.DafnyFiles.Single(p => p.Name == $"{Class}.dfy").Content, Does.Not.Contain(Names.Get(IdentifierKind.Method, "<Clone>$")), "A method that cannot be referenced by name is not declared.");
+    }
+
+    [Test]
+    public void TestNewerVersion()
+    {
+        TranslationResult Result = Translate("Target t = new Target(1); return 0;", version: "2.5.0.0");
+
+        Assert.That(Result.TrustedAssemblies.Select(p => (p.Name, p.Version, p.ContractVersion)), Is.EqualTo([(FakeAssemblyName, new Version(2, 5, 0, 0), new Version(FakeVersion))]), "The contract version is the highest version that is not greater than the version of the assembly.");
+    }
+
+    [Test]
+    public void TestNoExternalType()
+    {
+        TranslationResult Result = Translate("return Target.Max;");
+
+        Assert.That(Result.TrustedAssemblies, Is.Empty, "A constant is not a use of its type.");
+    }
+
+    [TestCase("Target t = new Target(1); return 0;", "fake0123456789", "0.5.0.0", "CAWD1002: The type Fake0123456789.Target has no source, and is not declared in the CAWD framework.")]
+    [TestCase("Target t = new Target(1); return 0;", "unknown0123456789", "1.0.0.0", "CAWD1002: The type Fake0123456789.Target has no source, and is not declared in the CAWD framework.")]
+    [TestCase("Target t = new Target(1); return t.Field;", "fake0123456789", "1.0.0.0", "CAWD1002: The field Fake0123456789.Target.Field has no source, and is not declared in the CAWD framework.")]
+    [TestCase("Target t = new Target(1); t.Untranslatable(t); return 0;", "fake0123456789", "1.0.0.0", "CAWD1002: The member Fake0123456789.Target.Untranslatable(object) has no source, and is not declared in the CAWD framework.")]
+    public void TestUnsupported(string body, string assemblyName, string version, string expected)
+        => Assert.That(Translate(body, assemblyName, version).UnsupportedFeature.Message, Is.EqualTo(expected));
+
+    [Test]
+    public void TestDerivedFromExternal()
+    {
+        TranslationResult Result = Translate("Mine m = new Mine(); return 0; }\n}\npublic class Mine : Target\n{\npublic Mine() : base(0) { }\npublic void Nothing() {");
+
+        Assert.That(Result.UnsupportedFeature.Message, Is.EqualTo("CAWD1011: The base class Fake0123456789.Target of App.Mine is an external type, which is not derivable."));
+    }
+
+    [Test]
+    public void TestUnresolvedBaseClass()
+    {
+        Compilation Unknown = Sample.CreateCompilation("unknown0123456789", "namespace Other { public class Base { } public interface IOther { } }");
+        Compilation Fake = Sample.CreateCompilation(FakeAssemblyName, $$"""
+            [assembly: System.Reflection.AssemblyVersion("{{FakeVersion}}")]
+            namespace Fake0123456789
+            {
+                public class Derived : Other.Base { }
+                public class Implementing : Other.IOther { }
+            }
+            """).AddReferences(Sample.CreateImageReference(Unknown));
+        Compilation Application = CreateApplication("Implementing i = new Implementing(); Derived d = new Derived(); return 0;", Fake);
+        TranslationResult Result = new Translator(new TranslatorOptions(), TestFramework.CreateDescription()).Translate([Application], [GetUser(Application)]);
+        string Implementing = Names.Get(IdentifierKind.Class, "T:Fake0123456789.Implementing");
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Result.DafnyFiles.Single(p => p.Name == $"{Implementing}.dfy").Content, Does.StartWith($"trait {Names.Get(IdentifierKind.Trait, "T:Fake0123456789.Implementing")} extends object\n"), "An interface that is not resolved is left out.");
+        Assert.That(Result.UnsupportedFeature.Message, Is.EqualTo("CAWD1002: The base class Other.Base of the external type Fake0123456789.Derived has no source, and is not declared in the CAWD framework."));
+    }
+
+    private static TranslationResult Translate(string body, string assemblyName = FakeAssemblyName, string version = FakeVersion)
+    {
+        Compilation Fake = Sample.CreateCompilation(assemblyName, $$"""
+            #nullable enable
+            [assembly: System.Reflection.AssemblyVersion("{{version}}")]
+            namespace Fake0123456789
+            {
+                {{FakeTypes}}
+            }
+            """);
+        Compilation Application = CreateApplication(body, Fake);
+
+        return new Translator(new TranslatorOptions(), TestFramework.CreateDescription()).Translate([Application], [GetUser(Application)]);
+    }
+
+    private static Microsoft.CodeAnalysis.CSharp.CSharpCompilation CreateApplication(string body, Compilation referenced)
+        => Sample.CreateCompilation("Sample.Application", $$"""
+            #nullable enable
+            using Fake0123456789;
+            namespace App
+            {
+                public static class User
+                {
+                    /// <nothrow/>
+                    public static int Use() { {{body}} }
+                }
+            }
+            """).AddReferences(Sample.CreateImageReference(referenced));
+
+    private static INamedTypeSymbol GetUser(Compilation application)
+        => application.GetTypeByMetadataName("App.User") ?? throw new AssertionException("No type App.User.");
+
+    private static int Regex(string content, string pattern)
+        => System.Text.RegularExpressions.Regex.Count(content, pattern);
+}

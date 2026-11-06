@@ -1,0 +1,15 @@
+<Project>
+
+    <!-- Copies the .pdb of each assembly of this package to wherever the SDK copies the assembly itself. -->
+    <Target Name="CSharpVCawdTranslationDebugCopySymbols" AfterTargets="ResolveLockFileCopyLocalFiles">
+        <ItemGroup>
+            <CSharpVCawdTranslationDebugSymbolFile Include="@(ReferenceCopyLocalPaths->'%(RootDir)%(Directory)%(Filename).pdb')" Condition="'%(ReferenceCopyLocalPaths.NuGetPackageId)'=='C-Sharp-V.CawdTranslation-Debug' And '%(ReferenceCopyLocalPaths.Extension)'=='.dll'" />
+            <CSharpVCawdTranslationDebugExistingSymbolFile Include="@(CSharpVCawdTranslationDebugSymbolFile)" Condition="Exists('%(FullPath)')" />
+
+            <!-- Removed first, in case CopyDebugSymbolFilesFromPackages already added the same file. -->
+            <ReferenceCopyLocalPaths Remove="@(CSharpVCawdTranslationDebugExistingSymbolFile)" />
+            <ReferenceCopyLocalPaths Include="@(CSharpVCawdTranslationDebugExistingSymbolFile)" />
+        </ItemGroup>
+    </Target>
+
+</Project>

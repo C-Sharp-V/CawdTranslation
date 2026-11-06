@@ -1,0 +1,198 @@
+namespace CSharpV.Cawd.Framework;
+
+using System;
+using System.Collections.Generic;
+using System.Collections.Immutable;
+using System.Linq;
+using System.Text.RegularExpressions;
+using CSharpV.Cawd.Translation;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+
+/// <summary>
+/// Generates the declarations of the declared types that are not modeled, and computes the excluded methods (see the Operations, Type Declarations and Method
+/// Declarations sections of the specification).
+/// </summary>
+internal sealed partial class FrameworkBuilder
+{
+    // The names of the functions that the translation library requires of collections (see the Foreach Statement and Spread Elements sections of its specification).
+    private const string ElementsName = "Elements";
+    private const string FromElementsName = "FromElements";
+
+    // The name declared by a method, a function, a predicate, a lemma or a constructor of a Dafny model, after its attributes.
+    private static readonly Regex DeclarationNameRegex = new(@"\b(?:method|function|predicate|lemma|constructor)\b(?:\s*\{:[^}]*\})*\s+(?<Name>[A-Za-z_][A-Za-z0-9_]*)", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+
+    // The name declared by a function or a predicate of a Dafny model, after its attributes.
+    private static readonly Regex FunctionDeclarationRegex = new(@"\b(?:function|predicate)\b(?:\s*\{:[^}]*\})*\s+(?<Name>[A-Za-z_][A-Za-z0-9_]*)", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+
+    // The name declared by a type of a Dafny model, after its attributes.
+    private static readonly Regex TypeDeclarationRegex = new(@"\b(?:trait|class|datatype|codatatype|newtype)\b(?:\s*\{:[^}]*\})*\s+(?<Name>[A-Za-z_][A-Za-z0-9_]*)", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+
+    // The keyword of a declaration, which ends the declaration of a type that has no body.
+    private static readonly Regex DeclarationKeywordRegex = new(@"\b(?:trait|class|datatype|codatatype|newtype|type|function|method|predicate|lemma|const|module|import)\b", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+
+    // A comment of a Dafny model, which can contain braces.
+    private static readonly Regex CommentRegex = new(@"//[^\n]*|/\*.*?\*/", RegexOptions.CultureInvariant | RegexOptions.Singleline, TimeSpan.FromSeconds(1));
+
+    /// <summary>
+    /// Generates the declaration of each declared type that is not modeled, and adds to <paramref name="excludedList"/> the members whose declaration cannot be
+    /// generated, with a warning, and the members of the modeled types that their models don't declare.
+    /// </summary>
+    /// <param name="framework">The description of the framework.</param>
+    /// <param name="typeList">The declared types, in the ordinal order of their IDs.</param>
+    /// <param name="excludedList">The excluded methods.</param>
+    /// <returns>The generated files, with their path in the temporary directory.</returns>
+    private List<(string Path, string Content)> GenerateDeclarations(FrameworkDescription framework, List<(ManifestType Declared, INamedTypeSymbol Symbol)> typeList, List<string> excludedList)
+    {
+        using TranslationSession Session = new(new TranslatorOptions(), framework, []);
+        List<(string Path, string Content)> FileList = [];
+
+        foreach ((ManifestType Declared, INamedTypeSymbol Symbol) in typeList)
+        {
+            if (Declared.IsModeled)
+            {
+                ImmutableArray<string> TypeNames = Session.GetFrameworkTypeNames(Symbol);
+                ImmutableArray<IMethodSymbol> Members = Session.GetFrameworkMembers(Symbol);
+
+                CheckModelNames(Session, framework, Symbol, TypeNames, Members);
+
+                ImmutableHashSet<string> ModelNameSet = GetModelNames(TypeNames);
+
+                excludedList.AddRange(Members.Where(p => !ModelNameSet.Contains(Session.GetFrameworkMemberName(p))).Select(GetId));
+                continue;
+            }
+
+            string Content = Session.GenerateFrameworkType(Symbol, out string FileName, out ImmutableArray<ExcludedMember> ExcludedMembers);
+
+            foreach (ExcludedMember Member in ExcludedMembers)
+            {
+                WriteWarning($"'{Member.Id}' is excluded: {Member.Feature.Message}");
+                excludedList.Add(Member.Id);
+            }
+
+            FileList.Add((FileName, Content));
+        }
+
+        return FileList;
+    }
+
+    // Each method, function or constructor that a model declares for a modeled type has the name of a member of the type: a member that the framework declares,
+    // a framework function, or a name that the translation library uses for collections.
+    private void CheckModelNames(TranslationSession session, FrameworkDescription framework, INamedTypeSymbol type, ImmutableArray<string> typeNames, ImmutableArray<IMethodSymbol> members)
+    {
+        IEnumerable<IMethodSymbol> Functions = type.GetMembers().OfType<IMethodSymbol>().Where(p => framework.IsFunction(p, out _));
+        HashSet<string> AllowedSet = new(StringComparer.Ordinal) { ElementsName, FromElementsName };
+
+        AllowedSet.UnionWith(members.Concat(Functions).Select(session.GetFrameworkMemberName));
+
+        foreach (DafnyModel Model in inputs.Models)
+            foreach (string Name in GetTypeBodies(Model.Content, typeNames).SelectMany(p => DeclarationNameRegex.Matches(p)).Select(p => p.Groups["Name"].Value))
+                if (!AllowedSet.Contains(Name))
+                    throw new BuilderException(BuilderExitCode.InvalidInput, $"'{Name}' in '{Model.Path}' is not the name of a member of '{GetId(type)}'");
+    }
+
+    // The names declared by the members of a modeled type: those in the bodies of its declarations in the Dafny models, such as its trait and its class. A
+    // member of another type with the same name, such as Add(`0) in another collection, is not a member of the type.
+    private ImmutableHashSet<string> GetModelNames(ImmutableArray<string> typeNames)
+        => [.. inputs.Models.SelectMany(p => GetTypeBodies(p.Content, typeNames)).SelectMany(p => DeclarationNameRegex.Matches(p)).Select(p => p.Groups["Name"].Value)];
+
+    // The bodies of the declarations of a model whose names are given, without comments.
+    private static IEnumerable<string> GetTypeBodies(string content, ImmutableArray<string> typeNames)
+    {
+        string Text = CommentRegex.Replace(content, " ");
+
+        foreach (Match Declaration in TypeDeclarationRegex.Matches(Text).Where(p => typeNames.Contains(p.Groups["Name"].Value)))
+            if (TryGetBody(Text, Declaration.Index + Declaration.Length, out string Body))
+                yield return Body;
+    }
+
+    // The body of a type declaration, enclosed in braces after its header, unless another declaration begins first. Attributes, such as {:nowarn}, are
+    // enclosed in balanced braces, which the body can contain.
+    private static bool TryGetBody(string text, int headerStart, out string body)
+    {
+        int BodyStart = FindBodyStart(text, headerStart);
+
+        body = string.Empty;
+
+        if (BodyStart < 0 || DeclarationKeywordRegex.Match(text, headerStart, BodyStart - headerStart).Success)
+            return false;
+
+        int Depth = 0;
+
+        for (int i = BodyStart; i < text.Length; i++)
+        {
+            Depth += text[i] switch { '{' => 1, '}' => -1, _ => 0 };
+
+            if (Depth == 0)
+            {
+                body = text[BodyStart..(i + 1)];
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // The opening brace of the body, the first brace that doesn't begin an attribute.
+    private static int FindBodyStart(string text, int headerStart)
+    {
+        for (int i = text.IndexOf('{', headerStart); i >= 0; i = text.IndexOf('{', i + 1))
+            if (i + 1 >= text.Length || text[i + 1] != ':')
+                return i;
+
+        return -1;
+    }
+
+    // The framework functions, with whether their declaration in the Dafny model of their type has a body. A class derived from a derivable class redeclares
+    // the functions without body.
+    private ImmutableArray<ManifestFunction> GetFunctionBodies(FrameworkDescription framework, ImmutableArray<ManifestFunction> functions, CSharpCompilation references)
+    {
+        using TranslationSession Session = new(new TranslatorOptions(), framework, []);
+
+        return [.. functions.Select(p => p with { HasBody = HasModelBody(Session, p, references) })];
+    }
+
+    private bool HasModelBody(TranslationSession session, ManifestFunction function, CSharpCompilation references)
+    {
+        if (DocumentationCommentId.GetFirstSymbolForDeclarationId(function.Id, references) is not IMethodSymbol Method)
+            return false;
+
+        string Name = session.GetFrameworkMemberName(Method);
+        IEnumerable<string> Bodies = inputs.Models.SelectMany(p => GetTypeBodies(p.Content, session.GetFrameworkTypeNames(Method.ContainingType)));
+
+        return Bodies.Any(p => FunctionDeclarationRegex.Matches(p).Any(q => q.Groups["Name"].Value == Name && TryGetBody(p, q.Index + q.Length, out _)));
+    }
+
+    // A Dafny class that derives from each derivable class of the models, with the redeclarations that the translation library writes in the class of a class
+    // that derives from it, or an empty string if there is none.
+    private static string CreateDerivableProbe(FrameworkDescription framework, List<(ManifestType Declared, INamedTypeSymbol Symbol)> typeList)
+    {
+        using TranslationSession Session = new(new TranslatorOptions(), framework, []);
+        DafnyWriter Writer = new();
+        int Number = 0;
+
+        foreach (INamedTypeSymbol Symbol in typeList.Where(p => p.Declared.IsModeled && p.Declared.IsDerivable).Select(p => p.Symbol))
+        {
+            bool IsFirst = true;
+
+            Number++;
+            Writer.WriteText($"class Probe{Number}", Counterpart.Approximate);
+            Session.WriteOwnTypeArguments(Writer, Symbol, Counterpart.Approximate);
+            Writer.WriteText($" extends {Session.GetFrameworkTypeNames(Symbol)[0]}", Counterpart.Approximate);
+            Session.WriteOwnTypeArguments(Writer, Symbol, Counterpart.Approximate);
+            Writer.WriteLine();
+            Writer.Write("{", Counterpart.Approximate);
+            Writer.WriteLine();
+            Writer.Indent();
+            Session.WriteInheritedFrameworkMembers(Writer, Symbol, new HashSet<ISymbol>(SymbolEqualityComparer.Default), Counterpart.Approximate, ref IsFirst);
+            Writer.Unindent();
+            Writer.Write("}", Counterpart.Approximate);
+            Writer.WriteLine();
+        }
+
+        return Writer.Text;
+    }
+
+    private static string GetId(ISymbol symbol)
+        => symbol.GetDocumentationCommentId() ?? symbol.Name;
+}

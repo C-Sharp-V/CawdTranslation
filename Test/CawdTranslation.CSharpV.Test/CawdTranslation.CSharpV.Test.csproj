@@ -1,0 +1,80 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <TargetFrameworks>net10.0</TargetFrameworks>
+        <LangVersion>14</LangVersion>
+        <Nullable>enable</Nullable>
+        <Platforms>x64</Platforms>
+        <IsTestProject>true</IsTestProject>
+        <EnableNUnitRunner>true</EnableNUnitRunner>
+        <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+
+        <RootNamespace>CSharpV.Cawd.Translation.CSharpV.Test</RootNamespace>
+
+        <NeutralLanguage>en-US</NeutralLanguage>
+        <GenerateDocumentationFile>true</GenerateDocumentationFile>
+        <EnableWindowsTargeting>true</EnableWindowsTargeting>
+        <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+        <EnableNETAnalyzers>true</EnableNETAnalyzers>
+        <AnalysisLevel>latest-all</AnalysisLevel>
+        <CodeAnalysisTreatWarningsAsErrors>true</CodeAnalysisTreatWarningsAsErrors>
+        <EnforceCodeStyleInBuild>True</EnforceCodeStyleInBuild>
+    </PropertyGroup>
+
+    <!-- The C#V compiler, whose Roslyn assemblies replace those that the translation library is built against, and the reference pack of the compilations. -->
+    <PropertyGroup>
+        <CSharpVToolsetVersion>5.7.0.4-dev</CSharpVToolsetVersion>
+        <CSharpVToolsetDirectory>$([MSBuild]::EnsureTrailingSlash('$(NuGetPackageRoot)'))microsoft.net.compilers.toolset\$(CSharpVToolsetVersion)\tasks\netcore\bincore\</CSharpVToolsetDirectory>
+        <ReferencePackVersion>10.0.14</ReferencePackVersion>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <None Include="..\..\.editorconfig" Link=".editorconfig" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="dlebansais.IDisposableAnalyzers" Version="4.0.8.17">
+            <PrivateAssets>all</PrivateAssets>
+            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+        </PackageReference>
+        <PackageReference Include="dlebansais.CSharpLatest" Version="3.1.0">
+            <PrivateAssets>all</PrivateAssets>
+            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+        </PackageReference>
+        <PackageReference Include="NUnit.Analyzers" Version="4.15.0">
+            <PrivateAssets>all</PrivateAssets>
+            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+        </PackageReference>
+        <PackageReference Include="PolySharp" Version="1.16.0">
+            <PrivateAssets>all</PrivateAssets>
+            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+        </PackageReference>
+
+        <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" Version="18.12.0" />
+        <PackageReference Include="NUnit" Version="5.0.0" />
+        <PackageReference Include="NUnit3TestAdapter" Version="6.3.1" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\CawdTranslation\CawdTranslation.csproj" />
+    </ItemGroup>
+
+    <!-- The Roslyn packages that the translation library references are excluded, and the assemblies of the C#V compiler are referenced instead. -->
+    <ItemGroup>
+        <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.3.0" ExcludeAssets="all" />
+        <PackageReference Include="Microsoft.CodeAnalysis.Common" Version="5.3.0" ExcludeAssets="all" />
+        <PackageDownload Include="Microsoft.Net.Compilers.Toolset" Version="[$(CSharpVToolsetVersion)]" />
+        <PackageDownload Include="Microsoft.NETCore.App.Ref" Version="[$(ReferencePackVersion)]" />
+        <Reference Include="Microsoft.CodeAnalysis" HintPath="$(CSharpVToolsetDirectory)Microsoft.CodeAnalysis.dll" />
+        <Reference Include="Microsoft.CodeAnalysis.CSharp" HintPath="$(CSharpVToolsetDirectory)Microsoft.CodeAnalysis.CSharp.dll" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+            <_Parameter1>ReferenceDirectory</_Parameter1>
+            <_Parameter2>$([MSBuild]::EnsureTrailingSlash('$(NuGetPackageRoot)'))microsoft.netcore.app.ref\$(ReferencePackVersion)\ref\net10.0</_Parameter2>
+        </AssemblyAttribute>
+    </ItemGroup>
+
+</Project>
