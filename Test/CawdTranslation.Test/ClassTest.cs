@@ -3,6 +3,7 @@ namespace CSharpV.Cawd.Translation.Test;
 using System;
 using System.Linq;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using NUnit.Framework;
 
 [TestFixture]
@@ -325,6 +326,29 @@ internal class ClassTest
         string Count = Names.Get(IdentifierKind.Field, "F:My.Shape.Count");
 
         Assert.That(Content, Does.Contain($"method {Initializer}()\n    modifies (iset o: object {{:nowarn}} | true)\n{{\n    {State}().{Count} := 3;\n}}\n"));
+    }
+
+    // The class generated for top-level statements has no type declaration, or a partial one when the program completes it.
+    [TestCase("")]
+    [TestCase("public partial class Program { public static int Count() => 0; }")]
+    public void TestTopLevelStatements(string programPart)
+    {
+        const string Statements = "return;";
+
+        SyntaxTree DeclarationTree = CSharpSyntaxTree.ParseText($"namespace N {{ public class C {{ }} }} {programPart}");
+        SyntaxTree StatementTree = CSharpSyntaxTree.ParseText(Statements);
+        CSharpCompilation Compilation = CSharpCompilation.Create(Sample.AssemblyName, [DeclarationTree, StatementTree], [MetadataReference.CreateFromFile(typeof(object).Assembly.Location)], new CSharpCompilationOptions(OutputKind.ConsoleApplication));
+        INamedTypeSymbol Declared = Compilation.GetTypeByMetadataName("N.C") ?? throw new AssertionException("The type N.C is not found.");
+        INamedTypeSymbol Program = Compilation.GetTypeByMetadataName("Program") ?? throw new AssertionException("The type Program is not found.");
+
+        TranslationResult Result = new Translator(new TranslatorOptions(), TestFramework.CreateDescription()).Translate(Compilation, [Declared, Program]);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Result.Status, Is.EqualTo(TranslationStatus.Unsupported));
+        Assert.That(Result.UnsupportedFeature.Message, Is.EqualTo("CAWD1020: The top-level statements of Program are not supported."));
+        Assert.That(Result.UnsupportedFeature.Location.SourceTree, Is.SameAs(StatementTree));
+        Assert.That(Result.UnsupportedFeature.Location.SourceSpan.Length, Is.EqualTo(Statements.Length));
+        Assert.That(Result.DafnyFiles, Has.Length.EqualTo(1), "The class declared before the program is translated.");
     }
 
     private static TranslationResult Translate(string source, string typeName)

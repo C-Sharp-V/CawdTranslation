@@ -430,6 +430,8 @@ The following is informative:
 
 A partial class is translated as specified in the [Partial Classes and Interfaces](#partial-classes-and-interfaces) section. A class with a parameter list after its name has a primary constructor (see the [Primary Constructors](#primary-constructors) section).
 
+Top-level statements are not supported (`TopLevelStatements`). The `Program` class that C# generates for them, including when a partial class `Program` completes it, is reported when it is listed or is a dependency, at the location of the first top-level statement of the file that contains them.
+
 Two methods with the same signature inherited from different bases, directly or indirectly, must be the same method. For example, a class that implements two unrelated interfaces declaring a method with the same signature is not supported, even if the class has only one method implementing both. Inheriting the same method through several paths, such as two interfaces that derive from a common base interface, is supported. This is because methods are named by their signature (see [Identifiers](#identifiers)), and Dafny rejects a type that inherits two different members with the same name.
 
 *members* must contain only methods, fields, constructors and properties, including static ones (see the [Static Members](#static-members) section), nested types (see the [Nested Types](#nested-types) section), and, in a static class, extension blocks (see the [Extension Blocks](#extension-blocks) section). A method must have a body, unless it is abstract. Partial methods are not supported.
@@ -3706,6 +3708,7 @@ A code marked *Obsolete* is no longer used: the feature is supported since the v
 | 1017 | `AbstractRecord` | An abstract record | [Records](#records) |
 | 1018 | `RecordCustomEquality` | A record that declares its own copy constructor or equality operators, or an `Equals` method whose expression is not supported | [Records](#records), [Record Equality](#record-equality) |
 | 1019 | `RecordFieldWithoutEquality` | A record with a field whose type has no supported `==` | [Record Equality](#record-equality) |
+| 1020 | `TopLevelStatements` | Top-level statements, and the `Program` class that C# generates for them | [Class](#class) |
 
 ### Members
 

@@ -14,6 +14,8 @@ internal sealed partial class TranslationSession
 {
     private void TranslateClass(INamedTypeSymbol type)
     {
+        CheckTopLevelStatements(type);
+
         List<TypeDeclarationSyntax> Parts = GetDeclarations<TypeDeclarationSyntax>(type);
         Location TypeLocation = Parts[0].Identifier.GetLocation();
         Counterpart NameCounterpart = Counterpart.Of(Parts[0].Identifier);
@@ -52,6 +54,17 @@ internal sealed partial class TranslationSession
 
         WriteStaticInitializer(Writer, type, StaticFields, NameCounterpart, TypeLocation);
         FileList.Add(Writer.ToFile($"{Name}.dfy"));
+    }
+
+    // The class that C# generates for top-level statements is declared by the compilation unit that contains them, and has no type declaration unless a
+    // partial class Program completes it.
+    private static void CheckTopLevelStatements(INamedTypeSymbol type)
+    {
+        if (type.DeclaringSyntaxReferences.Select(p => p.GetSyntax()).OfType<CompilationUnitSyntax>().FirstOrDefault() is not CompilationUnitSyntax Unit)
+            return;
+
+        Location StatementLocation = Unit.Members.OfType<GlobalStatementSyntax>().First().GetLocation();
+        throw UnsupportedException.Create(UnsupportedCode.TopLevelStatements, $"The top-level statements of {type.ToDisplayString()} are not supported.", StatementLocation);
     }
 
     // The trait contains the fields, the body methods of the constructors and the methods of the class.

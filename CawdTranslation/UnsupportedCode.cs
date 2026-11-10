@@ -106,6 +106,11 @@ public enum UnsupportedCode
     RecordFieldWithoutEquality = 1019,
 
     /// <summary>
+    /// Not supported: top-level statements, and the <c>Program</c> class that C# generates for them.
+    /// </summary>
+    TopLevelStatements = 1020,
+
+    /// <summary>
     /// Not supported: an explicit implementation of an interface method or property.
     /// </summary>
     ExplicitInterfaceImplementation = 2001,
