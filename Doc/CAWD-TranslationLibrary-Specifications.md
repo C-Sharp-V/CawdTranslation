@@ -32,7 +32,7 @@ All classes are grouped in the `CSharpV.Cawd.Translation` namespace.
 The translated code relies on the CAWD framework, a set of one or more Dafny libraries specified in the [CAWD Framework specification](CAWD-Framework-Specifications.md) and built by the `CawdFramework` project of this solution. The framework comes along with the translation library, and both are released together at the same version, so that the framework always follows the rules of this specification, in particular the [Identifiers](#identifiers) section. The framework declares:
 + The Dafny types that represent C# types with no direct equivalent in Dafny, such as `int32`, `uint64` and `char16` (see the [Types](#types) section).
 + Classes and interfaces that have no source in the translated compilation, such as `System.Threading.Mutex`, `System.String` and `System.Threading.Monitor`, with the types they depend on. Collection classes, such as `List<T>`, declare an `Elements` function (see the [Foreach Statement](#foreach-statement) section).
-+ The `StringLiteral` function, which gives the string of a literal (see the [Strings](#strings) section), and the `ArrayLength` function, which gives the length of an array (see the [Arrays](#arrays) section).
++ The `StringLiteral` function, which gives the string of a literal (see the [Strings](#strings) section), the `ArrayLength` function, which gives the length of an array (see the [Arrays](#arrays) section), and the `TypeOf`, `TypeOfId` and `TypeIdOf` functions, which give the `System.Type` of a type (see the [Typeof Expression](#typeof-expression) section).
 + `System.Exception` and the exception classes that derive from it, and the `Outcome` datatype, which represents the result of a method that can throw (see the [Exceptions](#exceptions) section).
 + The `Nullable` datatype, which represents nullable value types (see the [Nullable Value Types](#nullable-value-types) section).
 
@@ -1524,7 +1524,7 @@ The Dafny types of the integer types are declared in the [CAWD framework](#cawd-
 
 `nint` and `nuint` are translated to the Dafny types of `int` and `uint`, or of `long` and `ulong`, so a conversion between `nint` and the type of the same size is an identity conversion in Dafny (see the [Expressions](#expressions) section). Pointers are not supported.
 
-Names of types and functions that have a fixed Dafny name, such as `int32`, `char16`, `StringLiteral`, `ArrayLength`, `Outcome`, `Elements` and `Nullable`, are not hashed and are not stored in `IdentifiersHashTable`. They cannot clash with hashed identifiers, which all begin with a one-letter prefix followed by `_`.
+Names of types and functions that have a fixed Dafny name, such as `int32`, `char16`, `StringLiteral`, `ArrayLength`, `TypeOf`, `Outcome`, `Elements` and `Nullable`, are not hashed and are not stored in `IdentifiersHashTable`. They cannot clash with hashed identifiers, which all begin with a one-letter prefix followed by `_`.
 
 A class or an interface can be declared in the framework, rather than translated (see the [Translate](#translate-method) method). Its Dafny names follow the same rules in both cases.
 
@@ -2990,7 +2990,7 @@ Counterparts (see the [Token Mapping](#token-mapping) section):
 
 ### Expressions
 
-An expression that has a constant value is always translated as specified in the [Constants](#constants) section, whatever its kind. Any other expression is translated according to its kind, as specified in this section. Calls and creations are translated as specified in the [Calls and Creations](#calls-and-creations) and [Call Hoisting](#call-hoisting) sections. Other kinds of expressions are not supported. This excludes, among others, assignments and increments used as values, `/` and `%` on signed integer types (Dafny division rounds differently from C# for negative operands), casts other than those of the [Cast Expression](#cast-expression) section, `typeof` expressions outside ignored attributes (see the [Attributes](#attributes) section) and `Enum.IsDefined` (see the [Enums](#enums) section), and the `??=` operator. The `is` operator is supported with the patterns of the [Patterns](#patterns) section, the `as` operator as specified in the [As Operator](#as-operator) section, the `?.` and `?[]` operators as specified in the [Null-Conditional Operators](#null-conditional-operators) section, interpolated strings as specified in the [Interpolated Strings](#interpolated-strings) section, the bitwise and shift operators on integer types as specified in the [Bitwise and Shift Operators](#bitwise-and-shift-operators) section, and `checked` and `unchecked` expressions as specified in the [Checked and Unchecked Expressions](#checked-and-unchecked-expressions) section.
+An expression that has a constant value is always translated as specified in the [Constants](#constants) section, whatever its kind. Any other expression is translated according to its kind, as specified in this section. Calls and creations are translated as specified in the [Calls and Creations](#calls-and-creations) and [Call Hoisting](#call-hoisting) sections. Other kinds of expressions are not supported. This excludes, among others, assignments and increments used as values, `/` and `%` on signed integer types (Dafny division rounds differently from C# for negative operands), casts other than those of the [Cast Expression](#cast-expression) section, and the `??=` operator. `typeof` expressions are supported as specified in the [Typeof Expression](#typeof-expression) section, and as the argument of `Enum.IsDefined` (see the [Enums](#enums) section). The `is` operator is supported with the patterns of the [Patterns](#patterns) section, the `as` operator as specified in the [As Operator](#as-operator) section, the `?.` and `?[]` operators as specified in the [Null-Conditional Operators](#null-conditional-operators) section, interpolated strings as specified in the [Interpolated Strings](#interpolated-strings) section, the bitwise and shift operators on integer types as specified in the [Bitwise and Shift Operators](#bitwise-and-shift-operators) section, and `checked` and `unchecked` expressions as specified in the [Checked and Unchecked Expressions](#checked-and-unchecked-expressions) section.
 
 The type of each expression must be supported, as specified in the [Types](#types) section, or be the type of `null`. An implicit conversion must be one of the following, and Dafny performs them without any added syntax:
 + An identity conversion.
@@ -3404,6 +3404,7 @@ The lambda must be converted to a `System.Func` type, as given by the semantic m
 + Accesses to `readonly` fields, instance or static, including through `this`, since they are translated to `const` fields, which can be read without reading mutable state.
 + The operators of the [Unary Operators](#unary-operators), [Binary Operators](#binary-operators), [Bitwise and Shift Operators](#bitwise-and-shift-operators), [Conditional Operator](#conditional-operator) and [Null-Coalescing Operator](#null-coalescing-operator) sections, and the conversions of the [Expressions](#expressions) and [Cast Expression](#cast-expression) sections, except `==` and `!=` on records and structures whose equality function is not state-free (see the [Record Equality](#record-equality) section).
 + Calls of framework functions that the framework manifest lists as reading no mutable state, such as most members of `System.String`, and `ArrayLength`.
++ `typeof` expressions (see the [Typeof Expression](#typeof-expression) section).
 + Indices from the end and ranges on a `string`, such as `s[^1]` or `s[..n]`, which are calls of the framework functions `get_Length`, `get_Chars(System.Int32)` and `Substring` (see the [Ranges and Indices From the End](#ranges-and-indices-from-the-end) section), when these functions read no mutable state. Indices from the end and ranges on an array read its elements, and a range creates an array: they are not supported.
 + Reads of properties whose `get` accessor is a state-free pure getter (see the [Pure Getters](#pure-getters) section), such as a get-only or `init` auto-property of a record.
 + LINQ chains and queries (see the [LINQ](#linq) section), whose arguments satisfy these rules, on a source whose sequence reads no mutable state: a framework collection whose `Elements` function the framework manifest lists as reading no mutable state, such as an immutable collection, or a chain on such a source. The sequence of an array reads its elements, which can change.
@@ -3649,6 +3650,44 @@ Here *type* is translated without `?`, and `<<expression>> != null &&` is not wr
 
 Counterparts (see the [Token Mapping](#token-mapping) section): the tokens of the translation result outside the copies of *expression* have `as` as their counterpart, and the translated *type* has the C# *type*.
 
+#### Typeof Expression
+
+```text
+typeof(<<type>>)
+```
+
+`System.Type` must be declared in the framework; otherwise the expression is not supported, as a use of a type without source (CAWD1002). The result has the type `System.Type`, and cannot be `null`. The translation is a call of one of two functions of the [CAWD framework](#cawd-framework), which have no body and return the trait of `System.Type`:
++ `TypeOf<T>()`, a function with a type parameter and no parameter. Since a function always gives the same result for the same arguments, two expressions `typeof` of the same type give the same object, as in C#, including when the type is a type parameter: `typeof(T)` in a generic method gives the same object as `typeof(int)` for the type argument `int`.
++ `TypeOfId(id: string)`, a function of a string. The framework also declares `TypeIdOf`, which gives back the string, so that two different strings give two different objects.
+
+If *type* can be translated as specified in the [Types](#types) section, each type without source that it uses is resolved, as a type declared in the framework, an external type, or a type of another compilation of the list (see the [Translate](#translate-method) method), and neither *type* nor any of its type arguments or element types, at any depth, is `nint` or `nuint`, the translation result is:
+
+```text
+TypeOf<<<type>>>()
+```
+
+where *type* is translated as a type that cannot be `null`, whatever its nullable annotation, and its type arguments keep theirs.
+
+Otherwise, if *type* has no type parameter, the translation result is:
+
+```text
+TypeOfId("<<id>>")
+```
+
+where *id* is the reference documentation comment ID of *type*, without the `T:` prefix, as given by `DocumentationCommentId.CreateReferenceId`, such as `System.IntPtr` for `nint` or `My.Box{System.IntPtr}` for `My.Box<nint>`. For an unbound generic type, such as `My.Box<>`, *id* is the documentation comment ID of its definition, without the `T:` prefix, such as ``My.Box`1``: the reference ID of an unbound type names its type parameters, as `My.Box{T}`, which is also the ID of `My.Box<T>` for a type named `T`.
+
+Otherwise, *type* has a type parameter, and cannot be translated or contains `nint` or `nuint`, and the expression is not supported.
+
+The tokens of the translation result have the whole C# expression as their counterpart. The call is an expression, as for a framework function (see the [Framework Function Call](#framework-function-call) section): it is not hoisted, it reads no mutable state, and it can be used in a condition of a contract and in a lambda.
+
+The following is informative:
++ `nint` and `nuint` are translated to the Dafny types of another C# type: `int64` and `uint64`, the types of `long` and `ulong`, or `int32` and `uint32` with 32-bit native integers (see the [Types](#types) section). With `TypeOf`, Dafny could prove `typeof(nint) == typeof(long)`, which is false in C#. With `TypeOfId`, they have different IDs. The other C# types have Dafny types of their own, since their names are hashes of their documentation comment IDs.
++ The two functions are not related by any axiom: Dafny can prove neither that `TypeOf<int64>()` is `TypeOfId("System.Int64")` nor the reverse. An axiom that relates them would be unsound, since `TypeOf<int64>()` also stands for `nint`. The translation is therefore incomplete, but sound, for the expressions that it translates directly.
++ A type argument is translated without regard to its use in `typeof`. A generic method that uses `typeof(T)`, called once with `nint` and once with `long`, gives two objects that Dafny can prove equal, while they are different in C#. This is accepted, since the toolchain targets 64-bit platforms, where `nint` and `long` are the same size, and a program rarely compares these two types. With 32-bit native integers, the same applies to `nint` and `int`.
++ A reference documentation comment ID doesn't distinguish a nested type from a type of a namespace with the same full name: `My.Outer.Inner` is the ID of the nested type `Inner` of the class `My.Outer`, and of the type `Inner` of the namespace `My.Outer`. If both types are written with `TypeOfId`, Dafny can prove them equal. This requires both types to contain `nint` or `nuint`, or not to be translated, and is accepted.
++ The C# operators `==` and `!=` of `System.Type` are not framework functions, so two `Type` values are compared as references (see the [Binary Operators](#binary-operators) section), which is what these operators do in .NET for the types of the runtime.
++ The members of `System.Type` are those that the framework declares. `GetType()` is not supported, since it is not declared: it gives the type of the object at run time, which a translation of its static type cannot give.
+
 ## Future Features
 
 This section lists C# features that are not supported in this version of the specification, and that are planned to be supported when the conditions given for each are met. Until then, as for any unsupported feature, the translation of code that uses them fails with `TranslationStatus.Unsupported`.
@@ -3847,7 +3886,7 @@ A code marked *Obsolete* is no longer used: the feature is supported since the v
 
 | Value | Name | Feature | Section |
 | ----- | ---- | ------- | ------- |
-| 5001 | `UnsupportedExpression` | An expression that is not listed, such as a query expression or `sizeof` | [Expressions](#expressions) |
+| 5001 | `UnsupportedExpression` | An expression that is not listed, such as a query expression or `sizeof`, or a `typeof` expression on a type with a type parameter that cannot use `TypeOf` | [Expressions](#expressions), [Typeof Expression](#typeof-expression) |
 | 5002 | `AssignmentAsValue` | An assignment, an increment or a decrement used as a value | [Expressions](#expressions) |
 | 5003 | `SignedDivision` | `/` or `%` on a signed integer type | [Binary Operators](#binary-operators) |
 | 5004 | `BitwiseOperator` | A bitwise operator on an enum without the `Flags` attribute | [Bitwise Operators on Enums](#bitwise-operators-on-enums), [Bitwise and Shift Operators](#bitwise-and-shift-operators) |

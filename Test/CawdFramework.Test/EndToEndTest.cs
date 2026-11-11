@@ -622,6 +622,39 @@ internal class EndToEndTest
         Assert.That(Result.UnsupportedFeature.Message, Is.EqualTo("CAWD5014: The element of System.Collections.Generic.Dictionary<string, int> is read, but its get accessor is not a framework function."));
     }
 
+    [Test]
+    public void TestTypeOf()
+    {
+        const string Source = """
+            #nullable enable
+            namespace Sample;
+
+            using System;
+
+            public static class Types
+            {
+                /// <nothrow/>
+                /// <postcondition condition="result == typeof(T)"/>
+                public static Type Of<T>() => typeof(T);
+
+                /// <nothrow/>
+                /// <postcondition condition="result"/>
+                public static bool IsInt() => Of<int>() == typeof(int);
+
+                /// <nothrow/>
+                /// <postcondition condition="result"/>
+                public static bool AreDistinct() => typeof(nint) != typeof(nuint) && typeof(object) != typeof(double);
+
+                /// <nothrow/>
+                public static string Name() => typeof(string).Name;
+            }
+            """;
+
+        ImmutableArray<SyntaxTree> Trees = [CSharpSyntaxTree.ParseText(Source)];
+
+        AssertVerifies(EndToEnd.CreateNetCompilation("Types", Trees), Trees);
+    }
+
     private static void AssertVerifies(CSharpCompilation compilation, ImmutableArray<SyntaxTree> trees)
     {
         Diagnostic[] ErrorList = [.. compilation.GetDiagnostics().Where(p => p.Severity == DiagnosticSeverity.Error)];

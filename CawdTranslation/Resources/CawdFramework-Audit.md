@@ -2,8 +2,8 @@
 
 Reference pack: 10.0.14
 Contract catalog: 3.0.1
-Audited types: 3502
-Accepted types: 603
+Audited types: 3500
+Accepted types: 601
 Flagged types: 0
 
 ## Collections (0)

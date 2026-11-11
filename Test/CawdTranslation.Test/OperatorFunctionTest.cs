@@ -69,7 +69,6 @@ internal class OperatorFunctionTest
     [TestCase("G? g2 = g & G.A;", UnsupportedCode.BitwiseOperator, "The operator of g & G.A is applied to the enum My.G, which doesn't have the Flags attribute.")]
     [TestCase("long? lx = x;", UnsupportedCode.UnsupportedExpression, "The conversion of x from int? to long? is not supported.")]
     [TestCase("bool i = System.Enum.IsDefined(typeof(D), 1);", UnsupportedCode.UnsupportedExpression, "Enum.IsDefined in System.Enum.IsDefined(typeof(D), 1) is not applied to an enum type, with a value of that type.")]
-    [TestCase("bool b = typeof(int) == typeof(long);", UnsupportedCode.UnsupportedExpression, "The expression typeof(int) is not supported.")]
     [TestCase("bool te = t5 == (1, 2L);", UnsupportedCode.UnsupportedOperator, "The comparison t5 == (1, 2L) compares tuple elements of types int? and long?.")]
     public void TestUnsupported(string body, UnsupportedCode code, string detail)
         => Assert.That(Translate(Source(body)).UnsupportedFeature.Message, Is.EqualTo($"{Unsupported.GetIdentifier(code)}: {detail}"));

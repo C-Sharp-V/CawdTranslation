@@ -182,6 +182,9 @@ internal sealed partial class TranslationSession
             case IIsPatternOperation IsPattern:
                 WriteIsPattern(writer, IsPattern);
                 break;
+            case ITypeOfOperation TypeOf:
+                WriteTypeOf(writer, TypeOf);
+                break;
             case ICoalesceAssignmentOperation:
                 throw UnsupportedException.Create(UnsupportedCode.NullCoalescingAssignment, $"The operator ??= in {operation.Syntax} is not supported.", operation.Syntax.GetLocation());
             case IAssignmentOperation or IIncrementOrDecrementOperation:

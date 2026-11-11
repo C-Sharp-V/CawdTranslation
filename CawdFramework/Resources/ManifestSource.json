@@ -100,6 +100,8 @@
     { "Id": "T:System.Threading.CancellationToken", "BaseClass": null, "Interfaces": [], "IsCollection": false, "ElementsReadsNoState": false, "IsDerivable": false, "IsModeled": true, "HasDefault": true },
     { "Id": "T:System.Threading.Lock", "BaseClass": null, "Interfaces": [], "IsCollection": false, "ElementsReadsNoState": false, "IsDerivable": false, "IsModeled": false, "HasDefault": false },
     { "Id": "T:System.Threading.Monitor", "BaseClass": null, "Interfaces": [], "IsCollection": false, "ElementsReadsNoState": false, "IsDerivable": false, "IsModeled": true, "HasDefault": false },
+    { "Id": "T:System.Reflection.MemberInfo", "BaseClass": null, "Interfaces": [], "IsCollection": false, "ElementsReadsNoState": false, "IsDerivable": false, "IsModeled": false, "HasDefault": false },
+    { "Id": "T:System.Type", "BaseClass": "System.Reflection.MemberInfo", "Interfaces": [], "IsCollection": false, "ElementsReadsNoState": false, "IsDerivable": false, "IsModeled": false, "HasDefault": false },
     { "Id": "T:System.Version", "BaseClass": null, "Interfaces": [], "IsCollection": false, "ElementsReadsNoState": false, "IsDerivable": false, "IsModeled": true, "HasDefault": false }
   ],
   "Functions": [
@@ -596,7 +598,6 @@
     { "Id": "T:System.Reflection.Emit.TypeBuilder", "Reason": "abstract class that no translated code derives from" },
     { "Id": "T:System.Reflection.EventInfo", "Reason": "abstract class that no translated code derives from" },
     { "Id": "T:System.Reflection.FieldInfo", "Reason": "abstract class that no translated code derives from" },
-    { "Id": "T:System.Reflection.MemberInfo", "Reason": "abstract class that no translated code derives from" },
     { "Id": "T:System.Reflection.Metadata.ArrayShape", "Reason": "readonly structure that no translated code uses" },
     { "Id": "T:System.Reflection.Metadata.AssemblyDefinition", "Reason": "readonly structure that no translated code uses" },
     { "Id": "T:System.Reflection.Metadata.AssemblyDefinitionHandle", "Reason": "readonly structure that no translated code uses" },
@@ -939,7 +940,6 @@
     { "Id": "T:System.TimeProvider", "Reason": "abstract class that no translated code derives from" },
     { "Id": "T:System.TimeZone", "Reason": "abstract class that no translated code derives from" },
     { "Id": "T:System.TimeZoneInfo.TransitionTime", "Reason": "readonly structure that no translated code uses" },
-    { "Id": "T:System.Type", "Reason": "abstract class that no translated code derives from" },
     { "Id": "T:System.TypedReference", "Reason": "ref struct: a view over memory that can change, which a datatype cannot represent" },
     { "Id": "T:System.UriParser", "Reason": "abstract class that no translated code derives from" },
     { "Id": "T:System.ValueType", "Reason": "abstract class that no translated code derives from" },

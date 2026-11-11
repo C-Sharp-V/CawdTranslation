@@ -32,6 +32,7 @@ internal static class TestFramework
     public const string StreamId = "T:System.IO.Stream";
     public const string MonitorId = "T:System.Threading.Monitor";
     public const string VersionId = "T:System.Version";
+    public const string TypeId = "T:System.Type";
     public const string ImmutableArrayId = "T:System.Collections.Immutable.ImmutableArray`1";
     public const string VersionLessThanId = "M:System.Version.op_LessThan(System.Version,System.Version)";
     public const string SubstringId = "M:System.String.Substring(System.Int32)";
@@ -67,6 +68,7 @@ internal static class TestFramework
                    CreateType(StreamId, RuntimeAssembly, ObjectReference),
                    CreateType(MonitorId, ThreadingAssembly, null),
                    CreateType(VersionId, RuntimeAssembly, ObjectReference),
+                   CreateType(TypeId, RuntimeAssembly, ObjectReference),
                    CreateType(ImmutableArrayId, ImmutableAssembly, null) with { IsCollection = true, ElementsReadsNoState = true, HasDefault = true },
                ],
                [new(SubstringId, ReadsNoState: true, HasBody: true), new(ListGetItemId, ReadsNoState: false, HasBody: true), new(StringEqualityId, ReadsNoState: true, HasBody: true), new(StringInequalityId, ReadsNoState: true, HasBody: true), new(ConcatId, ReadsNoState: true, HasBody: true), new(StringLengthId, ReadsNoState: true, HasBody: true), new(IsNullOrWhiteSpaceId, ReadsNoState: true, HasBody: true), new(SubstringRangeId, ReadsNoState: true, HasBody: true), new(CharsId, ReadsNoState: true, HasBody: true), new(VersionLessThanId, ReadsNoState: true, HasBody: true)],
