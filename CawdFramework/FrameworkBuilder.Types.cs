@@ -73,6 +73,28 @@ internal sealed partial class FrameworkBuilder
         return [.. TypeList.OrderBy(p => p.Declared.Id, StringComparer.Ordinal)];
     }
 
+    // An accepted type is a known type, listed once, that the framework doesn't declare, including the exception classes, with a reason.
+    private static void CheckAcceptedTypes(ManifestSource source, List<(ManifestType Declared, INamedTypeSymbol Symbol)> typeList, CSharpCompilation references)
+    {
+        HashSet<string> DeclaredSet = new(typeList.Select(p => p.Declared.Id), StringComparer.Ordinal);
+        HashSet<string> IdSet = new(StringComparer.Ordinal);
+
+        foreach (AcceptedType Type in source.AcceptedTypes)
+        {
+            if (!IdSet.Add(Type.Id))
+                throw new BuilderException($"Accepted type listed more than once in the manifest source: {Type.Id}");
+
+            if (DocumentationCommentId.GetFirstSymbolForDeclarationId(Type.Id, references) is not INamedTypeSymbol)
+                throw new BuilderException($"Unknown documentation comment ID in the manifest source: {Type.Id}");
+
+            if (DeclaredSet.Contains(Type.Id))
+                throw new BuilderException($"Accepted type declared in the framework: {Type.Id}");
+
+            if (string.IsNullOrWhiteSpace(Type.Reason))
+                throw new BuilderException($"Accepted type without reason in the manifest source: {Type.Id}");
+        }
+    }
+
     // Each declared base class and interface must be a base of the type in .NET.
     private static void CheckBases(ManifestType type, INamedTypeSymbol symbol)
     {

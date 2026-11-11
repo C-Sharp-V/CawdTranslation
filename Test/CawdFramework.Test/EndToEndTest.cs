@@ -64,6 +64,286 @@ internal class EndToEndTest
     }
 
     [Test]
+    public void TestReadOnlyCollections()
+    {
+        const string Source = """
+            #nullable enable
+            namespace Sample;
+
+            using System;
+            using System.Collections.Generic;
+
+            public static class Views
+            {
+                /// <nothrow/>
+                public static int Last(IReadOnlyList<int> list)
+                    => list.Count > 0 ? list[list.Count - 1] : 0;
+
+                /// <nothrow/>
+                public static int Added(List<string> list)
+                {
+                    list.Clear();
+                    list.Add("a");
+                    IReadOnlyList<string> View = list;
+
+                    if (View.Count != 1 || View[0] != "a")
+                        throw new InvalidOperationException();
+
+                    return View.Count;
+                }
+
+                /// <nothrow/>
+                public static bool Has(IReadOnlyDictionary<string, int> table, Dictionary<string, int> prices, string key)
+                {
+                    IReadOnlyDictionary<string, int> View = prices;
+                    return table.ContainsKey(key) && View.ContainsKey(key);
+                }
+
+                /// <nothrow/>
+                public static int Distinct(SortedSet<string> names, IReadOnlySet<string> others)
+                {
+                    int Count = 0;
+
+                    foreach (string Name in others)
+                        if (Count < 1000)
+                            Count++;
+
+                    names.Clear();
+                    return names.Count + Count;
+                }
+            }
+            """;
+
+        ImmutableArray<SyntaxTree> Trees = [CSharpSyntaxTree.ParseText(Source)];
+
+        AssertVerifies(EndToEnd.CreateNetCompilation("Views", Trees), Trees);
+    }
+
+    [Test]
+    public void TestMutableCollections()
+    {
+        const string Source = """
+            #nullable enable
+            namespace Sample;
+
+            using System;
+            using System.Collections.Generic;
+
+            public static class Queues
+            {
+                /// <nothrow/>
+                public static int Drain(Queue<string> queue, Stack<int> stack)
+                {
+                    queue.Clear();
+                    queue.Enqueue("a");
+                    stack.Clear();
+
+                    if (stack.Count != 0)
+                        throw new InvalidOperationException();
+
+                    return queue.Count;
+                }
+
+                /// <nothrow/>
+                public static int First(IList<int> list, ICollection<string> names)
+                {
+                    names.Clear();
+                    return list.Count > 0 && names.Count == 0 ? list[0] : 0;
+                }
+
+                /// <nothrow/>
+                public static bool Keys(SortedDictionary<string, int> table, Dictionary<string, int> prices)
+                {
+                    int Count = 0;
+
+                    foreach (string Key in prices.Keys)
+                        if (Count < 1000)
+                            Count++;
+
+                    return table.ContainsKey("a") && table.Keys.Count >= 0 && Count >= 0;
+                }
+            }
+            """;
+
+        ImmutableArray<SyntaxTree> Trees = [CSharpSyntaxTree.ParseText(Source)];
+
+        AssertVerifies(EndToEnd.CreateNetCompilation("Queues", Trees), Trees);
+    }
+
+    [Test]
+    public void TestOtherCollections()
+    {
+        const string Source = """
+            #nullable enable
+            namespace Sample;
+
+            using System;
+            using System.Collections.Concurrent;
+            using System.Collections.Generic;
+            using System.Collections.Immutable;
+            using System.Collections.ObjectModel;
+
+            public static class Others
+            {
+                /// <nothrow/>
+                public static int Immutable(ImmutableList<string> names)
+                {
+                    ImmutableList<string> Empty = names.Clear();
+
+                    if (Empty.Count != 0)
+                        throw new InvalidOperationException();
+
+                    return names.Count;
+                }
+
+                /// <nothrow/>
+                public static int Views(ReadOnlyCollection<int> view, ObservableCollection<string> items)
+                {
+                    items.Clear();
+                    items.Add("a");
+                    return view.Count > 0 ? view[0] : items.Count;
+                }
+
+                /// <nothrow/>
+                public static bool Tables(ConcurrentDictionary<string, int> table, ImmutableDictionary<string, int> prices, IReadOnlyDictionary<string, int> view)
+                    => table.ContainsKey("a") || prices.ContainsKey("b") || view.ContainsKey("c");
+
+                /// <nothrow/>
+                public static ImmutableList<int> Create()
+                    => ImmutableList.Create<int>();
+            }
+            """;
+
+        ImmutableArray<SyntaxTree> Trees = [CSharpSyntaxTree.ParseText(Source)];
+
+        AssertVerifies(EndToEnd.CreateNetCompilation("Others", Trees), Trees);
+    }
+
+    [Test]
+    public void TestDerivedFromFrameworkClasses()
+    {
+        const string Source = """
+            #nullable enable
+            namespace Sample;
+
+            using System.Collections.Generic;
+            using System.IO;
+            using System.Text;
+
+            public sealed class EmptyStream : Stream
+            {
+                public override bool CanRead => true;
+
+                public override bool CanSeek => false;
+
+                public override bool CanWrite => false;
+
+                public override long Length => 0;
+
+                public override long Position { get => 0; set { } }
+
+                public override void Flush() { }
+
+                public override int Read(byte[] buffer, int offset, int count) => 0;
+
+                public override long Seek(long offset, SeekOrigin origin) => 0;
+
+                public override void SetLength(long value) { }
+
+                public override void Write(byte[] buffer, int offset, int count) { }
+            }
+
+            public sealed class NullWriter : TextWriter
+            {
+                public override Encoding Encoding => Encoding.UTF8;
+            }
+
+            public sealed class LengthComparer : Comparer<string>
+            {
+                public override int Compare(string? x, string? y) => 0;
+            }
+
+            public sealed class SameComparer : EqualityComparer<string>
+            {
+                public override bool Equals(string? x, string? y) => true;
+
+                public override int GetHashCode(string obj) => 0;
+            }
+            """;
+
+        ImmutableArray<SyntaxTree> Trees = [CSharpSyntaxTree.ParseText(Source)];
+
+        AssertVerifies(EndToEnd.CreateNetCompilation("Derived", Trees), Trees);
+    }
+
+    [Test]
+    public void TestValueTypes()
+    {
+        const string Source = """
+            #nullable enable
+            namespace Sample;
+
+            using System;
+            using System.Numerics;
+
+            public static class Values
+            {
+                /// <nothrow/>
+                public static long Durations()
+                {
+                    TimeSpan Hour = TimeSpan.FromHours(1);
+                    TimeSpan Two = Hour + Hour;
+
+                    if (Two.Ticks != 72_000_000_000L || Two.Hours != 2 || Two < Hour)
+                        throw new InvalidOperationException();
+
+                    return Two.Ticks;
+                }
+
+                /// <nothrow/>
+                public static int Dates()
+                {
+                    DateTime Date = new DateTime(2024, 2, 29);
+
+                    if (Date.Year != 2024 || Date.Month != 2 || Date.Day != 29 || Date.Hour != 0)
+                        throw new InvalidOperationException();
+
+                    DateOnly Day = DateOnly.FromDayNumber(100);
+                    DateOnly Next = Day.AddDays(1);
+                    return Next > Day ? 1 : 0;
+                }
+
+                /// <nothrow/>
+                public static bool Times(TimeOnly time)
+                {
+                    TimeSpan Zero = default;
+                    return Zero == TimeSpan.FromTicks(0) && time.Add(TimeSpan.FromHours(24)) == time;
+                }
+
+                /// <nothrow/>
+                public static BigInteger Numbers(BigInteger x)
+                {
+                    BigInteger Sum = x + 1;
+                    Int128 Wrapped = Int128.MaxValue + Int128.One;
+
+                    if (Wrapped != Int128.MinValue || Sum - x != BigInteger.One)
+                        throw new InvalidOperationException();
+
+                    return Sum;
+                }
+
+                /// <nothrow/>
+                public static bool Ids(Guid a, Guid b)
+                    => a == b || a != default;
+            }
+            """;
+
+        ImmutableArray<SyntaxTree> Trees = [CSharpSyntaxTree.ParseText(Source)];
+
+        AssertVerifies(EndToEnd.CreateNetCompilation("Values", Trees), Trees);
+    }
+
+    [Test]
     public void TestStringRangesInLambdas()
     {
         const string Source = """

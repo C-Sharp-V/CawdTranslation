@@ -1,12 +1,13 @@
 // System.Collections.Generic.HashSet<T>: a collection whose elements are given by Elements, in an order that is not specified.
-trait t_730546d67c4bd7c3<T> extends object
+trait t_730546d67c4bd7c3<T> extends object, i_28c15bcdd6c0baaf<T>
 {
     function Elements(): BoundedSeq<T>
         reads this
 
     // get_Count.
-    function m_da35e7cb300d1e2c(): int32
+    function m_da35e7cb300d1e2c(): (result: int32)
         reads this
+        ensures result as int == |Elements()|
     {
         |Elements()| as int32
     }

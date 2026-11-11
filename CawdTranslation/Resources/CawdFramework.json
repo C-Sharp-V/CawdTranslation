@@ -188,6 +188,10 @@
       "ContractVersion": "10.0.0.0"
     },
     {
+      "Name": "System.Collections.Concurrent",
+      "ContractVersion": "10.0.0.0"
+    },
+    {
       "Name": "System.Collections.Immutable",
       "ContractVersion": "10.0.0.0"
     },
@@ -225,6 +229,10 @@
     },
     {
       "Name": "System.IO.IsolatedStorage",
+      "ContractVersion": "10.0.0.0"
+    },
+    {
+      "Name": "System.Linq",
       "ContractVersion": "10.0.0.0"
     },
     {
@@ -268,6 +276,10 @@
       "ContractVersion": "10.0.0.0"
     },
     {
+      "Name": "System.ObjectModel",
+      "ContractVersion": "10.0.0.0"
+    },
+    {
       "Name": "System.Reflection.Metadata",
       "ContractVersion": "10.0.0.0"
     },
@@ -281,6 +293,10 @@
     },
     {
       "Name": "System.Runtime.InteropServices.JavaScript",
+      "ContractVersion": "10.0.0.0"
+    },
+    {
+      "Name": "System.Runtime.Numerics",
       "ContractVersion": "10.0.0.0"
     },
     {
@@ -503,10 +519,127 @@
       "HasDefault": false
     },
     {
+      "Id": "T:System.Collections.Concurrent.BlockingCollection`1",
+      "Assembly": "System.Collections.Concurrent",
+      "BaseClass": null,
+      "Interfaces": [
+        "System.Collections.Generic.IReadOnlyCollection{`0}"
+      ],
+      "IsCollection": true,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.Concurrent.ConcurrentBag`1",
+      "Assembly": "System.Collections.Concurrent",
+      "BaseClass": null,
+      "Interfaces": [
+        "System.Collections.Generic.IReadOnlyCollection{`0}"
+      ],
+      "IsCollection": true,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.Concurrent.ConcurrentDictionary`2",
+      "Assembly": "System.Collections.Concurrent",
+      "BaseClass": null,
+      "Interfaces": [
+        "System.Collections.Generic.IReadOnlyDictionary{`0,`1}"
+      ],
+      "IsCollection": true,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.Concurrent.ConcurrentQueue`1",
+      "Assembly": "System.Collections.Concurrent",
+      "BaseClass": null,
+      "Interfaces": [
+        "System.Collections.Generic.IReadOnlyCollection{`0}"
+      ],
+      "IsCollection": true,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.Concurrent.ConcurrentStack`1",
+      "Assembly": "System.Collections.Concurrent",
+      "BaseClass": null,
+      "Interfaces": [
+        "System.Collections.Generic.IReadOnlyCollection{`0}"
+      ],
+      "IsCollection": true,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.Concurrent.IProducerConsumerCollection`1",
+      "Assembly": "System.Collections.Concurrent",
+      "BaseClass": null,
+      "Interfaces": [],
+      "IsCollection": true,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.Frozen.FrozenDictionary`2",
+      "Assembly": "System.Collections.Immutable",
+      "BaseClass": null,
+      "Interfaces": [
+        "System.Collections.Generic.IReadOnlyDictionary{`0,`1}"
+      ],
+      "IsCollection": true,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.Frozen.FrozenSet`1",
+      "Assembly": "System.Collections.Immutable",
+      "BaseClass": null,
+      "Interfaces": [
+        "System.Collections.Generic.IReadOnlySet{`0}"
+      ],
+      "IsCollection": true,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.Generic.Comparer`1",
+      "Assembly": "System.Collections",
+      "BaseClass": null,
+      "Interfaces": [
+        "System.Collections.Generic.IComparer{`0}"
+      ],
+      "IsCollection": false,
+      "ElementsReadsNoState": false,
+      "IsDerivable": true,
+      "IsModeled": false,
+      "HasDefault": false
+    },
+    {
       "Id": "T:System.Collections.Generic.Dictionary`2",
       "Assembly": "System.Collections",
       "BaseClass": null,
-      "Interfaces": [],
+      "Interfaces": [
+        "System.Collections.Generic.IReadOnlyDictionary{`0,`1}"
+      ],
       "IsCollection": true,
       "ElementsReadsNoState": false,
       "IsDerivable": true,
@@ -514,10 +647,86 @@
       "HasDefault": false
     },
     {
+      "Id": "T:System.Collections.Generic.Dictionary`2.KeyCollection",
+      "Assembly": "System.Collections",
+      "BaseClass": null,
+      "Interfaces": [
+        "System.Collections.Generic.IReadOnlyCollection{`0}"
+      ],
+      "IsCollection": true,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.Generic.Dictionary`2.ValueCollection",
+      "Assembly": "System.Collections",
+      "BaseClass": null,
+      "Interfaces": [
+        "System.Collections.Generic.IReadOnlyCollection{`1}"
+      ],
+      "IsCollection": true,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.Generic.EqualityComparer`1",
+      "Assembly": "System.Collections",
+      "BaseClass": null,
+      "Interfaces": [
+        "System.Collections.Generic.IEqualityComparer{`0}"
+      ],
+      "IsCollection": false,
+      "ElementsReadsNoState": false,
+      "IsDerivable": true,
+      "IsModeled": false,
+      "HasDefault": false
+    },
+    {
       "Id": "T:System.Collections.Generic.HashSet`1",
       "Assembly": "System.Collections",
       "BaseClass": null,
+      "Interfaces": [
+        "System.Collections.Generic.IReadOnlySet{`0}"
+      ],
+      "IsCollection": true,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.Generic.ICollection`1",
+      "Assembly": "System.Runtime",
+      "BaseClass": null,
       "Interfaces": [],
+      "IsCollection": true,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.Generic.IComparer`1",
+      "Assembly": "System.Runtime",
+      "BaseClass": null,
+      "Interfaces": [],
+      "IsCollection": false,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": false,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.Generic.IDictionary`2",
+      "Assembly": "System.Runtime",
+      "BaseClass": null,
+      "Interfaces": [
+        "System.Collections.Generic.ICollection{System.Collections.Generic.KeyValuePair{`0,`1}}"
+      ],
       "IsCollection": true,
       "ElementsReadsNoState": false,
       "IsDerivable": false,
@@ -533,6 +742,82 @@
       "ElementsReadsNoState": false,
       "IsDerivable": false,
       "IsModeled": false,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.Generic.IList`1",
+      "Assembly": "System.Runtime",
+      "BaseClass": null,
+      "Interfaces": [
+        "System.Collections.Generic.ICollection{`0}"
+      ],
+      "IsCollection": true,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.Generic.IReadOnlyCollection`1",
+      "Assembly": "System.Runtime",
+      "BaseClass": null,
+      "Interfaces": [],
+      "IsCollection": true,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.Generic.IReadOnlyDictionary`2",
+      "Assembly": "System.Runtime",
+      "BaseClass": null,
+      "Interfaces": [
+        "System.Collections.Generic.IReadOnlyCollection{System.Collections.Generic.KeyValuePair{`0,`1}}"
+      ],
+      "IsCollection": true,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.Generic.IReadOnlyList`1",
+      "Assembly": "System.Runtime",
+      "BaseClass": null,
+      "Interfaces": [
+        "System.Collections.Generic.IReadOnlyCollection{`0}"
+      ],
+      "IsCollection": true,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.Generic.IReadOnlySet`1",
+      "Assembly": "System.Runtime",
+      "BaseClass": null,
+      "Interfaces": [
+        "System.Collections.Generic.IReadOnlyCollection{`0}"
+      ],
+      "IsCollection": true,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.Generic.ISet`1",
+      "Assembly": "System.Runtime",
+      "BaseClass": null,
+      "Interfaces": [
+        "System.Collections.Generic.ICollection{`0}"
+      ],
+      "IsCollection": true,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
       "HasDefault": false
     },
     {
@@ -558,8 +843,227 @@
       "HasDefault": false
     },
     {
+      "Id": "T:System.Collections.Generic.LinkedList`1",
+      "Assembly": "System.Collections",
+      "BaseClass": null,
+      "Interfaces": [
+        "System.Collections.Generic.IReadOnlyCollection{`0}"
+      ],
+      "IsCollection": true,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": false
+    },
+    {
       "Id": "T:System.Collections.Generic.List`1",
       "Assembly": "System.Collections",
+      "BaseClass": null,
+      "Interfaces": [
+        "System.Collections.Generic.IReadOnlyList{`0}"
+      ],
+      "IsCollection": true,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.Generic.OrderedDictionary`2",
+      "Assembly": "System.Collections",
+      "BaseClass": null,
+      "Interfaces": [
+        "System.Collections.Generic.IReadOnlyDictionary{`0,`1}"
+      ],
+      "IsCollection": true,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.Generic.OrderedDictionary`2.KeyCollection",
+      "Assembly": "System.Collections",
+      "BaseClass": null,
+      "Interfaces": [
+        "System.Collections.Generic.IReadOnlyCollection{`0}"
+      ],
+      "IsCollection": true,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.Generic.OrderedDictionary`2.ValueCollection",
+      "Assembly": "System.Collections",
+      "BaseClass": null,
+      "Interfaces": [
+        "System.Collections.Generic.IReadOnlyCollection{`1}"
+      ],
+      "IsCollection": true,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.Generic.PriorityQueue`2.UnorderedItemsCollection",
+      "Assembly": "System.Collections",
+      "BaseClass": null,
+      "Interfaces": [
+        "System.Collections.Generic.IReadOnlyCollection{System.ValueTuple{`0,`1}}"
+      ],
+      "IsCollection": true,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.Generic.Queue`1",
+      "Assembly": "System.Collections",
+      "BaseClass": null,
+      "Interfaces": [
+        "System.Collections.Generic.IReadOnlyCollection{`0}"
+      ],
+      "IsCollection": true,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.Generic.SortedDictionary`2",
+      "Assembly": "System.Collections",
+      "BaseClass": null,
+      "Interfaces": [
+        "System.Collections.Generic.IReadOnlyDictionary{`0,`1}"
+      ],
+      "IsCollection": true,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.Generic.SortedDictionary`2.KeyCollection",
+      "Assembly": "System.Collections",
+      "BaseClass": null,
+      "Interfaces": [
+        "System.Collections.Generic.IReadOnlyCollection{`0}"
+      ],
+      "IsCollection": true,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.Generic.SortedDictionary`2.ValueCollection",
+      "Assembly": "System.Collections",
+      "BaseClass": null,
+      "Interfaces": [
+        "System.Collections.Generic.IReadOnlyCollection{`1}"
+      ],
+      "IsCollection": true,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.Generic.SortedList`2",
+      "Assembly": "System.Collections",
+      "BaseClass": null,
+      "Interfaces": [
+        "System.Collections.Generic.IReadOnlyDictionary{`0,`1}"
+      ],
+      "IsCollection": true,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.Generic.SortedSet`1",
+      "Assembly": "System.Collections",
+      "BaseClass": null,
+      "Interfaces": [
+        "System.Collections.Generic.IReadOnlySet{`0}"
+      ],
+      "IsCollection": true,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.Generic.Stack`1",
+      "Assembly": "System.Collections",
+      "BaseClass": null,
+      "Interfaces": [
+        "System.Collections.Generic.IReadOnlyCollection{`0}"
+      ],
+      "IsCollection": true,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.Immutable.IImmutableDictionary`2",
+      "Assembly": "System.Collections.Immutable",
+      "BaseClass": null,
+      "Interfaces": [
+        "System.Collections.Generic.IReadOnlyDictionary{`0,`1}"
+      ],
+      "IsCollection": true,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.Immutable.IImmutableList`1",
+      "Assembly": "System.Collections.Immutable",
+      "BaseClass": null,
+      "Interfaces": [
+        "System.Collections.Generic.IReadOnlyList{`0}"
+      ],
+      "IsCollection": true,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.Immutable.IImmutableQueue`1",
+      "Assembly": "System.Collections.Immutable",
+      "BaseClass": null,
+      "Interfaces": [],
+      "IsCollection": true,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.Immutable.IImmutableSet`1",
+      "Assembly": "System.Collections.Immutable",
+      "BaseClass": null,
+      "Interfaces": [
+        "System.Collections.Generic.IReadOnlyCollection{`0}"
+      ],
+      "IsCollection": true,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.Immutable.IImmutableStack`1",
+      "Assembly": "System.Collections.Immutable",
       "BaseClass": null,
       "Interfaces": [],
       "IsCollection": true,
@@ -595,6 +1099,346 @@
       "Assembly": "System.Collections.Immutable",
       "BaseClass": null,
       "Interfaces": [],
+      "IsCollection": true,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.Immutable.ImmutableDictionary",
+      "Assembly": "System.Collections.Immutable",
+      "BaseClass": null,
+      "Interfaces": [],
+      "IsCollection": false,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": false,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.Immutable.ImmutableDictionary`2",
+      "Assembly": "System.Collections.Immutable",
+      "BaseClass": null,
+      "Interfaces": [
+        "System.Collections.Generic.IReadOnlyDictionary{`0,`1}"
+      ],
+      "IsCollection": true,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.Immutable.ImmutableDictionary`2.Builder",
+      "Assembly": "System.Collections.Immutable",
+      "BaseClass": null,
+      "Interfaces": [
+        "System.Collections.Generic.IReadOnlyDictionary{`0,`1}"
+      ],
+      "IsCollection": true,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.Immutable.ImmutableHashSet",
+      "Assembly": "System.Collections.Immutable",
+      "BaseClass": null,
+      "Interfaces": [],
+      "IsCollection": false,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": false,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.Immutable.ImmutableHashSet`1",
+      "Assembly": "System.Collections.Immutable",
+      "BaseClass": null,
+      "Interfaces": [
+        "System.Collections.Generic.IReadOnlySet{`0}"
+      ],
+      "IsCollection": true,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.Immutable.ImmutableHashSet`1.Builder",
+      "Assembly": "System.Collections.Immutable",
+      "BaseClass": null,
+      "Interfaces": [
+        "System.Collections.Generic.IReadOnlyCollection{`0}"
+      ],
+      "IsCollection": true,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.Immutable.ImmutableList",
+      "Assembly": "System.Collections.Immutable",
+      "BaseClass": null,
+      "Interfaces": [],
+      "IsCollection": false,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": false,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.Immutable.ImmutableList`1",
+      "Assembly": "System.Collections.Immutable",
+      "BaseClass": null,
+      "Interfaces": [
+        "System.Collections.Generic.IReadOnlyList{`0}"
+      ],
+      "IsCollection": true,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.Immutable.ImmutableList`1.Builder",
+      "Assembly": "System.Collections.Immutable",
+      "BaseClass": null,
+      "Interfaces": [
+        "System.Collections.Generic.IReadOnlyList{`0}"
+      ],
+      "IsCollection": true,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.Immutable.ImmutableQueue",
+      "Assembly": "System.Collections.Immutable",
+      "BaseClass": null,
+      "Interfaces": [],
+      "IsCollection": false,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": false,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.Immutable.ImmutableQueue`1",
+      "Assembly": "System.Collections.Immutable",
+      "BaseClass": null,
+      "Interfaces": [],
+      "IsCollection": true,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.Immutable.ImmutableSortedDictionary",
+      "Assembly": "System.Collections.Immutable",
+      "BaseClass": null,
+      "Interfaces": [],
+      "IsCollection": false,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": false,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.Immutable.ImmutableSortedDictionary`2",
+      "Assembly": "System.Collections.Immutable",
+      "BaseClass": null,
+      "Interfaces": [
+        "System.Collections.Generic.IReadOnlyDictionary{`0,`1}"
+      ],
+      "IsCollection": true,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.Immutable.ImmutableSortedDictionary`2.Builder",
+      "Assembly": "System.Collections.Immutable",
+      "BaseClass": null,
+      "Interfaces": [
+        "System.Collections.Generic.IReadOnlyDictionary{`0,`1}"
+      ],
+      "IsCollection": true,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.Immutable.ImmutableSortedSet",
+      "Assembly": "System.Collections.Immutable",
+      "BaseClass": null,
+      "Interfaces": [],
+      "IsCollection": false,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": false,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.Immutable.ImmutableSortedSet`1",
+      "Assembly": "System.Collections.Immutable",
+      "BaseClass": null,
+      "Interfaces": [
+        "System.Collections.Generic.IReadOnlySet{`0}"
+      ],
+      "IsCollection": true,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.Immutable.ImmutableSortedSet`1.Builder",
+      "Assembly": "System.Collections.Immutable",
+      "BaseClass": null,
+      "Interfaces": [
+        "System.Collections.Generic.IReadOnlyCollection{`0}"
+      ],
+      "IsCollection": true,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.Immutable.ImmutableStack",
+      "Assembly": "System.Collections.Immutable",
+      "BaseClass": null,
+      "Interfaces": [],
+      "IsCollection": false,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": false,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.Immutable.ImmutableStack`1",
+      "Assembly": "System.Collections.Immutable",
+      "BaseClass": null,
+      "Interfaces": [],
+      "IsCollection": true,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.ObjectModel.Collection`1",
+      "Assembly": "System.Runtime",
+      "BaseClass": null,
+      "Interfaces": [
+        "System.Collections.Generic.IReadOnlyList{`0}"
+      ],
+      "IsCollection": true,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.ObjectModel.KeyedCollection`2",
+      "Assembly": "System.ObjectModel",
+      "BaseClass": "System.Collections.ObjectModel.Collection{`1}",
+      "Interfaces": [],
+      "IsCollection": true,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.ObjectModel.ObservableCollection`1",
+      "Assembly": "System.ObjectModel",
+      "BaseClass": "System.Collections.ObjectModel.Collection{`0}",
+      "Interfaces": [],
+      "IsCollection": true,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.ObjectModel.ReadOnlyCollection`1",
+      "Assembly": "System.Runtime",
+      "BaseClass": null,
+      "Interfaces": [
+        "System.Collections.Generic.IReadOnlyList{`0}"
+      ],
+      "IsCollection": true,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.ObjectModel.ReadOnlyDictionary`2",
+      "Assembly": "System.Runtime",
+      "BaseClass": null,
+      "Interfaces": [
+        "System.Collections.Generic.IReadOnlyDictionary{`0,`1}"
+      ],
+      "IsCollection": true,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.ObjectModel.ReadOnlyDictionary`2.KeyCollection",
+      "Assembly": "System.Runtime",
+      "BaseClass": null,
+      "Interfaces": [
+        "System.Collections.Generic.IReadOnlyCollection{`0}"
+      ],
+      "IsCollection": true,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.ObjectModel.ReadOnlyDictionary`2.ValueCollection",
+      "Assembly": "System.Runtime",
+      "BaseClass": null,
+      "Interfaces": [
+        "System.Collections.Generic.IReadOnlyCollection{`1}"
+      ],
+      "IsCollection": true,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.ObjectModel.ReadOnlyObservableCollection`1",
+      "Assembly": "System.ObjectModel",
+      "BaseClass": "System.Collections.ObjectModel.ReadOnlyCollection{`0}",
+      "Interfaces": [],
+      "IsCollection": true,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Collections.ObjectModel.ReadOnlySet`1",
+      "Assembly": "System.Runtime",
+      "BaseClass": null,
+      "Interfaces": [
+        "System.Collections.Generic.IReadOnlySet{`0}"
+      ],
       "IsCollection": true,
       "ElementsReadsNoState": false,
       "IsDerivable": false,
@@ -943,6 +1787,28 @@
       "HasDefault": false
     },
     {
+      "Id": "T:System.DateOnly",
+      "Assembly": "System.Runtime",
+      "BaseClass": null,
+      "Interfaces": [],
+      "IsCollection": false,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": true
+    },
+    {
+      "Id": "T:System.DateTime",
+      "Assembly": "System.Runtime",
+      "BaseClass": null,
+      "Interfaces": [],
+      "IsCollection": false,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": true
+    },
+    {
       "Id": "T:System.Diagnostics.Tracing.EventSourceException",
       "Assembly": "System.Diagnostics.Tracing",
       "BaseClass": "System.Exception",
@@ -1088,6 +1954,17 @@
       "HasDefault": false
     },
     {
+      "Id": "T:System.Guid",
+      "Assembly": "System.Runtime",
+      "BaseClass": null,
+      "Interfaces": [],
+      "IsCollection": false,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": true
+    },
+    {
       "Id": "T:System.HashCode",
       "Assembly": "System.Runtime",
       "BaseClass": null,
@@ -1231,6 +2108,45 @@
       "HasDefault": false
     },
     {
+      "Id": "T:System.IO.Stream",
+      "Assembly": "System.Runtime",
+      "BaseClass": null,
+      "Interfaces": [
+        "System.IDisposable"
+      ],
+      "IsCollection": false,
+      "ElementsReadsNoState": false,
+      "IsDerivable": true,
+      "IsModeled": false,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.IO.TextReader",
+      "Assembly": "System.Runtime",
+      "BaseClass": null,
+      "Interfaces": [
+        "System.IDisposable"
+      ],
+      "IsCollection": false,
+      "ElementsReadsNoState": false,
+      "IsDerivable": true,
+      "IsModeled": false,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.IO.TextWriter",
+      "Assembly": "System.Runtime",
+      "BaseClass": null,
+      "Interfaces": [
+        "System.IDisposable"
+      ],
+      "IsCollection": false,
+      "ElementsReadsNoState": false,
+      "IsDerivable": true,
+      "IsModeled": false,
+      "HasDefault": false
+    },
+    {
       "Id": "T:System.IndexOutOfRangeException",
       "Assembly": "System.Runtime",
       "BaseClass": "System.SystemException",
@@ -1262,6 +2178,17 @@
       "IsDerivable": true,
       "IsModeled": false,
       "HasDefault": false
+    },
+    {
+      "Id": "T:System.Int128",
+      "Assembly": "System.Runtime",
+      "BaseClass": null,
+      "Interfaces": [],
+      "IsCollection": false,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": true
     },
     {
       "Id": "T:System.Int32",
@@ -1316,6 +2243,41 @@
       "ElementsReadsNoState": false,
       "IsDerivable": true,
       "IsModeled": false,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Linq.IGrouping`2",
+      "Assembly": "System.Linq",
+      "BaseClass": null,
+      "Interfaces": [],
+      "IsCollection": true,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Linq.ILookup`2",
+      "Assembly": "System.Linq",
+      "BaseClass": null,
+      "Interfaces": [],
+      "IsCollection": true,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Linq.Lookup`2",
+      "Assembly": "System.Linq",
+      "BaseClass": null,
+      "Interfaces": [
+        "System.Linq.ILookup{`0,`1}"
+      ],
+      "IsCollection": true,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
       "HasDefault": false
     },
     {
@@ -1592,6 +2554,17 @@
       "IsDerivable": true,
       "IsModeled": false,
       "HasDefault": false
+    },
+    {
+      "Id": "T:System.Numerics.BigInteger",
+      "Assembly": "System.Runtime.Numerics",
+      "BaseClass": null,
+      "Interfaces": [],
+      "IsCollection": false,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": true
     },
     {
       "Id": "T:System.ObjectDisposedException",
@@ -2060,11 +3033,12 @@
       "Assembly": "System.Runtime",
       "BaseClass": null,
       "Interfaces": [
+        "System.Collections.Generic.IComparer{System.String}",
         "System.Collections.Generic.IEqualityComparer{System.String}"
       ],
       "IsCollection": false,
       "ElementsReadsNoState": false,
-      "IsDerivable": false,
+      "IsDerivable": true,
       "IsModeled": false,
       "HasDefault": false
     },
@@ -2333,6 +3307,28 @@
       "HasDefault": false
     },
     {
+      "Id": "T:System.TimeOnly",
+      "Assembly": "System.Runtime",
+      "BaseClass": null,
+      "Interfaces": [],
+      "IsCollection": false,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": true
+    },
+    {
+      "Id": "T:System.TimeSpan",
+      "Assembly": "System.Runtime",
+      "BaseClass": null,
+      "Interfaces": [],
+      "IsCollection": false,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": true
+    },
+    {
       "Id": "T:System.TimeZoneNotFoundException",
       "Assembly": "System.Runtime",
       "BaseClass": "System.Exception",
@@ -2454,6 +3450,17 @@
       "HasDefault": false
     },
     {
+      "Id": "T:System.UInt128",
+      "Assembly": "System.Runtime",
+      "BaseClass": null,
+      "Interfaces": [],
+      "IsCollection": false,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": true
+    },
+    {
       "Id": "T:System.UnauthorizedAccessException",
       "Assembly": "System.Runtime",
       "BaseClass": "System.SystemException",
@@ -2566,9 +3573,64 @@
   ],
   "Functions": [
     {
+      "Id": "M:System.Collections.Concurrent.BlockingCollection`1.get_Count",
+      "ReadsNoState": false,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Collections.Concurrent.ConcurrentBag`1.get_Count",
+      "ReadsNoState": false,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Collections.Concurrent.ConcurrentDictionary`2.ContainsKey(`0)",
+      "ReadsNoState": false,
+      "HasBody": false
+    },
+    {
+      "Id": "M:System.Collections.Concurrent.ConcurrentDictionary`2.get_Count",
+      "ReadsNoState": false,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Collections.Concurrent.ConcurrentQueue`1.get_Count",
+      "ReadsNoState": false,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Collections.Concurrent.ConcurrentStack`1.get_Count",
+      "ReadsNoState": false,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Collections.Frozen.FrozenDictionary`2.ContainsKey(`0)",
+      "ReadsNoState": false,
+      "HasBody": false
+    },
+    {
+      "Id": "M:System.Collections.Frozen.FrozenDictionary`2.get_Count",
+      "ReadsNoState": false,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Collections.Frozen.FrozenSet`1.get_Count",
+      "ReadsNoState": false,
+      "HasBody": true
+    },
+    {
       "Id": "M:System.Collections.Generic.Dictionary`2.ContainsKey(`0)",
       "ReadsNoState": false,
       "HasBody": false
+    },
+    {
+      "Id": "M:System.Collections.Generic.Dictionary`2.KeyCollection.get_Count",
+      "ReadsNoState": false,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Collections.Generic.Dictionary`2.ValueCollection.get_Count",
+      "ReadsNoState": false,
+      "HasBody": true
     },
     {
       "Id": "M:System.Collections.Generic.Dictionary`2.get_Count",
@@ -2581,6 +3643,36 @@
       "HasBody": true
     },
     {
+      "Id": "M:System.Collections.Generic.ICollection`1.get_Count",
+      "ReadsNoState": false,
+      "HasBody": false
+    },
+    {
+      "Id": "M:System.Collections.Generic.IDictionary`2.ContainsKey(`0)",
+      "ReadsNoState": false,
+      "HasBody": false
+    },
+    {
+      "Id": "M:System.Collections.Generic.IList`1.get_Item(System.Int32)",
+      "ReadsNoState": false,
+      "HasBody": false
+    },
+    {
+      "Id": "M:System.Collections.Generic.IReadOnlyCollection`1.get_Count",
+      "ReadsNoState": false,
+      "HasBody": false
+    },
+    {
+      "Id": "M:System.Collections.Generic.IReadOnlyDictionary`2.ContainsKey(`0)",
+      "ReadsNoState": false,
+      "HasBody": false
+    },
+    {
+      "Id": "M:System.Collections.Generic.IReadOnlyList`1.get_Item(System.Int32)",
+      "ReadsNoState": false,
+      "HasBody": false
+    },
+    {
       "Id": "M:System.Collections.Generic.KeyValuePair`2.get_Key",
       "ReadsNoState": true,
       "HasBody": true
@@ -2591,12 +3683,87 @@
       "HasBody": true
     },
     {
+      "Id": "M:System.Collections.Generic.LinkedList`1.get_Count",
+      "ReadsNoState": false,
+      "HasBody": true
+    },
+    {
       "Id": "M:System.Collections.Generic.List`1.get_Count",
       "ReadsNoState": false,
       "HasBody": true
     },
     {
       "Id": "M:System.Collections.Generic.List`1.get_Item(System.Int32)",
+      "ReadsNoState": false,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Collections.Generic.OrderedDictionary`2.ContainsKey(`0)",
+      "ReadsNoState": false,
+      "HasBody": false
+    },
+    {
+      "Id": "M:System.Collections.Generic.OrderedDictionary`2.KeyCollection.get_Count",
+      "ReadsNoState": false,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Collections.Generic.OrderedDictionary`2.ValueCollection.get_Count",
+      "ReadsNoState": false,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Collections.Generic.OrderedDictionary`2.get_Count",
+      "ReadsNoState": false,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Collections.Generic.PriorityQueue`2.UnorderedItemsCollection.get_Count",
+      "ReadsNoState": false,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Collections.Generic.Queue`1.get_Count",
+      "ReadsNoState": false,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Collections.Generic.SortedDictionary`2.ContainsKey(`0)",
+      "ReadsNoState": false,
+      "HasBody": false
+    },
+    {
+      "Id": "M:System.Collections.Generic.SortedDictionary`2.KeyCollection.get_Count",
+      "ReadsNoState": false,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Collections.Generic.SortedDictionary`2.ValueCollection.get_Count",
+      "ReadsNoState": false,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Collections.Generic.SortedDictionary`2.get_Count",
+      "ReadsNoState": false,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Collections.Generic.SortedList`2.ContainsKey(`0)",
+      "ReadsNoState": false,
+      "HasBody": false
+    },
+    {
+      "Id": "M:System.Collections.Generic.SortedList`2.get_Count",
+      "ReadsNoState": false,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Collections.Generic.SortedSet`1.get_Count",
+      "ReadsNoState": false,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Collections.Generic.Stack`1.get_Count",
       "ReadsNoState": false,
       "HasBody": true
     },
@@ -2621,9 +3788,654 @@
       "HasBody": true
     },
     {
+      "Id": "M:System.Collections.Immutable.ImmutableDictionary`2.Builder.ContainsKey(`0)",
+      "ReadsNoState": false,
+      "HasBody": false
+    },
+    {
+      "Id": "M:System.Collections.Immutable.ImmutableDictionary`2.Builder.get_Count",
+      "ReadsNoState": false,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Collections.Immutable.ImmutableDictionary`2.ContainsKey(`0)",
+      "ReadsNoState": false,
+      "HasBody": false
+    },
+    {
+      "Id": "M:System.Collections.Immutable.ImmutableDictionary`2.get_Count",
+      "ReadsNoState": false,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Collections.Immutable.ImmutableHashSet`1.Builder.get_Count",
+      "ReadsNoState": false,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Collections.Immutable.ImmutableHashSet`1.get_Count",
+      "ReadsNoState": false,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Collections.Immutable.ImmutableList`1.Builder.get_Count",
+      "ReadsNoState": false,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Collections.Immutable.ImmutableList`1.Builder.get_Item(System.Int32)",
+      "ReadsNoState": false,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Collections.Immutable.ImmutableList`1.get_Count",
+      "ReadsNoState": false,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Collections.Immutable.ImmutableList`1.get_Item(System.Int32)",
+      "ReadsNoState": false,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Collections.Immutable.ImmutableSortedDictionary`2.Builder.ContainsKey(`0)",
+      "ReadsNoState": false,
+      "HasBody": false
+    },
+    {
+      "Id": "M:System.Collections.Immutable.ImmutableSortedDictionary`2.Builder.get_Count",
+      "ReadsNoState": false,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Collections.Immutable.ImmutableSortedDictionary`2.ContainsKey(`0)",
+      "ReadsNoState": false,
+      "HasBody": false
+    },
+    {
+      "Id": "M:System.Collections.Immutable.ImmutableSortedDictionary`2.get_Count",
+      "ReadsNoState": false,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Collections.Immutable.ImmutableSortedSet`1.Builder.get_Count",
+      "ReadsNoState": false,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Collections.Immutable.ImmutableSortedSet`1.get_Count",
+      "ReadsNoState": false,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Collections.ObjectModel.Collection`1.get_Count",
+      "ReadsNoState": false,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Collections.ObjectModel.Collection`1.get_Item(System.Int32)",
+      "ReadsNoState": false,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Collections.ObjectModel.ReadOnlyCollection`1.get_Count",
+      "ReadsNoState": false,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Collections.ObjectModel.ReadOnlyCollection`1.get_Item(System.Int32)",
+      "ReadsNoState": false,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Collections.ObjectModel.ReadOnlyDictionary`2.ContainsKey(`0)",
+      "ReadsNoState": false,
+      "HasBody": false
+    },
+    {
+      "Id": "M:System.Collections.ObjectModel.ReadOnlyDictionary`2.KeyCollection.get_Count",
+      "ReadsNoState": false,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Collections.ObjectModel.ReadOnlyDictionary`2.ValueCollection.get_Count",
+      "ReadsNoState": false,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Collections.ObjectModel.ReadOnlyDictionary`2.get_Count",
+      "ReadsNoState": false,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Collections.ObjectModel.ReadOnlySet`1.get_Count",
+      "ReadsNoState": false,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.DateOnly.AddDays(System.Int32)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.DateOnly.CompareTo(System.DateOnly)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.DateOnly.Equals(System.DateOnly)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.DateOnly.FromDayNumber(System.Int32)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.DateOnly.get_Day",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.DateOnly.get_DayNumber",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.DateOnly.get_Month",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.DateOnly.get_Year",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.DateOnly.op_Equality(System.DateOnly,System.DateOnly)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.DateOnly.op_GreaterThan(System.DateOnly,System.DateOnly)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.DateOnly.op_GreaterThanOrEqual(System.DateOnly,System.DateOnly)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.DateOnly.op_Inequality(System.DateOnly,System.DateOnly)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.DateOnly.op_LessThan(System.DateOnly,System.DateOnly)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.DateOnly.op_LessThanOrEqual(System.DateOnly,System.DateOnly)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.DateTime.Add(System.TimeSpan)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.DateTime.AddTicks(System.Int64)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.DateTime.Compare(System.DateTime,System.DateTime)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.DateTime.CompareTo(System.DateTime)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.DateTime.DaysInMonth(System.Int32,System.Int32)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.DateTime.Equals(System.DateTime)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.DateTime.Equals(System.DateTime,System.DateTime)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.DateTime.IsLeapYear(System.Int32)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.DateTime.Subtract(System.DateTime)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.DateTime.Subtract(System.TimeSpan)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.DateTime.get_Date",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.DateTime.get_Day",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.DateTime.get_Hour",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.DateTime.get_Millisecond",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.DateTime.get_Minute",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.DateTime.get_Month",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.DateTime.get_Second",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.DateTime.get_Ticks",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.DateTime.get_TimeOfDay",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.DateTime.get_Year",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.DateTime.op_Addition(System.DateTime,System.TimeSpan)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.DateTime.op_Equality(System.DateTime,System.DateTime)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.DateTime.op_GreaterThan(System.DateTime,System.DateTime)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.DateTime.op_GreaterThanOrEqual(System.DateTime,System.DateTime)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.DateTime.op_Inequality(System.DateTime,System.DateTime)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.DateTime.op_LessThan(System.DateTime,System.DateTime)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.DateTime.op_LessThanOrEqual(System.DateTime,System.DateTime)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.DateTime.op_Subtraction(System.DateTime,System.DateTime)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.DateTime.op_Subtraction(System.DateTime,System.TimeSpan)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Guid.Equals(System.Guid)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Guid.op_Equality(System.Guid,System.Guid)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Guid.op_Inequality(System.Guid,System.Guid)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Int128.Abs(System.Int128)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Int128.CompareTo(System.Int128)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Int128.Equals(System.Int128)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Int128.Max(System.Int128,System.Int128)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Int128.Min(System.Int128,System.Int128)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Int128.get_MaxValue",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Int128.get_MinValue",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Int128.get_One",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Int128.get_Zero",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Int128.op_Addition(System.Int128,System.Int128)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Int128.op_Division(System.Int128,System.Int128)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Int128.op_Equality(System.Int128,System.Int128)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Int128.op_Explicit(System.Int128)~System.Int32",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Int128.op_Explicit(System.Int128)~System.Int64",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Int128.op_GreaterThan(System.Int128,System.Int128)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Int128.op_GreaterThanOrEqual(System.Int128,System.Int128)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Int128.op_Implicit(System.Int32)~System.Int128",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Int128.op_Implicit(System.Int64)~System.Int128",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Int128.op_Implicit(System.UInt32)~System.Int128",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Int128.op_Implicit(System.UInt64)~System.Int128",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Int128.op_Inequality(System.Int128,System.Int128)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Int128.op_LessThan(System.Int128,System.Int128)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Int128.op_LessThanOrEqual(System.Int128,System.Int128)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Int128.op_Modulus(System.Int128,System.Int128)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Int128.op_Multiply(System.Int128,System.Int128)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Int128.op_Subtraction(System.Int128,System.Int128)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Int128.op_UnaryNegation(System.Int128)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
       "Id": "M:System.Int32.ToString(System.IFormatProvider)",
       "ReadsNoState": true,
       "HasBody": false
+    },
+    {
+      "Id": "M:System.Linq.ILookup`2.get_Count",
+      "ReadsNoState": false,
+      "HasBody": false
+    },
+    {
+      "Id": "M:System.Linq.Lookup`2.get_Count",
+      "ReadsNoState": false,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Numerics.BigInteger.Abs(System.Numerics.BigInteger)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Numerics.BigInteger.CompareTo(System.Numerics.BigInteger)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Numerics.BigInteger.Equals(System.Numerics.BigInteger)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Numerics.BigInteger.Max(System.Numerics.BigInteger,System.Numerics.BigInteger)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Numerics.BigInteger.Min(System.Numerics.BigInteger,System.Numerics.BigInteger)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Numerics.BigInteger.Pow(System.Numerics.BigInteger,System.Int32)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Numerics.BigInteger.get_IsEven",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Numerics.BigInteger.get_IsOne",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Numerics.BigInteger.get_IsZero",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Numerics.BigInteger.get_MinusOne",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Numerics.BigInteger.get_One",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Numerics.BigInteger.get_Sign",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Numerics.BigInteger.get_Zero",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Numerics.BigInteger.op_Addition(System.Numerics.BigInteger,System.Numerics.BigInteger)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Numerics.BigInteger.op_Division(System.Numerics.BigInteger,System.Numerics.BigInteger)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Numerics.BigInteger.op_Equality(System.Numerics.BigInteger,System.Numerics.BigInteger)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Numerics.BigInteger.op_Explicit(System.Numerics.BigInteger)~System.Int32",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Numerics.BigInteger.op_Explicit(System.Numerics.BigInteger)~System.Int64",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Numerics.BigInteger.op_GreaterThan(System.Numerics.BigInteger,System.Numerics.BigInteger)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Numerics.BigInteger.op_GreaterThanOrEqual(System.Numerics.BigInteger,System.Numerics.BigInteger)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Numerics.BigInteger.op_Implicit(System.Int32)~System.Numerics.BigInteger",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Numerics.BigInteger.op_Implicit(System.Int64)~System.Numerics.BigInteger",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Numerics.BigInteger.op_Inequality(System.Numerics.BigInteger,System.Numerics.BigInteger)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Numerics.BigInteger.op_LessThan(System.Numerics.BigInteger,System.Numerics.BigInteger)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Numerics.BigInteger.op_LessThanOrEqual(System.Numerics.BigInteger,System.Numerics.BigInteger)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Numerics.BigInteger.op_Modulus(System.Numerics.BigInteger,System.Numerics.BigInteger)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Numerics.BigInteger.op_Multiply(System.Numerics.BigInteger,System.Numerics.BigInteger)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Numerics.BigInteger.op_Subtraction(System.Numerics.BigInteger,System.Numerics.BigInteger)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Numerics.BigInteger.op_UnaryNegation(System.Numerics.BigInteger)",
+      "ReadsNoState": true,
+      "HasBody": true
     },
     {
       "Id": "M:System.String.Concat(System.String,System.String)",
@@ -2662,6 +4474,356 @@
     },
     {
       "Id": "M:System.String.op_Inequality(System.String,System.String)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.TimeOnly.Add(System.TimeSpan)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.TimeOnly.CompareTo(System.TimeOnly)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.TimeOnly.Equals(System.TimeOnly)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.TimeOnly.IsBetween(System.TimeOnly,System.TimeOnly)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.TimeOnly.get_Hour",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.TimeOnly.get_Millisecond",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.TimeOnly.get_Minute",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.TimeOnly.get_Second",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.TimeOnly.get_Ticks",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.TimeOnly.op_Equality(System.TimeOnly,System.TimeOnly)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.TimeOnly.op_GreaterThan(System.TimeOnly,System.TimeOnly)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.TimeOnly.op_GreaterThanOrEqual(System.TimeOnly,System.TimeOnly)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.TimeOnly.op_Inequality(System.TimeOnly,System.TimeOnly)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.TimeOnly.op_LessThan(System.TimeOnly,System.TimeOnly)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.TimeOnly.op_LessThanOrEqual(System.TimeOnly,System.TimeOnly)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.TimeOnly.op_Subtraction(System.TimeOnly,System.TimeOnly)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.TimeSpan.Add(System.TimeSpan)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.TimeSpan.Compare(System.TimeSpan,System.TimeSpan)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.TimeSpan.CompareTo(System.TimeSpan)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.TimeSpan.Duration",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.TimeSpan.Equals(System.TimeSpan)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.TimeSpan.Equals(System.TimeSpan,System.TimeSpan)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.TimeSpan.FromDays(System.Int32)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.TimeSpan.FromHours(System.Int32)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.TimeSpan.FromMilliseconds(System.Int64)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.TimeSpan.FromMinutes(System.Int64)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.TimeSpan.FromSeconds(System.Int64)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.TimeSpan.FromTicks(System.Int64)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.TimeSpan.Negate",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.TimeSpan.Subtract(System.TimeSpan)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.TimeSpan.get_Days",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.TimeSpan.get_Hours",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.TimeSpan.get_Milliseconds",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.TimeSpan.get_Minutes",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.TimeSpan.get_Seconds",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.TimeSpan.get_Ticks",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.TimeSpan.op_Addition(System.TimeSpan,System.TimeSpan)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.TimeSpan.op_Equality(System.TimeSpan,System.TimeSpan)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.TimeSpan.op_GreaterThan(System.TimeSpan,System.TimeSpan)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.TimeSpan.op_GreaterThanOrEqual(System.TimeSpan,System.TimeSpan)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.TimeSpan.op_Inequality(System.TimeSpan,System.TimeSpan)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.TimeSpan.op_LessThan(System.TimeSpan,System.TimeSpan)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.TimeSpan.op_LessThanOrEqual(System.TimeSpan,System.TimeSpan)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.TimeSpan.op_Subtraction(System.TimeSpan,System.TimeSpan)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.TimeSpan.op_UnaryNegation(System.TimeSpan)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.TimeSpan.op_UnaryPlus(System.TimeSpan)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.UInt128.CompareTo(System.UInt128)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.UInt128.Equals(System.UInt128)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.UInt128.Max(System.UInt128,System.UInt128)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.UInt128.Min(System.UInt128,System.UInt128)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.UInt128.get_MaxValue",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.UInt128.get_MinValue",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.UInt128.get_One",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.UInt128.get_Zero",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.UInt128.op_Addition(System.UInt128,System.UInt128)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.UInt128.op_Division(System.UInt128,System.UInt128)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.UInt128.op_Equality(System.UInt128,System.UInt128)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.UInt128.op_Explicit(System.UInt128)~System.Int32",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.UInt128.op_Explicit(System.UInt128)~System.Int64",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.UInt128.op_GreaterThan(System.UInt128,System.UInt128)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.UInt128.op_GreaterThanOrEqual(System.UInt128,System.UInt128)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.UInt128.op_Implicit(System.UInt32)~System.UInt128",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.UInt128.op_Implicit(System.UInt64)~System.UInt128",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.UInt128.op_Inequality(System.UInt128,System.UInt128)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.UInt128.op_LessThan(System.UInt128,System.UInt128)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.UInt128.op_LessThanOrEqual(System.UInt128,System.UInt128)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.UInt128.op_Modulus(System.UInt128,System.UInt128)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.UInt128.op_Multiply(System.UInt128,System.UInt128)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.UInt128.op_Subtraction(System.UInt128,System.UInt128)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.UInt128.op_UnaryNegation(System.UInt128)",
       "ReadsNoState": true,
       "HasBody": true
     },
@@ -2721,7 +4883,6 @@
     "M:System.AggregateException.#ctor(System.Collections.Generic.IEnumerable{System.Exception})",
     "M:System.AggregateException.#ctor(System.String,System.Collections.Generic.IEnumerable{System.Exception})",
     "M:System.AggregateException.GetObjectData(System.Runtime.Serialization.SerializationInfo,System.Runtime.Serialization.StreamingContext)",
-    "M:System.AggregateException.get_InnerExceptions",
     "M:System.ArgumentException.GetObjectData(System.Runtime.Serialization.SerializationInfo,System.Runtime.Serialization.StreamingContext)",
     "M:System.ArgumentNullException.ThrowIfNull(System.Object,System.String)",
     "M:System.ArgumentNullException.ThrowIfNull(System.Void*,System.String)",
@@ -2729,6 +4890,54 @@
     "M:System.ArgumentOutOfRangeException.GetObjectData(System.Runtime.Serialization.SerializationInfo,System.Runtime.Serialization.StreamingContext)",
     "M:System.ArgumentOutOfRangeException.get_ActualValue",
     "M:System.BadImageFormatException.GetObjectData(System.Runtime.Serialization.SerializationInfo,System.Runtime.Serialization.StreamingContext)",
+    "M:System.Collections.Concurrent.BlockingCollection`1.GetConsumingEnumerable",
+    "M:System.Collections.Concurrent.BlockingCollection`1.GetConsumingEnumerable(System.Threading.CancellationToken)",
+    "M:System.Collections.Concurrent.BlockingCollection`1.TakeFromAny(System.Collections.Concurrent.BlockingCollection{`0}[],`0@)",
+    "M:System.Collections.Concurrent.BlockingCollection`1.TakeFromAny(System.Collections.Concurrent.BlockingCollection{`0}[],`0@,System.Threading.CancellationToken)",
+    "M:System.Collections.Concurrent.BlockingCollection`1.TryAdd(`0,System.TimeSpan)",
+    "M:System.Collections.Concurrent.BlockingCollection`1.TryAddToAny(System.Collections.Concurrent.BlockingCollection{`0}[],`0,System.TimeSpan)",
+    "M:System.Collections.Concurrent.BlockingCollection`1.TryTake(`0@,System.TimeSpan)",
+    "M:System.Collections.Concurrent.BlockingCollection`1.TryTakeFromAny(System.Collections.Concurrent.BlockingCollection{`0}[],`0@)",
+    "M:System.Collections.Concurrent.BlockingCollection`1.TryTakeFromAny(System.Collections.Concurrent.BlockingCollection{`0}[],`0@,System.Int32)",
+    "M:System.Collections.Concurrent.BlockingCollection`1.TryTakeFromAny(System.Collections.Concurrent.BlockingCollection{`0}[],`0@,System.Int32,System.Threading.CancellationToken)",
+    "M:System.Collections.Concurrent.BlockingCollection`1.TryTakeFromAny(System.Collections.Concurrent.BlockingCollection{`0}[],`0@,System.TimeSpan)",
+    "M:System.Collections.Concurrent.ConcurrentBag`1.#ctor(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Concurrent.ConcurrentBag`1.GetEnumerator",
+    "M:System.Collections.Concurrent.ConcurrentDictionary`2.#ctor(System.Collections.Generic.IEnumerable{System.Collections.Generic.KeyValuePair{`0,`1}})",
+    "M:System.Collections.Concurrent.ConcurrentDictionary`2.#ctor(System.Collections.Generic.IEnumerable{System.Collections.Generic.KeyValuePair{`0,`1}},System.Collections.Generic.IEqualityComparer{`0})",
+    "M:System.Collections.Concurrent.ConcurrentDictionary`2.#ctor(System.Int32,System.Collections.Generic.IEnumerable{System.Collections.Generic.KeyValuePair{`0,`1}},System.Collections.Generic.IEqualityComparer{`0})",
+    "M:System.Collections.Concurrent.ConcurrentDictionary`2.GetAlternateLookup``1",
+    "M:System.Collections.Concurrent.ConcurrentDictionary`2.GetEnumerator",
+    "M:System.Collections.Concurrent.ConcurrentDictionary`2.TryGetAlternateLookup``1(System.Collections.Concurrent.ConcurrentDictionary{`0,`1}.AlternateLookup{``0}@)",
+    "M:System.Collections.Concurrent.ConcurrentQueue`1.#ctor(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Concurrent.ConcurrentQueue`1.GetEnumerator",
+    "M:System.Collections.Concurrent.ConcurrentStack`1.#ctor(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Concurrent.ConcurrentStack`1.GetEnumerator",
+    "M:System.Collections.Frozen.FrozenDictionary`2.CopyTo(System.Collections.Generic.KeyValuePair{`0,`1}[],System.Int32)",
+    "M:System.Collections.Frozen.FrozenDictionary`2.CopyTo(System.Span{System.Collections.Generic.KeyValuePair{`0,`1}})",
+    "M:System.Collections.Frozen.FrozenDictionary`2.GetAlternateLookup``1",
+    "M:System.Collections.Frozen.FrozenDictionary`2.GetEnumerator",
+    "M:System.Collections.Frozen.FrozenDictionary`2.GetValueRefOrNullRef(`0)",
+    "M:System.Collections.Frozen.FrozenDictionary`2.TryGetAlternateLookup``1(System.Collections.Frozen.FrozenDictionary{`0,`1}.AlternateLookup{``0}@)",
+    "M:System.Collections.Frozen.FrozenDictionary`2.get_Comparer",
+    "M:System.Collections.Frozen.FrozenDictionary`2.get_Keys",
+    "M:System.Collections.Frozen.FrozenDictionary`2.get_Values",
+    "M:System.Collections.Frozen.FrozenSet`1.CopyTo(System.Span{`0})",
+    "M:System.Collections.Frozen.FrozenSet`1.CopyTo(`0[],System.Int32)",
+    "M:System.Collections.Frozen.FrozenSet`1.GetAlternateLookup``1",
+    "M:System.Collections.Frozen.FrozenSet`1.GetEnumerator",
+    "M:System.Collections.Frozen.FrozenSet`1.IsProperSubsetOf(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Frozen.FrozenSet`1.IsProperSupersetOf(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Frozen.FrozenSet`1.IsSubsetOf(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Frozen.FrozenSet`1.IsSupersetOf(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Frozen.FrozenSet`1.Overlaps(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Frozen.FrozenSet`1.SetEquals(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Frozen.FrozenSet`1.TryGetAlternateLookup``1(System.Collections.Frozen.FrozenSet{`0}.AlternateLookup{``0}@)",
+    "M:System.Collections.Frozen.FrozenSet`1.TryGetValue(`0,`0@)",
+    "M:System.Collections.Frozen.FrozenSet`1.get_Comparer",
+    "M:System.Collections.Frozen.FrozenSet`1.get_Items",
+    "M:System.Collections.Generic.Comparer`1.Compare(`0,`0)",
+    "M:System.Collections.Generic.Comparer`1.Create(System.Comparison{`0})",
     "M:System.Collections.Generic.Dictionary`2.#ctor(System.Collections.Generic.IDictionary{`0,`1})",
     "M:System.Collections.Generic.Dictionary`2.#ctor(System.Collections.Generic.IDictionary{`0,`1},System.Collections.Generic.IEqualityComparer{`0})",
     "M:System.Collections.Generic.Dictionary`2.#ctor(System.Collections.Generic.IEnumerable{System.Collections.Generic.KeyValuePair{`0,`1}})",
@@ -2740,15 +4949,17 @@
     "M:System.Collections.Generic.Dictionary`2.GetAlternateLookup``1",
     "M:System.Collections.Generic.Dictionary`2.GetEnumerator",
     "M:System.Collections.Generic.Dictionary`2.GetObjectData(System.Runtime.Serialization.SerializationInfo,System.Runtime.Serialization.StreamingContext)",
+    "M:System.Collections.Generic.Dictionary`2.KeyCollection.GetEnumerator",
     "M:System.Collections.Generic.Dictionary`2.OnDeserialization(System.Object)",
     "M:System.Collections.Generic.Dictionary`2.Remove(`0,`1@)",
     "M:System.Collections.Generic.Dictionary`2.TrimExcess",
     "M:System.Collections.Generic.Dictionary`2.TrimExcess(System.Int32)",
     "M:System.Collections.Generic.Dictionary`2.TryGetAlternateLookup``1(System.Collections.Generic.Dictionary{`0,`1}.AlternateLookup{``0}@)",
+    "M:System.Collections.Generic.Dictionary`2.ValueCollection.GetEnumerator",
     "M:System.Collections.Generic.Dictionary`2.get_Capacity",
     "M:System.Collections.Generic.Dictionary`2.get_Comparer",
-    "M:System.Collections.Generic.Dictionary`2.get_Keys",
-    "M:System.Collections.Generic.Dictionary`2.get_Values",
+    "M:System.Collections.Generic.EqualityComparer`1.Create(System.Func{`0,`0,System.Boolean},System.Func{`0,System.Int32})",
+    "M:System.Collections.Generic.EqualityComparer`1.Equals(`0,`0)",
     "M:System.Collections.Generic.HashSet`1.#ctor(System.Collections.Generic.IEnumerable{`0})",
     "M:System.Collections.Generic.HashSet`1.#ctor(System.Collections.Generic.IEnumerable{`0},System.Collections.Generic.IEqualityComparer{`0})",
     "M:System.Collections.Generic.HashSet`1.#ctor(System.Collections.Generic.IEqualityComparer{`0})",
@@ -2780,8 +4991,46 @@
     "M:System.Collections.Generic.HashSet`1.UnionWith(System.Collections.Generic.IEnumerable{`0})",
     "M:System.Collections.Generic.HashSet`1.get_Capacity",
     "M:System.Collections.Generic.HashSet`1.get_Comparer",
+    "M:System.Collections.Generic.IComparer`1.Compare(`0,`0)",
+    "M:System.Collections.Generic.IDictionary`2.Remove(`0)",
     "M:System.Collections.Generic.IEqualityComparer`1.Equals(`0,`0)",
+    "M:System.Collections.Generic.IReadOnlyDictionary`2.get_Keys",
+    "M:System.Collections.Generic.IReadOnlyDictionary`2.get_Values",
+    "M:System.Collections.Generic.IReadOnlySet`1.IsProperSubsetOf(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Generic.IReadOnlySet`1.IsProperSupersetOf(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Generic.IReadOnlySet`1.IsSubsetOf(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Generic.IReadOnlySet`1.IsSupersetOf(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Generic.IReadOnlySet`1.Overlaps(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Generic.IReadOnlySet`1.SetEquals(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Generic.ISet`1.Add(`0)",
+    "M:System.Collections.Generic.ISet`1.ExceptWith(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Generic.ISet`1.IntersectWith(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Generic.ISet`1.IsProperSubsetOf(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Generic.ISet`1.IsProperSupersetOf(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Generic.ISet`1.IsSubsetOf(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Generic.ISet`1.IsSupersetOf(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Generic.ISet`1.Overlaps(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Generic.ISet`1.SetEquals(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Generic.ISet`1.SymmetricExceptWith(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Generic.ISet`1.UnionWith(System.Collections.Generic.IEnumerable{`0})",
     "M:System.Collections.Generic.KeyValuePair`2.ToString",
+    "M:System.Collections.Generic.LinkedList`1.#ctor(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Generic.LinkedList`1.AddAfter(System.Collections.Generic.LinkedListNode{`0},System.Collections.Generic.LinkedListNode{`0})",
+    "M:System.Collections.Generic.LinkedList`1.AddAfter(System.Collections.Generic.LinkedListNode{`0},`0)",
+    "M:System.Collections.Generic.LinkedList`1.AddBefore(System.Collections.Generic.LinkedListNode{`0},System.Collections.Generic.LinkedListNode{`0})",
+    "M:System.Collections.Generic.LinkedList`1.AddBefore(System.Collections.Generic.LinkedListNode{`0},`0)",
+    "M:System.Collections.Generic.LinkedList`1.AddFirst(System.Collections.Generic.LinkedListNode{`0})",
+    "M:System.Collections.Generic.LinkedList`1.AddFirst(`0)",
+    "M:System.Collections.Generic.LinkedList`1.AddLast(System.Collections.Generic.LinkedListNode{`0})",
+    "M:System.Collections.Generic.LinkedList`1.AddLast(`0)",
+    "M:System.Collections.Generic.LinkedList`1.Find(`0)",
+    "M:System.Collections.Generic.LinkedList`1.FindLast(`0)",
+    "M:System.Collections.Generic.LinkedList`1.GetEnumerator",
+    "M:System.Collections.Generic.LinkedList`1.GetObjectData(System.Runtime.Serialization.SerializationInfo,System.Runtime.Serialization.StreamingContext)",
+    "M:System.Collections.Generic.LinkedList`1.OnDeserialization(System.Object)",
+    "M:System.Collections.Generic.LinkedList`1.Remove(System.Collections.Generic.LinkedListNode{`0})",
+    "M:System.Collections.Generic.LinkedList`1.get_First",
+    "M:System.Collections.Generic.LinkedList`1.get_Last",
     "M:System.Collections.Generic.List`1.#ctor(System.Collections.Generic.IEnumerable{`0})",
     "M:System.Collections.Generic.List`1.AddRange(System.Collections.Generic.IEnumerable{`0})",
     "M:System.Collections.Generic.List`1.AsReadOnly",
@@ -2828,8 +5077,68 @@
     "M:System.Collections.Generic.List`1.TrueForAll(System.Predicate{`0})",
     "M:System.Collections.Generic.List`1.get_Capacity",
     "M:System.Collections.Generic.List`1.set_Capacity(System.Int32)",
-    "M:System.Collections.Immutable.ImmutableArray.BinarySearch``1(System.Collections.Immutable.ImmutableArray{``0},System.Int32,System.Int32,``0,System.Collections.Generic.IComparer{``0})",
-    "M:System.Collections.Immutable.ImmutableArray.BinarySearch``1(System.Collections.Immutable.ImmutableArray{``0},``0,System.Collections.Generic.IComparer{``0})",
+    "M:System.Collections.Generic.OrderedDictionary`2.#ctor(System.Collections.Generic.IEnumerable{System.Collections.Generic.KeyValuePair{`0,`1}})",
+    "M:System.Collections.Generic.OrderedDictionary`2.#ctor(System.Collections.Generic.IEnumerable{System.Collections.Generic.KeyValuePair{`0,`1}},System.Collections.Generic.IEqualityComparer{`0})",
+    "M:System.Collections.Generic.OrderedDictionary`2.GetEnumerator",
+    "M:System.Collections.Generic.OrderedDictionary`2.KeyCollection.GetEnumerator",
+    "M:System.Collections.Generic.OrderedDictionary`2.ValueCollection.GetEnumerator",
+    "M:System.Collections.Generic.PriorityQueue`2.UnorderedItemsCollection.GetEnumerator",
+    "M:System.Collections.Generic.Queue`1.#ctor(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Generic.Queue`1.GetEnumerator",
+    "M:System.Collections.Generic.SortedDictionary`2.#ctor(System.Collections.Generic.IComparer{`0})",
+    "M:System.Collections.Generic.SortedDictionary`2.#ctor(System.Collections.Generic.IDictionary{`0,`1},System.Collections.Generic.IComparer{`0})",
+    "M:System.Collections.Generic.SortedDictionary`2.GetEnumerator",
+    "M:System.Collections.Generic.SortedDictionary`2.KeyCollection.GetEnumerator",
+    "M:System.Collections.Generic.SortedDictionary`2.ValueCollection.GetEnumerator",
+    "M:System.Collections.Generic.SortedDictionary`2.get_Comparer",
+    "M:System.Collections.Generic.SortedList`2.#ctor(System.Collections.Generic.IComparer{`0})",
+    "M:System.Collections.Generic.SortedList`2.#ctor(System.Collections.Generic.IDictionary{`0,`1},System.Collections.Generic.IComparer{`0})",
+    "M:System.Collections.Generic.SortedList`2.#ctor(System.Int32,System.Collections.Generic.IComparer{`0})",
+    "M:System.Collections.Generic.SortedList`2.GetEnumerator",
+    "M:System.Collections.Generic.SortedList`2.get_Comparer",
+    "M:System.Collections.Generic.SortedSet`1.#ctor(System.Collections.Generic.IComparer{`0})",
+    "M:System.Collections.Generic.SortedSet`1.#ctor(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Generic.SortedSet`1.#ctor(System.Collections.Generic.IEnumerable{`0},System.Collections.Generic.IComparer{`0})",
+    "M:System.Collections.Generic.SortedSet`1.CopyTo(`0[])",
+    "M:System.Collections.Generic.SortedSet`1.CopyTo(`0[],System.Int32)",
+    "M:System.Collections.Generic.SortedSet`1.CopyTo(`0[],System.Int32,System.Int32)",
+    "M:System.Collections.Generic.SortedSet`1.CreateSetComparer",
+    "M:System.Collections.Generic.SortedSet`1.CreateSetComparer(System.Collections.Generic.IEqualityComparer{`0})",
+    "M:System.Collections.Generic.SortedSet`1.ExceptWith(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Generic.SortedSet`1.GetEnumerator",
+    "M:System.Collections.Generic.SortedSet`1.GetViewBetween(`0,`0)",
+    "M:System.Collections.Generic.SortedSet`1.IntersectWith(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Generic.SortedSet`1.IsProperSubsetOf(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Generic.SortedSet`1.IsProperSupersetOf(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Generic.SortedSet`1.IsSubsetOf(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Generic.SortedSet`1.IsSupersetOf(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Generic.SortedSet`1.Overlaps(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Generic.SortedSet`1.RemoveWhere(System.Predicate{`0})",
+    "M:System.Collections.Generic.SortedSet`1.Reverse",
+    "M:System.Collections.Generic.SortedSet`1.SetEquals(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Generic.SortedSet`1.SymmetricExceptWith(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Generic.SortedSet`1.TryGetValue(`0,`0@)",
+    "M:System.Collections.Generic.SortedSet`1.UnionWith(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Generic.SortedSet`1.get_Comparer",
+    "M:System.Collections.Generic.Stack`1.#ctor(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Generic.Stack`1.GetEnumerator",
+    "M:System.Collections.Immutable.IImmutableDictionary`2.AddRange(System.Collections.Generic.IEnumerable{System.Collections.Generic.KeyValuePair{`0,`1}})",
+    "M:System.Collections.Immutable.IImmutableDictionary`2.RemoveRange(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Immutable.IImmutableDictionary`2.SetItems(System.Collections.Generic.IEnumerable{System.Collections.Generic.KeyValuePair{`0,`1}})",
+    "M:System.Collections.Immutable.IImmutableList`1.AddRange(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Immutable.IImmutableList`1.InsertRange(System.Int32,System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Immutable.IImmutableList`1.RemoveAll(System.Predicate{`0})",
+    "M:System.Collections.Immutable.IImmutableList`1.RemoveRange(System.Collections.Generic.IEnumerable{`0},System.Collections.Generic.IEqualityComparer{`0})",
+    "M:System.Collections.Immutable.IImmutableSet`1.Except(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Immutable.IImmutableSet`1.Intersect(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Immutable.IImmutableSet`1.IsProperSubsetOf(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Immutable.IImmutableSet`1.IsProperSupersetOf(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Immutable.IImmutableSet`1.IsSubsetOf(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Immutable.IImmutableSet`1.IsSupersetOf(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Immutable.IImmutableSet`1.Overlaps(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Immutable.IImmutableSet`1.SetEquals(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Immutable.IImmutableSet`1.SymmetricExcept(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Immutable.IImmutableSet`1.Union(System.Collections.Generic.IEnumerable{`0})",
     "M:System.Collections.Immutable.ImmutableArray.CreateRange``1(System.Collections.Generic.IEnumerable{``0})",
     "M:System.Collections.Immutable.ImmutableArray.Create``1(System.ReadOnlySpan{``0})",
     "M:System.Collections.Immutable.ImmutableArray.Create``1(System.Span{``0})",
@@ -2957,6 +5266,196 @@
     "M:System.Collections.Immutable.ImmutableArray`1.op_Equality(System.Nullable{System.Collections.Immutable.ImmutableArray{`0}},System.Nullable{System.Collections.Immutable.ImmutableArray{`0}})",
     "M:System.Collections.Immutable.ImmutableArray`1.op_Inequality(System.Collections.Immutable.ImmutableArray{`0},System.Collections.Immutable.ImmutableArray{`0})",
     "M:System.Collections.Immutable.ImmutableArray`1.op_Inequality(System.Nullable{System.Collections.Immutable.ImmutableArray{`0}},System.Nullable{System.Collections.Immutable.ImmutableArray{`0}})",
+    "M:System.Collections.Immutable.ImmutableDictionary.CreateRangeWithOverwrite``2(System.Collections.Generic.IEqualityComparer{``0},System.ReadOnlySpan{System.Collections.Generic.KeyValuePair{``0,``1}})",
+    "M:System.Collections.Immutable.ImmutableDictionary.CreateRangeWithOverwrite``2(System.ReadOnlySpan{System.Collections.Generic.KeyValuePair{``0,``1}})",
+    "M:System.Collections.Immutable.ImmutableDictionary.CreateRange``2(System.Collections.Generic.IEnumerable{System.Collections.Generic.KeyValuePair{``0,``1}})",
+    "M:System.Collections.Immutable.ImmutableDictionary.CreateRange``2(System.Collections.Generic.IEqualityComparer{``0},System.Collections.Generic.IEnumerable{System.Collections.Generic.KeyValuePair{``0,``1}})",
+    "M:System.Collections.Immutable.ImmutableDictionary.CreateRange``2(System.Collections.Generic.IEqualityComparer{``0},System.Collections.Generic.IEqualityComparer{``1},System.Collections.Generic.IEnumerable{System.Collections.Generic.KeyValuePair{``0,``1}})",
+    "M:System.Collections.Immutable.ImmutableDictionary.GetValueOrDefault``2(System.Collections.Immutable.IImmutableDictionary{``0,``1},``0)",
+    "M:System.Collections.Immutable.ImmutableDictionary.ToImmutableDictionary``2(System.Collections.Generic.IEnumerable{System.Collections.Generic.KeyValuePair{``0,``1}})",
+    "M:System.Collections.Immutable.ImmutableDictionary.ToImmutableDictionary``2(System.Collections.Generic.IEnumerable{System.Collections.Generic.KeyValuePair{``0,``1}},System.Collections.Generic.IEqualityComparer{``0})",
+    "M:System.Collections.Immutable.ImmutableDictionary.ToImmutableDictionary``2(System.Collections.Generic.IEnumerable{System.Collections.Generic.KeyValuePair{``0,``1}},System.Collections.Generic.IEqualityComparer{``0},System.Collections.Generic.IEqualityComparer{``1})",
+    "M:System.Collections.Immutable.ImmutableDictionary.ToImmutableDictionary``2(System.Collections.Generic.IEnumerable{``0},System.Func{``0,``1})",
+    "M:System.Collections.Immutable.ImmutableDictionary.ToImmutableDictionary``2(System.Collections.Generic.IEnumerable{``0},System.Func{``0,``1},System.Collections.Generic.IEqualityComparer{``1})",
+    "M:System.Collections.Immutable.ImmutableDictionary.ToImmutableDictionary``3(System.Collections.Generic.IEnumerable{``0},System.Func{``0,``1},System.Func{``0,``2})",
+    "M:System.Collections.Immutable.ImmutableDictionary.ToImmutableDictionary``3(System.Collections.Generic.IEnumerable{``0},System.Func{``0,``1},System.Func{``0,``2},System.Collections.Generic.IEqualityComparer{``1})",
+    "M:System.Collections.Immutable.ImmutableDictionary.ToImmutableDictionary``3(System.Collections.Generic.IEnumerable{``0},System.Func{``0,``1},System.Func{``0,``2},System.Collections.Generic.IEqualityComparer{``1},System.Collections.Generic.IEqualityComparer{``2})",
+    "M:System.Collections.Immutable.ImmutableDictionary`2.AddRange(System.Collections.Generic.IEnumerable{System.Collections.Generic.KeyValuePair{`0,`1}})",
+    "M:System.Collections.Immutable.ImmutableDictionary`2.Builder.AddRange(System.Collections.Generic.IEnumerable{System.Collections.Generic.KeyValuePair{`0,`1}})",
+    "M:System.Collections.Immutable.ImmutableDictionary`2.Builder.GetEnumerator",
+    "M:System.Collections.Immutable.ImmutableDictionary`2.Builder.GetValueOrDefault(`0)",
+    "M:System.Collections.Immutable.ImmutableDictionary`2.Builder.RemoveRange(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Immutable.ImmutableDictionary`2.Builder.get_Keys",
+    "M:System.Collections.Immutable.ImmutableDictionary`2.Builder.get_Values",
+    "M:System.Collections.Immutable.ImmutableDictionary`2.GetEnumerator",
+    "M:System.Collections.Immutable.ImmutableDictionary`2.RemoveRange(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Immutable.ImmutableDictionary`2.SetItems(System.Collections.Generic.IEnumerable{System.Collections.Generic.KeyValuePair{`0,`1}})",
+    "M:System.Collections.Immutable.ImmutableDictionary`2.get_Keys",
+    "M:System.Collections.Immutable.ImmutableDictionary`2.get_Values",
+    "M:System.Collections.Immutable.ImmutableHashSet.CreateRange``1(System.Collections.Generic.IEnumerable{``0})",
+    "M:System.Collections.Immutable.ImmutableHashSet.CreateRange``1(System.Collections.Generic.IEqualityComparer{``0},System.Collections.Generic.IEnumerable{``0})",
+    "M:System.Collections.Immutable.ImmutableHashSet.Create``1(System.Collections.Generic.IEqualityComparer{``0},System.ReadOnlySpan{``0})",
+    "M:System.Collections.Immutable.ImmutableHashSet.Create``1(System.ReadOnlySpan{``0})",
+    "M:System.Collections.Immutable.ImmutableHashSet.ToImmutableHashSet``1(System.Collections.Generic.IEnumerable{``0})",
+    "M:System.Collections.Immutable.ImmutableHashSet.ToImmutableHashSet``1(System.Collections.Generic.IEnumerable{``0},System.Collections.Generic.IEqualityComparer{``0})",
+    "M:System.Collections.Immutable.ImmutableHashSet`1.Builder.ExceptWith(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Immutable.ImmutableHashSet`1.Builder.GetEnumerator",
+    "M:System.Collections.Immutable.ImmutableHashSet`1.Builder.IntersectWith(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Immutable.ImmutableHashSet`1.Builder.IsProperSubsetOf(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Immutable.ImmutableHashSet`1.Builder.IsProperSupersetOf(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Immutable.ImmutableHashSet`1.Builder.IsSubsetOf(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Immutable.ImmutableHashSet`1.Builder.IsSupersetOf(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Immutable.ImmutableHashSet`1.Builder.Overlaps(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Immutable.ImmutableHashSet`1.Builder.SetEquals(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Immutable.ImmutableHashSet`1.Builder.SymmetricExceptWith(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Immutable.ImmutableHashSet`1.Builder.UnionWith(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Immutable.ImmutableHashSet`1.Except(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Immutable.ImmutableHashSet`1.GetEnumerator",
+    "M:System.Collections.Immutable.ImmutableHashSet`1.Intersect(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Immutable.ImmutableHashSet`1.IsProperSubsetOf(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Immutable.ImmutableHashSet`1.IsProperSupersetOf(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Immutable.ImmutableHashSet`1.IsSubsetOf(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Immutable.ImmutableHashSet`1.IsSupersetOf(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Immutable.ImmutableHashSet`1.Overlaps(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Immutable.ImmutableHashSet`1.SetEquals(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Immutable.ImmutableHashSet`1.SymmetricExcept(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Immutable.ImmutableHashSet`1.Union(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Immutable.ImmutableList.CreateRange``1(System.Collections.Generic.IEnumerable{``0})",
+    "M:System.Collections.Immutable.ImmutableList.Create``1(System.ReadOnlySpan{``0})",
+    "M:System.Collections.Immutable.ImmutableList.RemoveRange``1(System.Collections.Immutable.IImmutableList{``0},System.Collections.Generic.IEnumerable{``0})",
+    "M:System.Collections.Immutable.ImmutableList.ToImmutableList``1(System.Collections.Generic.IEnumerable{``0})",
+    "M:System.Collections.Immutable.ImmutableList`1.AddRange(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Immutable.ImmutableList`1.BinarySearch(System.Int32,System.Int32,`0,System.Collections.Generic.IComparer{`0})",
+    "M:System.Collections.Immutable.ImmutableList`1.BinarySearch(`0,System.Collections.Generic.IComparer{`0})",
+    "M:System.Collections.Immutable.ImmutableList`1.Builder.AddRange(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Immutable.ImmutableList`1.Builder.BinarySearch(System.Int32,System.Int32,`0,System.Collections.Generic.IComparer{`0})",
+    "M:System.Collections.Immutable.ImmutableList`1.Builder.BinarySearch(`0,System.Collections.Generic.IComparer{`0})",
+    "M:System.Collections.Immutable.ImmutableList`1.Builder.Exists(System.Predicate{`0})",
+    "M:System.Collections.Immutable.ImmutableList`1.Builder.Find(System.Predicate{`0})",
+    "M:System.Collections.Immutable.ImmutableList`1.Builder.FindAll(System.Predicate{`0})",
+    "M:System.Collections.Immutable.ImmutableList`1.Builder.FindIndex(System.Int32,System.Int32,System.Predicate{`0})",
+    "M:System.Collections.Immutable.ImmutableList`1.Builder.FindIndex(System.Int32,System.Predicate{`0})",
+    "M:System.Collections.Immutable.ImmutableList`1.Builder.FindIndex(System.Predicate{`0})",
+    "M:System.Collections.Immutable.ImmutableList`1.Builder.FindLast(System.Predicate{`0})",
+    "M:System.Collections.Immutable.ImmutableList`1.Builder.FindLastIndex(System.Int32,System.Int32,System.Predicate{`0})",
+    "M:System.Collections.Immutable.ImmutableList`1.Builder.FindLastIndex(System.Int32,System.Predicate{`0})",
+    "M:System.Collections.Immutable.ImmutableList`1.Builder.FindLastIndex(System.Predicate{`0})",
+    "M:System.Collections.Immutable.ImmutableList`1.Builder.ForEach(System.Action{`0})",
+    "M:System.Collections.Immutable.ImmutableList`1.Builder.GetEnumerator",
+    "M:System.Collections.Immutable.ImmutableList`1.Builder.InsertRange(System.Int32,System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Immutable.ImmutableList`1.Builder.RemoveAll(System.Predicate{`0})",
+    "M:System.Collections.Immutable.ImmutableList`1.Builder.RemoveRange(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Immutable.ImmutableList`1.Builder.RemoveRange(System.Collections.Generic.IEnumerable{`0},System.Collections.Generic.IEqualityComparer{`0})",
+    "M:System.Collections.Immutable.ImmutableList`1.Builder.Sort(System.Collections.Generic.IComparer{`0})",
+    "M:System.Collections.Immutable.ImmutableList`1.Builder.Sort(System.Comparison{`0})",
+    "M:System.Collections.Immutable.ImmutableList`1.Builder.Sort(System.Int32,System.Int32,System.Collections.Generic.IComparer{`0})",
+    "M:System.Collections.Immutable.ImmutableList`1.Builder.TrueForAll(System.Predicate{`0})",
+    "M:System.Collections.Immutable.ImmutableList`1.Exists(System.Predicate{`0})",
+    "M:System.Collections.Immutable.ImmutableList`1.Find(System.Predicate{`0})",
+    "M:System.Collections.Immutable.ImmutableList`1.FindAll(System.Predicate{`0})",
+    "M:System.Collections.Immutable.ImmutableList`1.FindIndex(System.Int32,System.Int32,System.Predicate{`0})",
+    "M:System.Collections.Immutable.ImmutableList`1.FindIndex(System.Int32,System.Predicate{`0})",
+    "M:System.Collections.Immutable.ImmutableList`1.FindIndex(System.Predicate{`0})",
+    "M:System.Collections.Immutable.ImmutableList`1.FindLast(System.Predicate{`0})",
+    "M:System.Collections.Immutable.ImmutableList`1.FindLastIndex(System.Int32,System.Int32,System.Predicate{`0})",
+    "M:System.Collections.Immutable.ImmutableList`1.FindLastIndex(System.Int32,System.Predicate{`0})",
+    "M:System.Collections.Immutable.ImmutableList`1.FindLastIndex(System.Predicate{`0})",
+    "M:System.Collections.Immutable.ImmutableList`1.ForEach(System.Action{`0})",
+    "M:System.Collections.Immutable.ImmutableList`1.GetEnumerator",
+    "M:System.Collections.Immutable.ImmutableList`1.InsertRange(System.Int32,System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Immutable.ImmutableList`1.RemoveAll(System.Predicate{`0})",
+    "M:System.Collections.Immutable.ImmutableList`1.RemoveRange(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Immutable.ImmutableList`1.RemoveRange(System.Collections.Generic.IEnumerable{`0},System.Collections.Generic.IEqualityComparer{`0})",
+    "M:System.Collections.Immutable.ImmutableList`1.Sort(System.Collections.Generic.IComparer{`0})",
+    "M:System.Collections.Immutable.ImmutableList`1.Sort(System.Comparison{`0})",
+    "M:System.Collections.Immutable.ImmutableList`1.Sort(System.Int32,System.Int32,System.Collections.Generic.IComparer{`0})",
+    "M:System.Collections.Immutable.ImmutableList`1.TrueForAll(System.Predicate{`0})",
+    "M:System.Collections.Immutable.ImmutableQueue.CreateRange``1(System.Collections.Generic.IEnumerable{``0})",
+    "M:System.Collections.Immutable.ImmutableQueue.Create``1(System.ReadOnlySpan{``0})",
+    "M:System.Collections.Immutable.ImmutableQueue`1.GetEnumerator",
+    "M:System.Collections.Immutable.ImmutableSortedDictionary.CreateRange``2(System.Collections.Generic.IComparer{``0},System.Collections.Generic.IEnumerable{System.Collections.Generic.KeyValuePair{``0,``1}})",
+    "M:System.Collections.Immutable.ImmutableSortedDictionary.CreateRange``2(System.Collections.Generic.IComparer{``0},System.Collections.Generic.IEqualityComparer{``1},System.Collections.Generic.IEnumerable{System.Collections.Generic.KeyValuePair{``0,``1}})",
+    "M:System.Collections.Immutable.ImmutableSortedDictionary.CreateRange``2(System.Collections.Generic.IEnumerable{System.Collections.Generic.KeyValuePair{``0,``1}})",
+    "M:System.Collections.Immutable.ImmutableSortedDictionary.ToImmutableSortedDictionary``2(System.Collections.Generic.IEnumerable{System.Collections.Generic.KeyValuePair{``0,``1}})",
+    "M:System.Collections.Immutable.ImmutableSortedDictionary.ToImmutableSortedDictionary``2(System.Collections.Generic.IEnumerable{System.Collections.Generic.KeyValuePair{``0,``1}},System.Collections.Generic.IComparer{``0})",
+    "M:System.Collections.Immutable.ImmutableSortedDictionary.ToImmutableSortedDictionary``2(System.Collections.Generic.IEnumerable{System.Collections.Generic.KeyValuePair{``0,``1}},System.Collections.Generic.IComparer{``0},System.Collections.Generic.IEqualityComparer{``1})",
+    "M:System.Collections.Immutable.ImmutableSortedDictionary.ToImmutableSortedDictionary``3(System.Collections.Generic.IEnumerable{``0},System.Func{``0,``1},System.Func{``0,``2})",
+    "M:System.Collections.Immutable.ImmutableSortedDictionary.ToImmutableSortedDictionary``3(System.Collections.Generic.IEnumerable{``0},System.Func{``0,``1},System.Func{``0,``2},System.Collections.Generic.IComparer{``1})",
+    "M:System.Collections.Immutable.ImmutableSortedDictionary.ToImmutableSortedDictionary``3(System.Collections.Generic.IEnumerable{``0},System.Func{``0,``1},System.Func{``0,``2},System.Collections.Generic.IComparer{``1},System.Collections.Generic.IEqualityComparer{``2})",
+    "M:System.Collections.Immutable.ImmutableSortedDictionary`2.AddRange(System.Collections.Generic.IEnumerable{System.Collections.Generic.KeyValuePair{`0,`1}})",
+    "M:System.Collections.Immutable.ImmutableSortedDictionary`2.Builder.AddRange(System.Collections.Generic.IEnumerable{System.Collections.Generic.KeyValuePair{`0,`1}})",
+    "M:System.Collections.Immutable.ImmutableSortedDictionary`2.Builder.GetEnumerator",
+    "M:System.Collections.Immutable.ImmutableSortedDictionary`2.Builder.GetValueOrDefault(`0)",
+    "M:System.Collections.Immutable.ImmutableSortedDictionary`2.Builder.RemoveRange(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Immutable.ImmutableSortedDictionary`2.Builder.get_KeyComparer",
+    "M:System.Collections.Immutable.ImmutableSortedDictionary`2.Builder.get_Keys",
+    "M:System.Collections.Immutable.ImmutableSortedDictionary`2.Builder.get_Values",
+    "M:System.Collections.Immutable.ImmutableSortedDictionary`2.Builder.set_KeyComparer(System.Collections.Generic.IComparer{`0})",
+    "M:System.Collections.Immutable.ImmutableSortedDictionary`2.GetEnumerator",
+    "M:System.Collections.Immutable.ImmutableSortedDictionary`2.RemoveRange(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Immutable.ImmutableSortedDictionary`2.SetItems(System.Collections.Generic.IEnumerable{System.Collections.Generic.KeyValuePair{`0,`1}})",
+    "M:System.Collections.Immutable.ImmutableSortedDictionary`2.WithComparers(System.Collections.Generic.IComparer{`0})",
+    "M:System.Collections.Immutable.ImmutableSortedDictionary`2.WithComparers(System.Collections.Generic.IComparer{`0},System.Collections.Generic.IEqualityComparer{`1})",
+    "M:System.Collections.Immutable.ImmutableSortedDictionary`2.get_KeyComparer",
+    "M:System.Collections.Immutable.ImmutableSortedDictionary`2.get_Keys",
+    "M:System.Collections.Immutable.ImmutableSortedDictionary`2.get_Values",
+    "M:System.Collections.Immutable.ImmutableSortedSet.CreateRange``1(System.Collections.Generic.IComparer{``0},System.Collections.Generic.IEnumerable{``0})",
+    "M:System.Collections.Immutable.ImmutableSortedSet.CreateRange``1(System.Collections.Generic.IEnumerable{``0})",
+    "M:System.Collections.Immutable.ImmutableSortedSet.Create``1(System.Collections.Generic.IComparer{``0},System.ReadOnlySpan{``0})",
+    "M:System.Collections.Immutable.ImmutableSortedSet.Create``1(System.ReadOnlySpan{``0})",
+    "M:System.Collections.Immutable.ImmutableSortedSet.ToImmutableSortedSet``1(System.Collections.Generic.IEnumerable{``0})",
+    "M:System.Collections.Immutable.ImmutableSortedSet.ToImmutableSortedSet``1(System.Collections.Generic.IEnumerable{``0},System.Collections.Generic.IComparer{``0})",
+    "M:System.Collections.Immutable.ImmutableSortedSet`1.Builder.ExceptWith(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Immutable.ImmutableSortedSet`1.Builder.GetEnumerator",
+    "M:System.Collections.Immutable.ImmutableSortedSet`1.Builder.IntersectWith(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Immutable.ImmutableSortedSet`1.Builder.IsProperSubsetOf(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Immutable.ImmutableSortedSet`1.Builder.IsProperSupersetOf(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Immutable.ImmutableSortedSet`1.Builder.IsSubsetOf(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Immutable.ImmutableSortedSet`1.Builder.IsSupersetOf(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Immutable.ImmutableSortedSet`1.Builder.Overlaps(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Immutable.ImmutableSortedSet`1.Builder.Reverse",
+    "M:System.Collections.Immutable.ImmutableSortedSet`1.Builder.SetEquals(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Immutable.ImmutableSortedSet`1.Builder.SymmetricExceptWith(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Immutable.ImmutableSortedSet`1.Builder.UnionWith(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Immutable.ImmutableSortedSet`1.Builder.get_KeyComparer",
+    "M:System.Collections.Immutable.ImmutableSortedSet`1.Builder.get_Max",
+    "M:System.Collections.Immutable.ImmutableSortedSet`1.Builder.get_Min",
+    "M:System.Collections.Immutable.ImmutableSortedSet`1.Builder.set_KeyComparer(System.Collections.Generic.IComparer{`0})",
+    "M:System.Collections.Immutable.ImmutableSortedSet`1.Except(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Immutable.ImmutableSortedSet`1.GetEnumerator",
+    "M:System.Collections.Immutable.ImmutableSortedSet`1.Intersect(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Immutable.ImmutableSortedSet`1.IsProperSubsetOf(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Immutable.ImmutableSortedSet`1.IsProperSupersetOf(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Immutable.ImmutableSortedSet`1.IsSubsetOf(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Immutable.ImmutableSortedSet`1.IsSupersetOf(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Immutable.ImmutableSortedSet`1.Overlaps(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Immutable.ImmutableSortedSet`1.Reverse",
+    "M:System.Collections.Immutable.ImmutableSortedSet`1.SetEquals(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Immutable.ImmutableSortedSet`1.SymmetricExcept(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Immutable.ImmutableSortedSet`1.Union(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.Immutable.ImmutableSortedSet`1.WithComparer(System.Collections.Generic.IComparer{`0})",
+    "M:System.Collections.Immutable.ImmutableSortedSet`1.get_KeyComparer",
+    "M:System.Collections.Immutable.ImmutableSortedSet`1.get_Max",
+    "M:System.Collections.Immutable.ImmutableSortedSet`1.get_Min",
+    "M:System.Collections.Immutable.ImmutableStack.CreateRange``1(System.Collections.Generic.IEnumerable{``0})",
+    "M:System.Collections.Immutable.ImmutableStack.Create``1(System.ReadOnlySpan{``0})",
+    "M:System.Collections.Immutable.ImmutableStack`1.GetEnumerator",
+    "M:System.Collections.ObjectModel.Collection`1.GetEnumerator",
+    "M:System.Collections.ObjectModel.KeyedCollection`2.Contains(`0)",
+    "M:System.Collections.ObjectModel.KeyedCollection`2.Remove(`0)",
+    "M:System.Collections.ObjectModel.ObservableCollection`1.#ctor(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.ObjectModel.ReadOnlyCollection`1.GetEnumerator",
+    "M:System.Collections.ObjectModel.ReadOnlyDictionary`2.GetEnumerator",
+    "M:System.Collections.ObjectModel.ReadOnlyDictionary`2.KeyCollection.GetEnumerator",
+    "M:System.Collections.ObjectModel.ReadOnlyDictionary`2.ValueCollection.GetEnumerator",
+    "M:System.Collections.ObjectModel.ReadOnlyObservableCollection`1.get_Empty",
+    "M:System.Collections.ObjectModel.ReadOnlySet`1.GetEnumerator",
+    "M:System.Collections.ObjectModel.ReadOnlySet`1.IsProperSubsetOf(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.ObjectModel.ReadOnlySet`1.IsProperSupersetOf(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.ObjectModel.ReadOnlySet`1.IsSubsetOf(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.ObjectModel.ReadOnlySet`1.IsSupersetOf(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.ObjectModel.ReadOnlySet`1.Overlaps(System.Collections.Generic.IEnumerable{`0})",
+    "M:System.Collections.ObjectModel.ReadOnlySet`1.SetEquals(System.Collections.Generic.IEnumerable{`0})",
     "M:System.ComponentModel.DataAnnotations.ValidationException.#ctor(System.ComponentModel.DataAnnotations.ValidationResult,System.ComponentModel.DataAnnotations.ValidationAttribute,System.Object)",
     "M:System.ComponentModel.DataAnnotations.ValidationException.#ctor(System.String,System.ComponentModel.DataAnnotations.ValidationAttribute,System.Object)",
     "M:System.ComponentModel.DataAnnotations.ValidationException.get_ValidationAttribute",
@@ -2978,6 +5477,133 @@
     "M:System.Data.DBConcurrencyException.GetObjectData(System.Runtime.Serialization.SerializationInfo,System.Runtime.Serialization.StreamingContext)",
     "M:System.Data.DBConcurrencyException.get_Row",
     "M:System.Data.DBConcurrencyException.set_Row(System.Data.DataRow)",
+    "M:System.DateOnly.#ctor(System.Int32,System.Int32,System.Int32,System.Globalization.Calendar)",
+    "M:System.DateOnly.AddMonths(System.Int32)",
+    "M:System.DateOnly.AddYears(System.Int32)",
+    "M:System.DateOnly.CompareTo(System.Object)",
+    "M:System.DateOnly.Deconstruct(System.Int32@,System.Int32@,System.Int32@)",
+    "M:System.DateOnly.Equals(System.Object)",
+    "M:System.DateOnly.FromDateTime(System.DateTime)",
+    "M:System.DateOnly.GetHashCode",
+    "M:System.DateOnly.Parse(System.ReadOnlySpan{System.Char},System.IFormatProvider)",
+    "M:System.DateOnly.Parse(System.ReadOnlySpan{System.Char},System.IFormatProvider,System.Globalization.DateTimeStyles)",
+    "M:System.DateOnly.Parse(System.String)",
+    "M:System.DateOnly.Parse(System.String,System.IFormatProvider)",
+    "M:System.DateOnly.Parse(System.String,System.IFormatProvider,System.Globalization.DateTimeStyles)",
+    "M:System.DateOnly.ParseExact(System.ReadOnlySpan{System.Char},System.ReadOnlySpan{System.Char},System.IFormatProvider,System.Globalization.DateTimeStyles)",
+    "M:System.DateOnly.ParseExact(System.ReadOnlySpan{System.Char},System.String[])",
+    "M:System.DateOnly.ParseExact(System.ReadOnlySpan{System.Char},System.String[],System.IFormatProvider,System.Globalization.DateTimeStyles)",
+    "M:System.DateOnly.ParseExact(System.String,System.String)",
+    "M:System.DateOnly.ParseExact(System.String,System.String,System.IFormatProvider,System.Globalization.DateTimeStyles)",
+    "M:System.DateOnly.ParseExact(System.String,System.String[])",
+    "M:System.DateOnly.ParseExact(System.String,System.String[],System.IFormatProvider,System.Globalization.DateTimeStyles)",
+    "M:System.DateOnly.ToDateTime(System.TimeOnly)",
+    "M:System.DateOnly.ToDateTime(System.TimeOnly,System.DateTimeKind)",
+    "M:System.DateOnly.ToLongDateString",
+    "M:System.DateOnly.ToShortDateString",
+    "M:System.DateOnly.ToString",
+    "M:System.DateOnly.ToString(System.IFormatProvider)",
+    "M:System.DateOnly.ToString(System.String)",
+    "M:System.DateOnly.ToString(System.String,System.IFormatProvider)",
+    "M:System.DateOnly.TryFormat(System.Span{System.Byte},System.Int32@,System.ReadOnlySpan{System.Char},System.IFormatProvider)",
+    "M:System.DateOnly.TryFormat(System.Span{System.Char},System.Int32@,System.ReadOnlySpan{System.Char},System.IFormatProvider)",
+    "M:System.DateOnly.TryParse(System.ReadOnlySpan{System.Char},System.DateOnly@)",
+    "M:System.DateOnly.TryParse(System.ReadOnlySpan{System.Char},System.IFormatProvider,System.DateOnly@)",
+    "M:System.DateOnly.TryParse(System.ReadOnlySpan{System.Char},System.IFormatProvider,System.Globalization.DateTimeStyles,System.DateOnly@)",
+    "M:System.DateOnly.TryParse(System.String,System.DateOnly@)",
+    "M:System.DateOnly.TryParse(System.String,System.IFormatProvider,System.DateOnly@)",
+    "M:System.DateOnly.TryParse(System.String,System.IFormatProvider,System.Globalization.DateTimeStyles,System.DateOnly@)",
+    "M:System.DateOnly.TryParseExact(System.ReadOnlySpan{System.Char},System.ReadOnlySpan{System.Char},System.DateOnly@)",
+    "M:System.DateOnly.TryParseExact(System.ReadOnlySpan{System.Char},System.ReadOnlySpan{System.Char},System.IFormatProvider,System.Globalization.DateTimeStyles,System.DateOnly@)",
+    "M:System.DateOnly.TryParseExact(System.ReadOnlySpan{System.Char},System.String[],System.DateOnly@)",
+    "M:System.DateOnly.TryParseExact(System.ReadOnlySpan{System.Char},System.String[],System.IFormatProvider,System.Globalization.DateTimeStyles,System.DateOnly@)",
+    "M:System.DateOnly.TryParseExact(System.String,System.String,System.DateOnly@)",
+    "M:System.DateOnly.TryParseExact(System.String,System.String,System.IFormatProvider,System.Globalization.DateTimeStyles,System.DateOnly@)",
+    "M:System.DateOnly.TryParseExact(System.String,System.String[],System.DateOnly@)",
+    "M:System.DateOnly.TryParseExact(System.String,System.String[],System.IFormatProvider,System.Globalization.DateTimeStyles,System.DateOnly@)",
+    "M:System.DateOnly.get_DayOfWeek",
+    "M:System.DateOnly.get_DayOfYear",
+    "M:System.DateOnly.get_MaxValue",
+    "M:System.DateOnly.get_MinValue",
+    "M:System.DateTime.#ctor(System.DateOnly,System.TimeOnly)",
+    "M:System.DateTime.#ctor(System.DateOnly,System.TimeOnly,System.DateTimeKind)",
+    "M:System.DateTime.#ctor(System.Int32,System.Int32,System.Int32,System.Globalization.Calendar)",
+    "M:System.DateTime.#ctor(System.Int32,System.Int32,System.Int32,System.Int32,System.Int32,System.Int32,System.DateTimeKind)",
+    "M:System.DateTime.#ctor(System.Int32,System.Int32,System.Int32,System.Int32,System.Int32,System.Int32,System.Globalization.Calendar)",
+    "M:System.DateTime.#ctor(System.Int32,System.Int32,System.Int32,System.Int32,System.Int32,System.Int32,System.Int32)",
+    "M:System.DateTime.#ctor(System.Int32,System.Int32,System.Int32,System.Int32,System.Int32,System.Int32,System.Int32,System.DateTimeKind)",
+    "M:System.DateTime.#ctor(System.Int32,System.Int32,System.Int32,System.Int32,System.Int32,System.Int32,System.Int32,System.Globalization.Calendar)",
+    "M:System.DateTime.#ctor(System.Int32,System.Int32,System.Int32,System.Int32,System.Int32,System.Int32,System.Int32,System.Globalization.Calendar,System.DateTimeKind)",
+    "M:System.DateTime.#ctor(System.Int32,System.Int32,System.Int32,System.Int32,System.Int32,System.Int32,System.Int32,System.Int32)",
+    "M:System.DateTime.#ctor(System.Int32,System.Int32,System.Int32,System.Int32,System.Int32,System.Int32,System.Int32,System.Int32,System.DateTimeKind)",
+    "M:System.DateTime.#ctor(System.Int32,System.Int32,System.Int32,System.Int32,System.Int32,System.Int32,System.Int32,System.Int32,System.Globalization.Calendar)",
+    "M:System.DateTime.#ctor(System.Int32,System.Int32,System.Int32,System.Int32,System.Int32,System.Int32,System.Int32,System.Int32,System.Globalization.Calendar,System.DateTimeKind)",
+    "M:System.DateTime.#ctor(System.Int64,System.DateTimeKind)",
+    "M:System.DateTime.AddDays(System.Double)",
+    "M:System.DateTime.AddHours(System.Double)",
+    "M:System.DateTime.AddMicroseconds(System.Double)",
+    "M:System.DateTime.AddMilliseconds(System.Double)",
+    "M:System.DateTime.AddMinutes(System.Double)",
+    "M:System.DateTime.AddMonths(System.Int32)",
+    "M:System.DateTime.AddSeconds(System.Double)",
+    "M:System.DateTime.AddYears(System.Int32)",
+    "M:System.DateTime.CompareTo(System.Object)",
+    "M:System.DateTime.Deconstruct(System.DateOnly@,System.TimeOnly@)",
+    "M:System.DateTime.Deconstruct(System.Int32@,System.Int32@,System.Int32@)",
+    "M:System.DateTime.Equals(System.Object)",
+    "M:System.DateTime.FromBinary(System.Int64)",
+    "M:System.DateTime.FromFileTime(System.Int64)",
+    "M:System.DateTime.FromFileTimeUtc(System.Int64)",
+    "M:System.DateTime.FromOADate(System.Double)",
+    "M:System.DateTime.GetDateTimeFormats",
+    "M:System.DateTime.GetDateTimeFormats(System.Char)",
+    "M:System.DateTime.GetDateTimeFormats(System.Char,System.IFormatProvider)",
+    "M:System.DateTime.GetDateTimeFormats(System.IFormatProvider)",
+    "M:System.DateTime.GetHashCode",
+    "M:System.DateTime.GetTypeCode",
+    "M:System.DateTime.IsDaylightSavingTime",
+    "M:System.DateTime.Parse(System.ReadOnlySpan{System.Char},System.IFormatProvider)",
+    "M:System.DateTime.Parse(System.ReadOnlySpan{System.Char},System.IFormatProvider,System.Globalization.DateTimeStyles)",
+    "M:System.DateTime.Parse(System.String)",
+    "M:System.DateTime.Parse(System.String,System.IFormatProvider)",
+    "M:System.DateTime.Parse(System.String,System.IFormatProvider,System.Globalization.DateTimeStyles)",
+    "M:System.DateTime.ParseExact(System.ReadOnlySpan{System.Char},System.ReadOnlySpan{System.Char},System.IFormatProvider,System.Globalization.DateTimeStyles)",
+    "M:System.DateTime.ParseExact(System.ReadOnlySpan{System.Char},System.String[],System.IFormatProvider,System.Globalization.DateTimeStyles)",
+    "M:System.DateTime.ParseExact(System.String,System.String,System.IFormatProvider)",
+    "M:System.DateTime.ParseExact(System.String,System.String,System.IFormatProvider,System.Globalization.DateTimeStyles)",
+    "M:System.DateTime.ParseExact(System.String,System.String[],System.IFormatProvider,System.Globalization.DateTimeStyles)",
+    "M:System.DateTime.SpecifyKind(System.DateTime,System.DateTimeKind)",
+    "M:System.DateTime.ToBinary",
+    "M:System.DateTime.ToFileTime",
+    "M:System.DateTime.ToFileTimeUtc",
+    "M:System.DateTime.ToLocalTime",
+    "M:System.DateTime.ToLongDateString",
+    "M:System.DateTime.ToLongTimeString",
+    "M:System.DateTime.ToOADate",
+    "M:System.DateTime.ToShortDateString",
+    "M:System.DateTime.ToShortTimeString",
+    "M:System.DateTime.ToString",
+    "M:System.DateTime.ToString(System.IFormatProvider)",
+    "M:System.DateTime.ToString(System.String)",
+    "M:System.DateTime.ToString(System.String,System.IFormatProvider)",
+    "M:System.DateTime.ToUniversalTime",
+    "M:System.DateTime.TryFormat(System.Span{System.Byte},System.Int32@,System.ReadOnlySpan{System.Char},System.IFormatProvider)",
+    "M:System.DateTime.TryFormat(System.Span{System.Char},System.Int32@,System.ReadOnlySpan{System.Char},System.IFormatProvider)",
+    "M:System.DateTime.TryParse(System.ReadOnlySpan{System.Char},System.DateTime@)",
+    "M:System.DateTime.TryParse(System.ReadOnlySpan{System.Char},System.IFormatProvider,System.DateTime@)",
+    "M:System.DateTime.TryParse(System.ReadOnlySpan{System.Char},System.IFormatProvider,System.Globalization.DateTimeStyles,System.DateTime@)",
+    "M:System.DateTime.TryParse(System.String,System.DateTime@)",
+    "M:System.DateTime.TryParse(System.String,System.IFormatProvider,System.DateTime@)",
+    "M:System.DateTime.TryParse(System.String,System.IFormatProvider,System.Globalization.DateTimeStyles,System.DateTime@)",
+    "M:System.DateTime.TryParseExact(System.ReadOnlySpan{System.Char},System.ReadOnlySpan{System.Char},System.IFormatProvider,System.Globalization.DateTimeStyles,System.DateTime@)",
+    "M:System.DateTime.TryParseExact(System.ReadOnlySpan{System.Char},System.String[],System.IFormatProvider,System.Globalization.DateTimeStyles,System.DateTime@)",
+    "M:System.DateTime.TryParseExact(System.String,System.String,System.IFormatProvider,System.Globalization.DateTimeStyles,System.DateTime@)",
+    "M:System.DateTime.TryParseExact(System.String,System.String[],System.IFormatProvider,System.Globalization.DateTimeStyles,System.DateTime@)",
+    "M:System.DateTime.get_DayOfWeek",
+    "M:System.DateTime.get_DayOfYear",
+    "M:System.DateTime.get_Kind",
+    "M:System.DateTime.get_Microsecond",
+    "M:System.DateTime.get_Nanosecond",
     "M:System.Exception.GetObjectData(System.Runtime.Serialization.SerializationInfo,System.Runtime.Serialization.StreamingContext)",
     "M:System.Exception.GetType",
     "M:System.Exception.get_Data",
@@ -2996,6 +5622,50 @@
     "M:System.Globalization.CultureInfo.set_DateTimeFormat(System.Globalization.DateTimeFormatInfo)",
     "M:System.Globalization.CultureInfo.set_NumberFormat(System.Globalization.NumberFormatInfo)",
     "M:System.Globalization.CultureNotFoundException.GetObjectData(System.Runtime.Serialization.SerializationInfo,System.Runtime.Serialization.StreamingContext)",
+    "M:System.Guid.#ctor(System.Byte[])",
+    "M:System.Guid.#ctor(System.Int32,System.Int16,System.Int16,System.Byte,System.Byte,System.Byte,System.Byte,System.Byte,System.Byte,System.Byte,System.Byte)",
+    "M:System.Guid.#ctor(System.Int32,System.Int16,System.Int16,System.Byte[])",
+    "M:System.Guid.#ctor(System.ReadOnlySpan{System.Byte})",
+    "M:System.Guid.#ctor(System.ReadOnlySpan{System.Byte},System.Boolean)",
+    "M:System.Guid.#ctor(System.UInt32,System.UInt16,System.UInt16,System.Byte,System.Byte,System.Byte,System.Byte,System.Byte,System.Byte,System.Byte,System.Byte)",
+    "M:System.Guid.CompareTo(System.Guid)",
+    "M:System.Guid.CompareTo(System.Object)",
+    "M:System.Guid.CreateVersion7",
+    "M:System.Guid.CreateVersion7(System.DateTimeOffset)",
+    "M:System.Guid.Equals(System.Object)",
+    "M:System.Guid.GetHashCode",
+    "M:System.Guid.Parse(System.ReadOnlySpan{System.Byte})",
+    "M:System.Guid.Parse(System.ReadOnlySpan{System.Byte},System.IFormatProvider)",
+    "M:System.Guid.Parse(System.ReadOnlySpan{System.Char})",
+    "M:System.Guid.Parse(System.ReadOnlySpan{System.Char},System.IFormatProvider)",
+    "M:System.Guid.Parse(System.String)",
+    "M:System.Guid.Parse(System.String,System.IFormatProvider)",
+    "M:System.Guid.ParseExact(System.ReadOnlySpan{System.Char},System.ReadOnlySpan{System.Char})",
+    "M:System.Guid.ParseExact(System.String,System.String)",
+    "M:System.Guid.ToByteArray",
+    "M:System.Guid.ToByteArray(System.Boolean)",
+    "M:System.Guid.ToString",
+    "M:System.Guid.ToString(System.String)",
+    "M:System.Guid.ToString(System.String,System.IFormatProvider)",
+    "M:System.Guid.TryFormat(System.Span{System.Byte},System.Int32@,System.ReadOnlySpan{System.Char})",
+    "M:System.Guid.TryFormat(System.Span{System.Char},System.Int32@,System.ReadOnlySpan{System.Char})",
+    "M:System.Guid.TryParse(System.ReadOnlySpan{System.Byte},System.Guid@)",
+    "M:System.Guid.TryParse(System.ReadOnlySpan{System.Byte},System.IFormatProvider,System.Guid@)",
+    "M:System.Guid.TryParse(System.ReadOnlySpan{System.Char},System.Guid@)",
+    "M:System.Guid.TryParse(System.ReadOnlySpan{System.Char},System.IFormatProvider,System.Guid@)",
+    "M:System.Guid.TryParse(System.String,System.Guid@)",
+    "M:System.Guid.TryParse(System.String,System.IFormatProvider,System.Guid@)",
+    "M:System.Guid.TryParseExact(System.ReadOnlySpan{System.Char},System.ReadOnlySpan{System.Char},System.Guid@)",
+    "M:System.Guid.TryParseExact(System.String,System.String,System.Guid@)",
+    "M:System.Guid.TryWriteBytes(System.Span{System.Byte})",
+    "M:System.Guid.TryWriteBytes(System.Span{System.Byte},System.Boolean,System.Int32@)",
+    "M:System.Guid.get_AllBitsSet",
+    "M:System.Guid.get_Variant",
+    "M:System.Guid.get_Version",
+    "M:System.Guid.op_GreaterThan(System.Guid,System.Guid)",
+    "M:System.Guid.op_GreaterThanOrEqual(System.Guid,System.Guid)",
+    "M:System.Guid.op_LessThan(System.Guid,System.Guid)",
+    "M:System.Guid.op_LessThanOrEqual(System.Guid,System.Guid)",
     "M:System.HashCode.AddBytes(System.ReadOnlySpan{System.Byte})",
     "M:System.HashCode.Add``1(``0)",
     "M:System.HashCode.Add``1(``0,System.Collections.Generic.IEqualityComparer{``0})",
@@ -3012,6 +5682,182 @@
     "M:System.IFormatProvider.GetFormat(System.Type)",
     "M:System.IO.FileLoadException.GetObjectData(System.Runtime.Serialization.SerializationInfo,System.Runtime.Serialization.StreamingContext)",
     "M:System.IO.FileNotFoundException.GetObjectData(System.Runtime.Serialization.SerializationInfo,System.Runtime.Serialization.StreamingContext)",
+    "M:System.IO.Stream.BeginRead(System.Byte[],System.Int32,System.Int32,System.AsyncCallback,System.Object)",
+    "M:System.IO.Stream.BeginWrite(System.Byte[],System.Int32,System.Int32,System.AsyncCallback,System.Object)",
+    "M:System.IO.Stream.CopyToAsync(System.IO.Stream)",
+    "M:System.IO.Stream.CopyToAsync(System.IO.Stream,System.Int32)",
+    "M:System.IO.Stream.CopyToAsync(System.IO.Stream,System.Int32,System.Threading.CancellationToken)",
+    "M:System.IO.Stream.CopyToAsync(System.IO.Stream,System.Threading.CancellationToken)",
+    "M:System.IO.Stream.DisposeAsync",
+    "M:System.IO.Stream.EndRead(System.IAsyncResult)",
+    "M:System.IO.Stream.EndWrite(System.IAsyncResult)",
+    "M:System.IO.Stream.FlushAsync",
+    "M:System.IO.Stream.FlushAsync(System.Threading.CancellationToken)",
+    "M:System.IO.Stream.Read(System.Span{System.Byte})",
+    "M:System.IO.Stream.ReadAsync(System.Byte[],System.Int32,System.Int32)",
+    "M:System.IO.Stream.ReadAsync(System.Byte[],System.Int32,System.Int32,System.Threading.CancellationToken)",
+    "M:System.IO.Stream.ReadAsync(System.Memory{System.Byte},System.Threading.CancellationToken)",
+    "M:System.IO.Stream.ReadAtLeast(System.Span{System.Byte},System.Int32,System.Boolean)",
+    "M:System.IO.Stream.ReadAtLeastAsync(System.Memory{System.Byte},System.Int32,System.Boolean,System.Threading.CancellationToken)",
+    "M:System.IO.Stream.ReadExactly(System.Span{System.Byte})",
+    "M:System.IO.Stream.ReadExactlyAsync(System.Byte[],System.Int32,System.Int32,System.Threading.CancellationToken)",
+    "M:System.IO.Stream.ReadExactlyAsync(System.Memory{System.Byte},System.Threading.CancellationToken)",
+    "M:System.IO.Stream.Seek(System.Int64,System.IO.SeekOrigin)",
+    "M:System.IO.Stream.Write(System.ReadOnlySpan{System.Byte})",
+    "M:System.IO.Stream.WriteAsync(System.Byte[],System.Int32,System.Int32)",
+    "M:System.IO.Stream.WriteAsync(System.Byte[],System.Int32,System.Int32,System.Threading.CancellationToken)",
+    "M:System.IO.Stream.WriteAsync(System.ReadOnlyMemory{System.Byte},System.Threading.CancellationToken)",
+    "M:System.IO.TextReader.Read(System.Span{System.Char})",
+    "M:System.IO.TextReader.ReadAsync(System.Char[],System.Int32,System.Int32)",
+    "M:System.IO.TextReader.ReadAsync(System.Memory{System.Char},System.Threading.CancellationToken)",
+    "M:System.IO.TextReader.ReadBlock(System.Span{System.Char})",
+    "M:System.IO.TextReader.ReadBlockAsync(System.Char[],System.Int32,System.Int32)",
+    "M:System.IO.TextReader.ReadBlockAsync(System.Memory{System.Char},System.Threading.CancellationToken)",
+    "M:System.IO.TextReader.ReadLineAsync",
+    "M:System.IO.TextReader.ReadLineAsync(System.Threading.CancellationToken)",
+    "M:System.IO.TextReader.ReadToEndAsync",
+    "M:System.IO.TextReader.ReadToEndAsync(System.Threading.CancellationToken)",
+    "M:System.IO.TextWriter.DisposeAsync",
+    "M:System.IO.TextWriter.FlushAsync",
+    "M:System.IO.TextWriter.FlushAsync(System.Threading.CancellationToken)",
+    "M:System.IO.TextWriter.Write(System.Decimal)",
+    "M:System.IO.TextWriter.Write(System.Double)",
+    "M:System.IO.TextWriter.Write(System.Object)",
+    "M:System.IO.TextWriter.Write(System.ReadOnlySpan{System.Char})",
+    "M:System.IO.TextWriter.Write(System.Single)",
+    "M:System.IO.TextWriter.Write(System.String,System.Object)",
+    "M:System.IO.TextWriter.Write(System.String,System.Object,System.Object)",
+    "M:System.IO.TextWriter.Write(System.String,System.Object,System.Object,System.Object)",
+    "M:System.IO.TextWriter.Write(System.String,System.Object[])",
+    "M:System.IO.TextWriter.Write(System.String,System.ReadOnlySpan{System.Object})",
+    "M:System.IO.TextWriter.Write(System.Text.StringBuilder)",
+    "M:System.IO.TextWriter.WriteAsync(System.Char)",
+    "M:System.IO.TextWriter.WriteAsync(System.Char[])",
+    "M:System.IO.TextWriter.WriteAsync(System.Char[],System.Int32,System.Int32)",
+    "M:System.IO.TextWriter.WriteAsync(System.ReadOnlyMemory{System.Char},System.Threading.CancellationToken)",
+    "M:System.IO.TextWriter.WriteAsync(System.String)",
+    "M:System.IO.TextWriter.WriteAsync(System.Text.StringBuilder,System.Threading.CancellationToken)",
+    "M:System.IO.TextWriter.WriteLine(System.Decimal)",
+    "M:System.IO.TextWriter.WriteLine(System.Double)",
+    "M:System.IO.TextWriter.WriteLine(System.Object)",
+    "M:System.IO.TextWriter.WriteLine(System.ReadOnlySpan{System.Char})",
+    "M:System.IO.TextWriter.WriteLine(System.Single)",
+    "M:System.IO.TextWriter.WriteLine(System.String,System.Object)",
+    "M:System.IO.TextWriter.WriteLine(System.String,System.Object,System.Object)",
+    "M:System.IO.TextWriter.WriteLine(System.String,System.Object,System.Object,System.Object)",
+    "M:System.IO.TextWriter.WriteLine(System.String,System.Object[])",
+    "M:System.IO.TextWriter.WriteLine(System.String,System.ReadOnlySpan{System.Object})",
+    "M:System.IO.TextWriter.WriteLine(System.Text.StringBuilder)",
+    "M:System.IO.TextWriter.WriteLineAsync",
+    "M:System.IO.TextWriter.WriteLineAsync(System.Char)",
+    "M:System.IO.TextWriter.WriteLineAsync(System.Char[])",
+    "M:System.IO.TextWriter.WriteLineAsync(System.Char[],System.Int32,System.Int32)",
+    "M:System.IO.TextWriter.WriteLineAsync(System.ReadOnlyMemory{System.Char},System.Threading.CancellationToken)",
+    "M:System.IO.TextWriter.WriteLineAsync(System.String)",
+    "M:System.IO.TextWriter.WriteLineAsync(System.Text.StringBuilder,System.Threading.CancellationToken)",
+    "M:System.Int128.BigMul(System.Int128,System.Int128,System.Int128@)",
+    "M:System.Int128.Clamp(System.Int128,System.Int128,System.Int128)",
+    "M:System.Int128.CompareTo(System.Object)",
+    "M:System.Int128.CopySign(System.Int128,System.Int128)",
+    "M:System.Int128.CreateChecked``1(``0)",
+    "M:System.Int128.CreateSaturating``1(``0)",
+    "M:System.Int128.CreateTruncating``1(``0)",
+    "M:System.Int128.DivRem(System.Int128,System.Int128)",
+    "M:System.Int128.Equals(System.Object)",
+    "M:System.Int128.GetHashCode",
+    "M:System.Int128.IsEvenInteger(System.Int128)",
+    "M:System.Int128.IsNegative(System.Int128)",
+    "M:System.Int128.IsOddInteger(System.Int128)",
+    "M:System.Int128.IsPositive(System.Int128)",
+    "M:System.Int128.IsPow2(System.Int128)",
+    "M:System.Int128.LeadingZeroCount(System.Int128)",
+    "M:System.Int128.Log2(System.Int128)",
+    "M:System.Int128.MaxMagnitude(System.Int128,System.Int128)",
+    "M:System.Int128.MinMagnitude(System.Int128,System.Int128)",
+    "M:System.Int128.Parse(System.ReadOnlySpan{System.Byte},System.Globalization.NumberStyles,System.IFormatProvider)",
+    "M:System.Int128.Parse(System.ReadOnlySpan{System.Byte},System.IFormatProvider)",
+    "M:System.Int128.Parse(System.ReadOnlySpan{System.Char},System.Globalization.NumberStyles,System.IFormatProvider)",
+    "M:System.Int128.Parse(System.ReadOnlySpan{System.Char},System.IFormatProvider)",
+    "M:System.Int128.Parse(System.String)",
+    "M:System.Int128.Parse(System.String,System.Globalization.NumberStyles)",
+    "M:System.Int128.Parse(System.String,System.Globalization.NumberStyles,System.IFormatProvider)",
+    "M:System.Int128.Parse(System.String,System.IFormatProvider)",
+    "M:System.Int128.PopCount(System.Int128)",
+    "M:System.Int128.RotateLeft(System.Int128,System.Int32)",
+    "M:System.Int128.RotateRight(System.Int128,System.Int32)",
+    "M:System.Int128.Sign(System.Int128)",
+    "M:System.Int128.ToString",
+    "M:System.Int128.ToString(System.IFormatProvider)",
+    "M:System.Int128.ToString(System.String)",
+    "M:System.Int128.ToString(System.String,System.IFormatProvider)",
+    "M:System.Int128.TrailingZeroCount(System.Int128)",
+    "M:System.Int128.TryFormat(System.Span{System.Byte},System.Int32@,System.ReadOnlySpan{System.Char},System.IFormatProvider)",
+    "M:System.Int128.TryFormat(System.Span{System.Char},System.Int32@,System.ReadOnlySpan{System.Char},System.IFormatProvider)",
+    "M:System.Int128.TryParse(System.ReadOnlySpan{System.Byte},System.Globalization.NumberStyles,System.IFormatProvider,System.Int128@)",
+    "M:System.Int128.TryParse(System.ReadOnlySpan{System.Byte},System.IFormatProvider,System.Int128@)",
+    "M:System.Int128.TryParse(System.ReadOnlySpan{System.Byte},System.Int128@)",
+    "M:System.Int128.TryParse(System.ReadOnlySpan{System.Char},System.Globalization.NumberStyles,System.IFormatProvider,System.Int128@)",
+    "M:System.Int128.TryParse(System.ReadOnlySpan{System.Char},System.IFormatProvider,System.Int128@)",
+    "M:System.Int128.TryParse(System.ReadOnlySpan{System.Char},System.Int128@)",
+    "M:System.Int128.TryParse(System.String,System.Globalization.NumberStyles,System.IFormatProvider,System.Int128@)",
+    "M:System.Int128.TryParse(System.String,System.IFormatProvider,System.Int128@)",
+    "M:System.Int128.TryParse(System.String,System.Int128@)",
+    "M:System.Int128.get_NegativeOne",
+    "M:System.Int128.op_BitwiseAnd(System.Int128,System.Int128)",
+    "M:System.Int128.op_BitwiseOr(System.Int128,System.Int128)",
+    "M:System.Int128.op_CheckedAddition(System.Int128,System.Int128)",
+    "M:System.Int128.op_CheckedDecrement(System.Int128)",
+    "M:System.Int128.op_CheckedDivision(System.Int128,System.Int128)",
+    "M:System.Int128.op_CheckedExplicit(System.Double)~System.Int128",
+    "M:System.Int128.op_CheckedExplicit(System.Int128)~System.Byte",
+    "M:System.Int128.op_CheckedExplicit(System.Int128)~System.Char",
+    "M:System.Int128.op_CheckedExplicit(System.Int128)~System.Int16",
+    "M:System.Int128.op_CheckedExplicit(System.Int128)~System.Int32",
+    "M:System.Int128.op_CheckedExplicit(System.Int128)~System.Int64",
+    "M:System.Int128.op_CheckedExplicit(System.Int128)~System.IntPtr",
+    "M:System.Int128.op_CheckedExplicit(System.Int128)~System.SByte",
+    "M:System.Int128.op_CheckedExplicit(System.Int128)~System.UInt128",
+    "M:System.Int128.op_CheckedExplicit(System.Int128)~System.UInt16",
+    "M:System.Int128.op_CheckedExplicit(System.Int128)~System.UInt32",
+    "M:System.Int128.op_CheckedExplicit(System.Int128)~System.UInt64",
+    "M:System.Int128.op_CheckedExplicit(System.Int128)~System.UIntPtr",
+    "M:System.Int128.op_CheckedExplicit(System.Single)~System.Int128",
+    "M:System.Int128.op_CheckedIncrement(System.Int128)",
+    "M:System.Int128.op_CheckedMultiply(System.Int128,System.Int128)",
+    "M:System.Int128.op_CheckedSubtraction(System.Int128,System.Int128)",
+    "M:System.Int128.op_CheckedUnaryNegation(System.Int128)",
+    "M:System.Int128.op_Decrement(System.Int128)",
+    "M:System.Int128.op_ExclusiveOr(System.Int128,System.Int128)",
+    "M:System.Int128.op_Explicit(System.Decimal)~System.Int128",
+    "M:System.Int128.op_Explicit(System.Double)~System.Int128",
+    "M:System.Int128.op_Explicit(System.Int128)~System.Byte",
+    "M:System.Int128.op_Explicit(System.Int128)~System.Char",
+    "M:System.Int128.op_Explicit(System.Int128)~System.Decimal",
+    "M:System.Int128.op_Explicit(System.Int128)~System.Double",
+    "M:System.Int128.op_Explicit(System.Int128)~System.Half",
+    "M:System.Int128.op_Explicit(System.Int128)~System.Int16",
+    "M:System.Int128.op_Explicit(System.Int128)~System.IntPtr",
+    "M:System.Int128.op_Explicit(System.Int128)~System.SByte",
+    "M:System.Int128.op_Explicit(System.Int128)~System.Single",
+    "M:System.Int128.op_Explicit(System.Int128)~System.UInt128",
+    "M:System.Int128.op_Explicit(System.Int128)~System.UInt16",
+    "M:System.Int128.op_Explicit(System.Int128)~System.UInt32",
+    "M:System.Int128.op_Explicit(System.Int128)~System.UInt64",
+    "M:System.Int128.op_Explicit(System.Int128)~System.UIntPtr",
+    "M:System.Int128.op_Explicit(System.Single)~System.Int128",
+    "M:System.Int128.op_Implicit(System.Byte)~System.Int128",
+    "M:System.Int128.op_Implicit(System.Char)~System.Int128",
+    "M:System.Int128.op_Implicit(System.Int16)~System.Int128",
+    "M:System.Int128.op_Implicit(System.IntPtr)~System.Int128",
+    "M:System.Int128.op_Implicit(System.SByte)~System.Int128",
+    "M:System.Int128.op_Implicit(System.UInt16)~System.Int128",
+    "M:System.Int128.op_Implicit(System.UIntPtr)~System.Int128",
+    "M:System.Int128.op_Increment(System.Int128)",
+    "M:System.Int128.op_LeftShift(System.Int128,System.Int32)",
+    "M:System.Int128.op_OnesComplement(System.Int128)",
+    "M:System.Int128.op_RightShift(System.Int128,System.Int32)",
+    "M:System.Int128.op_UnaryPlus(System.Int128)",
+    "M:System.Int128.op_UnsignedRightShift(System.Int128,System.Int32)",
     "M:System.Int32.Abs(System.Int32)",
     "M:System.Int32.BigMul(System.Int32,System.Int32)",
     "M:System.Int32.Clamp(System.Int32,System.Int32,System.Int32)",
@@ -3064,6 +5910,8 @@
     "M:System.Int32.TryParse(System.String,System.Globalization.NumberStyles,System.IFormatProvider,System.Int32@)",
     "M:System.Int32.TryParse(System.String,System.IFormatProvider,System.Int32@)",
     "M:System.Int32.TryParse(System.String,System.Int32@)",
+    "M:System.Linq.Lookup`2.ApplyResultSelector``1(System.Func{`0,System.Collections.Generic.IEnumerable{`1},``0})",
+    "M:System.Linq.Lookup`2.GetEnumerator",
     "M:System.MissingMemberException.GetObjectData(System.Runtime.Serialization.SerializationInfo,System.Runtime.Serialization.StreamingContext)",
     "M:System.Net.CookieException.GetObjectData(System.Runtime.Serialization.SerializationInfo,System.Runtime.Serialization.StreamingContext)",
     "M:System.Net.Http.HttpIOException.#ctor(System.Net.Http.HttpRequestError,System.String,System.Exception)",
@@ -3105,6 +5953,140 @@
     "M:System.NotFiniteNumberException.#ctor(System.String,System.Double,System.Exception)",
     "M:System.NotFiniteNumberException.GetObjectData(System.Runtime.Serialization.SerializationInfo,System.Runtime.Serialization.StreamingContext)",
     "M:System.NotFiniteNumberException.get_OffendingNumber",
+    "M:System.Numerics.BigInteger.#ctor(System.Byte[])",
+    "M:System.Numerics.BigInteger.#ctor(System.Decimal)",
+    "M:System.Numerics.BigInteger.#ctor(System.Double)",
+    "M:System.Numerics.BigInteger.#ctor(System.ReadOnlySpan{System.Byte},System.Boolean,System.Boolean)",
+    "M:System.Numerics.BigInteger.#ctor(System.Single)",
+    "M:System.Numerics.BigInteger.#ctor(System.UInt32)",
+    "M:System.Numerics.BigInteger.#ctor(System.UInt64)",
+    "M:System.Numerics.BigInteger.Add(System.Numerics.BigInteger,System.Numerics.BigInteger)",
+    "M:System.Numerics.BigInteger.Clamp(System.Numerics.BigInteger,System.Numerics.BigInteger,System.Numerics.BigInteger)",
+    "M:System.Numerics.BigInteger.Compare(System.Numerics.BigInteger,System.Numerics.BigInteger)",
+    "M:System.Numerics.BigInteger.CompareTo(System.Int64)",
+    "M:System.Numerics.BigInteger.CompareTo(System.Object)",
+    "M:System.Numerics.BigInteger.CompareTo(System.UInt64)",
+    "M:System.Numerics.BigInteger.CopySign(System.Numerics.BigInteger,System.Numerics.BigInteger)",
+    "M:System.Numerics.BigInteger.CreateChecked``1(``0)",
+    "M:System.Numerics.BigInteger.CreateSaturating``1(``0)",
+    "M:System.Numerics.BigInteger.CreateTruncating``1(``0)",
+    "M:System.Numerics.BigInteger.DivRem(System.Numerics.BigInteger,System.Numerics.BigInteger)",
+    "M:System.Numerics.BigInteger.DivRem(System.Numerics.BigInteger,System.Numerics.BigInteger,System.Numerics.BigInteger@)",
+    "M:System.Numerics.BigInteger.Divide(System.Numerics.BigInteger,System.Numerics.BigInteger)",
+    "M:System.Numerics.BigInteger.Equals(System.Int64)",
+    "M:System.Numerics.BigInteger.Equals(System.Object)",
+    "M:System.Numerics.BigInteger.Equals(System.UInt64)",
+    "M:System.Numerics.BigInteger.GetBitLength",
+    "M:System.Numerics.BigInteger.GetByteCount(System.Boolean)",
+    "M:System.Numerics.BigInteger.GetHashCode",
+    "M:System.Numerics.BigInteger.GreatestCommonDivisor(System.Numerics.BigInteger,System.Numerics.BigInteger)",
+    "M:System.Numerics.BigInteger.IsEvenInteger(System.Numerics.BigInteger)",
+    "M:System.Numerics.BigInteger.IsNegative(System.Numerics.BigInteger)",
+    "M:System.Numerics.BigInteger.IsOddInteger(System.Numerics.BigInteger)",
+    "M:System.Numerics.BigInteger.IsPositive(System.Numerics.BigInteger)",
+    "M:System.Numerics.BigInteger.IsPow2(System.Numerics.BigInteger)",
+    "M:System.Numerics.BigInteger.LeadingZeroCount(System.Numerics.BigInteger)",
+    "M:System.Numerics.BigInteger.Log(System.Numerics.BigInteger)",
+    "M:System.Numerics.BigInteger.Log(System.Numerics.BigInteger,System.Double)",
+    "M:System.Numerics.BigInteger.Log10(System.Numerics.BigInteger)",
+    "M:System.Numerics.BigInteger.Log2(System.Numerics.BigInteger)",
+    "M:System.Numerics.BigInteger.MaxMagnitude(System.Numerics.BigInteger,System.Numerics.BigInteger)",
+    "M:System.Numerics.BigInteger.MinMagnitude(System.Numerics.BigInteger,System.Numerics.BigInteger)",
+    "M:System.Numerics.BigInteger.ModPow(System.Numerics.BigInteger,System.Numerics.BigInteger,System.Numerics.BigInteger)",
+    "M:System.Numerics.BigInteger.Multiply(System.Numerics.BigInteger,System.Numerics.BigInteger)",
+    "M:System.Numerics.BigInteger.Negate(System.Numerics.BigInteger)",
+    "M:System.Numerics.BigInteger.Parse(System.ReadOnlySpan{System.Char},System.Globalization.NumberStyles,System.IFormatProvider)",
+    "M:System.Numerics.BigInteger.Parse(System.ReadOnlySpan{System.Char},System.IFormatProvider)",
+    "M:System.Numerics.BigInteger.Parse(System.String)",
+    "M:System.Numerics.BigInteger.Parse(System.String,System.Globalization.NumberStyles)",
+    "M:System.Numerics.BigInteger.Parse(System.String,System.Globalization.NumberStyles,System.IFormatProvider)",
+    "M:System.Numerics.BigInteger.Parse(System.String,System.IFormatProvider)",
+    "M:System.Numerics.BigInteger.PopCount(System.Numerics.BigInteger)",
+    "M:System.Numerics.BigInteger.Remainder(System.Numerics.BigInteger,System.Numerics.BigInteger)",
+    "M:System.Numerics.BigInteger.RotateLeft(System.Numerics.BigInteger,System.Int32)",
+    "M:System.Numerics.BigInteger.RotateRight(System.Numerics.BigInteger,System.Int32)",
+    "M:System.Numerics.BigInteger.Subtract(System.Numerics.BigInteger,System.Numerics.BigInteger)",
+    "M:System.Numerics.BigInteger.ToByteArray",
+    "M:System.Numerics.BigInteger.ToByteArray(System.Boolean,System.Boolean)",
+    "M:System.Numerics.BigInteger.ToString",
+    "M:System.Numerics.BigInteger.ToString(System.IFormatProvider)",
+    "M:System.Numerics.BigInteger.ToString(System.String)",
+    "M:System.Numerics.BigInteger.ToString(System.String,System.IFormatProvider)",
+    "M:System.Numerics.BigInteger.TrailingZeroCount(System.Numerics.BigInteger)",
+    "M:System.Numerics.BigInteger.TryFormat(System.Span{System.Char},System.Int32@,System.ReadOnlySpan{System.Char},System.IFormatProvider)",
+    "M:System.Numerics.BigInteger.TryParse(System.ReadOnlySpan{System.Char},System.Globalization.NumberStyles,System.IFormatProvider,System.Numerics.BigInteger@)",
+    "M:System.Numerics.BigInteger.TryParse(System.ReadOnlySpan{System.Char},System.IFormatProvider,System.Numerics.BigInteger@)",
+    "M:System.Numerics.BigInteger.TryParse(System.ReadOnlySpan{System.Char},System.Numerics.BigInteger@)",
+    "M:System.Numerics.BigInteger.TryParse(System.String,System.Globalization.NumberStyles,System.IFormatProvider,System.Numerics.BigInteger@)",
+    "M:System.Numerics.BigInteger.TryParse(System.String,System.IFormatProvider,System.Numerics.BigInteger@)",
+    "M:System.Numerics.BigInteger.TryParse(System.String,System.Numerics.BigInteger@)",
+    "M:System.Numerics.BigInteger.TryWriteBytes(System.Span{System.Byte},System.Int32@,System.Boolean,System.Boolean)",
+    "M:System.Numerics.BigInteger.get_IsPowerOfTwo",
+    "M:System.Numerics.BigInteger.op_BitwiseAnd(System.Numerics.BigInteger,System.Numerics.BigInteger)",
+    "M:System.Numerics.BigInteger.op_BitwiseOr(System.Numerics.BigInteger,System.Numerics.BigInteger)",
+    "M:System.Numerics.BigInteger.op_Decrement(System.Numerics.BigInteger)",
+    "M:System.Numerics.BigInteger.op_Equality(System.Int64,System.Numerics.BigInteger)",
+    "M:System.Numerics.BigInteger.op_Equality(System.Numerics.BigInteger,System.Int64)",
+    "M:System.Numerics.BigInteger.op_Equality(System.Numerics.BigInteger,System.UInt64)",
+    "M:System.Numerics.BigInteger.op_Equality(System.UInt64,System.Numerics.BigInteger)",
+    "M:System.Numerics.BigInteger.op_ExclusiveOr(System.Numerics.BigInteger,System.Numerics.BigInteger)",
+    "M:System.Numerics.BigInteger.op_Explicit(System.Decimal)~System.Numerics.BigInteger",
+    "M:System.Numerics.BigInteger.op_Explicit(System.Double)~System.Numerics.BigInteger",
+    "M:System.Numerics.BigInteger.op_Explicit(System.Half)~System.Numerics.BigInteger",
+    "M:System.Numerics.BigInteger.op_Explicit(System.Numerics.BigInteger)~System.Byte",
+    "M:System.Numerics.BigInteger.op_Explicit(System.Numerics.BigInteger)~System.Char",
+    "M:System.Numerics.BigInteger.op_Explicit(System.Numerics.BigInteger)~System.Decimal",
+    "M:System.Numerics.BigInteger.op_Explicit(System.Numerics.BigInteger)~System.Double",
+    "M:System.Numerics.BigInteger.op_Explicit(System.Numerics.BigInteger)~System.Half",
+    "M:System.Numerics.BigInteger.op_Explicit(System.Numerics.BigInteger)~System.Int128",
+    "M:System.Numerics.BigInteger.op_Explicit(System.Numerics.BigInteger)~System.Int16",
+    "M:System.Numerics.BigInteger.op_Explicit(System.Numerics.BigInteger)~System.IntPtr",
+    "M:System.Numerics.BigInteger.op_Explicit(System.Numerics.BigInteger)~System.SByte",
+    "M:System.Numerics.BigInteger.op_Explicit(System.Numerics.BigInteger)~System.Single",
+    "M:System.Numerics.BigInteger.op_Explicit(System.Numerics.BigInteger)~System.UInt128",
+    "M:System.Numerics.BigInteger.op_Explicit(System.Numerics.BigInteger)~System.UInt16",
+    "M:System.Numerics.BigInteger.op_Explicit(System.Numerics.BigInteger)~System.UInt32",
+    "M:System.Numerics.BigInteger.op_Explicit(System.Numerics.BigInteger)~System.UInt64",
+    "M:System.Numerics.BigInteger.op_Explicit(System.Numerics.BigInteger)~System.UIntPtr",
+    "M:System.Numerics.BigInteger.op_Explicit(System.Numerics.Complex)~System.Numerics.BigInteger",
+    "M:System.Numerics.BigInteger.op_Explicit(System.Single)~System.Numerics.BigInteger",
+    "M:System.Numerics.BigInteger.op_GreaterThan(System.Int64,System.Numerics.BigInteger)",
+    "M:System.Numerics.BigInteger.op_GreaterThan(System.Numerics.BigInteger,System.Int64)",
+    "M:System.Numerics.BigInteger.op_GreaterThan(System.Numerics.BigInteger,System.UInt64)",
+    "M:System.Numerics.BigInteger.op_GreaterThan(System.UInt64,System.Numerics.BigInteger)",
+    "M:System.Numerics.BigInteger.op_GreaterThanOrEqual(System.Int64,System.Numerics.BigInteger)",
+    "M:System.Numerics.BigInteger.op_GreaterThanOrEqual(System.Numerics.BigInteger,System.Int64)",
+    "M:System.Numerics.BigInteger.op_GreaterThanOrEqual(System.Numerics.BigInteger,System.UInt64)",
+    "M:System.Numerics.BigInteger.op_GreaterThanOrEqual(System.UInt64,System.Numerics.BigInteger)",
+    "M:System.Numerics.BigInteger.op_Implicit(System.Byte)~System.Numerics.BigInteger",
+    "M:System.Numerics.BigInteger.op_Implicit(System.Char)~System.Numerics.BigInteger",
+    "M:System.Numerics.BigInteger.op_Implicit(System.Int128)~System.Numerics.BigInteger",
+    "M:System.Numerics.BigInteger.op_Implicit(System.Int16)~System.Numerics.BigInteger",
+    "M:System.Numerics.BigInteger.op_Implicit(System.IntPtr)~System.Numerics.BigInteger",
+    "M:System.Numerics.BigInteger.op_Implicit(System.SByte)~System.Numerics.BigInteger",
+    "M:System.Numerics.BigInteger.op_Implicit(System.UInt128)~System.Numerics.BigInteger",
+    "M:System.Numerics.BigInteger.op_Implicit(System.UInt16)~System.Numerics.BigInteger",
+    "M:System.Numerics.BigInteger.op_Implicit(System.UInt32)~System.Numerics.BigInteger",
+    "M:System.Numerics.BigInteger.op_Implicit(System.UInt64)~System.Numerics.BigInteger",
+    "M:System.Numerics.BigInteger.op_Implicit(System.UIntPtr)~System.Numerics.BigInteger",
+    "M:System.Numerics.BigInteger.op_Increment(System.Numerics.BigInteger)",
+    "M:System.Numerics.BigInteger.op_Inequality(System.Int64,System.Numerics.BigInteger)",
+    "M:System.Numerics.BigInteger.op_Inequality(System.Numerics.BigInteger,System.Int64)",
+    "M:System.Numerics.BigInteger.op_Inequality(System.Numerics.BigInteger,System.UInt64)",
+    "M:System.Numerics.BigInteger.op_Inequality(System.UInt64,System.Numerics.BigInteger)",
+    "M:System.Numerics.BigInteger.op_LeftShift(System.Numerics.BigInteger,System.Int32)",
+    "M:System.Numerics.BigInteger.op_LessThan(System.Int64,System.Numerics.BigInteger)",
+    "M:System.Numerics.BigInteger.op_LessThan(System.Numerics.BigInteger,System.Int64)",
+    "M:System.Numerics.BigInteger.op_LessThan(System.Numerics.BigInteger,System.UInt64)",
+    "M:System.Numerics.BigInteger.op_LessThan(System.UInt64,System.Numerics.BigInteger)",
+    "M:System.Numerics.BigInteger.op_LessThanOrEqual(System.Int64,System.Numerics.BigInteger)",
+    "M:System.Numerics.BigInteger.op_LessThanOrEqual(System.Numerics.BigInteger,System.Int64)",
+    "M:System.Numerics.BigInteger.op_LessThanOrEqual(System.Numerics.BigInteger,System.UInt64)",
+    "M:System.Numerics.BigInteger.op_LessThanOrEqual(System.UInt64,System.Numerics.BigInteger)",
+    "M:System.Numerics.BigInteger.op_OnesComplement(System.Numerics.BigInteger)",
+    "M:System.Numerics.BigInteger.op_RightShift(System.Numerics.BigInteger,System.Int32)",
+    "M:System.Numerics.BigInteger.op_UnaryPlus(System.Numerics.BigInteger)",
+    "M:System.Numerics.BigInteger.op_UnsignedRightShift(System.Numerics.BigInteger,System.Int32)",
     "M:System.ObjectDisposedException.GetObjectData(System.Runtime.Serialization.SerializationInfo,System.Runtime.Serialization.StreamingContext)",
     "M:System.ObjectDisposedException.ThrowIf(System.Boolean,System.Object)",
     "M:System.ObjectDisposedException.ThrowIf(System.Boolean,System.Type)",
@@ -3317,7 +6299,6 @@
     "M:System.StringComparer.GetHashCode(System.Object)",
     "M:System.StringComparer.IsWellKnownCultureAwareComparer(System.Collections.Generic.IEqualityComparer{System.String},System.Globalization.CompareInfo@,System.Globalization.CompareOptions@)",
     "M:System.Text.Encoding.Clone",
-    "M:System.Text.Encoding.CreateTranscodingStream(System.IO.Stream,System.Text.Encoding,System.Text.Encoding,System.Boolean)",
     "M:System.Text.Encoding.Equals(System.Object)",
     "M:System.Text.Encoding.GetByteCount(System.Char*,System.Int32)",
     "M:System.Text.Encoding.GetByteCount(System.ReadOnlySpan{System.Char})",
@@ -3344,8 +6325,6 @@
     "M:System.Text.Encoding.set_DecoderFallback(System.Text.DecoderFallback)",
     "M:System.Text.Encoding.set_EncoderFallback(System.Text.EncoderFallback)",
     "M:System.Text.Json.JsonException.GetObjectData(System.Runtime.Serialization.SerializationInfo,System.Runtime.Serialization.StreamingContext)",
-    "M:System.Text.RegularExpressions.RegexMatchTimeoutException.#ctor(System.String,System.String,System.TimeSpan)",
-    "M:System.Text.RegularExpressions.RegexMatchTimeoutException.get_MatchTimeout",
     "M:System.Text.RegularExpressions.RegexParseException.GetObjectData(System.Runtime.Serialization.SerializationInfo,System.Runtime.Serialization.StreamingContext)",
     "M:System.Text.RegularExpressions.RegexParseException.get_Error",
     "M:System.Text.UTF8Encoding.Equals(System.Object)",
@@ -3380,7 +6359,6 @@
     "M:System.Threading.CancellationToken.op_Equality(System.Threading.CancellationToken,System.Threading.CancellationToken)",
     "M:System.Threading.CancellationToken.op_Inequality(System.Threading.CancellationToken,System.Threading.CancellationToken)",
     "M:System.Threading.Lock.EnterScope",
-    "M:System.Threading.Lock.TryEnter(System.TimeSpan)",
     "M:System.Threading.Monitor.Enter(System.Object,System.Boolean@)",
     "M:System.Threading.Monitor.IsEntered(System.Object)",
     "M:System.Threading.Monitor.Pulse(System.Object)",
@@ -3400,8 +6378,226 @@
     "M:System.Threading.Tasks.TaskCanceledException.#ctor(System.Threading.Tasks.Task)",
     "M:System.Threading.Tasks.TaskCanceledException.get_Task",
     "M:System.Threading.ThreadAbortException.get_ExceptionState",
+    "M:System.TimeOnly.#ctor(System.Int32,System.Int32,System.Int32,System.Int32)",
+    "M:System.TimeOnly.#ctor(System.Int32,System.Int32,System.Int32,System.Int32,System.Int32)",
+    "M:System.TimeOnly.Add(System.TimeSpan,System.Int32@)",
+    "M:System.TimeOnly.AddHours(System.Double)",
+    "M:System.TimeOnly.AddHours(System.Double,System.Int32@)",
+    "M:System.TimeOnly.AddMinutes(System.Double)",
+    "M:System.TimeOnly.AddMinutes(System.Double,System.Int32@)",
+    "M:System.TimeOnly.CompareTo(System.Object)",
+    "M:System.TimeOnly.Deconstruct(System.Int32@,System.Int32@)",
+    "M:System.TimeOnly.Deconstruct(System.Int32@,System.Int32@,System.Int32@)",
+    "M:System.TimeOnly.Deconstruct(System.Int32@,System.Int32@,System.Int32@,System.Int32@)",
+    "M:System.TimeOnly.Deconstruct(System.Int32@,System.Int32@,System.Int32@,System.Int32@,System.Int32@)",
+    "M:System.TimeOnly.Equals(System.Object)",
+    "M:System.TimeOnly.FromDateTime(System.DateTime)",
+    "M:System.TimeOnly.FromTimeSpan(System.TimeSpan)",
+    "M:System.TimeOnly.GetHashCode",
+    "M:System.TimeOnly.Parse(System.ReadOnlySpan{System.Char},System.IFormatProvider)",
+    "M:System.TimeOnly.Parse(System.ReadOnlySpan{System.Char},System.IFormatProvider,System.Globalization.DateTimeStyles)",
+    "M:System.TimeOnly.Parse(System.String)",
+    "M:System.TimeOnly.Parse(System.String,System.IFormatProvider)",
+    "M:System.TimeOnly.Parse(System.String,System.IFormatProvider,System.Globalization.DateTimeStyles)",
+    "M:System.TimeOnly.ParseExact(System.ReadOnlySpan{System.Char},System.ReadOnlySpan{System.Char},System.IFormatProvider,System.Globalization.DateTimeStyles)",
+    "M:System.TimeOnly.ParseExact(System.ReadOnlySpan{System.Char},System.String[])",
+    "M:System.TimeOnly.ParseExact(System.ReadOnlySpan{System.Char},System.String[],System.IFormatProvider,System.Globalization.DateTimeStyles)",
+    "M:System.TimeOnly.ParseExact(System.String,System.String)",
+    "M:System.TimeOnly.ParseExact(System.String,System.String,System.IFormatProvider,System.Globalization.DateTimeStyles)",
+    "M:System.TimeOnly.ParseExact(System.String,System.String[])",
+    "M:System.TimeOnly.ParseExact(System.String,System.String[],System.IFormatProvider,System.Globalization.DateTimeStyles)",
+    "M:System.TimeOnly.ToLongTimeString",
+    "M:System.TimeOnly.ToShortTimeString",
+    "M:System.TimeOnly.ToString",
+    "M:System.TimeOnly.ToString(System.IFormatProvider)",
+    "M:System.TimeOnly.ToString(System.String)",
+    "M:System.TimeOnly.ToString(System.String,System.IFormatProvider)",
+    "M:System.TimeOnly.ToTimeSpan",
+    "M:System.TimeOnly.TryFormat(System.Span{System.Byte},System.Int32@,System.ReadOnlySpan{System.Char},System.IFormatProvider)",
+    "M:System.TimeOnly.TryFormat(System.Span{System.Char},System.Int32@,System.ReadOnlySpan{System.Char},System.IFormatProvider)",
+    "M:System.TimeOnly.TryParse(System.ReadOnlySpan{System.Char},System.IFormatProvider,System.Globalization.DateTimeStyles,System.TimeOnly@)",
+    "M:System.TimeOnly.TryParse(System.ReadOnlySpan{System.Char},System.IFormatProvider,System.TimeOnly@)",
+    "M:System.TimeOnly.TryParse(System.ReadOnlySpan{System.Char},System.TimeOnly@)",
+    "M:System.TimeOnly.TryParse(System.String,System.IFormatProvider,System.Globalization.DateTimeStyles,System.TimeOnly@)",
+    "M:System.TimeOnly.TryParse(System.String,System.IFormatProvider,System.TimeOnly@)",
+    "M:System.TimeOnly.TryParse(System.String,System.TimeOnly@)",
+    "M:System.TimeOnly.TryParseExact(System.ReadOnlySpan{System.Char},System.ReadOnlySpan{System.Char},System.IFormatProvider,System.Globalization.DateTimeStyles,System.TimeOnly@)",
+    "M:System.TimeOnly.TryParseExact(System.ReadOnlySpan{System.Char},System.ReadOnlySpan{System.Char},System.TimeOnly@)",
+    "M:System.TimeOnly.TryParseExact(System.ReadOnlySpan{System.Char},System.String[],System.IFormatProvider,System.Globalization.DateTimeStyles,System.TimeOnly@)",
+    "M:System.TimeOnly.TryParseExact(System.ReadOnlySpan{System.Char},System.String[],System.TimeOnly@)",
+    "M:System.TimeOnly.TryParseExact(System.String,System.String,System.IFormatProvider,System.Globalization.DateTimeStyles,System.TimeOnly@)",
+    "M:System.TimeOnly.TryParseExact(System.String,System.String,System.TimeOnly@)",
+    "M:System.TimeOnly.TryParseExact(System.String,System.String[],System.IFormatProvider,System.Globalization.DateTimeStyles,System.TimeOnly@)",
+    "M:System.TimeOnly.TryParseExact(System.String,System.String[],System.TimeOnly@)",
+    "M:System.TimeOnly.get_MaxValue",
+    "M:System.TimeOnly.get_Microsecond",
+    "M:System.TimeOnly.get_MinValue",
+    "M:System.TimeOnly.get_Nanosecond",
+    "M:System.TimeSpan.#ctor(System.Int32,System.Int32,System.Int32,System.Int32,System.Int32)",
+    "M:System.TimeSpan.#ctor(System.Int32,System.Int32,System.Int32,System.Int32,System.Int32,System.Int32)",
+    "M:System.TimeSpan.CompareTo(System.Object)",
+    "M:System.TimeSpan.Divide(System.Double)",
+    "M:System.TimeSpan.Divide(System.TimeSpan)",
+    "M:System.TimeSpan.Equals(System.Object)",
+    "M:System.TimeSpan.FromDays(System.Double)",
+    "M:System.TimeSpan.FromDays(System.Int32,System.Int32,System.Int64,System.Int64,System.Int64,System.Int64)",
+    "M:System.TimeSpan.FromHours(System.Double)",
+    "M:System.TimeSpan.FromHours(System.Int32,System.Int64,System.Int64,System.Int64,System.Int64)",
+    "M:System.TimeSpan.FromMicroseconds(System.Double)",
+    "M:System.TimeSpan.FromMicroseconds(System.Int64)",
+    "M:System.TimeSpan.FromMilliseconds(System.Double)",
+    "M:System.TimeSpan.FromMilliseconds(System.Int64,System.Int64)",
+    "M:System.TimeSpan.FromMinutes(System.Double)",
+    "M:System.TimeSpan.FromMinutes(System.Int64,System.Int64,System.Int64,System.Int64)",
+    "M:System.TimeSpan.FromSeconds(System.Double)",
+    "M:System.TimeSpan.FromSeconds(System.Int64,System.Int64,System.Int64)",
+    "M:System.TimeSpan.GetHashCode",
+    "M:System.TimeSpan.Multiply(System.Double)",
+    "M:System.TimeSpan.Parse(System.ReadOnlySpan{System.Char},System.IFormatProvider)",
+    "M:System.TimeSpan.Parse(System.String)",
+    "M:System.TimeSpan.Parse(System.String,System.IFormatProvider)",
+    "M:System.TimeSpan.ParseExact(System.ReadOnlySpan{System.Char},System.ReadOnlySpan{System.Char},System.IFormatProvider,System.Globalization.TimeSpanStyles)",
+    "M:System.TimeSpan.ParseExact(System.ReadOnlySpan{System.Char},System.String[],System.IFormatProvider,System.Globalization.TimeSpanStyles)",
+    "M:System.TimeSpan.ParseExact(System.String,System.String,System.IFormatProvider)",
+    "M:System.TimeSpan.ParseExact(System.String,System.String,System.IFormatProvider,System.Globalization.TimeSpanStyles)",
+    "M:System.TimeSpan.ParseExact(System.String,System.String[],System.IFormatProvider)",
+    "M:System.TimeSpan.ParseExact(System.String,System.String[],System.IFormatProvider,System.Globalization.TimeSpanStyles)",
+    "M:System.TimeSpan.ToString",
+    "M:System.TimeSpan.ToString(System.String)",
+    "M:System.TimeSpan.ToString(System.String,System.IFormatProvider)",
+    "M:System.TimeSpan.TryFormat(System.Span{System.Byte},System.Int32@,System.ReadOnlySpan{System.Char},System.IFormatProvider)",
+    "M:System.TimeSpan.TryFormat(System.Span{System.Char},System.Int32@,System.ReadOnlySpan{System.Char},System.IFormatProvider)",
+    "M:System.TimeSpan.TryParse(System.ReadOnlySpan{System.Char},System.IFormatProvider,System.TimeSpan@)",
+    "M:System.TimeSpan.TryParse(System.ReadOnlySpan{System.Char},System.TimeSpan@)",
+    "M:System.TimeSpan.TryParse(System.String,System.IFormatProvider,System.TimeSpan@)",
+    "M:System.TimeSpan.TryParse(System.String,System.TimeSpan@)",
+    "M:System.TimeSpan.TryParseExact(System.ReadOnlySpan{System.Char},System.ReadOnlySpan{System.Char},System.IFormatProvider,System.Globalization.TimeSpanStyles,System.TimeSpan@)",
+    "M:System.TimeSpan.TryParseExact(System.ReadOnlySpan{System.Char},System.ReadOnlySpan{System.Char},System.IFormatProvider,System.TimeSpan@)",
+    "M:System.TimeSpan.TryParseExact(System.ReadOnlySpan{System.Char},System.String[],System.IFormatProvider,System.Globalization.TimeSpanStyles,System.TimeSpan@)",
+    "M:System.TimeSpan.TryParseExact(System.ReadOnlySpan{System.Char},System.String[],System.IFormatProvider,System.TimeSpan@)",
+    "M:System.TimeSpan.TryParseExact(System.String,System.String,System.IFormatProvider,System.Globalization.TimeSpanStyles,System.TimeSpan@)",
+    "M:System.TimeSpan.TryParseExact(System.String,System.String,System.IFormatProvider,System.TimeSpan@)",
+    "M:System.TimeSpan.TryParseExact(System.String,System.String[],System.IFormatProvider,System.Globalization.TimeSpanStyles,System.TimeSpan@)",
+    "M:System.TimeSpan.TryParseExact(System.String,System.String[],System.IFormatProvider,System.TimeSpan@)",
+    "M:System.TimeSpan.get_Microseconds",
+    "M:System.TimeSpan.get_Nanoseconds",
+    "M:System.TimeSpan.get_TotalDays",
+    "M:System.TimeSpan.get_TotalHours",
+    "M:System.TimeSpan.get_TotalMicroseconds",
+    "M:System.TimeSpan.get_TotalMilliseconds",
+    "M:System.TimeSpan.get_TotalMinutes",
+    "M:System.TimeSpan.get_TotalNanoseconds",
+    "M:System.TimeSpan.get_TotalSeconds",
+    "M:System.TimeSpan.op_Division(System.TimeSpan,System.Double)",
+    "M:System.TimeSpan.op_Division(System.TimeSpan,System.TimeSpan)",
+    "M:System.TimeSpan.op_Multiply(System.Double,System.TimeSpan)",
+    "M:System.TimeSpan.op_Multiply(System.TimeSpan,System.Double)",
     "M:System.TypeInitializationException.GetObjectData(System.Runtime.Serialization.SerializationInfo,System.Runtime.Serialization.StreamingContext)",
     "M:System.TypeLoadException.GetObjectData(System.Runtime.Serialization.SerializationInfo,System.Runtime.Serialization.StreamingContext)",
+    "M:System.UInt128.BigMul(System.UInt128,System.UInt128,System.UInt128@)",
+    "M:System.UInt128.Clamp(System.UInt128,System.UInt128,System.UInt128)",
+    "M:System.UInt128.CompareTo(System.Object)",
+    "M:System.UInt128.CreateChecked``1(``0)",
+    "M:System.UInt128.CreateSaturating``1(``0)",
+    "M:System.UInt128.CreateTruncating``1(``0)",
+    "M:System.UInt128.DivRem(System.UInt128,System.UInt128)",
+    "M:System.UInt128.Equals(System.Object)",
+    "M:System.UInt128.GetHashCode",
+    "M:System.UInt128.IsEvenInteger(System.UInt128)",
+    "M:System.UInt128.IsOddInteger(System.UInt128)",
+    "M:System.UInt128.IsPow2(System.UInt128)",
+    "M:System.UInt128.LeadingZeroCount(System.UInt128)",
+    "M:System.UInt128.Log2(System.UInt128)",
+    "M:System.UInt128.Parse(System.ReadOnlySpan{System.Byte},System.Globalization.NumberStyles,System.IFormatProvider)",
+    "M:System.UInt128.Parse(System.ReadOnlySpan{System.Byte},System.IFormatProvider)",
+    "M:System.UInt128.Parse(System.ReadOnlySpan{System.Char},System.Globalization.NumberStyles,System.IFormatProvider)",
+    "M:System.UInt128.Parse(System.ReadOnlySpan{System.Char},System.IFormatProvider)",
+    "M:System.UInt128.Parse(System.String)",
+    "M:System.UInt128.Parse(System.String,System.Globalization.NumberStyles)",
+    "M:System.UInt128.Parse(System.String,System.Globalization.NumberStyles,System.IFormatProvider)",
+    "M:System.UInt128.Parse(System.String,System.IFormatProvider)",
+    "M:System.UInt128.PopCount(System.UInt128)",
+    "M:System.UInt128.RotateLeft(System.UInt128,System.Int32)",
+    "M:System.UInt128.RotateRight(System.UInt128,System.Int32)",
+    "M:System.UInt128.Sign(System.UInt128)",
+    "M:System.UInt128.ToString",
+    "M:System.UInt128.ToString(System.IFormatProvider)",
+    "M:System.UInt128.ToString(System.String)",
+    "M:System.UInt128.ToString(System.String,System.IFormatProvider)",
+    "M:System.UInt128.TrailingZeroCount(System.UInt128)",
+    "M:System.UInt128.TryFormat(System.Span{System.Byte},System.Int32@,System.ReadOnlySpan{System.Char},System.IFormatProvider)",
+    "M:System.UInt128.TryFormat(System.Span{System.Char},System.Int32@,System.ReadOnlySpan{System.Char},System.IFormatProvider)",
+    "M:System.UInt128.TryParse(System.ReadOnlySpan{System.Byte},System.Globalization.NumberStyles,System.IFormatProvider,System.UInt128@)",
+    "M:System.UInt128.TryParse(System.ReadOnlySpan{System.Byte},System.IFormatProvider,System.UInt128@)",
+    "M:System.UInt128.TryParse(System.ReadOnlySpan{System.Byte},System.UInt128@)",
+    "M:System.UInt128.TryParse(System.ReadOnlySpan{System.Char},System.Globalization.NumberStyles,System.IFormatProvider,System.UInt128@)",
+    "M:System.UInt128.TryParse(System.ReadOnlySpan{System.Char},System.IFormatProvider,System.UInt128@)",
+    "M:System.UInt128.TryParse(System.ReadOnlySpan{System.Char},System.UInt128@)",
+    "M:System.UInt128.TryParse(System.String,System.Globalization.NumberStyles,System.IFormatProvider,System.UInt128@)",
+    "M:System.UInt128.TryParse(System.String,System.IFormatProvider,System.UInt128@)",
+    "M:System.UInt128.TryParse(System.String,System.UInt128@)",
+    "M:System.UInt128.op_BitwiseAnd(System.UInt128,System.UInt128)",
+    "M:System.UInt128.op_BitwiseOr(System.UInt128,System.UInt128)",
+    "M:System.UInt128.op_CheckedAddition(System.UInt128,System.UInt128)",
+    "M:System.UInt128.op_CheckedDecrement(System.UInt128)",
+    "M:System.UInt128.op_CheckedDivision(System.UInt128,System.UInt128)",
+    "M:System.UInt128.op_CheckedExplicit(System.Double)~System.UInt128",
+    "M:System.UInt128.op_CheckedExplicit(System.Int16)~System.UInt128",
+    "M:System.UInt128.op_CheckedExplicit(System.Int32)~System.UInt128",
+    "M:System.UInt128.op_CheckedExplicit(System.Int64)~System.UInt128",
+    "M:System.UInt128.op_CheckedExplicit(System.IntPtr)~System.UInt128",
+    "M:System.UInt128.op_CheckedExplicit(System.SByte)~System.UInt128",
+    "M:System.UInt128.op_CheckedExplicit(System.Single)~System.UInt128",
+    "M:System.UInt128.op_CheckedExplicit(System.UInt128)~System.Byte",
+    "M:System.UInt128.op_CheckedExplicit(System.UInt128)~System.Char",
+    "M:System.UInt128.op_CheckedExplicit(System.UInt128)~System.Int128",
+    "M:System.UInt128.op_CheckedExplicit(System.UInt128)~System.Int16",
+    "M:System.UInt128.op_CheckedExplicit(System.UInt128)~System.Int32",
+    "M:System.UInt128.op_CheckedExplicit(System.UInt128)~System.Int64",
+    "M:System.UInt128.op_CheckedExplicit(System.UInt128)~System.IntPtr",
+    "M:System.UInt128.op_CheckedExplicit(System.UInt128)~System.SByte",
+    "M:System.UInt128.op_CheckedExplicit(System.UInt128)~System.UInt16",
+    "M:System.UInt128.op_CheckedExplicit(System.UInt128)~System.UInt32",
+    "M:System.UInt128.op_CheckedExplicit(System.UInt128)~System.UInt64",
+    "M:System.UInt128.op_CheckedExplicit(System.UInt128)~System.UIntPtr",
+    "M:System.UInt128.op_CheckedIncrement(System.UInt128)",
+    "M:System.UInt128.op_CheckedMultiply(System.UInt128,System.UInt128)",
+    "M:System.UInt128.op_CheckedSubtraction(System.UInt128,System.UInt128)",
+    "M:System.UInt128.op_CheckedUnaryNegation(System.UInt128)",
+    "M:System.UInt128.op_Decrement(System.UInt128)",
+    "M:System.UInt128.op_ExclusiveOr(System.UInt128,System.UInt128)",
+    "M:System.UInt128.op_Explicit(System.Decimal)~System.UInt128",
+    "M:System.UInt128.op_Explicit(System.Double)~System.UInt128",
+    "M:System.UInt128.op_Explicit(System.Int16)~System.UInt128",
+    "M:System.UInt128.op_Explicit(System.Int32)~System.UInt128",
+    "M:System.UInt128.op_Explicit(System.Int64)~System.UInt128",
+    "M:System.UInt128.op_Explicit(System.IntPtr)~System.UInt128",
+    "M:System.UInt128.op_Explicit(System.SByte)~System.UInt128",
+    "M:System.UInt128.op_Explicit(System.Single)~System.UInt128",
+    "M:System.UInt128.op_Explicit(System.UInt128)~System.Byte",
+    "M:System.UInt128.op_Explicit(System.UInt128)~System.Char",
+    "M:System.UInt128.op_Explicit(System.UInt128)~System.Decimal",
+    "M:System.UInt128.op_Explicit(System.UInt128)~System.Double",
+    "M:System.UInt128.op_Explicit(System.UInt128)~System.Half",
+    "M:System.UInt128.op_Explicit(System.UInt128)~System.Int128",
+    "M:System.UInt128.op_Explicit(System.UInt128)~System.Int16",
+    "M:System.UInt128.op_Explicit(System.UInt128)~System.IntPtr",
+    "M:System.UInt128.op_Explicit(System.UInt128)~System.SByte",
+    "M:System.UInt128.op_Explicit(System.UInt128)~System.Single",
+    "M:System.UInt128.op_Explicit(System.UInt128)~System.UInt16",
+    "M:System.UInt128.op_Explicit(System.UInt128)~System.UInt32",
+    "M:System.UInt128.op_Explicit(System.UInt128)~System.UInt64",
+    "M:System.UInt128.op_Explicit(System.UInt128)~System.UIntPtr",
+    "M:System.UInt128.op_Implicit(System.Byte)~System.UInt128",
+    "M:System.UInt128.op_Implicit(System.Char)~System.UInt128",
+    "M:System.UInt128.op_Implicit(System.UInt16)~System.UInt128",
+    "M:System.UInt128.op_Implicit(System.UIntPtr)~System.UInt128",
+    "M:System.UInt128.op_Increment(System.UInt128)",
+    "M:System.UInt128.op_LeftShift(System.UInt128,System.Int32)",
+    "M:System.UInt128.op_OnesComplement(System.UInt128)",
+    "M:System.UInt128.op_RightShift(System.UInt128,System.Int32)",
+    "M:System.UInt128.op_UnaryPlus(System.UInt128)",
+    "M:System.UInt128.op_UnsignedRightShift(System.UInt128,System.Int32)",
     "M:System.Version.#ctor(System.String)",
     "M:System.Version.Clone",
     "M:System.Version.CompareTo(System.Object)",

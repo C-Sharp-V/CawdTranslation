@@ -188,7 +188,7 @@ internal sealed partial class TranslationSession(TranslatorOptions options, Fram
             return;
 
         if (!IsExternalType(type))
-            throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The type {type.ToDisplayString()} has no source, and is not declared in the CAWD framework.", Location.None, type);
+            throw CreateUnresolvedTypeException(type, Location.None);
 
         TranslateExternalType(type);
     }

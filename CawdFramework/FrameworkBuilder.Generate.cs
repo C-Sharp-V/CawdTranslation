@@ -44,7 +44,7 @@ internal sealed partial class FrameworkBuilder
     /// <returns>The generated files, with their path in the temporary directory.</returns>
     private List<(string Path, string Content)> GenerateDeclarations(FrameworkDescription framework, List<(ManifestType Declared, INamedTypeSymbol Symbol)> typeList, List<string> excludedList)
     {
-        using TranslationSession Session = new(new TranslatorOptions(), framework, []);
+        using TranslationSession Session = new(new TranslatorOptions(), framework, []) { IsBuildingFramework = true };
         List<(string Path, string Content)> FileList = [];
 
         foreach ((ManifestType Declared, INamedTypeSymbol Symbol) in typeList)
@@ -77,13 +77,18 @@ internal sealed partial class FrameworkBuilder
     }
 
     // Each method, function or constructor that a model declares for a modeled type has the name of a member of the type: a member that the framework declares,
-    // a framework function, or a name that the translation library uses for collections.
+    // a framework function, an instance member of a declared base type, which the class of the type redeclares, or a name that the translation library uses
+    // for collections.
     private void CheckModelNames(TranslationSession session, FrameworkDescription framework, INamedTypeSymbol type, ImmutableArray<string> typeNames, ImmutableArray<IMethodSymbol> members)
     {
         IEnumerable<IMethodSymbol> Functions = type.GetMembers().OfType<IMethodSymbol>().Where(p => framework.IsFunction(p, out _));
+        IEnumerable<IMethodSymbol> Inherited = TranslationSession.GetNetBases(type)
+                                                                 .Where(p => framework.IsFollowed(type, p) && framework.TryGetType(p, out _))
+                                                                 .SelectMany(p => session.GetFrameworkMembers(p).Concat(p.GetMembers().OfType<IMethodSymbol>().Where(q => framework.IsFunction(q, out _))))
+                                                                 .Where(p => !p.IsStatic && p.MethodKind != MethodKind.Constructor);
         HashSet<string> AllowedSet = new(StringComparer.Ordinal) { ElementsName, FromElementsName };
 
-        AllowedSet.UnionWith(members.Concat(Functions).Select(session.GetFrameworkMemberName));
+        AllowedSet.UnionWith(members.Concat(Functions).Concat(Inherited).Select(session.GetFrameworkMemberName));
 
         foreach (DafnyModel Model in inputs.Models)
             foreach (string Name in GetTypeBodies(Model.Content, typeNames).SelectMany(p => DeclarationNameRegex.Matches(p)).Select(p => p.Groups["Name"].Value))
@@ -147,7 +152,7 @@ internal sealed partial class FrameworkBuilder
     // the functions without body.
     private ImmutableArray<ManifestFunction> GetFunctionBodies(FrameworkDescription framework, ImmutableArray<ManifestFunction> functions, CSharpCompilation references)
     {
-        using TranslationSession Session = new(new TranslatorOptions(), framework, []);
+        using TranslationSession Session = new(new TranslatorOptions(), framework, []) { IsBuildingFramework = true };
 
         return [.. functions.Select(p => p with { HasBody = HasModelBody(Session, p, references) })];
     }
@@ -167,7 +172,7 @@ internal sealed partial class FrameworkBuilder
     // that derives from it, or an empty string if there is none.
     private static string CreateDerivableProbe(FrameworkDescription framework, List<(ManifestType Declared, INamedTypeSymbol Symbol)> typeList)
     {
-        using TranslationSession Session = new(new TranslatorOptions(), framework, []);
+        using TranslationSession Session = new(new TranslatorOptions(), framework, []) { IsBuildingFramework = true };
         DafnyWriter Writer = new();
         int Number = 0;
 

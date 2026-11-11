@@ -1,0 +1,89 @@
+namespace CSharpV.Cawd.Translation.Test;
+
+using System;
+using System.Linq;
+using Microsoft.CodeAnalysis;
+using NUnit.Framework;
+
+[TestFixture]
+internal class RuntimeExternalTypeTest
+{
+    // The contract catalog knows version 10.0.0.0 of the assemblies of the reference pack.
+    private const string RuntimeAssemblyName = "System.Runtime";
+    private const string RuntimeVersion = "10.0.0.0";
+    private const string EnumBody = "System.DayOfWeek d = System.DayOfWeek.Monday; return d == System.DayOfWeek.Sunday ? 0 : 1;";
+    private const string EnumUnsupported = "CAWD1002: The type System.DayOfWeek has no source, and is not declared in the CAWD framework.";
+
+    [Test]
+    public void TestEnum()
+    {
+        TranslationResult Result = Translate(Sample.CreateNetCompilation(CreateSource(EnumBody)));
+        string DayOfWeek = Names.Get(IdentifierKind.Enum, "T:System.DayOfWeek");
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Result.Status, Is.EqualTo(TranslationStatus.Success));
+        Assert.That(Result.DafnyFiles.Single(p => p.Name == $"{DayOfWeek}.dfy").Content, Is.EqualTo($"newtype {DayOfWeek} = int32\n"), "A .NET type that the framework doesn't declare is an external type.");
+        Assert.That(Result.TrustedAssemblies.Select(p => (p.Name, p.Version, p.ContractVersion)), Is.EqualTo([(RuntimeAssemblyName, new Version(RuntimeVersion), new Version(RuntimeVersion))]));
+    }
+
+    [Test]
+    public void TestClass()
+    {
+        TranslationResult Result = Translate(Sample.CreateNetCompilation(CreateSource("return r.Next(10);", "System.Random r")));
+        string Random = Names.Get(IdentifierKind.Class, "T:System.Random");
+        string Content = Result.DafnyFiles.Single(p => p.Name == $"{Random}.dfy").Content;
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Result.UnsupportedFeatures.Select(p => p.Message), Is.Empty);
+        Assert.That(Content, Does.Contain(Names.Get(IdentifierKind.Method, "Next(System.Int32)")));
+        Assert.That(Content, Does.Not.Contain(Names.Get(IdentifierKind.Method, "NextBytes(System.Span{System.Byte})")), "A member that uses a ref struct is not declared.");
+        Assert.That(Result.DafnyFiles.Select(p => p.Name), Has.None.EqualTo($"{Names.Get(IdentifierKind.Class, "T:System.String")}.dfy"), "A type declared in the framework keeps its declaration.");
+    }
+
+    [Test]
+    public void TestBuiltInType()
+    {
+        TranslationResult Result = Translate(Sample.CreateNetCompilation(CreateSource("return Flag ? 1 : 0; }\nprivate static bool Flag;\nprivate static void Nothing() {")));
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Result.Status, Is.EqualTo(TranslationStatus.Success));
+        Assert.That(Result.TrustedAssemblies, Is.Empty, "A built-in type is not an external type.");
+    }
+
+    [TestCase("System.Span<int> s = new System.Span<int>(new int[1]); return 0;", "", "CAWD1001: The structure System.Span<int> is a ref struct.")]
+    [TestCase("return 0;", "System.ReadOnlySpan<int> s", "CAWD1001: The structure System.ReadOnlySpan<T> is a ref struct.")]
+    public void TestRefStruct(string body, string parameters, string expected)
+        => Assert.That(Translate(Sample.CreateNetCompilation(CreateSource(body, parameters))).UnsupportedFeature.Message, Is.EqualTo(expected));
+
+    [Test]
+    public void TestBuildingFramework()
+    {
+        Compilation Compilation = Sample.CreateNetCompilation(CreateSource(EnumBody));
+        using TranslationSession Session = new(new TranslatorOptions(), TestFramework.CreateDescription(), [Compilation]) { IsBuildingFramework = true };
+        TranslationResult Result = Session.Run([GetUser(Compilation)]);
+
+        Assert.That(Result.UnsupportedFeature.Message, Is.EqualTo(EnumUnsupported), "A .NET type is never an external type when the framework is built.");
+    }
+
+    [Test]
+    public void TestNetStandard()
+        => Assert.That(Translate(Sample.CreateNetStandardCompilation(CreateSource(EnumBody))).UnsupportedFeature.Message, Is.EqualTo(EnumUnsupported), "The contract catalog doesn't know netstandard.");
+
+    private static string CreateSource(string body, string parameters = "")
+        => $$"""
+            #nullable enable
+            namespace App
+            {
+                public static class User
+                {
+                    public static int Use({{parameters}}) { {{body}} }
+                }
+            }
+            """;
+
+    private static TranslationResult Translate(Compilation compilation)
+        => new Translator(new TranslatorOptions(), TestFramework.CreateDescription()).Translate([compilation], [GetUser(compilation)]);
+
+    private static INamedTypeSymbol GetUser(Compilation compilation)
+        => compilation.GetTypeByMetadataName("App.User") ?? throw new AssertionException("No type App.User.");
+}

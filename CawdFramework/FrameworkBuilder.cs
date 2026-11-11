@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using CSharpV.Cawd.Translation;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -55,6 +56,7 @@ internal sealed partial class FrameworkBuilder(BuilderInputs inputs, TextWriter 
         AddExceptionClasses(TypeList, References);
         CheckDerivableTypes(TypeList);
         CheckGeneratedBases(TypeList);
+        CheckAcceptedTypes(Source, TypeList, References);
 
         FrameworkManifest Manifest = CreateManifest(Source, TypeList, excludedMethods: []);
 
@@ -71,6 +73,7 @@ internal sealed partial class FrameworkBuilder(BuilderInputs inputs, TextWriter 
         BuildLibrary(temporaryDirectory, FileList, CreateDerivableProbe(new FrameworkDescription(Manifest), TypeList));
 
         File.WriteAllBytes(Path.Combine(temporaryDirectory, ManifestFileName), ManifestWriter.Write(Manifest));
+        File.WriteAllText(Path.Combine(temporaryDirectory, AuditFileName), CreateAuditReport(Description, References, Source.AcceptedTypes.Select(p => p.Id), inputs.ReferencePackVersion, inputs.CatalogVersion), new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
     }
 
     private void WriteError(string message)
@@ -87,6 +90,7 @@ internal sealed partial class FrameworkBuilder(BuilderInputs inputs, TextWriter 
             _ = Directory.CreateDirectory(inputs.OutputDirectory);
             File.Copy(Path.Combine(temporaryDirectory, LibraryFileName), Path.Combine(inputs.OutputDirectory, LibraryFileName), overwrite: true);
             File.Copy(Path.Combine(temporaryDirectory, ManifestFileName), Path.Combine(inputs.OutputDirectory, ManifestFileName), overwrite: true);
+            File.Copy(Path.Combine(temporaryDirectory, AuditFileName), Path.Combine(inputs.OutputDirectory, AuditFileName), overwrite: true);
         }
         catch (Exception args) when (args is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
         {

@@ -1,21 +1,23 @@
 // System.Collections.Generic.List<T>: a collection whose elements are given by Elements (see the Foreach Statement section of the translation library
 // specification). ArgumentOutOfRangeException, thrown for an index out of range, is a precondition.
-trait t_e1144ecedee9ca69<T> extends object
+trait t_e1144ecedee9ca69<T> extends object, i_21d5deb6da6174ae<T>
 {
     function Elements(): BoundedSeq<T>
         reads this
 
     // get_Count.
-    function m_da35e7cb300d1e2c(): int32
+    function m_da35e7cb300d1e2c(): (result: int32)
         reads this
+        ensures result as int == |Elements()|
     {
         |Elements()| as int32
     }
 
     // get_Item(System.Int32).
-    function m_6e1a0409b6d2f3f1(index: int32): T
+    function m_6e1a0409b6d2f3f1(index: int32): (result: T)
         reads this
         requires 0 <= index as int < |Elements()|
+        ensures result == Elements()[index]
     {
         Elements()[index]
     }

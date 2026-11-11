@@ -20,7 +20,8 @@ internal class FrameworkBuilderTest
           ],
           "Functions": [
             { "Id": "M:System.Version.get_Major", "ReadsNoState": true }
-          ]
+          ],
+          "AcceptedTypes": []
         }
         """;
 
@@ -43,6 +44,8 @@ internal class FrameworkBuilderTest
             using IDisposable Scope = Assert.EnterMultipleScope();
             Assert.That(ExitCode, Is.EqualTo(BuilderExitCode.Success), Messages);
             Assert.That(new FileInfo(Path.Combine(Output, "CawdFramework.doo")).Length, Is.GreaterThan(0));
+            Assert.That(File.ReadAllText(Path.Combine(Output, "CawdFramework-Audit.md")), Does.StartWith($"# CAWD Framework Audit\r\n\r\nReference pack: {Builder.ReferencePackVersion}\r\nContract catalog: 1.2.3\r\n"));
+            Assert.That(File.ReadAllText(Path.Combine(Output, "CawdFramework-Audit.md")), Does.Not.Contain("`` T:System.InvalidOperationException ``").And.Contain("- `` T:System.IO.Stream `` (System.Runtime)"), "The exception classes are declared, and not audited.");
             Assert.That(Manifest.CatalogVersion, Is.EqualTo("1.2.3"));
             Assert.That(Manifest.ReferencePackVersion, Is.EqualTo(Builder.ReferencePackVersion));
             Assert.That(Manifest.RuntimeAssemblies, Has.Member("System.Runtime").And.Ordered.Using((IComparer<string>)StringComparer.Ordinal));
@@ -74,7 +77,8 @@ internal class FrameworkBuilderTest
                 { "Id": "T:System.Collections.Generic.List`1", "BaseClass": null, "Interfaces": [], "IsCollection": false, "ElementsReadsNoState": false, "IsDerivable": false, "IsModeled": true, "HasDefault": false },
                 { "Id": "T:System.Collections.Generic.HashSet`1", "BaseClass": null, "Interfaces": [], "IsCollection": false, "ElementsReadsNoState": false, "IsDerivable": false, "IsModeled": true, "HasDefault": false }
               ],
-              "Functions": []
+              "Functions": [],
+              "AcceptedTypes": []
             }
             """;
 
@@ -128,7 +132,8 @@ internal class FrameworkBuilderTest
               "Functions": [
                 { "Id": "M:System.Collections.Generic.HashSet`1.Contains(`0)", "ReadsNoState": false },
                 { "Id": "M:System.Collections.Generic.HashSet`1.get_Count", "ReadsNoState": false }
-              ]
+              ],
+              "AcceptedTypes": []
             }
             """;
 
@@ -180,6 +185,8 @@ internal class FrameworkBuilderTest
             Assert.That(File.ReadAllBytes(Path.Combine(Second, "CawdFramework.doo")), Is.EqualTo(File.ReadAllBytes(Path.Combine(First, "CawdFramework.doo"))));
             Assert.That(Manifest, Does.StartWith("{\r\n  \"CatalogVersion\": \"1.2.3\",\r\n").And.EndWith("}\r\n"), "The manifest is indented with 2 spaces, with Windows line endings.");
             Assert.That(File.ReadAllBytes(Path.Combine(First, "CawdFramework.json"))[0], Is.EqualTo((byte)'{'), "The manifest has no byte order mark.");
+            Assert.That(File.ReadAllBytes(Path.Combine(Second, "CawdFramework-Audit.md")), Is.EqualTo(File.ReadAllBytes(Path.Combine(First, "CawdFramework-Audit.md"))));
+            Assert.That(File.ReadAllBytes(Path.Combine(First, "CawdFramework-Audit.md"))[0], Is.EqualTo((byte)'#'), "The audit report has no byte order mark.");
         }
         finally
         {
@@ -189,18 +196,23 @@ internal class FrameworkBuilderTest
     }
 
     [TestCase("not json", "error: The manifest source is not valid: ")]
-    [TestCase("""{"Types":[],"Functions":[],"Extra":1}""", "error: The manifest source is not valid: The framework manifest has an unknown property $.Extra.")]
-    [TestCase("""{"Types":[{"Id":"T:System.Version","Assembly":"x","BaseClass":null,"Interfaces":[],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":false,"IsModeled":false, "HasDefault": false}],"Functions":[]}""", "error: The manifest source is not valid: The framework manifest has an unknown property $.Types[0].Assembly.")]
-    [TestCase("""{"Types":[{"Id":"T:System.Nothing","BaseClass":null,"Interfaces":[],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":false,"IsModeled":false, "HasDefault": false}],"Functions":[]}""", "error: Unknown documentation comment ID in the manifest source: T:System.Nothing")]
-    [TestCase("""{"Types":[],"Functions":[{"Id":"M:System.Version.Nothing","ReadsNoState":true}]}""", "error: Unknown documentation comment ID in the manifest source: M:System.Version.Nothing")]
-    [TestCase("""{"Types":[{"Id":"T:System.Version","BaseClass":null,"Interfaces":[],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":false,"IsModeled":false, "HasDefault": false},{"Id":"T:System.Version","BaseClass":null,"Interfaces":[],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":false,"IsModeled":false, "HasDefault": false}],"Functions":[]}""", "error: Type listed more than once in the manifest source: T:System.Version")]
-    [TestCase("""{"Types":[{"Id":"T:System.Version","BaseClass":null,"Interfaces":["System.IDisposable"],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":false,"IsModeled":false, "HasDefault": false}],"Functions":[]}""", "error: 'System.IDisposable' is not a base of 'T:System.Version' in .NET")]
-    [TestCase("""{"Types":[{"Id":"T:System.HashCode","BaseClass":null,"Interfaces":[],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":false,"IsModeled":false, "HasDefault": false}],"Functions":[]}""", "error: The manifest source is not valid: the type T:System.HashCode is not a class or an interface, and must be modeled.")]
-    [TestCase("""{"Types":[{"Id":"T:System.Version","BaseClass":null,"Interfaces":[],"IsCollection":false,"ElementsReadsNoState":true,"IsDerivable":false,"IsModeled":false, "HasDefault": false}],"Functions":[]}""", "error: The manifest source is not valid: the type T:System.Version has an Elements function that reads no mutable state, but is not a collection.")]
-    [TestCase("""{"Types":[{"Id":"T:System.Version","BaseClass":null,"Interfaces":[],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":false,"IsModeled":false,"HasDefault":true}],"Functions":[]}""", "error: The manifest source is not valid: the type T:System.Version has a default value, but is not a modeled readonly structure.")]
-    [TestCase("""{"Types":[{"Id":"T:System.IDisposable","BaseClass":null,"Interfaces":[],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":false,"IsModeled":true,"HasDefault":false},{"Id":"T:System.IO.Stream","BaseClass":null,"Interfaces":["System.IDisposable"],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":false,"IsModeled":false,"HasDefault":false}],"Functions":[]}""", "error: The manifest source is not valid: the generated type T:System.IO.Stream declares the modeled base System.IDisposable.")]
-    [TestCase("""{"Types":[{"Id":"T:System.IDisposable","BaseClass":null,"Interfaces":[],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":true,"IsModeled":false, "HasDefault": false}],"Functions":[]}""", "error: The manifest source is not valid: the derivable type T:System.IDisposable is not a class.")]
-    [TestCase("""{"Types":[{"Id":"T:System.IO.Stream","BaseClass":null,"Interfaces":[],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":false,"IsModeled":false, "HasDefault": false},{"Id":"T:System.IO.FileStream","BaseClass":"System.IO.Stream","Interfaces":[],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":true,"IsModeled":false, "HasDefault": false}],"Functions":[]}""", "error: The manifest source is not valid: the base class System.IO.Stream of the derivable type T:System.IO.FileStream is not derivable.")]
+    [TestCase("""{"Types":[],"Functions":[],"AcceptedTypes":[],"Extra":1}""", "error: The manifest source is not valid: The framework manifest has an unknown property $.Extra.")]
+    [TestCase("""{"Types":[{"Id":"T:System.Version","Assembly":"x","BaseClass":null,"Interfaces":[],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":false,"IsModeled":false, "HasDefault": false}],"Functions":[],"AcceptedTypes":[]}""", "error: The manifest source is not valid: The framework manifest has an unknown property $.Types[0].Assembly.")]
+    [TestCase("""{"Types":[{"Id":"T:System.Nothing","BaseClass":null,"Interfaces":[],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":false,"IsModeled":false, "HasDefault": false}],"Functions":[],"AcceptedTypes":[]}""", "error: Unknown documentation comment ID in the manifest source: T:System.Nothing")]
+    [TestCase("""{"Types":[],"Functions":[{"Id":"M:System.Version.Nothing","ReadsNoState":true}],"AcceptedTypes":[]}""", "error: Unknown documentation comment ID in the manifest source: M:System.Version.Nothing")]
+    [TestCase("""{"Types":[{"Id":"T:System.Version","BaseClass":null,"Interfaces":[],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":false,"IsModeled":false, "HasDefault": false},{"Id":"T:System.Version","BaseClass":null,"Interfaces":[],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":false,"IsModeled":false, "HasDefault": false}],"Functions":[],"AcceptedTypes":[]}""", "error: Type listed more than once in the manifest source: T:System.Version")]
+    [TestCase("""{"Types":[{"Id":"T:System.Version","BaseClass":null,"Interfaces":["System.IDisposable"],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":false,"IsModeled":false, "HasDefault": false}],"Functions":[],"AcceptedTypes":[]}""", "error: 'System.IDisposable' is not a base of 'T:System.Version' in .NET")]
+    [TestCase("""{"Types":[{"Id":"T:System.HashCode","BaseClass":null,"Interfaces":[],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":false,"IsModeled":false, "HasDefault": false}],"Functions":[],"AcceptedTypes":[]}""", "error: The manifest source is not valid: the type T:System.HashCode is not a class or an interface, and must be modeled.")]
+    [TestCase("""{"Types":[{"Id":"T:System.Version","BaseClass":null,"Interfaces":[],"IsCollection":false,"ElementsReadsNoState":true,"IsDerivable":false,"IsModeled":false, "HasDefault": false}],"Functions":[],"AcceptedTypes":[]}""", "error: The manifest source is not valid: the type T:System.Version has an Elements function that reads no mutable state, but is not a collection.")]
+    [TestCase("""{"Types":[{"Id":"T:System.Version","BaseClass":null,"Interfaces":[],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":false,"IsModeled":false,"HasDefault":true}],"Functions":[],"AcceptedTypes":[]}""", "error: The manifest source is not valid: the type T:System.Version has a default value, but is not a modeled readonly structure.")]
+    [TestCase("""{"Types":[{"Id":"T:System.IDisposable","BaseClass":null,"Interfaces":[],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":false,"IsModeled":true,"HasDefault":false},{"Id":"T:System.IO.Stream","BaseClass":null,"Interfaces":["System.IDisposable"],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":false,"IsModeled":false,"HasDefault":false}],"Functions":[],"AcceptedTypes":[]}""", "error: The manifest source is not valid: the generated type T:System.IO.Stream declares the modeled base System.IDisposable.")]
+    [TestCase("""{"Types":[{"Id":"T:System.IDisposable","BaseClass":null,"Interfaces":[],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":true,"IsModeled":false, "HasDefault": false}],"Functions":[],"AcceptedTypes":[]}""", "error: The manifest source is not valid: the derivable type T:System.IDisposable is not a class.")]
+    [TestCase("""{"Types":[{"Id":"T:System.IO.Stream","BaseClass":null,"Interfaces":[],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":false,"IsModeled":false, "HasDefault": false},{"Id":"T:System.IO.FileStream","BaseClass":"System.IO.Stream","Interfaces":[],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":true,"IsModeled":false, "HasDefault": false}],"Functions":[],"AcceptedTypes":[]}""", "error: The manifest source is not valid: the base class System.IO.Stream of the derivable type T:System.IO.FileStream is not derivable.")]
+    [TestCase("""{"Types":[],"Functions":[],"AcceptedTypes":[{"Id":"T:System.Uri","Reason":"a"},{"Id":"T:System.Uri","Reason":"a"}]}""", "error: Accepted type listed more than once in the manifest source: T:System.Uri")]
+    [TestCase("""{"Types":[],"Functions":[],"AcceptedTypes":[{"Id":"T:System.Nothing","Reason":"a"}]}""", "error: Unknown documentation comment ID in the manifest source: T:System.Nothing")]
+    [TestCase("""{"Types":[],"Functions":[],"AcceptedTypes":[{"Id":"T:System.InvalidOperationException","Reason":"a"}]}""", "error: Accepted type declared in the framework: T:System.InvalidOperationException")]
+    [TestCase("""{"Types":[],"Functions":[],"AcceptedTypes":[{"Id":"T:System.Uri","Reason":" "}]}""", "error: Accepted type without reason in the manifest source: T:System.Uri")]
+    [TestCase("""{"Types":[],"Functions":[],"AcceptedTypes":[{"Id":"T:System.Uri"}]}""", "error: The manifest source is not valid: The framework manifest has no property $.AcceptedTypes[0].Reason.")]
     public void TestInvalidSource(string source, string expected)
     {
         BuilderExitCode ExitCode = Builder.Run(Builder.CreateInputs(source, Path.Combine(Path.GetTempPath(), "unused")), out string Messages);

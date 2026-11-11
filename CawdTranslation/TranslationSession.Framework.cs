@@ -8,7 +8,8 @@ using Microsoft.CodeAnalysis;
 
 /// <summary>
 /// The services that the framework builder uses to generate the declarations of the framework, with the rules of this library (see the Translation Library
-/// Services section of the framework specification). The session is created with the framework description of the builder and no compilation.
+/// Services section of the framework specification). The session is created with the framework description of the builder and no compilation, and builds the
+/// framework (<see cref="IsBuildingFramework"/>).
 /// </summary>
 internal sealed partial class TranslationSession
 {

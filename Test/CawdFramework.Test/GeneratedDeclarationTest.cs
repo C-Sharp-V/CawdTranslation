@@ -74,7 +74,7 @@ internal class GeneratedDeclarationTest
     public void TestNotDeclared()
     {
         CSharpCompilation References = LoadReferences();
-        using TranslationSession Session = new(new TranslatorOptions(), CreateDescription(References), []);
+        using TranslationSession Session = new(new TranslatorOptions(), CreateDescription(References), []) { IsBuildingFramework = true };
         INamedTypeSymbol Type = (INamedTypeSymbol)(DocumentationCommentId.GetFirstSymbolForDeclarationId("T:System.Text.StringBuilder", References) ?? throw new AssertionException("No type."));
 
         using IDisposable Scope = Assert.EnterMultipleScope();
@@ -85,7 +85,7 @@ internal class GeneratedDeclarationTest
     private static string Generate(string id, out string fileName, out ImmutableArray<ExcludedMember> excluded)
     {
         CSharpCompilation References = LoadReferences();
-        using TranslationSession Session = new(new TranslatorOptions(), CreateDescription(References), []);
+        using TranslationSession Session = new(new TranslatorOptions(), CreateDescription(References), []) { IsBuildingFramework = true };
         INamedTypeSymbol Type = (INamedTypeSymbol)(DocumentationCommentId.GetFirstSymbolForDeclarationId(id, References) ?? throw new AssertionException($"No type {id}."));
 
         return Session.GenerateFrameworkType(Type, out fileName, out excluded);

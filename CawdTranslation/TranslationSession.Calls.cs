@@ -439,7 +439,7 @@ internal sealed partial class TranslationSession
         if (Type.DeclaringSyntaxReferences.IsEmpty)
         {
             if (!framework.TryGetType(Type.OriginalDefinition, out _) && !IsExternalType(Type.OriginalDefinition))
-                throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The type {Type.ToDisplayString()} has no source, and is not declared in the CAWD framework.", CreationLocation, Type);
+                throw CreateUnresolvedTypeException(Type, CreationLocation);
 
             if (!framework.IsDeclaredMethod(Constructor.OriginalDefinition) && !IsDeclaredExternalMethod(Constructor))
                 throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The constructor {Constructor.ToDisplayString()} has no source, and is not declared in the CAWD framework.", CreationLocation, Constructor);

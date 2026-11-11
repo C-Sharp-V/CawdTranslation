@@ -53,6 +53,14 @@ internal class ExternalTypeTest
             }
 
             public record Info(int A);
+
+            public class Outer<T>
+            {
+                public class Inner
+                {
+                    public int Size() => 0;
+                }
+            }
         """;
 
     [Test]
@@ -157,6 +165,20 @@ internal class ExternalTypeTest
         string Class = Names.Get(IdentifierKind.Class, "T:Fake0123456789.Info");
 
         Assert.That(Result.DafnyFiles.Single(p => p.Name == $"{Class}.dfy").Content, Does.Not.Contain(Names.Get(IdentifierKind.Method, "<Clone>$")), "A method that cannot be referenced by name is not declared.");
+    }
+
+    [Test]
+    public void TestNestedInGenericType()
+    {
+        TranslationResult Result = Translate("Outer<int>.Inner i = new Outer<int>.Inner(); return i.Size();");
+        string Trait = Names.Get(IdentifierKind.Trait, "T:Fake0123456789.Outer`1.Inner");
+        string Class = Names.Get(IdentifierKind.Class, "T:Fake0123456789.Outer`1.Inner");
+        string T = Names.Get(IdentifierKind.TypeParameter, "T:Fake0123456789.Outer`1/T");
+        string Content = Result.DafnyFiles.Single(p => p.Name == $"{Class}.dfy").Content;
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Result.UnsupportedFeatures.Select(p => p.Message), Is.Empty);
+        Assert.That(Content, Does.StartWith($"trait {Trait}<{T}> extends object\n").And.Contain($"\nclass {Class}<{T}> extends {Trait}<{T}>\n"), "A type nested in a generic type has the type parameters of its containing type.");
     }
 
     [Test]

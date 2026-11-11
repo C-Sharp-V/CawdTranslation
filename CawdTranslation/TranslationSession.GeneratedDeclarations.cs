@@ -105,7 +105,7 @@ internal sealed partial class TranslationSession
     private void WriteGeneratedTrait(DafnyWriter writer, INamedTypeSymbol type, string name, IEnumerable<INamedTypeSymbol> bases, Func<IMethodSymbol, bool> isDeclared)
     {
         writer.WriteText($"trait {name}", Counterpart.Approximate);
-        WriteGeneratedTypeParameters(writer, type.TypeParameters);
+        WriteGeneratedTypeParameters(writer, [.. GetAllTypeParameters(type)]);
         writer.WriteText(" extends object", Counterpart.Approximate);
 
         foreach (INamedTypeSymbol Base in bases)
@@ -141,7 +141,7 @@ internal sealed partial class TranslationSession
     private void WriteGeneratedClass(DafnyWriter writer, INamedTypeSymbol type, string name, string traitName, IEnumerable<INamedTypeSymbol> inheritedTypes, Func<IMethodSymbol, bool> isDeclared, Func<IMethodSymbol, bool> isInheritedWithoutBody)
     {
         writer.WriteText($"class {name}", Counterpart.Approximate);
-        WriteGeneratedTypeParameters(writer, type.TypeParameters);
+        WriteGeneratedTypeParameters(writer, [.. GetAllTypeParameters(type)]);
         writer.WriteText($" extends {traitName}", Counterpart.Approximate);
         WriteOwnTypeArguments(writer, type, Counterpart.Approximate);
         writer.WriteLine();

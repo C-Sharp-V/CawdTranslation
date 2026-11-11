@@ -159,7 +159,7 @@ internal sealed partial class TranslationSession
 
         Dictionary<string, IMethodSymbol> MethodTable = new(StringComparer.Ordinal);
 
-        foreach (IMethodSymbol Method in BaseList.SelectMany(p => p.GetMembers().OfType<IMethodSymbol>()).Where(p => !p.IsStatic && p.MethodKind != MethodKind.Constructor))
+        foreach (IMethodSymbol Method in BaseList.SelectMany(p => p.GetMembers().OfType<IMethodSymbol>()).Where(p => !p.IsStatic && p.MethodKind != MethodKind.Constructor && HasDafnyDeclaration(p)))
         {
             if (!Identifiers.TryGetRootMethod(Method, framework, out IMethodSymbol Root, out Unsupported Feature))
                 throw new UnsupportedException(Feature);
@@ -172,6 +172,13 @@ internal sealed partial class TranslationSession
             MethodTable[Signature] = Root;
         }
     }
+
+    // A method of a base without source has a Dafny declaration only if the framework declares it, or if it is declared for an external type. Two methods
+    // without declaration cannot conflict in Dafny.
+    private bool HasDafnyDeclaration(IMethodSymbol method)
+        => !method.ContainingType.DeclaringSyntaxReferences.IsEmpty ||
+           framework.IsDeclaredMethod(method.OriginalDefinition) ||
+           IsDeclaredExternalMethod(method);
 
     // The bases that the translation sees, directly or indirectly: from a type declared in the framework, only those that the manifest declares for it.
     private List<INamedTypeSymbol> GetVisibleBases(INamedTypeSymbol type)

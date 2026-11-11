@@ -26,8 +26,14 @@ internal sealed partial class TranslationSession
     private ImmutableArray<TrustedAssembly> TrustedAssemblies => [.. TrustedAssemblyTable.Values];
 
     /// <summary>
-    /// Gets the contract version of an external assembly: an assembly that is not the assembly of a compilation of the list, nor a .NET assembly, and for which
-    /// the contract catalog has a version that is not greater than its version, the highest such version.
+    /// Gets a value indicating whether the session generates the declarations of the framework for the framework builder, in which case a .NET assembly is
+    /// never an external assembly. The default is <see langword="false"/>.
+    /// </summary>
+    public bool IsBuildingFramework { get; init; }
+
+    /// <summary>
+    /// Gets the contract version of an external assembly: an assembly that is not the assembly of a compilation of the list, nor a .NET assembly when the
+    /// session builds the framework, and for which the contract catalog has a version that is not greater than its version, the highest such version.
     /// </summary>
     /// <param name="assembly">The assembly.</param>
     /// <param name="contractVersion">The contract version, if the assembly is external.</param>
@@ -57,18 +63,49 @@ internal sealed partial class TranslationSession
     private bool IsExternalCandidate(AssemblyIdentity identity)
         => identity.Name.Length > 0 &&
            !compilations.Any(p => string.Equals(p.Assembly.Identity.Name, identity.Name, StringComparison.OrdinalIgnoreCase)) &&
-           !framework.IsRuntimeAssembly(identity.Name);
+           !(IsBuildingFramework && framework.IsRuntimeAssembly(identity.Name));
 
     /// <summary>
-    /// Gets whether a type is an external type: a type without source of an external assembly, that is not embedded and not declared in the framework.
+    /// Gets whether a type is an external type: a type without source of an external assembly, that is not embedded, not declared in the framework, and not a
+    /// ref struct.
     /// </summary>
     /// <param name="type">The type.</param>
     /// <returns><see langword="true"/> if the type is external; otherwise, <see langword="false"/>.</returns>
     private bool IsExternalType(INamedTypeSymbol type)
+        => !type.IsRefLikeType && IsOfExternalAssembly(type);
+
+    /// <summary>
+    /// Gets whether a type is a type without source of an external assembly, that is not a built-in type, not embedded and not declared in the framework: an
+    /// external type, or a ref struct that would be one. The framework builder uses it to audit the .NET types left to the contract catalog.
+    /// </summary>
+    /// <param name="type">The type.</param>
+    /// <returns><see langword="true"/> if the type is of an external assembly; otherwise, <see langword="false"/>.</returns>
+    public bool IsOfExternalAssembly(INamedTypeSymbol type)
         => type.DeclaringSyntaxReferences.IsEmpty &&
+           !IsBuiltInType(type) &&
            !IsEmbedded(type) &&
            !framework.TryGetType(type, out _) &&
            TryGetExternalContractVersion(type.ContainingAssembly, out _);
+
+    // A type that the translation maps to a Dafny type of its own, or rejects with its own code, whatever assembly declares it.
+    private static bool IsBuiltInType(INamedTypeSymbol type)
+        => SpecialTypeNameTable.ContainsKey(type.SpecialType) ||
+           type.SpecialType is SpecialType.System_IntPtr or SpecialType.System_UIntPtr or SpecialType.System_Single or SpecialType.System_Double or SpecialType.System_Decimal ||
+           type.SpecialType is SpecialType.System_Object or SpecialType.System_String or SpecialType.System_Void ||
+           type.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T ||
+           type.IsTupleType;
+
+    /// <summary>
+    /// Creates the exception for a type without source that is not resolved: a ref struct of an external assembly is not supported as a kind of symbol, and
+    /// another type has no source and is not declared in the framework.
+    /// </summary>
+    /// <param name="type">The type.</param>
+    /// <param name="location">The location of the use of the type.</param>
+    /// <returns>The exception.</returns>
+    private UnsupportedException CreateUnresolvedTypeException(INamedTypeSymbol type, Location location)
+        => type.IsRefLikeType && IsOfExternalAssembly(type.OriginalDefinition)
+            ? UnsupportedException.Create(UnsupportedCode.UnsupportedSymbolKind, $"The structure {type.ToDisplayString()} is a ref struct.", location, type)
+            : UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The type {type.ToDisplayString()} has no source, and is not declared in the CAWD framework.", location, type);
 
     /// <summary>
     /// Gets whether a method, a constructor or an accessor of an external type is declared: a public member declared by the type itself, other than an accessor
@@ -175,7 +212,7 @@ internal sealed partial class TranslationSession
     private void WriteExternalStructure(DafnyWriter writer, INamedTypeSymbol type, string name)
     {
         writer.WriteText($"datatype {name}", Counterpart.Approximate);
-        WriteGeneratedTypeParameters(writer, type.TypeParameters);
+        WriteGeneratedTypeParameters(writer, [.. GetAllTypeParameters(type)]);
         writer.WriteText($" = {GetTypeName(type, IdentifierKind.DatatypeConstructor, Location.None)}()", Counterpart.Approximate);
         writer.WriteLine();
         writer.Write("{", Counterpart.Approximate);

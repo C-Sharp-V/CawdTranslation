@@ -22,6 +22,8 @@ The builder produces two files, written in the resource directory of the transla
 + `CawdFramework.doo`, the Dafny library of the framework.
 + `CawdFramework.json`, the framework manifest (see the [Framework Manifest](#framework-manifest) section).
 
+It also writes a third file next to them, `CawdFramework-Audit.md`, which the translation library doesn't embed: the report of the .NET types that the framework would declare better than the contract catalog (see the [Audit Report](#audit-report) section).
+
 Any client of the translation library therefore has the framework available (see the [Embedding in the Translation Library](#embedding-in-the-translation-library) section). The client obtains `CawdFramework.doo` with the `OpenFrameworkLibrary` method of the translation library, writes it to a file, and gives it to Dafny with the `--library` option, as specified in the CAWD Framework section of the [CAWD Translation Library specification](CAWD-TranslationLibrary-Specifications.md). The translation library reads `CawdFramework.json` itself.
 
 For this proof of concept, the framework is a single Dafny library. This avoids dependencies between libraries, which Dafny requires to be built in order, each with the libraries it depends on.
@@ -66,6 +68,8 @@ The reference assemblies come from the `Microsoft.NETCore.App.Ref` package, at a
 
 The manifest source is an embedded resource, `ManifestSource.json`, written by hand. It has the format of the framework manifest (see the [Framework Manifest](#framework-manifest) section), without the members that the builder computes: `CatalogVersion`, `ReferencePackVersion`, `RuntimeAssemblies`, `Assemblies` and `ExcludedMethods`, and the `Assembly` of each type and the `HasBody` of each function. It lists the declared types, with the base class and the interfaces that the framework declares for them, the collections and those whose `Elements` function reads no mutable state, the derivable classes (see the [Derivable Classes](#derivable-classes) section), and the framework functions.
 
+The manifest source also has a member that the framework manifest doesn't have, `AcceptedTypes`: an array of objects, each with an `Id`, the documentation comment ID of a .NET type that the framework doesn't declare, and a `Reason`, a short text that tells why the type is left to the contract catalog, such as `domain-specific collection`. They are the types that a review of the audit report accepted as left to the catalog: the report doesn't flag them (see the [Audit Report](#audit-report) section). They are not written in the framework manifest, since the translation library doesn't use them.
+
 The members of a declared type are not listed: they are obtained from the reference assemblies. Its public methods, constructors and property accessors are declared, whether the contract catalog has a contract for them or not, unless their declaration cannot be generated (see the [Operations](#operations) section). The catalog only has an entry for the methods whose documentation states a condition or an exception, and its contracts only decide whether a method can throw.
 
 ### Dafny Models
@@ -84,7 +88,7 @@ A method of a model whose contract in the catalog states no exception, or that h
 ## Operations
 
 The builder executes the following operations, in order:
-1. Read the manifest source, and check it. An unknown documentation comment ID, a type listed twice, a base class or an interface that the type doesn't have in .NET, a derivable type that is not a class or whose declared base class is not derivable, a type whose `Elements` function reads no mutable state but that is not a collection, and a type with a default value that is not a modeled readonly structure, and a type that is not modeled whose declared base class or interface is modeled, are errors. A generated declaration cannot extend a modeled type, since it would have to redeclare the members of the model with their clauses.
+1. Read the manifest source, and check it. An unknown documentation comment ID, a type listed twice, a base class or an interface that the type doesn't have in .NET, a derivable type that is not a class or whose declared base class is not derivable, a type whose `Elements` function reads no mutable state but that is not a collection, and a type with a default value that is not a modeled readonly structure, and a type that is not modeled whose declared base class or interface is modeled, are errors. For the accepted types, an unknown documentation comment ID, a type listed twice, a type that the framework declares, including the exception classes, and an empty reason, are errors. A generated declaration cannot extend a modeled type, since it would have to redeclare the members of the model with their clauses.
 2. For each assembly that contains a declared type, select the contract version: the highest version returned by `TryGetAssemblyVersionList` for the name of the assembly that is not greater than the version of the reference assembly. If there is none, the assembly has no contracts: the methods of its types are declared as those of any assembly, and none of them can throw.
 3. Add the exception classes to the declared types (see the [Exception Classes](#exception-classes) section). For each declared type that is not modeled, generate its declaration (see the [Type Declarations](#type-declarations) section).
 4. For each declared type that is not modeled, and for each public method and constructor of the type that is declared by the type itself rather than inherited, such as from `object`, generate the declaration of the method (see the [Method Declarations](#method-declarations) section), whether the contract catalog has a contract for it or not. The contract, queried with the assembly name, the contract version and the documentation comment ID of the method without its `M:` prefix, only decides whether the method can throw. The accessors of each public property of the type, other than an indexer, and the `set` accessor of the indexer of a collection, that are declared by the type itself, are generated in the same way, as specified in the [Property Accessors](#property-accessors) section. For a modeled type, each of these members that its model doesn't declare is added to `ExcludedMethods` in the manifest. If the declaration cannot be generated, because the translation library doesn't support the member, its signature or one of its types, the method is excluded: it is added to `ExcludedMethods` in the manifest, and the builder reports a warning that names it and gives the code of the unsupported feature. This applies, for example, to explicit interface implementations, and to operators and conversions.
@@ -94,14 +98,14 @@ The builder executes the following operations, in order:
    The following is informative. Whether a declaration can be generated depends on the framework description: a method with a parameter of a type that is not declared is excluded, and becomes generated when the type is added to the manifest source. Since the builder and the translation library use the same description, they always agree on the excluded methods.
 
 5. Build the library with Dafny, from the generated files and the Dafny models (see the [Dafny Build](#dafny-build) section).
-6. Write the manifest.
-7. Copy `CawdFramework.doo` and `CawdFramework.json` to the `Resources` directory of the translation library project, in the solution. The path of the solution is given to the builder as its only command-line argument.
+6. Write the manifest, and the audit report (see the [Audit Report](#audit-report) section).
+7. Copy `CawdFramework.doo`, `CawdFramework.json` and `CawdFramework-Audit.md` to the `Resources` directory of the translation library project, in the solution. The path of the solution is given to the builder as its only command-line argument.
 
 ### Names
 
 The names of the generated declarations are computed by the translation library, with the rules of the Identifiers section of its specification: the hash of the documentation comment ID of a type, with the `t_` prefix for the trait of a class, `c_` for its class and `i_` for an interface, and the hash of the signature of the root method of a method, with the `m_` prefix. The root method is computed with the base class and the interfaces declared in the manifest. The names are therefore the names that the translation library uses in the translated code, which refers to the same .NET symbols.
 
-The signature of a declaration must be the exact signature of the .NET method: a declaration that differs, even by a parameter type or a `ref` marker, would have another hash, and would not be found by the translated code. This is why declarations are generated from the symbols of the reference assemblies, rather than written by hand. A Dafny model must follow the same rule. The builder checks that each method, function, predicate, lemma and constructor that a model declares in the declaration of a modeled type, such as its trait, its class or its datatype, has the name of a member of that type that the framework declares, of one of its framework functions, or one of the fixed names `Elements` and `FromElements`. Otherwise this is an error (see the [Messages](#messages) section). The helpers of a model, such as a function that compares two versions, are declared outside the declarations of the types.
+The signature of a declaration must be the exact signature of the .NET method: a declaration that differs, even by a parameter type or a `ref` marker, would have another hash, and would not be found by the translated code. This is why declarations are generated from the symbols of the reference assemblies, rather than written by hand. A Dafny model must follow the same rule. The builder checks that each method, function, predicate, lemma and constructor that a model declares in the declaration of a modeled type, such as its trait, its class or its datatype, has the name of a member of that type that the framework declares, of one of its framework functions, of an instance member that it inherits from a declared base type, which its class redeclares, or one of the fixed names `Elements` and `FromElements`. Otherwise this is an error (see the [Messages](#messages) section). The helpers of a model, such as a function that compares two versions, are declared outside the declarations of the types.
 
 ### Translation Library Services
 
@@ -118,7 +122,7 @@ The translation library uses the same services, at translation time, to generate
 
 ### Type Declarations
 
-A declared class is translated to a trait and a class, and a declared interface to a trait, with the names given by the translation library and with the type parameters of the type, without bounds (see the [Type Parameter Constraints](#type-parameter-constraints) section). The trait extends `object`, the trait of the base class declared in the manifest, if any, and the traits of the interfaces declared in the manifest, with their type arguments. The declaration has no fields. An abstract class, a static class and an interface have no class.
+A declared class is translated to a trait and a class, and a declared interface to a trait, with the names given by the translation library and with the type parameters of the type, preceded by those of its containing types for a nested type, from the outermost, without bounds (see the [Type Parameter Constraints](#type-parameter-constraints) section). The trait extends `object`, the trait of the base class declared in the manifest, if any, and the traits of the interfaces declared in the manifest, with their type arguments. The declaration has no fields. An abstract class, a static class and an interface have no class.
 
 Dafny requires a class to implement every method and function of the traits it extends, directly or indirectly, that has no body: a class that doesn't is rejected (`class 'c_List' does not implement trait method`). Since the methods of the framework have no body, the class of a declared type redeclares each of them: each instance method and function without body of its trait, of the traits of the base classes declared in the manifest, and of the traits of the declared interfaces, including those of Dafny models. A redeclaration has the same name, type parameters, parameters and return type as the declaration it implements, after substitution of the type arguments of the trait, the same clauses, no body, and the `{:axiom}` attribute, which tells Dafny that the absence of a body is intended. For a generated declaration, which has no contract, the redeclaration is:
 
@@ -213,13 +217,60 @@ Building the library verifies the Dafny models. Generated declarations have no b
 The builder writes its files in a new temporary directory, created in the temporary directory of the user with a random name, and deleted when the builder ends, whether it succeeds or not:
 + For each declared type that is not modeled, a file named after the trait of the type, such as `t_xxx.dfy` for a class or `i_xxx.dfy` for an interface, where `xxx` stands for the hash, which contains the declaration of the type and of its generated members.
 + A copy of each Dafny model, with the path of its resource, such as `System.Runtime/String.dfy`.
-+ `CawdFramework.doo`, built by Dafny, and `CawdFramework.json`, the manifest.
++ `CawdFramework.doo`, built by Dafny, `CawdFramework.json`, the manifest, and `CawdFramework-Audit.md`, the audit report.
 
 The output of the builder is deterministic: two builds with the same inputs give the same files. For this purpose:
 + Types are processed in the ordinal order of their documentation comment IDs, and members in the ordinal order of theirs.
 + The files are given to Dafny in the ordinal order of their paths in the temporary directory.
 + The arrays of the manifest are sorted in the ordinal order of their `Id` member, or of their value for `ExcludedMethods`, and `Assemblies` in the ordinal order of the assembly names.
 + The manifest is written in UTF-8 without byte order mark, indented with 2 spaces, with Windows line endings.
++ The audit report is written in UTF-8 without byte order mark, with Windows line endings, and lists its types in the ordinal order of their documentation comment IDs.
+
+### Audit Report
+
+A .NET type that the framework doesn't declare is translated as an external type if the contract catalog knows its assembly (see the Referenced Assemblies section of the translation library specification). Its declarations are generated by the same services as those of a declared type that is not modeled, so the framework is better only where the manifest source or a Dafny model adds something: a collection, framework functions, a derivable class, a model, or the choice of the declared bases. The audit report lists the types that would benefit from one of these. It is reviewed, not applied: a type found worth it is added to the manifest source, and the others are left to the contract catalog. Since the builder runs whenever the reference pack changes, the report is updated with each version of .NET, and its changes can be reviewed in the committed file.
+
+The audited types are the public types of the reference assemblies, including the public types nested in them, that are not delegates, and that the translation library resolves as external types, or would resolve as external types if they were not ref structs. The builder decides it with the services of the translation library, with the framework description of the manifest and a session that doesn't build the framework, so that the .NET assemblies can be external: a type without source, that is not a built-in type such as `int`, that the framework doesn't declare, including the exception classes, and whose assembly has a contract version in the catalog.
+
+The report flags each audited type that meets one of the following criteria, in the section of each criterion it meets:
++ **Collections**: a type that is not a ref struct, and that implements `System.Collections.Generic.IEnumerable<T>`. Declared as a collection, it supports the `foreach` statement and gets an `Elements` function.
++ **Derivable Classes**: an abstract class, that is not static, with a public or protected constructor. A class of the compilation can derive from it only if the framework declares it as derivable.
++ **Readonly Structures**: a readonly structure that is not a ref struct. It is a value-like type, whose members are candidates for framework functions or for a Dafny model. This criterion is a heuristic, and the review of these types needs judgment.
++ **Ref Structs**: a ref struct, which the translation library doesn't support as an external type. It is listed because the framework is its only way to be supported.
+
+An accepted type of the manifest source is not flagged, whatever criteria it meets. The report counts the audited types that are accepted, and lists in a last section the accepted types that it would not flag anyway: those that are not audited, for example because a new version of .NET changed them, and those that meet no criterion. They can be removed from the list.
+
+The report is a Markdown file, with the following content, where each section lists its types in the ordinal order of their documentation comment IDs, each type is written in a code span delimited by two backquotes, since a documentation comment ID can contain a backquote, and a section without type has the line `None.` instead of its list:
+
+```text
+# CAWD Framework Audit
+
+Reference pack: <reference pack version>
+Contract catalog: <catalog version>
+Audited types: <number of audited types>
+Accepted types: <number of audited types that are accepted>
+Flagged types: <number of audited types that meet at least one criterion and are not accepted>
+
+## Collections (<number of types of the section>)
+
+- `` <documentation comment ID> `` (<assembly name>)
+
+## Derivable Classes (<number>)
+
+...
+
+## Readonly Structures (<number>)
+
+...
+
+## Ref Structs (<number>)
+
+...
+
+## Accepted Types Not Flagged (<number>)
+
+- `` <documentation comment ID> ``
+```
 
 ## Messages
 
@@ -231,6 +282,9 @@ The builder writes its messages on the standard error stream, one message per li
 | Error | `The manifest source is not valid: <detail>` |
 | Error | `Unknown documentation comment ID in the manifest source: <id>` |
 | Error | `Type listed more than once in the manifest source: <id>` |
+| Error | `Accepted type listed more than once in the manifest source: <id>` |
+| Error | `Accepted type declared in the framework: <id>` |
+| Error | `Accepted type without reason in the manifest source: <id>` |
 | Error | `'<base>' is not a base of '<id>' in .NET` |
 | Error | `'<name>' in '<model>' is not the name of a member of '<id>'` |
 | Error | `The reference assemblies were not found in '<path>'` |
@@ -252,7 +306,7 @@ The exit code of the builder is:
 ## Embedding in the Translation Library
 
 The two files of the framework are embedded resources of the translation library. This creates a cycle between the two projects: the builder uses the services of the translation library to generate the framework, and the translation library embeds the output of the builder. The cycle is broken by committing the generated files:
-+ `CawdFramework.doo` and `CawdFramework.json` are committed in the `Resources` directory of the translation library project, as generated files. The translation library is built with the committed files, and doesn't run the builder.
++ `CawdFramework.doo` and `CawdFramework.json` are committed in the `Resources` directory of the translation library project, as generated files. The translation library is built with the committed files, and doesn't run the builder. `CawdFramework-Audit.md` is committed next to them, and is not embedded.
 + The builder is run on demand, against the current translation library, whenever an input of the framework changes: the rules of the translation library, the contract catalog package, the reference pack, the manifest source or the Dafny models. Its output replaces the committed files.
 + The continuous integration runs the builder, and compares its output with the committed files. If they differ, the build fails: the committed framework is out of date. The comparison relies on the determinism of the builder (see the [Output Files](#output-files) section).
 + Before the first run of the builder, there are no committed files. The two resources are therefore optional in the translation library project: each is included only if its file exists, and the project builds without them. The translation library then reports the missing framework at run time, as specified in its Factory and `OpenFrameworkLibrary` sections. The builder doesn't need them: it uses the internal services of the translation library, not `TranslatorFactory`, and creates its framework description from its manifest source. The first framework is therefore obtained by building the solution, running the builder, and building the translation library again.
@@ -264,6 +318,7 @@ The following is informative. Since the framework is part of the translation lib
 The tests of the builder check, in addition to the rules of this specification:
 + That two builds with the same inputs give the same files.
 + That the manifest can be read by the translation library, which creates the same framework description from it as the builder.
++ That the audit report flags the types that meet each criterion, and only audited types: not the declared types, the built-in types or the delegates. That it doesn't flag the accepted types, and lists those that it would not flag anyway.
 + A reference program, a test resource that uses `List<T>`, `string`, arrays, exceptions and a `lock` statement, is translated with the translation library, using the built framework, and verified by Dafny with the built library given with the `--library` option, without errors.
 
 ## Framework Manifest
@@ -274,7 +329,7 @@ The framework manifest, `CawdFramework.json`, is a JSON file read by the transla
 | -------- | ---- | ------- |
 | `CatalogVersion` | String | The version of the contract catalog package used to build the framework, such as `1.0.3`. |
 | `ReferencePackVersion` | String | The version of the `Microsoft.NETCore.App.Ref` package whose reference assemblies were used, such as `10.0.0`. |
-| `RuntimeAssemblies` | Array of strings | The names of the reference assemblies of that package, sorted with ordinal comparison, such as `System.Runtime`. The translation library declares the types of these assemblies only through the framework, and never as external types (see the Referenced Assemblies section of the translation library specification). |
+| `RuntimeAssemblies` | Array of strings | The names of the reference assemblies of that package, sorted with ordinal comparison, such as `System.Runtime`. The builder never resolves the types of these assemblies as external types: a type of these assemblies that the framework doesn't declare is not resolved, and the methods that use it are excluded. The translation library resolves such a type as an external type if the contract catalog knows its assembly (see the Referenced Assemblies section of the translation library specification). |
 | `Assemblies` | Array | For each assembly that contains a declared type, an object with `Name`, the assembly name, and `ContractVersion`, the contract version selected for it, in four parts, or `null` if it has no contracts. |
 | `Types` | Array | The declared types, as objects described below. |
 | `Functions` | Array | The framework functions, as objects described below. |

@@ -3,6 +3,7 @@ namespace CSharpV.Cawd.Translation.Test;
 using System;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Emit;
@@ -42,6 +43,15 @@ internal static class Sample
         SyntaxTree Tree = CSharpSyntaxTree.ParseText(source);
 
         return CSharpCompilation.Create(AssemblyName, [Tree], [MetadataReference.CreateFromFile(NetStandardPath)], new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+    }
+
+    // A compilation for .NET, with the reference assemblies of the reference pack, which the contract catalog knows, as a project for .NET sees the .NET types.
+    public static CSharpCompilation CreateNetCompilation(string source)
+    {
+        string ReferenceDirectory = typeof(Sample).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().First(p => p.Key == "ReferenceDirectory").Value ?? string.Empty;
+        SyntaxTree Tree = CSharpSyntaxTree.ParseText(source);
+
+        return CSharpCompilation.Create(AssemblyName, [Tree], Directory.GetFiles(ReferenceDirectory, "*.dll").Select(p => MetadataReference.CreateFromFile(p)), new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
     }
 
     // A compilation reference gives the referenced types as source symbols; a reference to the emitted image gives metadata symbols, as for a package.

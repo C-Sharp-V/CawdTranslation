@@ -22,7 +22,7 @@ internal static class ManifestSourceReader
         {
             using JsonDocument Document = JsonDocument.Parse(text);
             ManifestObject Root = ManifestObject.From(Document.RootElement, "$");
-            ManifestSource Source = new(Root.GetObjectArray("Types", ReadType), Root.GetObjectArray("Functions", ReadFunction));
+            ManifestSource Source = new(Root.GetObjectArray("Types", ReadType), Root.GetObjectArray("Functions", ReadFunction), Root.GetObjectArray("AcceptedTypes", ReadAcceptedType));
 
             Root.CheckNoOtherProperty();
             return Source;
@@ -50,4 +50,7 @@ internal static class ManifestSourceReader
 
     private static ManifestFunction ReadFunction(ManifestObject reader)
         => new(reader.GetString("Id"), reader.GetBoolean("ReadsNoState"), HasBody: false);
+
+    private static AcceptedType ReadAcceptedType(ManifestObject reader)
+        => new(reader.GetString("Id"), reader.GetString("Reason"));
 }

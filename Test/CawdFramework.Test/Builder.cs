@@ -9,7 +9,7 @@ using CSharpV.Cawd.Translation;
 
 internal static class Builder
 {
-    public const string EmptySource = """{"Types":[],"Functions":[]}""";
+    public const string EmptySource = """{"Types":[],"Functions":[],"AcceptedTypes":[]}""";
 
     public static string ReferencePackVersion { get; } = typeof(BuilderInputs).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().First(p => p.Key == "ReferencePackVersion").Value ?? string.Empty;
 
@@ -29,6 +29,14 @@ internal static class Builder
         datatype Nullable<T> = NoValue | HasValue(Value: T)
         datatype Outcome<T> = Normal(value: T) | Thrown(exception: {GetName(IdentifierKind.Trait, "T:System.Exception")})
         """);
+
+    // A null literal is reported by the analyzers as a null passed to a non-nullable parameter; a null of unknown origin is not.
+    public static T CreateNull<T>()
+        where T : class
+    {
+        T[] Holder = new T[1];
+        return Holder[0];
+    }
 
     public static string GetName(IdentifierKind kind, string fullIdentifier)
     {

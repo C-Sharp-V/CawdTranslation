@@ -22,6 +22,11 @@
         <EnforceCodeStyleInBuild>True</EnforceCodeStyleInBuild>
     </PropertyGroup>
 
+    <!-- The reference pack of the compilations that use the .NET types as a project for .NET sees them, in their reference assemblies. -->
+    <PropertyGroup>
+        <ReferencePackVersion>10.0.14</ReferencePackVersion>
+    </PropertyGroup>
+
     <ItemGroup>
         <None Include="..\..\.editorconfig" Link=".editorconfig" />
     </ItemGroup>
@@ -51,6 +56,17 @@
 
     <ItemGroup>
         <ProjectReference Include="..\..\CawdTranslation\CawdTranslation.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageDownload Include="Microsoft.NETCore.App.Ref" Version="[$(ReferencePackVersion)]" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+            <_Parameter1>ReferenceDirectory</_Parameter1>
+            <_Parameter2>$([MSBuild]::EnsureTrailingSlash('$(NuGetPackageRoot)'))microsoft.netcore.app.ref\$(ReferencePackVersion)\ref\net10.0</_Parameter2>
+        </AssemblyAttribute>
     </ItemGroup>
 
 </Project>
