@@ -24,7 +24,7 @@
 
     <!-- The C#V compiler, whose Roslyn assemblies replace those that the translation library is built against, and the reference pack of the compilations. -->
     <PropertyGroup>
-        <CSharpVToolsetVersion>5.7.0.4-dev</CSharpVToolsetVersion>
+        <CSharpVToolsetVersion>5.7.0.5-dev</CSharpVToolsetVersion>
         <CSharpVToolsetDirectory>$([MSBuild]::EnsureTrailingSlash('$(NuGetPackageRoot)'))microsoft.net.compilers.toolset\$(CSharpVToolsetVersion)\tasks\netcore\bincore\</CSharpVToolsetDirectory>
         <ReferencePackVersion>10.0.14</ReferencePackVersion>
     </PropertyGroup>

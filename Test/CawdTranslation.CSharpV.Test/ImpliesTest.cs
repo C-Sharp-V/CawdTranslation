@@ -171,14 +171,5 @@ internal class ImpliesTest
     }
 
     private static TranslationResult AssertVerifies(string source)
-    {
-        TranslationResult Result = CSharpVProgram.Translate(CSharpVProgram.Compile(source));
-
-        Assert.That(Result.Status, Is.EqualTo(TranslationStatus.Success), Result.UnsupportedFeature.Message);
-
-        int ExitCode = CSharpVProgram.Verify(Result, out string Output);
-
-        Assert.That(ExitCode, Is.Zero, Output);
-        return Result;
-    }
+        => CSharpVProgram.AssertVerifies(source);
 }

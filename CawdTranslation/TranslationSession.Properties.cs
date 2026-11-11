@@ -313,7 +313,7 @@ internal sealed partial class TranslationSession
             writer.Unindent();
         }
 
-        WriteEnsuresClauses(writer, getter, isThrowing: false);
+        WriteEnsuresClauses(writer, getter, isThrowing: false, isFunction: true);
     }
 
     // <<type>>, or (result: <<type>>) if the getter has postconditions, which name the result.

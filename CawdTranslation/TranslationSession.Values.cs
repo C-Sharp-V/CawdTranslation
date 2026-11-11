@@ -98,6 +98,9 @@ internal sealed partial class TranslationSession
                 break;
             case IUnaryOperation { OperatorKind: UnaryOperatorKind.Hat } or IRangeOperation:
                 throw UnsupportedException.Create(UnsupportedCode.RangeOrIndexFromEnd, $"The index or the range {operation.Syntax} is a value of type System.Index or System.Range.", operation.Syntax.GetLocation());
+            case IUnaryOperation Old when IsOld(Old.OperatorKind):
+                WriteOldValue(writer, Old);
+                break;
             case IUnaryOperation Unary:
                 WriteUnary(writer, Unary);
                 break;

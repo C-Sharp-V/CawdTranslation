@@ -2,6 +2,7 @@ namespace CSharpV.Cawd.Translation;
 
 using System;
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.Linq;
 using System.Text;
 using Microsoft.CodeAnalysis;
@@ -19,6 +20,14 @@ internal sealed partial class TranslationSession
     private const string SyntheticMethodName = "__cawd_conditions";
     private const string ConditionVariableName = "__cawd_condition";
     private const string ResultKeyword = "result";
+    private const string OldKeyword = "old";
+    private const string ConditionPlaceholder = "true";
+    private const string PostconditionFeature = "csharpv-postcondition";
+    private const string PostconditionFeatureValue = "true";
+
+    // The kinds that the C#V compiler adds, which the stock Roslyn packages that the library is compiled against don't name.
+    private const SyntaxKind ResultExpressionKind = (SyntaxKind)9500;
+    private const SyntaxKind OldExpressionKind = (SyntaxKind)9502;
 
     // The return value of a postcondition is a local variable whose name has the length of the keyword, so that the spans of the condition don't change: its
     // second letter is the Cyrillic small letter ie.
@@ -55,8 +64,10 @@ internal sealed partial class TranslationSession
         TypeDeclarationSyntax Container = Declaration as TypeDeclarationSyntax ?? Declaration.Parent as TypeDeclarationSyntax ?? throw new InvalidOperationException($"The member {member.Name} is not in a type.");
         SyntaxTree Tree = Declaration.SyntaxTree;
         SyntaxAnnotation Annotation = new();
-        string MethodText = CreateSyntheticMethod(member, Declaration, conditionList, out List<int> OffsetList);
-        MemberDeclarationSyntax Synthetic = (SyntaxFactory.ParseMemberDeclaration(MethodText) ?? throw new InvalidOperationException("The synthetic method doesn't parse.")).WithAdditionalAnnotations(Annotation);
+        List<SyntaxAnnotation> ConditionAnnotationList = [.. conditionList.Select(_ => new SyntaxAnnotation())];
+        string MethodText = CreateSyntheticMethod(member, Declaration, conditionList);
+        MemberDeclarationSyntax Parsed = SyntaxFactory.ParseMemberDeclaration(MethodText) ?? throw new InvalidOperationException("The synthetic method doesn't parse.");
+        MemberDeclarationSyntax Synthetic = InsertConditions(Parsed, conditionList, ConditionAnnotationList, Tree.Options).WithAdditionalAnnotations(Annotation);
         SyntaxNode NewRoot = Tree.GetRoot().ReplaceNode(Container, Container.AddMembers(Synthetic));
         SyntaxTree NewTree = Tree.WithRootAndOptions(NewRoot, Tree.Options);
         Compilation Original = compilations.First(p => p.ContainsSyntaxTree(Tree));
@@ -64,7 +75,7 @@ internal sealed partial class TranslationSession
         SemanticModel Model = Copy.GetSemanticModel(NewTree);
         MethodDeclarationSyntax Bound = NewTree.GetRoot().GetAnnotatedNodes(Annotation).OfType<MethodDeclarationSyntax>().First();
         IMethodSymbol SyntheticSymbol = Model.GetDeclaredSymbol(Bound) ?? throw new InvalidOperationException("The synthetic method has no symbol.");
-        List<EqualsValueClauseSyntax> ClauseList = [.. Bound.DescendantNodes().OfType<VariableDeclaratorSyntax>().Where(p => p.Identifier.ValueText == ConditionVariableName).Select(p => p.Initializer).OfType<EqualsValueClauseSyntax>()];
+        List<EqualsValueClauseSyntax> ClauseList = [.. GetConditionClauses(Bound)];
         SpanMap Map = new();
         List<BoundCondition> BoundList = [];
 
@@ -72,7 +83,7 @@ internal sealed partial class TranslationSession
         ConditionCompilationTable[Copy.Assembly] = Original;
 
         for (int i = 0; i < conditionList.Count; i++)
-            Map.Add(Bound.FullSpan.Start + OffsetList[i], conditionList[i].PositionList);
+            Map.Add(NewTree.GetRoot().GetAnnotatedNodes(ConditionAnnotationList[i]).First().FullSpan.Start, conditionList[i].PositionList);
 
         Counterpart.RegisterSpanMap(NewTree, Map);
 
@@ -92,19 +103,17 @@ internal sealed partial class TranslationSession
     }
 
     /// <summary>
-    /// Creates the text of the synthetic method of a code member, with a block for each condition.
+    /// Creates the text of the synthetic method of a code member, with a block for each condition, where a placeholder stands for the condition.
     /// </summary>
     /// <param name="member">The code member.</param>
     /// <param name="declaration">The declaration of the member.</param>
     /// <param name="conditionList">The conditions.</param>
-    /// <param name="offsetList">The offset of the text of each condition in the text of the method.</param>
     /// <returns>The text of the method.</returns>
-    private static string CreateSyntheticMethod(IMethodSymbol member, SyntaxNode declaration, List<ContractCondition> conditionList, out List<int> offsetList)
+    private static string CreateSyntheticMethod(IMethodSymbol member, SyntaxNode declaration, List<ContractCondition> conditionList)
     {
         StringBuilder Builder = new();
         string? ReturnType = GetReturnTypeText(member, declaration);
 
-        offsetList = [];
         _ = Builder.Append(member.IsStatic ? "\nstatic void " : "\nvoid ").Append(SyntheticMethodName);
 
         if (declaration is MethodDeclarationSyntax { TypeParameterList: TypeParameterListSyntax TypeParameters })
@@ -124,13 +133,37 @@ internal sealed partial class TranslationSession
             if (Condition.IsPostcondition && ReturnType is not null)
                 _ = Builder.Append(ReturnType).Append(' ').Append(ReturnValueVariableName).Append(" = default!; ");
 
-            _ = Builder.Append("bool ").Append(ConditionVariableName).Append(" = ");
-            offsetList.Add(Builder.Length);
-            _ = Builder.Append(Condition.IsPostcondition ? ReplaceResultKeyword(Condition.Text) : Condition.Text).Append("\n; }\n");
+            _ = Builder.Append("bool ").Append(ConditionVariableName).Append(" = ").Append(ConditionPlaceholder).Append("\n; }\n");
         }
 
         return Builder.Append("}\n").ToString();
     }
+
+    // The conditions are inserted as nodes, since the synthetic method is parsed as regular code, where old e doesn't parse. Each condition replaces its
+    // placeholder, and gets an annotation that gives its position in the copy.
+    private static MemberDeclarationSyntax InsertConditions(MemberDeclarationSyntax method, List<ContractCondition> conditionList, List<SyntaxAnnotation> annotationList, ParseOptions options)
+    {
+        List<ExpressionSyntax> PlaceholderList = [.. GetConditionClauses(method).Select(p => p.Value)];
+        Dictionary<SyntaxNode, int> IndexTable = [];
+
+        for (int i = 0; i < PlaceholderList.Count; i++)
+            IndexTable[PlaceholderList[i]] = i;
+
+        return method.ReplaceNodes(PlaceholderList, (original, _) => ParseCondition(conditionList[IndexTable[original]], options).WithAdditionalAnnotations(annotationList[IndexTable[original]]));
+    }
+
+    private static IEnumerable<EqualsValueClauseSyntax> GetConditionClauses(SyntaxNode method)
+        => method.DescendantNodes().OfType<VariableDeclaratorSyntax>().Where(p => p.Identifier.ValueText == ConditionVariableName).Select(p => p.Initializer).OfType<EqualsValueClauseSyntax>();
+
+    // A postcondition is parsed as the C#V compiler parses it, where result and old are keywords, and a precondition as regular code.
+    private static ExpressionSyntax ParseCondition(ContractCondition condition, ParseOptions options)
+        => condition.IsPostcondition
+            ? ReplaceResultKeyword(SyntaxFactory.ParseExpression(condition.Text, options: GetPostconditionOptions(options)))
+            : SyntaxFactory.ParseExpression(condition.Text, options: options);
+
+    // With this feature, the C#V compiler parses an expression as the condition of a postcondition. The stock compiler ignores it.
+    private static ParseOptions GetPostconditionOptions(ParseOptions options)
+        => options.WithFeatures(options.Features.ToImmutableDictionary().SetItem(PostconditionFeature, PostconditionFeatureValue));
 
     // The return value of a method, or of a get accessor, or null for a member that has none.
     private static string? GetReturnTypeText(IMethodSymbol member, SyntaxNode declaration)
@@ -160,21 +193,14 @@ internal sealed partial class TranslationSession
 
     // The result keyword is replaced by the local variable of the return value, whose name has the same length, except where result is an identifier, as
     // specified in the Condition Validity section of the C#V Analyzer Specification.
-    private static string ReplaceResultKeyword(string text)
-    {
-        ExpressionSyntax Expression = SyntaxFactory.ParseExpression(text);
-        StringBuilder Builder = new(text);
+    private static ExpressionSyntax ReplaceResultKeyword(ExpressionSyntax expression)
+        => expression.ReplaceNodes(expression.DescendantNodesAndSelf().OfType<ExpressionSyntax>().Where(IsResultKeyword), (original, _) => SyntaxFactory.IdentifierName(ReturnValueVariableName).WithTriviaFrom(original));
 
-        foreach (IdentifierNameSyntax Name in Expression.DescendantNodesAndSelf().OfType<IdentifierNameSyntax>().Where(IsResultKeyword))
-        {
-            for (int i = 0; i < ResultKeyword.Length; i++)
-                Builder[Name.Identifier.SpanStart + i] = ReturnValueVariableName[i];
-        }
+    // The C#V compiler parses the keyword as a node of its own, and the stock compiler as an identifier.
+    private static bool IsResultKeyword(ExpressionSyntax expression)
+        => expression.IsKind(ResultExpressionKind) || (expression is IdentifierNameSyntax Name && IsResultIdentifier(Name));
 
-        return Builder.ToString();
-    }
-
-    private static bool IsResultKeyword(IdentifierNameSyntax name)
+    private static bool IsResultIdentifier(IdentifierNameSyntax name)
         => name.Identifier.Text == ResultKeyword && !IsMemberName(name) && !SyntaxFacts.IsInTypeOnlyContext(name) && GetMemberAccessRoot(name).Parent is not ExpressionColonSyntax;
 
     private static bool IsMemberName(IdentifierNameSyntax name)
@@ -209,7 +235,7 @@ internal sealed partial class TranslationSession
         IMethodSymbol Member = condition.Member;
         SyntaxNode Statement = (SyntaxNode?)clause.FirstAncestorOrSelf<BlockSyntax>() ?? clause;
         bool HasError = model.GetDiagnostics(Statement.Span).Any(p => p.Severity == DiagnosticSeverity.Error) ||
-                        DeclaresResultVariable(clause.Value, condition.IsPostcondition) ||
+                        (condition.IsPostcondition && (DeclaresKeywordVariable(clause.Value) || HasInvalidOldOperand(clause.Value) || UsesVariableMissingOnEntry(model, clause.Value, condition))) ||
                         clause.Value.DescendantNodesAndSelf().Any(p => HasSideEffect(p) || p is BaseExpressionSyntax) ||
                         ReferencesInaccessibleOrOutSymbol(model, clause.Value, synthetic, condition) ||
                         AccessesProtectedMemberOutsideThis(operation) ||
@@ -219,9 +245,26 @@ internal sealed partial class TranslationSession
             throw UnsupportedException.Create(UnsupportedCode.InvalidContractTag, $"The condition {condition.Text} of the {(condition.IsPostcondition ? PostconditionTagName : PreconditionTagName)} tag of {Member.ToDisplayString()} is not valid.", condition.Attribute.GetLocation());
     }
 
-    // A variable declared in a postcondition must be called @result if its name is result.
-    private static bool DeclaresResultVariable(ExpressionSyntax expression, bool isPostcondition)
-        => isPostcondition && expression.DescendantNodesAndSelf().Any(p => GetDeclaredIdentifier(p).Text == ReturnValueVariableName);
+    // A variable declared in a postcondition must be called @result or @old if its name is result or old.
+    private static bool DeclaresKeywordVariable(ExpressionSyntax expression)
+        => expression.DescendantNodesAndSelf().Any(p => GetDeclaredIdentifier(p).Text is ResultKeyword or OldKeyword);
+
+    private static IEnumerable<PrefixUnaryExpressionSyntax> GetOldOperators(SyntaxNode node)
+        => node.DescendantNodesAndSelf().OfType<PrefixUnaryExpressionSyntax>().Where(p => p.IsKind(OldExpressionKind));
+
+    // The return value, replaced by its variable, and the value of another old operator don't exist on entry.
+    private static bool HasInvalidOldOperand(ExpressionSyntax expression)
+        => GetOldOperators(expression).Any(old => old.Operand.DescendantNodesAndSelf().Any(p => p.IsKind(OldExpressionKind) || (p is IdentifierNameSyntax Name && Name.Identifier.Text == ReturnValueVariableName)));
+
+    // The operand of old cannot use an out parameter, which is not assigned on entry, or a variable declared in the condition outside the operand. The parameters
+    // of the synthetic method have no modifier: the modifier is read on the parameter of the member at the same position.
+    private static bool UsesVariableMissingOnEntry(SemanticModel model, ExpressionSyntax expression, ContractCondition condition)
+        => GetOldOperators(expression).Any(old => old.Operand.DescendantNodesAndSelf().Any(p => IsMissingOnEntry(model.GetSymbolInfo(p).Symbol, expression, old.Operand, condition.Member)));
+
+    private static bool IsMissingOnEntry(ISymbol? symbol, ExpressionSyntax expression, ExpressionSyntax operand, IMethodSymbol member)
+        => (symbol is IParameterSymbol { ContainingSymbol: IMethodSymbol { Name: SyntheticMethodName } } Parameter && Parameter.Ordinal >= 0 && Parameter.Ordinal < member.Parameters.Length && member.Parameters[Parameter.Ordinal].RefKind == RefKind.Out) ||
+           (symbol is ILocalSymbol or IParameterSymbol or IRangeVariableSymbol &&
+            symbol.DeclaringSyntaxReferences.Any(p => p.SyntaxTree == expression.SyntaxTree && expression.Span.Contains(p.Span) && !operand.Span.Contains(p.Span)));
 
     private static SyntaxToken GetDeclaredIdentifier(SyntaxNode node)
         => node switch

@@ -614,4 +614,9 @@ public enum UnsupportedCode
     /// Not supported: a member named by <c>MemberNotNull</c> or <c>MemberNotNullWhen</c> that is not a field or a property whose <c>get</c> accessor is a pure getter.
     /// </summary>
     UnsupportedNotNullMember = 6008,
+
+    /// <summary>
+    /// Not supported: an old value in a postcondition of a constructor whose operand reads mutable state or uses <c>this</c>.
+    /// </summary>
+    OldValueInConstructor = 6009,
 }

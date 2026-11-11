@@ -19,7 +19,7 @@ Dafny verifies what C# cannot: preconditions and postconditions, invariants, and
 
 + [Translation library specification](Doc/CAWD-TranslationLibrary-Specifications.md): the public API, and the translation of each C# construct to Dafny.
 + [Framework specification](Doc/CAWD-Framework-Specifications.md): the content of the framework, and how the builder produces it.
-+ Help pages of the unsupported features, one for each code, from [CAWD1001](Doc/CAWD1001.md) to [CAWD6008](Doc/CAWD6008.md). The codes are listed in the Unsupported Feature Codes section of the translation library specification.
++ Help pages of the unsupported features, one for each code, from [CAWD1001](Doc/CAWD1001.md) to [CAWD6009](Doc/CAWD6009.md). The codes are listed in the Unsupported Feature Codes section of the translation library specification.
 
 ## Using the translation library
 

@@ -128,7 +128,7 @@ internal sealed partial class TranslationSession
                         writer.Unindent();
                     }
 
-                    WriteEnsuresClauses(writer, Getter, isThrowing: false);
+                    WriteEnsuresClauses(writer, Getter, isThrowing: false, isFunction: true);
                     WritePureGetterBody(writer, property, Getter, NameCounterpart);
                     return;
                 }

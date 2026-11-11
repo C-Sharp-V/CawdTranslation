@@ -9,6 +9,7 @@ using System.Reflection;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using NUnit.Framework;
 
 // Compiles programs with the C#V compiler, translates them with the framework embedded in the translation library, and verifies them with Dafny.
 internal static class CSharpVProgram
@@ -34,6 +35,19 @@ internal static class CSharpVProgram
         ISymbol[] Symbols = [.. compilation.SyntaxTrees.SelectMany(p => GetDeclaredTypes(compilation, p))];
 
         return TranslatorFactory.Create(new TranslatorOptions()).Translate(compilation, Symbols);
+    }
+
+    // Compiles, translates and verifies a program, and asserts that the translation succeeds and that Dafny verifies it.
+    public static TranslationResult AssertVerifies(string source)
+    {
+        TranslationResult Result = Translate(Compile(source));
+
+        Assert.That(Result.Status, Is.EqualTo(TranslationStatus.Success), Result.UnsupportedFeature.Message);
+
+        int ExitCode = Verify(Result, out string Output);
+
+        Assert.That(ExitCode, Is.Zero, Output);
+        return Result;
     }
 
     // Runs dafny verify on the translated files, with the library of the framework given with the --library option.

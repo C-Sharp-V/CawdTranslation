@@ -57,10 +57,20 @@ internal sealed partial class TranslationSession
     /// <param name="member">The code member.</param>
     /// <param name="isThrowing">Whether the method can throw.</param>
     /// <param name="thisReplacement">The translation of <c>this</c>, or <see langword="null"/> to translate it as in the members of the type.</param>
-    private void WriteEnsuresClauses(DafnyWriter writer, IMethodSymbol member, bool isThrowing, string? thisReplacement = null)
+    /// <param name="isFunction">Whether the clauses are those of a function, where an old value is its operand.</param>
+    private void WriteEnsuresClauses(DafnyWriter writer, IMethodSymbol member, bool isThrowing, string? thisReplacement = null, bool isFunction = false)
     {
-        foreach (BoundCondition Condition in GetBoundConditions(member).Where(p => p.Condition.IsPostcondition))
-            WriteClause(writer, EnsuresKeyword, Condition, GetParameterWriters(member, Condition, isPostcondition: true, isThrowing), GetReturnValueName(member, isThrowing), thisReplacement, isGuarded: isThrowing);
+        IsWritingFunctionContract = isFunction;
+
+        try
+        {
+            foreach (BoundCondition Condition in GetBoundConditions(member).Where(p => p.Condition.IsPostcondition))
+                WriteClause(writer, EnsuresKeyword, Condition, GetParameterWriters(member, Condition, isPostcondition: true, isThrowing), GetReturnValueName(member, isThrowing), thisReplacement, isGuarded: isThrowing);
+        }
+        finally
+        {
+            IsWritingFunctionContract = false;
+        }
 
         if (member.MethodKind != MethodKind.Constructor)
             WriteAttributeEnsuresClauses(writer, member, isThrowing);
@@ -207,6 +217,8 @@ internal sealed partial class TranslationSession
 
         CurrentBody = null;
         ThisReplacement = thisReplacement;
+        ConditionMember = Member;
+        SetOldValueParameters(condition);
 
         for (int i = 0; i < Synthetic.Parameters.Length && i < parameterList.Count; i++)
             ParameterSubstitutionTable[Synthetic.Parameters[i]] = parameterList[i];
@@ -225,6 +237,8 @@ internal sealed partial class TranslationSession
         {
             CurrentBody = PreviousBody;
             ThisReplacement = PreviousThis;
+            ConditionMember = null;
+            OldValueParameterTable.Clear();
 
             foreach (IParameterSymbol Parameter in Synthetic.Parameters)
                 _ = ParameterSubstitutionTable.Remove(Parameter);
