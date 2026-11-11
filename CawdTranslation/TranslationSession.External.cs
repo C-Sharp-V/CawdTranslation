@@ -140,7 +140,7 @@ internal sealed partial class TranslationSession
     private void WriteExternalClass(DafnyWriter writer, INamedTypeSymbol type, string name)
     {
         if (type.BaseType is INamedTypeSymbol BaseType && BaseType.SpecialType != SpecialType.System_Object && !IsResolvedType(BaseType))
-            throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The base class {BaseType.ToDisplayString()} of the external type {type.ToDisplayString()} has no source, and is not declared in the CAWD framework.", Location.None);
+            throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The base class {BaseType.ToDisplayString()} of the external type {type.ToDisplayString()} has no source, and is not declared in the CAWD framework.", Location.None, BaseType);
 
         string TraitName = GetTypeName(type, IdentifierKind.Trait, Location.None);
 

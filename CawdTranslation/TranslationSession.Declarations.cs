@@ -23,7 +23,7 @@ internal sealed partial class TranslationSession
     {
         foreach (AttributeData Attribute in symbol.GetAttributes())
             if (Attribute.AttributeClass is not INamedTypeSymbol Class || !AttributeRules.IsIgnored(Class, target))
-                throw UnsupportedException.Create(UnsupportedCode.UnsupportedAttribute, $"The attribute {Attribute.AttributeClass?.ToDisplayString()} is not supported.", Attribute.ApplicationSyntaxReference?.GetSyntax().GetLocation() ?? GetLocation(symbol));
+                throw UnsupportedException.Create(UnsupportedCode.UnsupportedAttribute, $"The attribute {Attribute.AttributeClass?.ToDisplayString()} is not supported.", Attribute.ApplicationSyntaxReference?.GetSyntax().GetLocation() ?? GetLocation(symbol), Attribute.AttributeClass);
     }
 
     private void TranslateEnum(INamedTypeSymbol type)
@@ -95,19 +95,23 @@ internal sealed partial class TranslationSession
         FileList.Add(Writer.ToFile($"{Name}.dfy"));
     }
 
-    private static void CheckInterfaceMembers(INamedTypeSymbol type)
+    // A member that is not supported is skipped when the members are written.
+    private void CheckInterfaceMembers(INamedTypeSymbol type)
     {
         foreach (ISymbol Member in type.GetMembers())
-        {
-            if (Member.IsStatic)
-                throw UnsupportedException.Create(UnsupportedCode.InterfaceStaticMember, $"The static member {Member.Name} of the interface {type.ToDisplayString()} is not supported.", GetLocation(Member));
+            _ = RecoverSymbol(Member, () => CheckInterfaceMember(type, Member));
+    }
 
-            if (Member is not (IMethodSymbol or IPropertySymbol))
-                throw UnsupportedException.Create(UnsupportedCode.UnsupportedMemberKind, $"The member {Member.Name} of the interface {type.ToDisplayString()} is not a method or a property.", GetLocation(Member));
+    private static void CheckInterfaceMember(INamedTypeSymbol type, ISymbol member)
+    {
+        if (member.IsStatic)
+            throw UnsupportedException.Create(UnsupportedCode.InterfaceStaticMember, $"The static member {member.Name} of the interface {type.ToDisplayString()} is not supported.", GetLocation(member));
 
-            if (!Member.IsAbstract)
-                throw UnsupportedException.Create(UnsupportedCode.InterfaceMemberWithBody, $"The member {Member.Name} of the interface {type.ToDisplayString()} has a body.", GetLocation(Member));
-        }
+        if (member is not (IMethodSymbol or IPropertySymbol))
+            throw UnsupportedException.Create(UnsupportedCode.UnsupportedMemberKind, $"The member {member.Name} of the interface {type.ToDisplayString()} is not a method or a property.", GetLocation(member));
+
+        if (!member.IsAbstract)
+            throw UnsupportedException.Create(UnsupportedCode.InterfaceMemberWithBody, $"The member {member.Name} of the interface {type.ToDisplayString()} has a body.", GetLocation(member));
     }
 
     // The trait extends object, then the trait of each base, in the order of the symbol. A base listed in several parts has the place where it is first listed as its counterpart.

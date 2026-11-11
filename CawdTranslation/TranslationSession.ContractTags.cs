@@ -29,7 +29,7 @@ internal sealed partial class TranslationSession
     /// <param name="member">The code member.</param>
     /// <returns>The conditions.</returns>
     /// <exception cref="UnsupportedException">A tag is malformed, or has an <c>accessor</c> attribute that is not valid.</exception>
-    private static List<ContractCondition> GetContractConditions(IMethodSymbol member)
+    private List<ContractCondition> GetContractConditions(IMethodSymbol member)
     {
         List<ContractCondition> ConditionList = [];
         IPropertySymbol? Property = member.AssociatedSymbol as IPropertySymbol;
@@ -50,7 +50,12 @@ internal sealed partial class TranslationSession
                 if (Name.Prefix is not null || !(IsPostcondition || Name.LocalName.ValueText == PreconditionTagName))
                     continue;
 
-                if (GetConditionAttribute(member, Name, Attributes, IsPostcondition, Property) is XmlTextAttributeSyntax Condition)
+                XmlTextAttributeSyntax? Attribute = null;
+
+                // A malformed tag is reported, and the other tags are still read.
+                _ = Recover(() => Attribute = GetConditionAttribute(member, Name, Attributes, IsPostcondition, Property));
+
+                if (Attribute is XmlTextAttributeSyntax Condition)
                 {
                     ReadAttributeText(Condition, out string Text, out ImmutableArray<int> PositionList);
                     ConditionList.Add(new ContractCondition(member, IsPostcondition, Condition, Text, PositionList));

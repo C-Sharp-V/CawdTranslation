@@ -39,7 +39,9 @@ internal sealed partial class TranslationSession
         Counterpart SwitchCounterpart = GetSwitchCounterpart(switchExpression);
         DafnyWriter Value = new();
 
-        WriteValue(Value, switchExpression.Value);
+        bool IsAbandoned = false;
+
+        WriteSibling(ref IsAbandoned, () => WriteValue(Value, switchExpression.Value));
         writer.Write("(", SwitchCounterpart);
 
         for (int i = 0; i < switchExpression.Arms.Length - 1; i++)
@@ -47,15 +49,19 @@ internal sealed partial class TranslationSession
             ISwitchExpressionArmOperation Arm = switchExpression.Arms[i];
             Counterpart ArmCounterpart = Counterpart.Of(Arm.Syntax);
 
-            writer.WriteText("if ", ArmCounterpart);
-            WriteArmCondition(writer, Arm, Value, inputType, ArmCounterpart);
-            writer.WriteText(" then ", ArmCounterpart);
-            WriteValue(writer, Arm.Value);
-            writer.WriteText(" else ", ArmCounterpart);
+            WriteSibling(ref IsAbandoned, () =>
+            {
+                writer.WriteText("if ", ArmCounterpart);
+                WriteArmCondition(writer, Arm, Value, inputType, ArmCounterpart);
+                writer.WriteText(" then ", ArmCounterpart);
+                WriteValue(writer, Arm.Value);
+                writer.WriteText(" else ", ArmCounterpart);
+            });
         }
 
-        WriteValue(writer, switchExpression.Arms[^1].Value);
+        WriteSibling(ref IsAbandoned, () => WriteValue(writer, switchExpression.Arms[^1].Value));
         writer.Write(")", SwitchCounterpart);
+        ThrowIfAbandoned(IsAbandoned);
     }
 
     // The condition of the pattern of an arm, followed by && and its guard if it has one.

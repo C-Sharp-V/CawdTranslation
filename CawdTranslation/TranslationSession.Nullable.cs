@@ -50,7 +50,7 @@ internal sealed partial class TranslationSession
         DafnyWriter Value = new();
 
         if (invocation.TargetMethod.Name != GetValueOrDefaultName)
-            throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The member {invocation.TargetMethod.ToDisplayString()} has no source, and is not declared in the CAWD framework.", invocation.Syntax.GetLocation());
+            throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The member {invocation.TargetMethod.ToDisplayString()} has no source, and is not declared in the CAWD framework.", invocation.Syntax.GetLocation(), invocation.TargetMethod);
 
         WriteValue(Value, Instance);
         writer.WriteText("(if ", NameCounterpart);

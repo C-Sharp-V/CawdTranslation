@@ -163,12 +163,16 @@ internal sealed partial class TranslationSession
     }
 
     // A using declaration, whose body is the rest of the enclosing block.
-    private void WriteUsingDeclaration(BodyContext context, LocalDeclarationStatementSyntax declaration, List<StatementSyntax> rest)
+    private void WriteUsingDeclaration(BodyContext context, LocalDeclarationStatementSyntax declaration, List<StatementSyntax> rest, Action onRestWritten)
     {
         if (declaration.AwaitKeyword != default)
             throw UnsupportedException.Create(UnsupportedCode.AsynchronousCode, "An await using declaration is not supported.", declaration.AwaitKeyword.GetLocation());
 
-        WriteUsingDeclarators(context, declaration.Declaration, 0, Counterpart.Of(declaration.UsingKeyword), () => WriteStatements(context, rest));
+        WriteUsingDeclarators(context, declaration.Declaration, 0, Counterpart.Of(declaration.UsingKeyword), () =>
+        {
+            onRestWritten();
+            WriteStatements(context, rest);
+        });
     }
 
     // Each declarator gives a using statement, nested in the body of the previous one.

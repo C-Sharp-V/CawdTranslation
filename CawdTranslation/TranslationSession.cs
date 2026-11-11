@@ -24,23 +24,19 @@ internal sealed partial class TranslationSession(TranslatorOptions options, Fram
     /// Translates symbols and their dependencies.
     /// </summary>
     /// <param name="symbols">The symbols to translate.</param>
-    /// <returns>The result of the translation, with the first unsupported feature encountered if there is one.</returns>
+    /// <returns>The result of the translation, with the unsupported features encountered if there are any.</returns>
     public TranslationResult Run(ReadOnlySpan<ISymbol> symbols)
     {
-        try
+        foreach (ISymbol Symbol in symbols)
         {
-            foreach (ISymbol Symbol in symbols)
-            {
-                TranslateListed(Symbol);
-                TranslateDependencies();
-            }
-        }
-        catch (UnsupportedException args)
-        {
-            return new TranslationResult { Status = TranslationStatus.Unsupported, UnsupportedFeature = args.Feature, DafnyFiles = [.. FileList], IdentifiersHashTable = Names.ToImmutable(), TrustedAssemblies = TrustedAssemblies };
+            _ = RecoverSymbol(Symbol, () => TranslateListed(Symbol));
+            TranslateDependencies();
         }
 
-        return new TranslationResult { DafnyFiles = [.. FileList], IdentifiersHashTable = Names.ToImmutable(), TrustedAssemblies = TrustedAssemblies };
+        ImmutableArray<Unsupported> Features = GetUnsupportedFeatures();
+        TranslationStatus Status = Features.IsEmpty ? TranslationStatus.Success : TranslationStatus.Unsupported;
+
+        return new TranslationResult { Status = Status, UnsupportedFeatures = Features, DafnyFiles = [.. FileList], IdentifiersHashTable = Names.ToImmutable(), TrustedAssemblies = TrustedAssemblies };
     }
 
     /// <inheritdoc/>
@@ -137,7 +133,11 @@ internal sealed partial class TranslationSession(TranslatorOptions options, Fram
     private void TranslateDependencies()
     {
         while (DependencyQueue.Count > 0)
-            Translate(DependencyQueue.Dequeue());
+        {
+            INamedTypeSymbol Dependency = DependencyQueue.Dequeue();
+
+            _ = RecoverSymbol(Dependency, () => Translate(Dependency));
+        }
     }
 
     private void Translate(INamedTypeSymbol type)
@@ -188,7 +188,7 @@ internal sealed partial class TranslationSession(TranslatorOptions options, Fram
             return;
 
         if (!IsExternalType(type))
-            throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The type {type.ToDisplayString()} has no source, and is not declared in the CAWD framework.", Location.None);
+            throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The type {type.ToDisplayString()} has no source, and is not declared in the CAWD framework.", Location.None, type);
 
         TranslateExternalType(type);
     }
@@ -206,10 +206,10 @@ internal sealed partial class TranslationSession(TranslatorOptions options, Fram
                 continue;
 
             if (ItemIdentity.Version != Identity.Version)
-                throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The type {type.ToDisplayString()} belongs to version {Identity.Version} of the assembly {Identity.Name}, but the compilation of that assembly has version {ItemIdentity.Version}.", Location.None);
+                throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The type {type.ToDisplayString()} belongs to version {Identity.Version} of the assembly {Identity.Name}, but the compilation of that assembly has version {ItemIdentity.Version}.", Location.None, type);
 
             source = DocumentationCommentId.GetFirstSymbolForDeclarationId(Identifiers.GetTypeId(type), Item) as INamedTypeSymbol
-                     ?? throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The type {type.ToDisplayString()} is not found in the compilation of the assembly {Identity.Name}.", Location.None);
+                     ?? throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The type {type.ToDisplayString()} is not found in the compilation of the assembly {Identity.Name}.", Location.None, type);
             return true;
         }
 
@@ -249,7 +249,7 @@ internal sealed partial class TranslationSession(TranslatorOptions options, Fram
 
         string MemberId = Identifiers.GetMemberId(member.OriginalDefinition);
         T Source = SourceType.GetMembers(member.Name).OfType<T>().FirstOrDefault(p => Identifiers.GetMemberId(p.OriginalDefinition) == MemberId)
-                   ?? throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The member {member.ToDisplayString()} is not found in the compilation of the assembly {Containing.ContainingAssembly.Identity.Name}.", Location.None);
+                   ?? throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The member {member.ToDisplayString()} is not found in the compilation of the assembly {Containing.ContainingAssembly.Identity.Name}.", Location.None, member);
 
         return Source is IMethodSymbol { IsGenericMethod: true } Method && member is IMethodSymbol { IsGenericMethod: true } Constructed && !Constructed.Equals(Constructed.OriginalDefinition, SymbolEqualityComparer.Default)
             ? (T)(ISymbol)Method.Construct([.. Constructed.TypeArguments])

@@ -66,7 +66,7 @@ internal sealed partial class TranslationSession
         foreach (IMethodSymbol Constructor in type.InstanceConstructors.Where(p => !p.IsImplicitlyDeclared))
         {
             WriteSeparator(Writer, ref IsFirst);
-            WriteStructureConstructor(Writer, type, Constructor, Name, ConstructorName, FieldList);
+            _ = Recover(() => WriteStructureConstructor(Writer, type, Constructor, Name, ConstructorName, FieldList));
         }
 
         WriteMembers(Writer, type, [.. Parts], ref IsFirst);

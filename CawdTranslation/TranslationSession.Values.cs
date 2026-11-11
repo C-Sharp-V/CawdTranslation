@@ -226,7 +226,7 @@ internal sealed partial class TranslationSession
         }
 
         if (Field.ContainingType.DeclaringSyntaxReferences.IsEmpty)
-            throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The field {Field.ToDisplayString()} has no source, and is not declared in the CAWD framework.", field.Syntax.GetLocation());
+            throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The field {Field.ToDisplayString()} has no source, and is not declared in the CAWD framework.", field.Syntax.GetLocation(), Field);
 
         RequireType(Field.ContainingType);
 
@@ -319,7 +319,7 @@ internal sealed partial class TranslationSession
                 throw UnsupportedException.Create(UnsupportedCode.VarianceConversion, $"The array {conversion.Operand.Syntax} is converted to {Destination.ToDisplayString()}, which relies on array covariance.", ConversionLocation);
 
             if (Destination.SpecialType == SpecialType.System_Object)
-                throw UnsupportedException.Create(UnsupportedCode.UnsupportedType, "The type object is not supported.", ConversionLocation);
+                throw UnsupportedException.Create(UnsupportedCode.UnsupportedType, "The type object is not supported.", ConversionLocation, Destination);
 
             WriteValue(writer, conversion.Operand);
         }
@@ -486,7 +486,10 @@ internal sealed partial class TranslationSession
         if (Type is not null)
             CheckDivision(binary.OperatorKind, Type, BinaryLocation);
 
-        WriteBinaryOperation(writer, binary, p => WriteValue(p, binary.LeftOperand), Operator, p => WriteValue(p, binary.RightOperand));
+        bool IsAbandoned = false;
+
+        WriteBinaryOperation(writer, binary, p => WriteSibling(ref IsAbandoned, () => WriteValue(p, binary.LeftOperand)), Operator, p => WriteSibling(ref IsAbandoned, () => WriteValue(p, binary.RightOperand)));
+        ThrowIfAbandoned(IsAbandoned);
     }
 
     // Arithmetic operators apply to integer types, ordered comparisons to integer types and enums, and logical operators to bool. The implies operator applies only to bool.

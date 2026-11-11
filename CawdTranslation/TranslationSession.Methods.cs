@@ -63,8 +63,24 @@ internal sealed partial class TranslationSession
         }
 
         bool IsOutermost = ThrowInProgressSet.Count == 1;
-        bool Result = BodyCanThrow(Method);
-        _ = ThrowInProgressSet.Remove(Method);
+        bool Result;
+
+        // The analysis can be abandoned by an unsupported feature, and the translation then resumes.
+        try
+        {
+            Result = BodyCanThrow(Method);
+        }
+        catch (UnsupportedException)
+        {
+            if (IsOutermost)
+                IsThrowAnalysisTentative = false;
+
+            throw;
+        }
+        finally
+        {
+            _ = ThrowInProgressSet.Remove(Method);
+        }
 
         if (IsOutermost || !IsThrowAnalysisTentative)
             ThrowTable[Method] = Result;
@@ -208,7 +224,7 @@ internal sealed partial class TranslationSession
 
         foreach (AttributeData Attribute in method.GetReturnTypeAttributes())
             if (Attribute.AttributeClass is not INamedTypeSymbol Class || !AttributeRules.IsIgnored(Class, AttributeTarget.Other))
-                throw UnsupportedException.Create(UnsupportedCode.UnsupportedAttribute, $"The attribute {Attribute.AttributeClass?.ToDisplayString()} is not supported.", Attribute.ApplicationSyntaxReference?.GetSyntax().GetLocation() ?? syntax.GetLocation());
+                throw UnsupportedException.Create(UnsupportedCode.UnsupportedAttribute, $"The attribute {Attribute.AttributeClass?.ToDisplayString()} is not supported.", Attribute.ApplicationSyntaxReference?.GetSyntax().GetLocation() ?? syntax.GetLocation(), Attribute.AttributeClass);
 
         if (syntax.ExplicitInterfaceSpecifier is not null)
             throw UnsupportedException.Create(UnsupportedCode.ExplicitInterfaceImplementation, $"The explicit interface implementation {method.ToDisplayString()} is not supported.", syntax.Identifier.GetLocation());

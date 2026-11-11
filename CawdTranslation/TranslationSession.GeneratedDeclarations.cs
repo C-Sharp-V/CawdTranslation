@@ -63,7 +63,7 @@ internal sealed partial class TranslationSession
 
         try
         {
-            WriteGeneratedMethod(new DafnyWriter(), Method, GetImplementedSignature(Method), isRedeclaration: false);
+            RunTentatively(() => WriteGeneratedMethod(new DafnyWriter(), Method, GetImplementedSignature(Method), isRedeclaration: false));
 
             if (DependencyList.FirstOrDefault(p => !IsResolvedType(p)) is INamedTypeSymbol Unresolved)
                 throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The type {Unresolved.ToDisplayString()} has no source, and is not declared in the CAWD framework.", Location.None);

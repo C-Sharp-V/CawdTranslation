@@ -113,7 +113,7 @@ The following is informative:
 
 ### Versioning
 
-This is version 1.0 of the specification.
+This is version 1.1 of the specification.
 
 Future versions of the specification must update the version number as follows:
 + If features are added, only the minor version number is incremented.
@@ -157,12 +157,13 @@ This class represents the result of a translation. This class is public and only
 | `Status` | `TranslationStatus` | The status, indicating success or failure |
 | `DafnyFiles` | `ImmutableArray<DafnyFile>` | The collection of files to give to the Dafny compiler |
 | `IdentifiersHashTable` | `ImmutableDictionary<string, CSharpIdentifier>` | The dictionary that a client can use to recover a C# identifier from a generated Dafny identifier. The hash (with its prefix) is the key, the `CSharpIdentifier` value contains the identifier and the same identifier with all prefixes |
-| `UnsupportedFeature` | `Unsupported` | The unsupported feature message |
+| `UnsupportedFeatures` | `ImmutableArray<Unsupported>` | The unsupported features found during the translation, in the order they were found. Empty if the translation is successful |
+| `UnsupportedFeature` | `Unsupported` | The first element of `UnsupportedFeatures`, or the empty value if the list is empty |
 | `TrustedAssemblies` | `ImmutableArray<TrustedAssembly>` | The external assemblies whose types the translation declares from the contract catalog, without translating their code (see the [External Types](#external-types) section), sorted by name with ordinal comparison. Empty if the translation uses no external type |
 
 If `Status` is anything else than `TranslationStatus.Success` the content of `DafnyFiles`, `IdentifiersHashTable` and `TrustedAssemblies` is undefined. It may contain a partial translation, or be empty, and this can change from one implementation to the other.
 
-If `Status` is `TranslationStatus.Unsupported` the content of `UnsupportedFeature` is a plain text message explaining which feature is not supported, and its location. If the C# code contains several different unsupported features it indicates the first one encountered during translation. Otherwise, this member is empty.
+If `Status` is `TranslationStatus.Unsupported`, `UnsupportedFeatures` contains at least one element, and each element gives the code of a feature that is not supported, a message explaining it, and its location. The translation doesn't stop at the first unsupported feature: it resumes after each one, so that the list reports as many of them as it can, as specified in the [Error Recovery](#error-recovery) section. `UnsupportedFeature` is the first element of the list, for clients that need only one. Otherwise, `UnsupportedFeatures` is empty and `UnsupportedFeature` is the empty value.
 
 `DafnyFiles` contains one file for each translated class or interface, including dependencies that were not listed, and for each external type that the translation uses (see the [Translate](#translate-method) method). The files do not include each other: the client gives all of them to Dafny together, with the [CAWD framework](#cawd-framework), and Dafny treats them as a single program.
 
@@ -171,7 +172,7 @@ If `Status` is `TranslationStatus.Unsupported` the content of `UnsupportedFeatur
 | Name | Meaning |
 | ---- | ------- |
 | Success | Translation was successful |
-| Unsupported | An unsupported feature was encountered during translation |
+| Unsupported | At least one unsupported feature was encountered during translation |
 
 ### `TrustedAssembly` Class
 
@@ -274,20 +275,21 @@ This overload translates with a list that contains only `compilation`. If `compi
 It is the responsibility of the caller to ensure that the symbols belong to the compilations. The symbols of the compilations of the list, and the symbols of other assemblies, are resolved as specified in the [Referenced Assemblies](#referenced-assemblies) section.
 
 The method declares the following variables:
-+ `LastUnsupportedFeature`: the `Unsupported` object describing which unsupported feature was encountered. Initially empty.
++ `UnsupportedFeatureList`: the list of `Unsupported` objects describing the unsupported features encountered, in the order they were found. Initially empty. An unsupported feature is added to the list as specified in the [Error Recovery](#error-recovery) section, which also says where the translation resumes.
++ `UnsupportedSymbolSet`: the set of symbols found to be unsupported (see the [Error Recovery](#error-recovery) section). Initially empty.
 + `IdentifiersHashTable`: a dictionary associating each hash identifier to its C# origin (see the [Identifiers](#identifiers) section).
 
 The method creates the hash algorithm with `SHA256.Create()` and disposes of it before returning.
 
 The method enumerates symbols in the provided list, and for each of them:
 + If the symbol is an embedded type, there is nothing to translate, and the symbol is skipped, as a symbol declared in the framework: it gives no `DafnyFile`, whether it has a source or not, and whatever its kind. An embedded type is a type that has the `Microsoft.CodeAnalysis.EmbeddedAttribute` attribute, the class `Microsoft.CodeAnalysis.EmbeddedAttribute` itself, which source generators declare without the attribute, or a type nested in an embedded type, at any depth, such as a private helper class of a polyfill (see the [Attributes](#attributes) section).
-+ If the symbol type is not supported (see the [Translation To Dafny](#translation-to-dafny) section), the `LastUnsupportedFeature` variable is filled with a message and enumeration breaks. Currently, the supported symbol types are classes, including records (see the [Records](#records) section), interfaces, enums (see the [Enums](#enums) section), and readonly structures, including readonly record structures (see the [Readonly Structures](#readonly-structures) section). Each of them can be a nested type (see the [Nested Types](#nested-types) section).
++ If the symbol type is not supported (see the [Translation To Dafny](#translation-to-dafny) section), an unsupported feature is added to `UnsupportedFeatureList`, the symbol is added to `UnsupportedSymbolSet`, and enumeration continues with the next symbol. Currently, the supported symbol types are classes, including records (see the [Records](#records) section), interfaces, enums (see the [Enums](#enums) section), and readonly structures, including readonly record structures (see the [Readonly Structures](#readonly-structures) section). Each of them can be a nested type (see the [Nested Types](#nested-types) section).
 + If the symbol has no source, it is resolved as specified in the [Referenced Assemblies](#referenced-assemblies) section:
   * A symbol of another compilation of the list is replaced by its symbol in that compilation, and the following rules apply to it.
   * A symbol declared in the [CAWD framework](#cawd-framework) gives nothing to translate, and is skipped.
-  * An external type gives its declarations, in one `DafnyFile`. If they cannot be generated, `LastUnsupportedFeature` is filled, and enumeration breaks.
-  * Otherwise, this is not supported. `LastUnsupportedFeature` is filled with a message and `Location.None`, and enumeration breaks.
-+ Otherwise, attempts a translation. See the [Translation To Dafny](#translation-to-dafny) section for details. Each translation emits one `DafnyFile`. If the translation fails, it fills the `LastUnsupportedFeature` variable, and enumeration breaks.
+  * An external type gives its declarations, in one `DafnyFile`. If they cannot be generated, an unsupported feature is added to `UnsupportedFeatureList`, the symbol is added to `UnsupportedSymbolSet`, and enumeration continues with the next symbol.
+  * Otherwise, this is not supported. An unsupported feature with `Location.None` is added to `UnsupportedFeatureList`, the symbol is added to `UnsupportedSymbolSet`, and enumeration continues with the next symbol.
++ Otherwise, attempts a translation. See the [Translation To Dafny](#translation-to-dafny) section for details. Each translation emits one `DafnyFile`. The unsupported features found during the translation are added to `UnsupportedFeatureList`, and the translation resumes after each of them, as specified in the [Error Recovery](#error-recovery) section. Enumeration then continues with the next symbol.
 
 Translating a symbol may require other symbols, its dependencies. Currently, the dependencies of a class, an interface or a structure are:
 + The classes and interfaces in its *bases*.
@@ -302,12 +304,45 @@ An enum has no dependencies. The dependencies of an external type are the types 
 A dependency that is not already translated, or being translated, is translated as if it had been listed, with the same rules, including those for unsupported symbol types and symbols with no source. In particular, a dependency declared in the framework is not translated, and a dependency of another compilation of the list is translated from its source. As a result, a successful translation, together with the framework, is a complete Dafny program: every type that the generated code refers to is defined in `DafnyFiles`, translated or declared as an external type, or in the framework.
 
 The method returns a `TranslationResult` object filled with the result of the translation:
-+ `TranslationStatus.Success`, all emitted `DafnyFile` objects, `IdentifiersHashTable` and the trusted assemblies if successful.
-+ `TranslationStatus.Unsupported` and the content of `LastUnsupportedFeature` otherwise.
++ `TranslationStatus.Success`, all emitted `DafnyFile` objects, `IdentifiersHashTable` and the trusted assemblies if `UnsupportedFeatureList` is empty.
++ `TranslationStatus.Unsupported` and the content of `UnsupportedFeatureList` otherwise, after removing duplicates as specified in the [Error Recovery](#error-recovery) section.
 
 Symbols are translated in the order they are listed, and a dependency that is not listed is translated when it is first needed. Within a symbol, the order of translation is stable for a given version of the library, but may change between versions and is not necessarily the order of appearance in the C# code.
 
 Each symbol is translated at most once: a symbol that is listed several times, or that is a dependency of several symbols, appears only once in the Dafny code.
+
+#### Error Recovery
+
+When the translation meets a feature that is not supported, it doesn't stop. It adds the feature to `UnsupportedFeatureList`, abandons the smallest unit of code that contains it, and resumes with the next unit, so that one translation reports as many unsupported features as it can. Since the status is then `Unsupported`, the content of `DafnyFiles` is undefined (see the [TranslationResult Class](#translationresult-class) section), and an abandoned unit can leave it incomplete or invalid.
+
+The units, from the largest to the smallest, are:
++ **Type**: a listed symbol, or a dependency. An unsupported feature in the declaration of the type itself, outside its members, such as an unsupported kind, modifier, attribute or base, abandons the type: none of its members are translated, and the translation resumes with the next symbol.
++ **Member**: a method, a constructor, a property, an indexer, a field, an event or an enum member, including the members that the translation generates from a declaration, such as the members of a record. An unsupported feature in the declaration of the member, outside its body and its contracts, such as an unsupported modifier, attribute, type parameter, parameter or return type, abandons the member, and the translation resumes with the next member of the type. A nested type is a type, not a member: it is translated as specified in the [Nested Types](#nested-types) section, with its own units.
++ **Contract condition**: each condition of a `<precondition>`, `<postcondition>` or `<invariant>` tag, and each `<exception>` tag (see the [Contracts](#contracts) section). An unsupported feature in the condition abandons it, and the translation resumes with the next condition.
++ **Statement**: each statement of a block, at any depth, including the statements of a block that is itself the body of a statement, such as the branches of an `if` statement or the body of a loop. An unsupported feature abandons the innermost statement that contains it, and the translation resumes with the next statement of the same block. For example, an unsupported expression in the `then` branch of an `if` statement abandons only the statement of that branch that contains it: the other statements of the branch, the `else` branch and the condition are still translated. The expression body of a member, of a lambda or of a local function, and the initializer of a field or of an auto-property, are statements for this rule.
++ **Expression**: each direct sub-expression of an expression that has several, such as the operands of a binary operator, the arguments of a call or of a creation, the elements of a collection expression, the holes of an interpolated string, or the arms of a `switch` expression. An unsupported feature in one of them doesn't prevent the others from being translated, so that a call with three unsupported arguments gives three unsupported features. The expression that contains them is then abandoned, and so is the statement or the condition that contains it, as above.
+
+An unsupported feature of the expression itself, rather than of one of its sub-expressions, such as an unsupported operator, abandons the expression, and its sub-expressions may not be translated. Several unsupported features can be reported for the same node, for example an unsupported operator and an unsupported type of one of its operands.
+
+An abandoned unit doesn't make the following units unsupported. In particular:
++ A local variable declared by an abandoned statement can be used by the following statements, as if its declaration had been translated.
++ A member whose body or contracts contain an unsupported feature can be called, overridden or implemented by other members, as if its translation had succeeded.
++ The numbering of the temporary variables and of the generated names, such as `q_<<k>>` and `j_<<k>>` (see the [Foreach Statement](#foreach-statement) section), and the other state of the translation of a method, are left consistent for the units that follow, whatever the content of the abandoned units.
+
+##### Unsupported Symbols
+
+Some unsupported features are caused by a symbol rather than by the code that uses it: the symbol has no source and is not resolved (see the [Referenced Assemblies](#referenced-assemblies) section), its kind is not supported, its type is not supported, or its declaration contains an unsupported feature that abandons it as a type or a member. When such a feature is found, the symbol is added to `UnsupportedSymbolSet`, in addition to the feature being added to `UnsupportedFeatureList`.
+
+When the translation later needs a symbol of `UnsupportedSymbolSet`, at any location, the unit that needs it is abandoned as for an unsupported feature, but nothing is added to `UnsupportedFeatureList`. As a result, an unsupported symbol is reported once, at the first location where it is found, and not again at each of its uses. For example, a property of a referenced assembly that has no source, and is not declared in the framework, is reported at its first use only.
+
+##### Duplicates
+
+Before the result is returned, an element of `UnsupportedFeatureList` that has the same `Code`, `Message` and `Location` as a previous element is removed. This happens when the same code is translated more than once, for example the body of a `do` statement (see the [Do Statement](#do-statement) section). The order of the remaining elements is not changed.
+
+The following is informative:
++ The order of the list is the order in which the units are translated, which is stable for a given version of the library (see the [Translate](#translate-method) method), but is not necessarily the order of the C# source.
++ The number of reported features measures the work needed to support a code base only roughly: abandoning a unit can hide unsupported features of the code it contains, which a later translation, once the first feature is supported, reports.
++ The services that the framework builder uses (see the [CAWD Framework](#cawd-framework) section) are not changed: they still return an `Unsupported` object rather than throw, and the builder still excludes the method and reports a warning.
 
 ## Translation To Dafny
 
@@ -339,7 +374,7 @@ This pattern declares that *modifiers*, *name*, *bases* and *members* represent 
 
 The pattern doesn't care whether a keyword or token is optional. In the class example above `:` is optional, but is stated nonetheless so that what *bases* represent is unambiguous.
 
-When the description of a translation uses "must" it means that if the C# code doesn't fulfill the requirement this is unsupported. A corresponding message is emitted in `LastUnsupportedFeature` and translation is aborted. The code of the message is the one that the [Unsupported Feature Codes](#unsupported-feature-codes) section gives for the requirement, or for the section that states it.
+When the description of a translation uses "must" it means that if the C# code doesn't fulfill the requirement this is unsupported. A corresponding unsupported feature is added to `UnsupportedFeatureList`, and the unit of code that contains it is abandoned, as specified in the [Error Recovery](#error-recovery) section. The code of the message is the one that the [Unsupported Feature Codes](#unsupported-feature-codes) section gives for the requirement, or for the section that states it.
 
 For example, the translation result of a method that returns a value, without type parameters, begins with:
 
@@ -376,7 +411,7 @@ For example, variable `x` in method `test(int)` in class `Foo` in namespace `My.
 
 When filling `IdentifiersHashTable` the library uses the hash (with its prefix) as key, and in the `CSharpIdentifier` value the `Source` member is the identifier (`x` in this example), while `FullIdentifier` is the fully prefixed one (`M:My.Namespace.Foo.test(System.Int32)/x` in this example).
 
-If the key is already in `IdentifiersHashTable` with a different `FullIdentifier`, two different identifiers have the same hash. This is a collision, and it is not supported: `LastUnsupportedFeature` is filled with a message that names both fully prefixed identifiers, the location of the identifier being added, and translation is aborted. Finding the same key with the same `FullIdentifier` is not a collision.
+If the key is already in `IdentifiersHashTable` with a different `FullIdentifier`, two different identifiers have the same hash. This is a collision, and it is not supported: an unsupported feature is added to `UnsupportedFeatureList`, with a message that names both fully prefixed identifiers and the location of the identifier being added, and the unit of code that contains the identifier is abandoned (see the [Error Recovery](#error-recovery) section). Finding the same key with the same `FullIdentifier` is not a collision.
 
 Trait names generated from classes, and the names with the `z_`, `s_` and `a_` prefixes, are not stored in `IdentifiersHashTable`, they are internal values.
 

@@ -132,6 +132,8 @@ internal class DataClassTest
         ImmutableArray<DafnyFile> DafnyFiles = [DafnyFile.Empty];
         ImmutableDictionary<string, CSharpIdentifier> IdentifiersHashTable = ImmutableDictionary.Create<string, CSharpIdentifier>().Add("v_5d57c7d78a5c8281", CSharpIdentifier.Empty);
         Unsupported Feature = Unsupported.Create(UnsupportedCode.GotoCase, "goto case is not supported.", Location.None);
+        Unsupported OtherFeature = Unsupported.Create(UnsupportedCode.Iterator, "yield is not supported.", Location.None);
+        ImmutableArray<Unsupported> UnsupportedFeatures = [Feature, OtherFeature];
         ImmutableArray<TrustedAssembly> TrustedAssemblies = [TrustedAssembly.Empty];
 
         TranslationResult Result = new()
@@ -139,7 +141,7 @@ internal class DataClassTest
             Status = TranslationStatus.Unsupported,
             DafnyFiles = DafnyFiles,
             IdentifiersHashTable = IdentifiersHashTable,
-            UnsupportedFeature = Feature,
+            UnsupportedFeatures = UnsupportedFeatures,
             TrustedAssemblies = TrustedAssemblies,
         };
 
@@ -147,6 +149,7 @@ internal class DataClassTest
         Assert.That(Result.Status, Is.EqualTo(TranslationStatus.Unsupported));
         Assert.That(Result.DafnyFiles, Is.EqualTo(DafnyFiles));
         Assert.That(Result.IdentifiersHashTable, Is.SameAs(IdentifiersHashTable));
+        Assert.That(Result.UnsupportedFeatures, Is.EqualTo(UnsupportedFeatures));
         Assert.That(Result.UnsupportedFeature, Is.SameAs(Feature));
         Assert.That(Result.TrustedAssemblies, Is.EqualTo(TrustedAssemblies));
     }
@@ -154,12 +157,13 @@ internal class DataClassTest
     [Test]
     public void TestTranslationResultDefaults()
     {
-        TranslationResult Result = new() { DafnyFiles = default, TrustedAssemblies = default };
+        TranslationResult Result = new() { DafnyFiles = default, UnsupportedFeatures = default, TrustedAssemblies = default };
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Result.Status, Is.EqualTo(TranslationStatus.Success));
         Assert.That(Result.DafnyFiles, Is.Empty);
         Assert.That(Result.IdentifiersHashTable, Is.Empty);
+        Assert.That(Result.UnsupportedFeatures, Is.Empty);
         Assert.That(Result.UnsupportedFeature, Is.SameAs(Unsupported.Empty));
         Assert.That(Result.TrustedAssemblies, Is.Empty);
         Assert.That(TranslationResult.Empty.Status, Is.EqualTo(TranslationStatus.Success));
@@ -169,10 +173,7 @@ internal class DataClassTest
     public void TestTranslationResultNull()
     {
         ImmutableDictionary<string, CSharpIdentifier> NullTable = Sample.CreateNull<ImmutableDictionary<string, CSharpIdentifier>>();
-        Unsupported NullFeature = Sample.CreateNull<Unsupported>();
 
-        using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(() => new TranslationResult { IdentifiersHashTable = NullTable }, Throws.ArgumentNullException);
-        Assert.That(() => new TranslationResult { UnsupportedFeature = NullFeature }, Throws.ArgumentNullException);
     }
 }

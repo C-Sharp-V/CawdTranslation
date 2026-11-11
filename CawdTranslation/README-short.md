@@ -14,7 +14,9 @@ TranslationResult Result = Translator.Translate(compilations, symbols);
 
 if (Result.Status == TranslationStatus.Unsupported)
 {
-    Console.WriteLine(Result.UnsupportedFeature.Message); // For example: CAWD4002: The statement goto case 1; is not supported.
+    foreach (Unsupported Feature in Result.UnsupportedFeatures)
+        Console.WriteLine(Feature.Message); // For example: CAWD4002: The statement goto case 1; is not supported.
+
     return;
 }
 

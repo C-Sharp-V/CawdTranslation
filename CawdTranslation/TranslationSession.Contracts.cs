@@ -43,7 +43,7 @@ internal sealed partial class TranslationSession
     private void WriteRequiresClauses(DafnyWriter writer, IMethodSymbol member)
     {
         foreach (BoundCondition Condition in GetPreconditions(member))
-            WriteClause(writer, RequiresKeyword, Condition, GetParameterWriters(member, Condition, isPostcondition: false, isThrowing: false), returnValue: null, thisReplacement: null, isGuarded: false);
+            _ = Recover(() => WriteClause(writer, RequiresKeyword, Condition, GetParameterWriters(member, Condition, isPostcondition: false, isThrowing: false), returnValue: null, thisReplacement: null, isGuarded: false));
 
         // Constructors get no clause from nullable analysis attributes.
         if (member.MethodKind != MethodKind.Constructor)
@@ -65,7 +65,7 @@ internal sealed partial class TranslationSession
         try
         {
             foreach (BoundCondition Condition in GetBoundConditions(member).Where(p => p.Condition.IsPostcondition))
-                WriteClause(writer, EnsuresKeyword, Condition, GetParameterWriters(member, Condition, isPostcondition: true, isThrowing), GetReturnValueName(member, isThrowing), thisReplacement, isGuarded: isThrowing);
+                _ = Recover(() => WriteClause(writer, EnsuresKeyword, Condition, GetParameterWriters(member, Condition, isPostcondition: true, isThrowing), GetReturnValueName(member, isThrowing), thisReplacement, isGuarded: isThrowing));
         }
         finally
         {
@@ -92,9 +92,12 @@ internal sealed partial class TranslationSession
         {
             DafnyWriter Value = new();
 
-            CheckBypassedPrecondition(Condition);
-            Value.WriteText(parameter, CounterpartOf(member));
-            WriteClause(writer, RequiresKeyword, Condition, [Value], returnValue: null, thisReplacement: null, isGuarded: false);
+            _ = Recover(() =>
+            {
+                CheckBypassedPrecondition(Condition);
+                Value.WriteText(parameter, CounterpartOf(member));
+                WriteClause(writer, RequiresKeyword, Condition, [Value], returnValue: null, thisReplacement: null, isGuarded: false);
+            });
         }
     }
 

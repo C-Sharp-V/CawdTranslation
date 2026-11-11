@@ -73,12 +73,12 @@ internal sealed partial class TranslationSession
             if (Member is MethodDeclarationSyntax Method && Model.GetDeclaredSymbol(Method) is IMethodSymbol MethodSymbol && !IsGuardPolyfill(MethodSymbol))
             {
                 WriteSeparator(writer, ref isFirst);
-                WriteExtensionMethod(writer, MethodSymbol, Method);
+                _ = Recover(() => WriteExtensionMethod(writer, MethodSymbol, Method));
             }
             else if (Member is PropertyDeclarationSyntax Property && Model.GetDeclaredSymbol(Property) is IPropertySymbol PropertySymbol)
             {
                 WriteSeparator(writer, ref isFirst);
-                WriteExtensionProperty(writer, PropertySymbol, Property);
+                _ = Recover(() => WriteExtensionProperty(writer, PropertySymbol, Property));
             }
         }
     }

@@ -54,9 +54,9 @@ internal sealed partial class TranslationSession
                 WriteNamedType(writer, Named, counterpart, location);
                 break;
             case IPointerTypeSymbol or IFunctionPointerTypeSymbol:
-                throw UnsupportedException.Create(UnsupportedCode.PointerType, $"The pointer type {type.ToDisplayString()} is not supported.", location);
+                throw UnsupportedException.Create(UnsupportedCode.PointerType, $"The pointer type {type.ToDisplayString()} is not supported.", location, type);
             default:
-                throw UnsupportedException.Create(UnsupportedCode.UnsupportedType, $"The type {type.ToDisplayString()} is not supported.", location);
+                throw UnsupportedException.Create(UnsupportedCode.UnsupportedType, $"The type {type.ToDisplayString()} is not supported.", location, type);
         }
     }
 
@@ -95,13 +95,13 @@ internal sealed partial class TranslationSession
     private bool TryGetSpecialTypeName(ITypeSymbol type, Location location, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? name)
     {
         if (type.SpecialType is SpecialType.System_Single or SpecialType.System_Double)
-            throw UnsupportedException.Create(UnsupportedCode.FloatingPoint, $"The floating point type {type.ToDisplayString()} is not supported.", location);
+            throw UnsupportedException.Create(UnsupportedCode.FloatingPoint, $"The floating point type {type.ToDisplayString()} is not supported.", location, type);
 
         if (type.SpecialType == SpecialType.System_Decimal)
-            throw UnsupportedException.Create(UnsupportedCode.DecimalType, "The type decimal is not supported.", location);
+            throw UnsupportedException.Create(UnsupportedCode.DecimalType, "The type decimal is not supported.", location, type);
 
         if (type.SpecialType == SpecialType.System_Object)
-            throw UnsupportedException.Create(UnsupportedCode.UnsupportedType, "The type object is not supported.", location);
+            throw UnsupportedException.Create(UnsupportedCode.UnsupportedType, "The type object is not supported.", location, type);
 
         // nint and nuint have the size given by the options.
         name = type.SpecialType is SpecialType.System_IntPtr or SpecialType.System_UIntPtr
@@ -162,7 +162,7 @@ internal sealed partial class TranslationSession
                            (Underlying.TypeKind == TypeKind.Struct && Underlying.IsReadOnly);
 
         if (!IsSupported)
-            throw UnsupportedException.Create(UnsupportedCode.UnsupportedType, $"The nullable value type {type.ToDisplayString()} is not supported.", location);
+            throw UnsupportedException.Create(UnsupportedCode.UnsupportedType, $"The nullable value type {type.ToDisplayString()} is not supported.", location, type);
 
         writer.Write("Nullable", counterpart);
         WriteTypeList(writer, "<", [Underlying], ">", counterpart, location);
@@ -218,7 +218,7 @@ internal sealed partial class TranslationSession
     private void WriteDeclaredType(DafnyWriter writer, INamedTypeSymbol type, Counterpart counterpart, Location location, bool isTrait = false)
     {
         if (type.TypeKind == TypeKind.Error)
-            throw UnsupportedException.Create(UnsupportedCode.UnsupportedType, $"The type {type.ToDisplayString()} is not supported.", location);
+            throw UnsupportedException.Create(UnsupportedCode.UnsupportedType, $"The type {type.ToDisplayString()} is not supported.", location, type);
 
         IdentifierKind Kind = type.TypeKind == TypeKind.Enum ? IdentifierKind.Enum
             : type.TypeKind == TypeKind.Interface ? IdentifierKind.Interface

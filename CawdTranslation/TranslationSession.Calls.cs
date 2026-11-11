@@ -63,7 +63,7 @@ internal sealed partial class TranslationSession
                 ? Source
                 : IsArrayMember(method)
                     ? throw UnsupportedException.Create(UnsupportedCode.UnsupportedArrayMember, $"The member {method.Name} of an array is not supported.", location)
-                    : throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The member {method.ToDisplayString()} has no source, and is not declared in the CAWD framework.", location);
+                    : throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The member {method.ToDisplayString()} has no source, and is not declared in the CAWD framework.", location, method);
 
     // A call of a framework function is translated in place. A call of a method that can throw is hoisted with its exception exit, and another call is
     // translated in place in a direct position, and hoisted elsewhere.
@@ -342,13 +342,14 @@ internal sealed partial class TranslationSession
     {
         Dictionary<IArgumentOperation, DafnyWriter> HoistedTable = HoistArgumentsOutOfOrder(arguments);
         bool IsFirst = true;
+        bool IsAbandoned = false;
 
         writer.Write("(", counterpart);
 
         // The receiver of an extension member is the first argument of its implementation method, and is evaluated first.
         if (leadingValue is not null)
         {
-            WriteValue(writer, leadingValue);
+            WriteSibling(ref IsAbandoned, () => WriteValue(writer, leadingValue));
             IsFirst = false;
         }
 
@@ -358,19 +359,11 @@ internal sealed partial class TranslationSession
             if (Argument.Parameter?.RefKind == RefKind.Out)
                 continue;
 
-            // An in or ref readonly parameter receives a copy of the value, which differs from a reference if the variable can change during the call.
-            if (Argument.Parameter?.RefKind is RefKind.In or RefKind.RefReadOnlyParameter && Argument.Value is IFieldReferenceOperation { Field.IsReadOnly: false } or IArrayElementReferenceOperation)
-                throw UnsupportedException.Create(UnsupportedCode.InArgumentAliasing, $"The argument {Argument.Value.Syntax} of the in or ref readonly parameter {Argument.Parameter.Name} is a field that is not readonly, or an array element.", Argument.Value.Syntax.GetLocation());
-
             if (!IsFirst)
                 writer.WriteText(", ", counterpart);
 
             IsFirst = false;
-
-            if (HoistedTable.TryGetValue(Argument, out DafnyWriter? Hoisted))
-                writer.Append(Hoisted);
-            else
-                WriteValue(writer, Argument.Value);
+            WriteSibling(ref IsAbandoned, () => WriteArgument(writer, Argument, HoistedTable));
         }
 
         foreach (IOperation Value in extraValues ?? [])
@@ -379,8 +372,10 @@ internal sealed partial class TranslationSession
                 writer.WriteText(", ", counterpart);
 
             IsFirst = false;
-            WriteValue(writer, Value);
+            WriteSibling(ref IsAbandoned, () => WriteValue(writer, Value));
         }
+
+        ThrowIfAbandoned(IsAbandoned);
 
         foreach (string Name in extraNames ?? [])
         {
@@ -392,6 +387,18 @@ internal sealed partial class TranslationSession
         }
 
         writer.Write(")", counterpart);
+    }
+
+    private void WriteArgument(DafnyWriter writer, IArgumentOperation argument, Dictionary<IArgumentOperation, DafnyWriter> hoistedTable)
+    {
+        // An in or ref readonly parameter receives a copy of the value, which differs from a reference if the variable can change during the call.
+        if (argument.Parameter?.RefKind is RefKind.In or RefKind.RefReadOnlyParameter && argument.Value is IFieldReferenceOperation { Field.IsReadOnly: false } or IArrayElementReferenceOperation)
+            throw UnsupportedException.Create(UnsupportedCode.InArgumentAliasing, $"The argument {argument.Value.Syntax} of the in or ref readonly parameter {argument.Parameter.Name} is a field that is not readonly, or an array element.", argument.Value.Syntax.GetLocation());
+
+        if (hoistedTable.TryGetValue(argument, out DafnyWriter? Hoisted))
+            writer.Append(Hoisted);
+        else
+            WriteValue(writer, argument.Value);
     }
 
     private Dictionary<IArgumentOperation, DafnyWriter> HoistArgumentsOutOfOrder(ImmutableArray<IArgumentOperation> arguments)
@@ -432,10 +439,10 @@ internal sealed partial class TranslationSession
         if (Type.DeclaringSyntaxReferences.IsEmpty)
         {
             if (!framework.TryGetType(Type.OriginalDefinition, out _) && !IsExternalType(Type.OriginalDefinition))
-                throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The type {Type.ToDisplayString()} has no source, and is not declared in the CAWD framework.", CreationLocation);
+                throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The type {Type.ToDisplayString()} has no source, and is not declared in the CAWD framework.", CreationLocation, Type);
 
             if (!framework.IsDeclaredMethod(Constructor.OriginalDefinition) && !IsDeclaredExternalMethod(Constructor))
-                throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The constructor {Constructor.ToDisplayString()} has no source, and is not declared in the CAWD framework.", CreationLocation);
+                throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The constructor {Constructor.ToDisplayString()} has no source, and is not declared in the CAWD framework.", CreationLocation, Constructor);
         }
 
         if (creation.Initializer is IObjectOrCollectionInitializerOperation Initializer)

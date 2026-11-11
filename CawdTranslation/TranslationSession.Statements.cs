@@ -475,11 +475,21 @@ internal sealed partial class TranslationSession
         {
             if (StatementList[i] is LocalDeclarationStatementSyntax { UsingKeyword.RawKind: not 0 } Using)
             {
-                WriteUsingDeclaration(context, Using, [.. StatementList.Skip(i + 1)]);
+                List<StatementSyntax> RestList = [.. StatementList.Skip(i + 1)];
+                bool IsRestWritten = false;
+
+                // If the declaration is abandoned before its body, the rest of the block is still translated.
+                RecoverStatement(context, () => WriteUsingDeclaration(context, Using, RestList, () => IsRestWritten = true));
+
+                if (!IsRestWritten)
+                    WriteStatements(context, RestList);
+
                 return;
             }
 
-            WriteStatement(context, StatementList[i]);
+            StatementSyntax Statement = StatementList[i];
+
+            RecoverStatement(context, () => WriteStatement(context, Statement));
         }
     }
 
@@ -566,9 +576,9 @@ internal sealed partial class TranslationSession
         foreach (IOperation Operation in GetOperation<IBlockOperation>(expressionBody).Operations)
         {
             if (Operation is IReturnOperation Return)
-                WriteReturn(context, Return.ReturnedValue, Arrow, Arrow);
+                RecoverStatement(context, () => WriteReturn(context, Return.ReturnedValue, Arrow, Arrow));
             else if (Operation is IExpressionStatementOperation Statement)
-                WriteExpressionStatement(context, Statement.Operation, Arrow);
+                RecoverStatement(context, () => WriteExpressionStatement(context, Statement.Operation, Arrow));
         }
     }
 }

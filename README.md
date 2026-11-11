@@ -30,7 +30,7 @@ Translator Translator = TranslatorFactory.Create(new TranslatorOptions());
 TranslationResult Result = Translator.Translate(compilations, symbols);
 ```
 
-`compilations` are the compilations whose code can be translated, such as those of the projects of a solution, and `symbols` the types or members to translate: the types they depend on are translated with them. If `Result.Status` is `TranslationStatus.Unsupported`, `Result.UnsupportedFeature.Message` begins with the code of the feature, such as `CAWD4002`, and gives its location.
+`compilations` are the compilations whose code can be translated, such as those of the projects of a solution, and `symbols` the types or members to translate: the types they depend on are translated with them. If `Result.Status` is `TranslationStatus.Unsupported`, `Result.UnsupportedFeatures` lists the unsupported features found: the translation resumes after each of them, so that one run reports as many as it can. The `Message` of each begins with the code of the feature, such as `CAWD4002`, and its `Location` gives its location. `Result.UnsupportedFeature` is the first of them.
 
 Otherwise, write the files of `Result.DafnyFiles`, and the framework library given by `Translator.OpenFrameworkLibrary()` to a file with the `.doo` extension, then run Dafny 4.11:
 

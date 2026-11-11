@@ -224,7 +224,7 @@ internal sealed partial class TranslationSession
 
             try
             {
-                WriteValue(writer, Invariant.Operation);
+                _ = Recover(() => WriteValue(writer, Invariant.Operation));
             }
             finally
             {

@@ -368,6 +368,7 @@ internal sealed partial class TranslationSession
         List<Action<DafnyWriter>> PartList = [];
         string Text = string.Empty;
         IOperation? TextOperation = null;
+        bool IsAbandoned = false;
 
         foreach (IInterpolatedStringContentOperation Part in interpolated.Parts)
         {
@@ -378,15 +379,28 @@ internal sealed partial class TranslationSession
                 continue;
             }
 
+            // Each hole that is not supported is reported, and the holes are still written.
             if (Part is not IInterpolationOperation { Alignment: null, FormatString: null } Hole || Hole.Expression.Type?.SpecialType != SpecialType.System_String)
-                throw UnsupportedException.Create(UnsupportedCode.InterpolatedString, $"The hole {Part.Syntax} of an interpolated string is not a string, or has an alignment or a format.", Part.Syntax.GetLocation());
+            {
+                WriteSibling(ref IsAbandoned, () => throw UnsupportedException.Create(UnsupportedCode.InterpolatedString, $"The hole {Part.Syntax} of an interpolated string is not a string, or has an alignment or a format.", Part.Syntax.GetLocation()));
+                continue;
+            }
 
             if (TextOperation is not null)
                 PartList.Add(WriteTextPart(Text, Counterpart.Of(TextOperation.Syntax)));
 
             Text = string.Empty;
             TextOperation = null;
-            PartList.Add(p => WriteValue(p, Hole.Expression));
+            PartList.Add(p => WriteSibling(ref IsAbandoned, () => WriteValue(p, Hole.Expression)));
+        }
+
+        // The supported holes are still written, for their own unsupported features, but the concatenation lacks the unsupported holes.
+        if (IsAbandoned)
+        {
+            foreach (Action<DafnyWriter> WritePart in PartList)
+                WritePart(new DafnyWriter());
+
+            ThrowIfAbandoned(IsAbandoned);
         }
 
         if (TextOperation is not null)
@@ -396,6 +410,7 @@ internal sealed partial class TranslationSession
             PartList.Insert(0, WriteTextPart(string.Empty, DollarCounterpart));
 
         WriteConcatenation(writer, StringType, PartList, PartList.Count, DollarCounterpart, StringLocation);
+        ThrowIfAbandoned(IsAbandoned);
     }
 
     private static Action<DafnyWriter> WriteTextPart(string text, Counterpart counterpart)

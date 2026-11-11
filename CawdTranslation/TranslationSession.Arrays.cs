@@ -128,6 +128,8 @@ internal sealed partial class TranslationSession
         if (elements.Count == 0)
             return;
 
+        bool IsAbandoned = false;
+
         writer.Write("[", counterpart);
 
         for (int i = 0; i < elements.Count; i++)
@@ -135,10 +137,13 @@ internal sealed partial class TranslationSession
             if (i > 0)
                 writer.WriteText(", ", counterpart);
 
-            WriteValue(writer, elements[i]);
+            IOperation Element = elements[i];
+
+            WriteSibling(ref IsAbandoned, () => WriteValue(writer, Element));
         }
 
         writer.Write("]", counterpart);
+        ThrowIfAbandoned(IsAbandoned);
     }
 
     // A creation is translated in place in a direct position, and hoisted into a temporary variable elsewhere, whose type cannot be null, even if the type of
@@ -175,15 +180,19 @@ internal sealed partial class TranslationSession
         }
 
         DafnyWriter Sequence = new();
+        bool IsAbandoned = false;
 
         for (int i = 0; i < collection.Elements.Length; i++)
         {
             if (i > 0)
                 Sequence.WriteText(" + ", OpenCounterpart);
 
-            WriteSequencePart(Sequence, collection.Elements[i], OpenCounterpart);
+            IOperation Element = collection.Elements[i];
+
+            WriteSibling(ref IsAbandoned, () => WriteSequencePart(Sequence, Element, OpenCounterpart));
         }
 
+        ThrowIfAbandoned(IsAbandoned);
         WriteArrayFromSequence(writer, collection, Type, Sequence, OpenCounterpart);
     }
 

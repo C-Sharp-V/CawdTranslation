@@ -84,14 +84,14 @@ internal sealed partial class TranslationSession
 
         foreach (InstanceField Field in GetInstanceFields(type))
         {
-            WriteField(writer, Field);
+            _ = Recover(() => WriteField(writer, Field));
             IsFirst = false;
         }
 
         foreach (IMethodSymbol Constructor in type.InstanceConstructors.Where(p => !IsGeneratedCopyConstructor(p)))
         {
             WriteSeparator(writer, ref IsFirst);
-            WriteConstructorBodyMethod(writer, Constructor);
+            _ = Recover(() => WriteConstructorBodyMethod(writer, Constructor));
         }
 
         WritePositionalProperties(writer, type, ref IsFirst);
@@ -116,18 +116,23 @@ internal sealed partial class TranslationSession
             {
                 IMethodSymbol MethodSymbol = Model.GetDeclaredSymbol(Method) ?? throw UnsupportedKind(type);
 
-                if (IsRecordEqualityMember(type, MethodSymbol))
+                if (IsRecordEqualityMember(type, MethodSymbol) || IsUnsupportedSymbol(MethodSymbol))
                     continue;
 
                 WriteSeparator(writer, ref isFirst);
-                WriteMethod(writer, MethodSymbol, Method);
+                _ = Recover(() => WriteMethod(writer, MethodSymbol, Method));
             }
             else if (Member is PropertyDeclarationSyntax Property)
             {
+                IPropertySymbol PropertySymbol = Model.GetDeclaredSymbol(Property) ?? throw UnsupportedKind(type);
+
+                if (IsUnsupportedSymbol(PropertySymbol))
+                    continue;
+
                 WriteSeparator(writer, ref isFirst);
-                WriteProperty(writer, Model.GetDeclaredSymbol(Property) ?? throw UnsupportedKind(type), Property);
+                _ = Recover(() => WriteProperty(writer, PropertySymbol, Property));
             }
-            else if (Member is ExtensionBlockDeclarationSyntax Block)
+            else if (Member is ExtensionBlockDeclarationSyntax Block && !(Model.GetDeclaredSymbol(Block) is ISymbol BlockSymbol && IsUnsupportedSymbol(BlockSymbol)))
             {
                 WriteExtensionBlock(writer, Block, ref isFirst);
             }
@@ -162,13 +167,13 @@ internal sealed partial class TranslationSession
         foreach (IMethodSymbol Constructor in type.InstanceConstructors.Where(p => !IsGeneratedCopyConstructor(p) && !NeedsInitializerConstructor(type, p)))
         {
             WriteSeparator(writer, ref IsFirst);
-            WriteConstructor(writer, Constructor);
+            _ = Recover(() => WriteConstructor(writer, Constructor));
         }
 
         foreach ((IMethodSymbol Constructor, List<ISymbol> Members) in GetInitializerConstructors(type))
         {
             WriteSeparator(writer, ref IsFirst);
-            WriteConstructor(writer, Constructor, Members);
+            _ = Recover(() => WriteConstructor(writer, Constructor, Members));
         }
 
         if (type.IsRecord)
@@ -194,28 +199,32 @@ internal sealed partial class TranslationSession
             throw UnsupportedException.Create(UnsupportedCode.FrameworkBaseClass, $"The base class {Base.ToDisplayString()} of {type.ToDisplayString()} is an external type, which is not derivable.", location);
     }
 
-    private static void CheckClassMembers(INamedTypeSymbol type)
+    // A member that is not supported is skipped when the members are written.
+    private void CheckClassMembers(INamedTypeSymbol type)
     {
         foreach (ISymbol Member in type.GetMembers().Where(p => !p.IsImplicitlyDeclared))
-        {
-            Location MemberLocation = GetLocation(Member);
+            _ = RecoverSymbol(Member, () => CheckClassMember(type, Member));
+    }
 
-            if (Member is IEventSymbol)
-                throw UnsupportedException.Create(UnsupportedCode.EventDeclaration, $"The event {Member.Name} of {type.ToDisplayString()} is not supported.", MemberLocation);
+    private static void CheckClassMember(INamedTypeSymbol type, ISymbol member)
+    {
+        Location MemberLocation = GetLocation(member);
 
-            if (Member is IPropertySymbol { IsIndexer: true })
-                throw UnsupportedException.Create(UnsupportedCode.IndexerDeclaration, $"The indexer of {type.ToDisplayString()} is not supported.", MemberLocation);
+        if (member is IEventSymbol)
+            throw UnsupportedException.Create(UnsupportedCode.EventDeclaration, $"The event {member.Name} of {type.ToDisplayString()} is not supported.", MemberLocation);
 
-            // The declarations of guard polyfills are accepted and not translated.
-            if (Member is INamedTypeSymbol { IsExtension: true } Extension && Extension.GetMembers().Where(p => !p.IsImplicitlyDeclared).All(p => p is IMethodSymbol Polyfill && IsGuardPolyfill(Polyfill)))
-                continue;
+        if (member is IPropertySymbol { IsIndexer: true })
+            throw UnsupportedException.Create(UnsupportedCode.IndexerDeclaration, $"The indexer of {type.ToDisplayString()} is not supported.", MemberLocation);
 
-            if (Member is INamedTypeSymbol { IsExtension: true } Block)
-                CheckExtensionBlock(Block);
+        // The declarations of guard polyfills are accepted and not translated.
+        if (member is INamedTypeSymbol { IsExtension: true } Extension && Extension.GetMembers().Where(p => !p.IsImplicitlyDeclared).All(p => p is IMethodSymbol Polyfill && IsGuardPolyfill(Polyfill)))
+            return;
 
-            if (Member is IMethodSymbol Method)
-                CheckClassMethod(type, Method, MemberLocation);
-        }
+        if (member is INamedTypeSymbol { IsExtension: true } Block)
+            CheckExtensionBlock(Block);
+
+        if (member is IMethodSymbol Method)
+            CheckClassMethod(type, Method, MemberLocation);
     }
 
     private static void CheckClassMethod(INamedTypeSymbol type, IMethodSymbol method, Location location)

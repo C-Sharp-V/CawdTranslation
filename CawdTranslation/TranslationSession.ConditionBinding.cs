@@ -95,8 +95,9 @@ internal sealed partial class TranslationSession
             ILocalSymbol? ReturnValue = Clause.FirstAncestorOrSelf<BlockSyntax>()?.Statements.OfType<LocalDeclarationStatementSyntax>().SelectMany(p => p.Declaration.Variables)
                                               .Where(p => p.Identifier.ValueText == ReturnValueVariableName).Select(p => Model.GetDeclaredSymbol(p)).OfType<ILocalSymbol>().FirstOrDefault();
 
-            CheckConditionValidity(Model, Condition, Clause, Operation, SyntheticSymbol);
-            BoundList.Add(new BoundCondition(Condition, Operation, SyntheticSymbol, ReturnValue));
+            // A condition that is not valid is reported, and left out of the contract.
+            if (Recover(() => CheckConditionValidity(Model, Condition, Clause, Operation, SyntheticSymbol)))
+                BoundList.Add(new BoundCondition(Condition, Operation, SyntheticSymbol, ReturnValue));
         }
 
         return BoundList;

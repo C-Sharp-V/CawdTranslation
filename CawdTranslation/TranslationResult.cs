@@ -33,10 +33,15 @@ public class TranslationResult
     public ImmutableDictionary<string, CSharpIdentifier> IdentifiersHashTable { get; init => field = value ?? throw new ArgumentNullException(nameof(value)); } = ImmutableDictionary.Create<string, CSharpIdentifier>();
 
     /// <summary>
-    /// Gets the first unsupported feature encountered if <see cref="Status"/> is <see cref="TranslationStatus.Unsupported"/>, and <see cref="Unsupported.Empty"/> otherwise. The default is <see cref="Unsupported.Empty"/>.
+    /// Gets the unsupported features encountered if <see cref="Status"/> is <see cref="TranslationStatus.Unsupported"/>, in the order they were found, each reported once. The default is empty.
     /// </summary>
-    /// <exception cref="ArgumentNullException">The value is <see langword="null"/>.</exception>
-    public Unsupported UnsupportedFeature { get; init => field = value ?? throw new ArgumentNullException(nameof(value)); } = Unsupported.Empty;
+    public ImmutableArray<Unsupported> UnsupportedFeatures { get; init => field = value.IsDefault ? [] : value; } = [];
+
+    /// <summary>
+    /// Gets the first element of <see cref="UnsupportedFeatures"/>, or <see cref="Unsupported.Empty"/> if it is empty.
+    /// </summary>
+    public Unsupported UnsupportedFeature
+        => UnsupportedFeatures.IsEmpty ? Unsupported.Empty : UnsupportedFeatures[0];
 
     /// <summary>
     /// Gets the external assemblies whose types the translation declares from the contract catalog, without translating their code, sorted by name. Undefined if <see cref="Status"/> is not <see cref="TranslationStatus.Success"/>. The default is empty.
