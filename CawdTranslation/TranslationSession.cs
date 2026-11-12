@@ -36,7 +36,7 @@ internal sealed partial class TranslationSession(TranslatorOptions options, Fram
         ImmutableArray<Unsupported> Features = GetUnsupportedFeatures();
         TranslationStatus Status = Features.IsEmpty ? TranslationStatus.Success : TranslationStatus.Unsupported;
 
-        return new TranslationResult { Status = Status, UnsupportedFeatures = Features, DafnyFiles = [.. FileList], IdentifiersHashTable = Names.ToImmutable(), TrustedAssemblies = TrustedAssemblies };
+        return new TranslationResult { Status = Status, UnsupportedFeatures = Features, DafnyFiles = [.. FileList], IdentifiersHashTable = Names.ToImmutable(), TrustedAssemblies = TrustedAssemblies, UnverifiedSymbols = UnverifiedSymbols };
     }
 
     /// <inheritdoc/>
@@ -127,8 +127,11 @@ internal sealed partial class TranslationSession(TranslatorOptions options, Fram
         if (symbol is INamedTypeSymbol Embedded && IsEmbedded(Embedded))
             return;
 
-        // A generated type is declared only if translated code uses it, as a dependency.
-        if (symbol is INamedTypeSymbol Generated && IsGeneratedType(Generated))
+        if (symbol is INamedTypeSymbol Listed)
+            CollectUnverifiedSymbols(Listed);
+
+        // A generated or unverified type is declared only if translated code uses it, as a dependency.
+        if (symbol is INamedTypeSymbol Excluded && IsExcludedType(Excluded))
             return;
 
         Translate(symbol is INamedTypeSymbol Type ? Type.OriginalDefinition : throw UnsupportedKind(symbol));
@@ -149,7 +152,9 @@ internal sealed partial class TranslationSession(TranslatorOptions options, Fram
         if (!HandledSet.Add(type))
             return;
 
-        if (IsGeneratedType(type))
+        CollectUnverifiedSymbols(type);
+
+        if (IsExcludedType(type))
         {
             TranslateGeneratedType(type);
             return;

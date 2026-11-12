@@ -101,7 +101,7 @@ internal sealed partial class TranslationSession
     /// <param name="method">The member.</param>
     /// <returns><see langword="true"/> if the member is declared; otherwise, <see langword="false"/>.</returns>
     private bool IsDeclaredGeneratedMethod(IMethodSymbol method)
-        => IsGeneratedType(method.ContainingType) && IsGeneratedCandidate(method.OriginalDefinition, isCollection: false, isInternalVisible: true) && GetGenerationFailure(method) is null;
+        => IsExcludedType(method.ContainingType) && IsGeneratedCandidate(method.OriginalDefinition, isCollection: false, isInternalVisible: true) && GetGenerationFailure(method) is null;
 
     /// <summary>
     /// Declares a generated type that translated code uses, as an external type, without recording its assembly as trusted. An enum is translated, since it has
@@ -150,15 +150,15 @@ internal sealed partial class TranslationSession
     /// <param name="method">The generated member.</param>
     /// <returns><see langword="true"/> if the member is declared; otherwise, <see langword="false"/>.</returns>
     private bool IsDeclaredGeneratedMember(IMethodSymbol method)
-        => IsGeneratedType(method.ContainingType)
+        => IsExcludedType(method.ContainingType)
             ? IsDeclaredGeneratedMethod(method)
             : method.MethodKind is MethodKind.Ordinary or MethodKind.PropertyGet or MethodKind.PropertySet && GetGenerationFailure(method) is null;
 
-    // A use of a generated member that is not declared is not supported.
+    // A use of a generated or unverified member that is not declared is not supported.
     private void CheckDeclaredGeneratedMember(IMethodSymbol method, Location location)
     {
-        if (IsGeneratedMember(method) && !IsDeclaredGeneratedMember(method.OriginalDefinition))
-            throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The member {method.ToDisplayString()} is generated code, which is not declared.", location, method);
+        if (IsExcludedMember(method) && !IsDeclaredGeneratedMember(method.OriginalDefinition))
+            throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The member {method.ToDisplayString()} is {(IsGeneratedMember(method) ? "generated" : "unverified")} code, which is not declared.", location, method);
     }
 
     // The declaration without body of a generated method, or of the accessors of a generated property, of a type written by hand, once. A member whose
@@ -181,7 +181,7 @@ internal sealed partial class TranslationSession
     // class since the trait declares them without body.
     private void WriteGeneratedRedeclarations(DafnyWriter writer, INamedTypeSymbol type, ref bool isFirst)
     {
-        foreach (IMethodSymbol Method in GetSortedMembers(type).Where(p => !p.IsStatic && p.MethodKind is MethodKind.Ordinary or MethodKind.PropertyGet or MethodKind.PropertySet && IsGeneratedMember(p) && IsDeclaredGeneratedMember(p)))
+        foreach (IMethodSymbol Method in GetSortedMembers(type).Where(p => !p.IsStatic && p.MethodKind is MethodKind.Ordinary or MethodKind.PropertyGet or MethodKind.PropertySet && IsExcludedMember(p) && IsDeclaredGeneratedMember(p)))
         {
             WriteSeparator(writer, ref isFirst);
             WriteGeneratedMethod(writer, Method, Method, isRedeclaration: true);

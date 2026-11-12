@@ -88,7 +88,7 @@ internal sealed partial class TranslationSession
             IsFirst = false;
         }
 
-        foreach (IMethodSymbol Constructor in type.InstanceConstructors.Where(p => !IsGeneratedCopyConstructor(p) && !IsGeneratedMember(p)))
+        foreach (IMethodSymbol Constructor in type.InstanceConstructors.Where(p => !IsGeneratedCopyConstructor(p) && !IsExcludedMember(p)))
         {
             WriteSeparator(writer, ref IsFirst);
             _ = Recover(() => WriteConstructorBodyMethod(writer, Constructor));
@@ -121,7 +121,7 @@ internal sealed partial class TranslationSession
                 if (IsRecordEqualityMember(type, MethodSymbol) || IsUnsupportedSymbol(MethodSymbol))
                     continue;
 
-                if (IsGeneratedMember(MethodSymbol))
+                if (IsExcludedMember(MethodSymbol))
                 {
                     WriteGeneratedMember(writer, type, MethodSymbol.PartialDefinitionPart ?? MethodSymbol, GeneratedSet, ref isFirst);
                     continue;
@@ -137,7 +137,7 @@ internal sealed partial class TranslationSession
                 if (IsUnsupportedSymbol(PropertySymbol))
                     continue;
 
-                if (IsGeneratedMember(PropertySymbol))
+                if (IsExcludedMember(PropertySymbol))
                 {
                     WriteGeneratedMember(writer, type, PropertySymbol.PartialDefinitionPart ?? PropertySymbol, GeneratedSet, ref isFirst);
                     continue;
@@ -178,7 +178,7 @@ internal sealed partial class TranslationSession
 
         bool IsFirst = true;
 
-        foreach (IMethodSymbol Constructor in type.InstanceConstructors.Where(p => !IsGeneratedCopyConstructor(p) && !IsGeneratedMember(p) && !NeedsInitializerConstructor(type, p)))
+        foreach (IMethodSymbol Constructor in type.InstanceConstructors.Where(p => !IsGeneratedCopyConstructor(p) && !IsExcludedMember(p) && !NeedsInitializerConstructor(type, p)))
         {
             WriteSeparator(writer, ref IsFirst);
             _ = Recover(() => WriteConstructor(writer, Constructor));
@@ -201,11 +201,14 @@ internal sealed partial class TranslationSession
         writer.WriteLine();
     }
 
-    // A base class must have source and not be generated, or be a derivable class declared in the framework.
+    // A base class must have source and not be generated or unverified, or be a derivable class declared in the framework.
     private void CheckBaseClass(INamedTypeSymbol type, Location location)
     {
         if (type.BaseType is INamedTypeSymbol Generated && IsGeneratedType(Generated))
             throw UnsupportedException.Create(UnsupportedCode.FrameworkBaseClass, $"The base class {Generated.ToDisplayString()} of {type.ToDisplayString()} is generated code, which is not derivable.", location);
+
+        if (type.BaseType is INamedTypeSymbol Unverified && IsUnverifiedType(Unverified))
+            throw UnsupportedException.Create(UnsupportedCode.FrameworkBaseClass, $"The base class {Unverified.ToDisplayString()} of {type.ToDisplayString()} is unverified code, which is not derivable.", location);
 
         if (type.BaseType is not INamedTypeSymbol Base || Base.SpecialType == SpecialType.System_Object || !Base.DeclaringSyntaxReferences.IsEmpty)
             return;
@@ -221,7 +224,27 @@ internal sealed partial class TranslationSession
     private void CheckClassMembers(INamedTypeSymbol type)
     {
         foreach (ISymbol Member in type.GetMembers().Where(p => !p.IsImplicitlyDeclared))
-            _ = RecoverSymbol(Member, IsGeneratedMember(Member) ? () => CheckGeneratedMember(type, Member) : () => CheckClassMember(type, Member));
+            _ = RecoverSymbol(Member, () => CheckMember(type, Member));
+    }
+
+    // A generated member and an unverified member are checked for what their declaration without body can stand for. The accessors of an unverified property
+    // are checked with the property.
+    private void CheckMember(INamedTypeSymbol type, ISymbol member)
+    {
+        if (IsGeneratedMember(member))
+        {
+            CheckGeneratedMember(type, member);
+            return;
+        }
+
+        if (member is INamedTypeSymbol || !IsUnverifiedMember(member))
+        {
+            CheckClassMember(type, member);
+            return;
+        }
+
+        if (member is not IMethodSymbol { AssociatedSymbol: IPropertySymbol })
+            CheckUnverifiedMember(type, member);
     }
 
     private static void CheckClassMember(INamedTypeSymbol type, ISymbol member)

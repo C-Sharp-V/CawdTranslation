@@ -114,7 +114,7 @@ internal sealed partial class TranslationSession
         IMethodSymbol Root = GetRootMethod(getter);
 
         // The getter of a generated property is declared as a method, unless its root is a framework function.
-        return Root.DeclaringSyntaxReferences.IsEmpty || IsGeneratedMember(getter)
+        return Root.DeclaringSyntaxReferences.IsEmpty || IsExcludedMember(getter)
             ? Root.DeclaringSyntaxReferences.IsEmpty && framework.IsFunction(Root, out _)
             : Root.IsAbstract || Root.ContainingType.TypeKind == TypeKind.Interface || IsPureEligible(Root);
     }

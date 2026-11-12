@@ -195,7 +195,7 @@ internal sealed partial class TranslationSession
         INamedTypeSymbol Type = method.ContainingType;
         bool IsConstructor = method.MethodKind == MethodKind.Constructor;
         bool IsStructureConstructor = IsConstructor && Type.TypeKind == TypeKind.Struct;
-        bool IsThrowing = !IsConstructor && (IsGeneratedMember(method) ? CanThrow(method) : FrameworkMethodCanThrow(method));
+        bool IsThrowing = !IsConstructor && (IsExcludedMember(method) ? CanThrow(method) : FrameworkMethodCanThrow(method));
 
         if (IsConstructor && !IsStructureConstructor)
         {
@@ -208,7 +208,11 @@ internal sealed partial class TranslationSession
                 : GetName(IdentifierKind.Method, Identifiers.GetSignature(GetRootMethod(method)), method.Name, Location.None);
 
             writer.WriteText(method.IsStatic || IsStructureConstructor ? "static method " : "method ", Counterpart.Approximate);
-            writer.WriteText(isRedeclaration ? $"{{:axiom}} {Name}" : Name, Counterpart.Approximate);
+
+            // A static method without body that has the clauses of trusted contracts is an axiom.
+            bool IsAxiom = isRedeclaration || (method.IsStatic && IsTrustedUnverifiedMember(method));
+
+            writer.WriteText(IsAxiom ? $"{{:axiom}} {Name}" : Name, Counterpart.Approximate);
         }
 
         WriteGeneratedTypeParameters(writer, method.TypeParameters);
@@ -227,6 +231,14 @@ internal sealed partial class TranslationSession
         }
 
         writer.WriteLine();
+
+        // The contracts of an unverified member are trusted: its preconditions are checked at each call, and its postconditions assumed.
+        if (IsTrustedUnverifiedMember(method))
+        {
+            WriteFrameWithContracts(writer, method, Counterpart.Approximate, IsThrowing);
+            return;
+        }
+
         writer.Indent();
         writer.WriteText(FrameClauseLine, Counterpart.Approximate);
         writer.WriteLine();

@@ -619,4 +619,9 @@ public enum UnsupportedCode
     /// Not supported: an old value in a postcondition of a constructor whose operand reads mutable state or uses <c>this</c>.
     /// </summary>
     OldValueInConstructor = 6009,
+
+    /// <summary>
+    /// Not supported: an <c>&lt;unverified&gt;</c> tag on a field, a constructor, an operator, a conversion or an event of a type that is not unverified, or on a member of a type that has invariants.
+    /// </summary>
+    UnsupportedUnverifiedMember = 6010,
 }

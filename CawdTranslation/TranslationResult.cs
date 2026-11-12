@@ -47,5 +47,11 @@ public class TranslationResult
     /// Gets the external assemblies whose types the translation declares from the contract catalog, without translating their code, sorted by name. Undefined if <see cref="Status"/> is not <see cref="TranslationStatus.Success"/>. The default is empty.
     /// </summary>
     public ImmutableArray<TrustedAssembly> TrustedAssemblies { get; init => field = value.IsDefault ? [] : value; } = [];
+
+    /// <summary>
+    /// Gets the types and members with an <c>&lt;unverified&gt;</c> tag in the listed and translated types, which are excluded from the verification, sorted by
+    /// name. The default is empty.
+    /// </summary>
+    public ImmutableArray<UnverifiedSymbol> UnverifiedSymbols { get; init => field = value.IsDefault ? [] : value; } = [];
     #endregion
 }

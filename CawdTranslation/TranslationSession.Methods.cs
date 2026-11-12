@@ -52,6 +52,10 @@ internal sealed partial class TranslationSession
         if (IsGeneratedMember(Method))
             return Remember(Method, SymbolEqualityComparer.Default.Equals(Root, Method) || CanThrow(Root));
 
+        // An unverified method can throw unless it has the <nothrow> tag, with the same exception for a method that overrides or implements another.
+        if (IsUnverifiedMember(Method))
+            return Remember(Method, SymbolEqualityComparer.Default.Equals(Root, Method) ? !HasNoThrowTag(Method) : CanThrow(Root));
+
         if (HasNoThrowTag(Root))
             return Remember(Method, false);
 

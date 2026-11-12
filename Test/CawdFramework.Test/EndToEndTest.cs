@@ -858,6 +858,76 @@ internal class EndToEndTest
         AssertVerifies(EndToEnd.CreateNetCompilation("Types", Trees), Trees);
     }
 
+    [Test]
+    public void TestUnverifiedCode()
+    {
+        // The unverified members use goto statements, which are not supported: they are not translated, and their contracts are trusted.
+        const string Source = """
+            #nullable enable
+            namespace Sample;
+
+            public interface IScaler
+            {
+                /// <precondition condition="value &gt;= 0" cref="System.ArgumentOutOfRangeException"/>
+                /// <postcondition condition="result &gt;= value"/>
+                /// <nothrow/>
+                int Scale(int value);
+            }
+
+            /// <unverified>Only called by the serializer.</unverified>
+            public static class Converter
+            {
+                /// <precondition condition="value &gt; 0 &amp;&amp; value &lt; 100" cref="System.ArgumentOutOfRangeException"/>
+                /// <postcondition condition="result == value + 1"/>
+                /// <nothrow/>
+                public static int Next(int value)
+                {
+                    goto Done;
+                Done:
+                    return value + 1;
+                }
+            }
+
+            public class Doubler : IScaler
+            {
+                /// <unverified>Optimized by hand.</unverified>
+                /// <precondition condition="value &gt;= 0" cref="System.ArgumentOutOfRangeException"/>
+                /// <postcondition condition="result &gt;= value"/>
+                /// <nothrow/>
+                public int Scale(int value)
+                {
+                    goto Done;
+                Done:
+                    return value * 2;
+                }
+
+                /// <postcondition condition="result == 3"/>
+                /// <nothrow/>
+                public static int Three()
+                {
+                    int Value = Converter.Next(2);
+
+                    return Value;
+                }
+
+                /// <precondition condition="value &gt;= 0" cref="System.ArgumentOutOfRangeException"/>
+                /// <postcondition condition="result &gt;= value"/>
+                /// <nothrow/>
+                public int ScaleTwice(int value)
+                {
+                    int Once = Scale(value);
+                    int Twice = Scale(Once);
+
+                    return Twice;
+                }
+            }
+            """;
+
+        ImmutableArray<SyntaxTree> Trees = [CSharpSyntaxTree.ParseText(Source)];
+
+        AssertVerifies(EndToEnd.CreateNetCompilation("Unverified", Trees), Trees);
+    }
+
     private static void AssertVerifies(CSharpCompilation compilation, ImmutableArray<SyntaxTree> trees)
     {
         Diagnostic[] ErrorList = [.. compilation.GetDiagnostics().Where(p => p.Severity == DiagnosticSeverity.Error)];
