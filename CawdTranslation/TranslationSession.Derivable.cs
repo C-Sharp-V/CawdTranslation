@@ -2,7 +2,9 @@ namespace CSharpV.Cawd.Translation;
 
 using System;
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Microsoft.CodeAnalysis;
 
 /// <summary>
@@ -13,6 +15,10 @@ internal sealed partial class TranslationSession
 {
     // The subset type of the sequences of elements of a derivable collection, declared by the framework.
     private const string BoundedSequenceName = "BoundedSeq";
+
+    // A name in the text of a Dafny clause: an identifier not preceded by a character of an identifier, a question mark, or a dot that is not part of the
+    // .. operator of a slice, since a name after a single dot is a member.
+    private static readonly Regex ClauseNameRegex = new(@"(?<![A-Za-z0-9_'?])(?<!(?<!\.)\.)[A-Za-z_][A-Za-z0-9_']*", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
     /// <summary>
     /// Writes, in the Dafny class of a class that is not abstract and that derives from a class declared in the framework, the redeclaration without body of each
@@ -44,7 +50,7 @@ internal sealed partial class TranslationSession
     /// Writes the redeclarations without body, with the <c>{:axiom}</c> attribute, of the instance methods and functions without body of a class declared in the
     /// framework and of its base classes, except those in a set of overridden methods: the methods of the framework, the <c>Elements</c> function of a collection,
     /// with the <see cref="BoundedSequenceName"/> type of its elements, and the framework functions without body, with the <c>reads this</c> clause unless they
-    /// read no mutable state. The framework builder uses the same redeclarations to check the Dafny models of derivable classes.
+    /// read no mutable state, each with the clauses of its Dafny model that the framework manifest lists. The framework builder uses the same redeclarations to check the Dafny models of derivable classes.
     /// </summary>
     /// <param name="writer">The writer.</param>
     /// <param name="frameworkBase">The class declared in the framework, constructed with the type arguments of the derived class.</param>
@@ -82,18 +88,11 @@ internal sealed partial class TranslationSession
                 WriteSeparator(writer, ref isFirst);
 
                 if (IsFunction)
-                {
                     WriteFunctionRedeclaration(writer, Method, Name, Function?.ReadsNoState ?? false, counterpart);
-                    continue;
-                }
+                else
+                    WriteMethodRedeclaration(writer, Method, Name, counterpart);
 
-                writer.WriteText("method {:axiom} ", counterpart);
-                writer.Write(Name, counterpart);
-                WriteMethodTypeParameters(writer, Method, syntax: null, counterpart);
-                WriteParameters(writer, Method, syntax: null);
-                WriteReturns(writer, Method.ReturnsVoid ? null : Method.ReturnType, GetReferenceParameters(Method), counterpart, Location.None, FrameworkMethodCanThrow(Method));
-                writer.WriteLine();
-                WriteFrame(writer, counterpart);
+                WriteMemberClauses(writer, Method, Base, counterpart);
             }
         }
     }
@@ -122,6 +121,18 @@ internal sealed partial class TranslationSession
         WriteReadsThis(writer, declaredType.ElementsReadsNoState, counterpart);
     }
 
+    // method {:axiom} <<#name>><<typeParameters>>(<<parameters>>) returns (<<returnValues>>), with the frame clause of all methods.
+    private void WriteMethodRedeclaration(DafnyWriter writer, IMethodSymbol method, string name, Counterpart counterpart)
+    {
+        writer.WriteText("method {:axiom} ", counterpart);
+        writer.Write(name, counterpart);
+        WriteMethodTypeParameters(writer, method, syntax: null, counterpart);
+        WriteParameters(writer, method, syntax: null);
+        WriteReturns(writer, method.ReturnsVoid ? null : method.ReturnType, GetReferenceParameters(method), counterpart, Location.None, FrameworkMethodCanThrow(method));
+        writer.WriteLine();
+        WriteFrame(writer, counterpart);
+    }
+
     // function {:axiom} <<#name>><<typeParameters>>(<<parameters>>): <<returnType>>, with reads this unless the function reads no mutable state.
     private void WriteFunctionRedeclaration(DafnyWriter writer, IMethodSymbol method, string name, bool readsNoState, Counterpart counterpart)
     {
@@ -144,5 +155,61 @@ internal sealed partial class TranslationSession
         writer.WriteText("reads this", counterpart);
         writer.WriteLine();
         writer.Unindent();
+    }
+
+    // The clauses of the member in the Dafny model of its class, listed by the framework manifest, with each name of a type parameter of the class replaced with
+    // its type argument.
+    private void WriteMemberClauses(DafnyWriter writer, IMethodSymbol method, INamedTypeSymbol frameworkClass, Counterpart counterpart)
+    {
+        ImmutableArray<string> Clauses = framework.GetMemberClauses(method);
+
+        if (Clauses.IsEmpty)
+            return;
+
+        Dictionary<string, string> ArgumentTable = GetTypeArgumentTable(frameworkClass, counterpart);
+
+        writer.Indent();
+
+        foreach (string Clause in Clauses)
+        {
+            writer.WriteText(ReplaceNames(Clause, ArgumentTable), counterpart);
+            writer.WriteLine();
+        }
+
+        writer.Unindent();
+    }
+
+    /// <summary>
+    /// Replaces names in the text of a Dafny clause, in a single pass. A name is an identifier that is not preceded by a letter, a digit, <c>_</c>, <c>'</c>,
+    /// <c>?</c>, or a <c>.</c> that is not part of the <c>..</c> operator of a slice.
+    /// </summary>
+    /// <param name="clause">The text of the clause.</param>
+    /// <param name="nameTable">The replacement of each name to replace.</param>
+    /// <returns>The clause, with each name of the table replaced.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="clause"/> or <paramref name="nameTable"/> is <see langword="null"/>.</exception>
+    public static string ReplaceNames(string clause, IReadOnlyDictionary<string, string> nameTable)
+    {
+        ArgumentNullException.ThrowIfNull(clause);
+        ArgumentNullException.ThrowIfNull(nameTable);
+
+        return ClauseNameRegex.Replace(clause, p => nameTable.TryGetValue(p.Value, out string? Replacement) ? Replacement : p.Value);
+    }
+
+    // The translated type argument of each type parameter of a constructed class, including those of its containing types, by the name of the type parameter.
+    private Dictionary<string, string> GetTypeArgumentTable(INamedTypeSymbol constructedClass, Counterpart counterpart)
+    {
+        List<ITypeParameterSymbol> ParameterList = GetAllTypeParameters(constructedClass.OriginalDefinition);
+        List<ITypeSymbol> ArgumentList = GetAllTypeArguments(constructedClass);
+        Dictionary<string, string> ArgumentTable = new(StringComparer.Ordinal);
+
+        for (int i = 0; i < ParameterList.Count; i++)
+        {
+            DafnyWriter ArgumentWriter = new();
+
+            WriteType(ArgumentWriter, ArgumentList[i], counterpart, Location.None);
+            ArgumentTable[GetTypeParameterName(ParameterList[i], Location.None)] = ArgumentWriter.Text;
+        }
+
+        return ArgumentTable;
     }
 }

@@ -106,6 +106,6 @@ internal class AuditReportTest
         ];
         string[] RuntimeAssemblies = [.. References.References.Select(References.GetAssemblyOrModuleSymbol).OfType<IAssemblySymbol>().Select(p => p.Identity.Name)];
 
-        return new FrameworkDescription(new FrameworkManifest("1.0.0", Builder.ReferencePackVersion, [.. RuntimeAssemblies], [new ManifestAssembly("System.Runtime", ContractVersion: null)], [.. Types], [], []));
+        return new FrameworkDescription(new FrameworkManifest("1.0.0", Builder.ReferencePackVersion, [.. RuntimeAssemblies], [new ManifestAssembly("System.Runtime", ContractVersion: null)], [.. Types], [], [], []));
     }
 }

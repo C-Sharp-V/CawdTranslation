@@ -233,6 +233,7 @@ internal sealed partial class FrameworkBuilder
                                      [.. AssemblyList],
                                      [.. typeList.Select(p => p.Declared)],
                                      [.. source.Functions.OrderBy(p => p.Id, StringComparer.Ordinal)],
+                                     MemberClauses: [],
                                      excludedMethods);
     }
 

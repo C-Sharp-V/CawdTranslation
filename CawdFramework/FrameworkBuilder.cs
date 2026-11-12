@@ -68,8 +68,10 @@ internal sealed partial class FrameworkBuilder(BuilderInputs inputs, TextWriter 
 
         FileList.AddRange(inputs.Models.Select(p => (p.Path, p.Content)));
         Manifest = Manifest with { ExcludedMethods = [.. ExcludedList.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)] };
+        Manifest = Manifest with { MemberClauses = GetMemberClauses(new FrameworkDescription(Manifest), TypeList) };
 
-        // The probe of the derivable classes redeclares the members that the framework declares, so it is created with the excluded methods.
+        // The clauses and the probe of the derivable classes use the redeclarations of the members that the framework declares, so they are created with the
+        // excluded methods.
         BuildLibrary(temporaryDirectory, FileList, CreateDerivableProbe(new FrameworkDescription(Manifest), TypeList));
 
         File.WriteAllBytes(Path.Combine(temporaryDirectory, ManifestFileName), ManifestWriter.Write(Manifest));

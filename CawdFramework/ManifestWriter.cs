@@ -72,6 +72,17 @@ internal static class ManifestWriter
         }
 
         writer.WriteEndArray();
+        writer.WriteStartArray("MemberClauses");
+
+        foreach (ManifestMemberClauses Member in manifest.MemberClauses)
+        {
+            writer.WriteStartObject();
+            writer.WriteString("Id", Member.Id);
+            WriteStringArray(writer, "Clauses", Member.Clauses);
+            writer.WriteEndObject();
+        }
+
+        writer.WriteEndArray();
         WriteStringArray(writer, "ExcludedMethods", manifest.ExcludedMethods);
         writer.WriteEndObject();
     }

@@ -864,7 +864,7 @@
       ],
       "IsCollection": true,
       "ElementsReadsNoState": false,
-      "IsDerivable": false,
+      "IsDerivable": true,
       "IsModeled": true,
       "HasDefault": false
     },
@@ -4898,6 +4898,46 @@
       "Id": "M:System.Version.op_LessThanOrEqual(System.Version,System.Version)",
       "ReadsNoState": true,
       "HasBody": true
+    }
+  ],
+  "MemberClauses": [
+    {
+      "Id": "M:System.Collections.Generic.List`1.Add(`0)",
+      "Clauses": [
+        "ensures Elements() == old(Elements()) + [p_ccf225ee86a7460b]"
+      ]
+    },
+    {
+      "Id": "M:System.Collections.Generic.List`1.Clear",
+      "Clauses": [
+        "ensures Elements() == []"
+      ]
+    },
+    {
+      "Id": "M:System.Collections.Generic.List`1.Contains(`0)",
+      "Clauses": [
+        "ensures Elements() == old(Elements())"
+      ]
+    },
+    {
+      "Id": "M:System.Collections.Generic.List`1.RemoveAt(System.Int32)",
+      "Clauses": [
+        "requires 0 <= p_c9191c27bbfb52fd as int < |Elements()|",
+        "ensures Elements() == old(Elements())[..p_c9191c27bbfb52fd] + old(Elements())[p_c9191c27bbfb52fd + 1..]"
+      ]
+    },
+    {
+      "Id": "M:System.Collections.Generic.List`1.ToArray",
+      "Clauses": [
+        "ensures fresh(result) && result[..] == Elements() && Elements() == old(Elements())"
+      ]
+    },
+    {
+      "Id": "M:System.Collections.Generic.List`1.set_Item(System.Int32,`0)",
+      "Clauses": [
+        "requires 0 <= p_6c582316add45bab as int < |Elements()|",
+        "ensures Elements() == old(Elements())[p_6c582316add45bab := p_d13d352fcefb6293]"
+      ]
     }
   ],
   "ExcludedMethods": [

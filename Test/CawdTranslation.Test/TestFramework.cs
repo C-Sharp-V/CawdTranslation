@@ -46,6 +46,11 @@ internal static class TestFramework
     public const string ListGetItemId = "M:System.Collections.Generic.List`1.get_Item(System.Int32)";
     public const string ListGetCapacityId = "M:System.Collections.Generic.List`1.get_Capacity";
     public const string ListInsertRangeId = "M:System.Collections.Generic.List`1.InsertRange(System.Int32,System.Collections.Generic.IEnumerable{`0})";
+    public const string ListAddId = "M:System.Collections.Generic.List`1.Add(`0)";
+
+    // The names that the translation library gives to the parameter of List<T>.Add and to the type parameter of List<T>, used in the clauses of Add.
+    public static readonly string ListAddItem = Names.Get(IdentifierKind.Parameter, $"{ListAddId}/item");
+    public static readonly string ListElementType = Names.Get(IdentifierKind.TypeParameter, $"{ListId}/T");
 
     public static FrameworkManifest CreateManifest()
         => new(CatalogVersion,
@@ -58,7 +63,7 @@ internal static class TestFramework
                    CreateType(Int32Id, RuntimeAssembly, null),
                    CreateType(DBNullId, RuntimeAssembly, ObjectReference),
                    CreateType(HashCodeId, RuntimeAssembly, null) with { IsModeled = true },
-                   CreateType(ListId, CollectionsAssembly, ObjectReference) with { IsCollection = true, Interfaces = ["System.Collections.Generic.IReadOnlyList{`0}"] },
+                   CreateType(ListId, CollectionsAssembly, ObjectReference) with { IsCollection = true, IsDerivable = true, Interfaces = ["System.Collections.Generic.IReadOnlyList{`0}"] },
                    CreateType(BitArrayId, CollectionsAssembly, ObjectReference),
                    CreateType(StringBuilderId, NoContractAssembly, ObjectReference),
                    CreateType(EventArgsId, RuntimeAssembly, ObjectReference),
@@ -72,6 +77,7 @@ internal static class TestFramework
                    CreateType(ImmutableArrayId, ImmutableAssembly, null) with { IsCollection = true, ElementsReadsNoState = true, HasDefault = true },
                ],
                [new(SubstringId, ReadsNoState: true, HasBody: true), new(ListGetItemId, ReadsNoState: false, HasBody: true), new(StringEqualityId, ReadsNoState: true, HasBody: true), new(StringInequalityId, ReadsNoState: true, HasBody: true), new(ConcatId, ReadsNoState: true, HasBody: true), new(StringLengthId, ReadsNoState: true, HasBody: true), new(IsNullOrWhiteSpaceId, ReadsNoState: true, HasBody: true), new(SubstringRangeId, ReadsNoState: true, HasBody: true), new(CharsId, ReadsNoState: true, HasBody: true), new(VersionLessThanId, ReadsNoState: true, HasBody: true)],
+               [new(ListAddId, [$"ensures Elements() == old(Elements()) + [{ListAddItem}]", $"ensures forall x: {ListElementType} :: x in old(Elements()) ==> x in Elements()"])],
                [ListGetCapacityId, ListInsertRangeId, .. UnsupportedMemberList]);
 
     // The members of System.Object and System.Exception whose declaration cannot be generated, since they use types that are not supported or not declared.
@@ -107,6 +113,7 @@ internal static class TestFramework
             ["Assemblies"] = new JsonArray([.. manifest.Assemblies.Select(ToJson)]),
             ["Types"] = new JsonArray([.. manifest.Types.Select(ToJson)]),
             ["Functions"] = new JsonArray([.. manifest.Functions.Select(ToJson)]),
+            ["MemberClauses"] = new JsonArray([.. manifest.MemberClauses.Select(ToJson)]),
             ["ExcludedMethods"] = ToJson(manifest.ExcludedMethods),
         };
 
@@ -141,6 +148,13 @@ internal static class TestFramework
             ["IsDerivable"] = type.IsDerivable,
             ["IsModeled"] = type.IsModeled,
             ["HasDefault"] = type.HasDefault,
+        };
+
+    private static JsonNode ToJson(ManifestMemberClauses member)
+        => new JsonObject
+        {
+            ["Id"] = member.Id,
+            ["Clauses"] = ToJson(member.Clauses),
         };
 
     private static JsonNode ToJson(ManifestFunction function)

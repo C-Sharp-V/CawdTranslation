@@ -19,6 +19,7 @@ internal class FrameworkDescription(FrameworkManifest manifest)
 
     private readonly ImmutableDictionary<string, ManifestType> TypeTable = manifest.Types.ToImmutableDictionary(p => p.Id, StringComparer.Ordinal);
     private readonly ImmutableDictionary<string, ManifestFunction> FunctionTable = manifest.Functions.ToImmutableDictionary(p => p.Id, StringComparer.Ordinal);
+    private readonly ImmutableDictionary<string, ImmutableArray<string>> MemberClausesTable = manifest.MemberClauses.ToImmutableDictionary(p => p.Id, p => p.Clauses, StringComparer.Ordinal);
     private readonly ImmutableDictionary<string, Version?> ContractVersionTable = manifest.Assemblies.ToImmutableDictionary(p => p.Name, p => p.ContractVersion, StringComparer.OrdinalIgnoreCase);
     private readonly ImmutableHashSet<string> RuntimeAssemblySet = manifest.RuntimeAssemblies.Concat(["netstandard", "mscorlib"]).ToImmutableHashSet(StringComparer.OrdinalIgnoreCase);
     private readonly ImmutableHashSet<string> ExcludedMethodSet = [.. manifest.ExcludedMethods];
@@ -125,6 +126,20 @@ internal class FrameworkDescription(FrameworkManifest manifest)
     {
         function = null;
         return GetId(method) is string Id && FunctionTable.TryGetValue(Id, out function);
+    }
+
+    /// <summary>
+    /// Gets the <c>requires</c> and <c>ensures</c> clauses of a method or a function without body of the Dafny model of a derivable class, which a class derived
+    /// from it redeclares with these clauses.
+    /// </summary>
+    /// <param name="method">The method or accessor.</param>
+    /// <returns>The clauses, each on a single line, or an empty array if the manifest lists none.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="method"/> is <see langword="null"/>.</exception>
+    public ImmutableArray<string> GetMemberClauses(IMethodSymbol method)
+    {
+        ArgumentNullException.ThrowIfNull(method);
+
+        return GetId(method) is string Id && MemberClausesTable.TryGetValue(Id, out ImmutableArray<string> Clauses) ? Clauses : [];
     }
 
     /// <summary>

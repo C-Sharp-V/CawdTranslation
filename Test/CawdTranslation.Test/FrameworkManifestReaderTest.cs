@@ -2,6 +2,7 @@ namespace CSharpV.Cawd.Translation.Test;
 
 using System;
 using System.IO;
+using System.Linq;
 using System.Text.Json.Nodes;
 using NUnit.Framework;
 
@@ -30,6 +31,8 @@ internal class FrameworkManifestReaderTest
         Assert.That(Manifest.Types[4].IsModeled, Is.True);
         Assert.That(Manifest.Types[1].BaseClass, Is.Null);
         Assert.That(Manifest.Functions, Is.EqualTo(Expected.Functions));
+        Assert.That(Manifest.MemberClauses.Select(p => p.Id), Is.EqualTo(Expected.MemberClauses.Select(p => p.Id)));
+        Assert.That(Manifest.MemberClauses.SelectMany(p => p.Clauses), Is.EqualTo(Expected.MemberClauses.SelectMany(p => p.Clauses)));
         Assert.That(Manifest.ExcludedMethods, Is.EqualTo(Expected.ExcludedMethods));
     }
 
@@ -56,6 +59,7 @@ internal class FrameworkManifestReaderTest
     [TestCase("Assemblies")]
     [TestCase("Types")]
     [TestCase("Functions")]
+    [TestCase("MemberClauses")]
     [TestCase("ExcludedMethods")]
     public void TestMissingRootProperty(string name)
     {
@@ -73,6 +77,7 @@ internal class FrameworkManifestReaderTest
     [TestCase("Assemblies", 1, "ContractVersion")]
     [TestCase("Functions", 1, "ReadsNoState")]
     [TestCase("Functions", 1, "HasBody")]
+    [TestCase("MemberClauses", 0, "Clauses")]
     public void TestMissingItemProperty(string arrayName, int index, string name)
     {
         JsonObject Root = TestFramework.ToJson(TestFramework.CreateManifest());
@@ -137,6 +142,7 @@ internal class FrameworkManifestReaderTest
         using IDisposable Scope = Assert.EnterMultipleScope();
         AssertInvalid(Manifest with { Types = Manifest.Types.Add(Manifest.Types[0]) }, $"The framework manifest lists the type {TestFramework.StringId} twice.");
         AssertInvalid(Manifest with { Functions = Manifest.Functions.Add(Manifest.Functions[0]) }, $"The framework manifest lists the function {TestFramework.SubstringId} twice.");
+        AssertInvalid(Manifest with { MemberClauses = Manifest.MemberClauses.Add(Manifest.MemberClauses[0]) }, $"The framework manifest lists the member with clauses {TestFramework.ListAddId} twice.");
         AssertInvalid(Manifest with { Assemblies = Manifest.Assemblies.Add(new("SYSTEM.RUNTIME", null)) }, "The framework manifest lists the assembly SYSTEM.RUNTIME twice.");
     }
 

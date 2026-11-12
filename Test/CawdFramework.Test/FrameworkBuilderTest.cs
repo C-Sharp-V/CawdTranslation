@@ -25,6 +25,16 @@ internal class FrameworkBuilderTest
         }
         """;
 
+    private const string DerivableSetSource = """
+        {
+          "Types": [
+            { "Id": "T:System.Collections.Generic.HashSet`1", "BaseClass": null, "Interfaces": [], "IsCollection": true, "ElementsReadsNoState": false, "IsDerivable": true, "IsModeled": true, "HasDefault": false }
+          ],
+          "Functions": [],
+          "AcceptedTypes": []
+        }
+        """;
+
     [Test]
     public void TestBuild()
     {
@@ -165,6 +175,43 @@ internal class FrameworkBuilderTest
         {
             Directory.Delete(Output, recursive: true);
         }
+    }
+
+    [Test]
+    public void TestDerivableModelClauses()
+    {
+        string Output = Builder.CreateTemporaryDirectory();
+
+        try
+        {
+            string Item = Builder.GetName(IdentifierKind.Parameter, "M:System.Collections.Generic.HashSet`1.Add(`0)/item");
+            string T = Builder.GetName(IdentifierKind.TypeParameter, "T:System.Collections.Generic.HashSet`1/T");
+            BuilderExitCode ExitCode = Builder.Run(Builder.CreateInputs(DerivableSetSource, Output, Builder.Prelude, CreateDerivableSetModel("element: E")), out string Messages);
+
+            Assert.That(ExitCode, Is.EqualTo(BuilderExitCode.Success), Messages);
+
+            using FileStream Stream = File.OpenRead(Path.Combine(Output, "CawdFramework.json"));
+            FrameworkManifest Manifest = FrameworkManifestReader.Read(Stream);
+
+            using IDisposable Scope = Assert.EnterMultipleScope();
+            Assert.That(Manifest.MemberClauses.Select(p => p.Id), Is.EqualTo(["M:System.Collections.Generic.HashSet`1.Add(`0)"]));
+            Assert.That(Manifest.MemberClauses.SelectMany(p => p.Clauses), Is.EqualTo([$"requires {Item} == {Item}", $"ensures result ==> {Item} in Elements()", $"ensures forall x: {T} :: x in old(Elements()) ==> x in Elements()"]));
+        }
+        finally
+        {
+            Directory.Delete(Output, recursive: true);
+        }
+    }
+
+    [Test]
+    public void TestDerivableModelClausesWithOtherParameters()
+    {
+        string AddName = Builder.GetName(IdentifierKind.Method, "Add(`0)");
+        BuilderExitCode ExitCode = Builder.Run(Builder.CreateInputs(DerivableSetSource, Path.Combine(Path.GetTempPath(), "unused"), Builder.Prelude, CreateDerivableSetModel("element: E, other: E")), out string Messages);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(ExitCode, Is.EqualTo(BuilderExitCode.InvalidInput));
+        Assert.That(Messages, Does.EndWith($"error: The declaration of '{AddName}' in 'System.Collections/HashSet.dfy' doesn't have the type parameters, the parameters and the return values that the translation library redeclares" + Environment.NewLine));
     }
 
     [Test]
@@ -396,4 +443,15 @@ internal class FrameworkBuilderTest
 
     private static DafnyModel CreateHashCodeModel()
         => new("System.Runtime/HashCode.dfy", $"datatype {Builder.GetName(IdentifierKind.Datatype, "T:System.HashCode")} = HashCode()\n{{\n    static method {Builder.GetName(IdentifierKind.Method, "Combine``2(``0,``1)")}<T1, T2>(value1: T1, value2: T2) returns (result: int32)\n}}\n");
+
+    // A model of HashSet<T> as a derivable class, whose Add method has clauses that use names of the model: E for the type parameter of the trait, added for
+    // the return value, and the given parameters.
+    private static DafnyModel CreateDerivableSetModel(string parameters)
+    {
+        string SetName = Builder.GetName(IdentifierKind.Trait, "T:System.Collections.Generic.HashSet`1");
+        string AddName = Builder.GetName(IdentifierKind.Method, "Add(`0)");
+        string Model = $"type BoundedSeq<T> = s: seq<T> | |s| < 0x8000_0000 witness []\ntrait {SetName}<E> extends object\n{{\n    function Elements(): BoundedSeq<E>\n        reads this\n\n    // Add(`0).\n    method {AddName}({parameters}) returns (added: bool)\n        modifies (iset o: object {{:nowarn}} | true)\n        requires element == element\n        ensures added ==>\n            element in Elements()\n        ensures forall x: E :: x in old(Elements()) ==> x in Elements()\n}}\n";
+
+        return new DafnyModel("System.Collections/HashSet.dfy", Model);
+    }
 }

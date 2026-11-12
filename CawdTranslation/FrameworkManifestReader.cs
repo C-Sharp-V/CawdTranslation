@@ -16,7 +16,7 @@ internal static class FrameworkManifestReader
     /// </summary>
     /// <param name="stream">The stream that holds the manifest, in UTF-8.</param>
     /// <returns>The content of the manifest.</returns>
-    /// <exception cref="InvalidDataException">The manifest is not valid JSON, a property is missing or unknown, a value has the wrong type, a type, a function or an assembly is listed twice, or the assembly of a type is not listed.</exception>
+    /// <exception cref="InvalidDataException">The manifest is not valid JSON, a property is missing or unknown, a value has the wrong type, a type, a function, a member with clauses or an assembly is listed twice, or the assembly of a type is not listed.</exception>
     public static FrameworkManifest Read(Stream stream)
     {
         using JsonDocument Document = Parse(stream);
@@ -28,6 +28,7 @@ internal static class FrameworkManifestReader
                                          Root.GetObjectArray("Assemblies", ReadAssembly),
                                          Root.GetObjectArray("Types", ReadType),
                                          Root.GetObjectArray("Functions", ReadFunction),
+                                         Root.GetObjectArray("MemberClauses", ReadMemberClauses),
                                          Root.GetStringArray("ExcludedMethods"));
 
         Root.CheckNoOtherProperty();
@@ -65,11 +66,15 @@ internal static class FrameworkManifestReader
     private static ManifestFunction ReadFunction(ManifestObject reader)
         => new(reader.GetString("Id"), reader.GetBoolean("ReadsNoState"), reader.GetBoolean("HasBody"));
 
+    private static ManifestMemberClauses ReadMemberClauses(ManifestObject reader)
+        => new(reader.GetString("Id"), reader.GetStringArray("Clauses"));
+
     private static void CheckManifest(FrameworkManifest manifest)
     {
         HashSet<string> AssemblyNameSet = GetUniqueSet(manifest.Assemblies, p => p.Name, "assembly", StringComparer.OrdinalIgnoreCase);
         _ = GetUniqueSet(manifest.Types, p => p.Id, "type", StringComparer.Ordinal);
         _ = GetUniqueSet(manifest.Functions, p => p.Id, "function", StringComparer.Ordinal);
+        _ = GetUniqueSet(manifest.MemberClauses, p => p.Id, "member with clauses", StringComparer.Ordinal);
 
         foreach (ManifestType Type in manifest.Types)
             if (!AssemblyNameSet.Contains(Type.Assembly))

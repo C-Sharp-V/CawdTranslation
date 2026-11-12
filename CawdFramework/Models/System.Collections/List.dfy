@@ -1,5 +1,7 @@
 // System.Collections.Generic.List<T>: a collection whose elements are given by Elements (see the Foreach Statement section of the translation library
 // specification). ArgumentOutOfRangeException, thrown for an index out of range, is a precondition.
+// As a derivable class, it has no fields, and a class that derives from it redeclares its methods without body with their clauses, which the builder
+// copies to the manifest (see the Derivable Classes section of the framework specification).
 trait t_e1144ecedee9ca69<T> extends object, i_21d5deb6da6174ae<T>
 {
     function Elements(): BoundedSeq<T>

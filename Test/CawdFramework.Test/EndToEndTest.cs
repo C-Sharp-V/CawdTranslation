@@ -598,6 +598,64 @@ internal class EndToEndTest
     }
 
     [Test]
+    public void TestDerivedFromList()
+    {
+        const string Source = """
+            #nullable enable
+            namespace Sample;
+
+            using System.Collections.Generic;
+
+            public class NameList : List<string>
+            {
+                /// <nothrow/>
+                public void Replace(string name, string other)
+                {
+                    Add(name);
+                    this[Count - 1] = other;
+                    RemoveAt(Count - 1);
+                }
+            }
+            """;
+
+        ImmutableArray<SyntaxTree> Trees = [CSharpSyntaxTree.ParseText(Source)];
+
+        AssertVerifies(EndToEnd.CreateNetCompilation("Names", Trees), Trees);
+    }
+
+    [Test]
+    public void TestDerivedFromListPrecondition()
+    {
+        const string Source = """
+            #nullable enable
+            namespace Sample;
+
+            using System.Collections.Generic;
+
+            public class NameList : List<string>
+            {
+                /// <nothrow/>
+                public void RemoveFirst()
+                {
+                    RemoveAt(0);
+                }
+            }
+            """;
+
+        ImmutableArray<SyntaxTree> Trees = [CSharpSyntaxTree.ParseText(Source)];
+        TranslationResult Result = EndToEnd.Translate(EndToEnd.CreateNetCompilation("Names", Trees), Trees);
+
+        Assert.That(Result.Status, Is.EqualTo(TranslationStatus.Success), Result.UnsupportedFeature.Message);
+
+        int ExitCode = EndToEnd.Verify(Result, out string Output);
+
+        // The list can be empty: the precondition of RemoveAt, copied from the model of List<T>, is not proved.
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(ExitCode, Is.Not.Zero);
+        Assert.That(Output, Does.Contain("a precondition for this call could not be proved"));
+    }
+
+    [Test]
     public void TestElementReadWithoutFunction()
     {
         const string Source = """
