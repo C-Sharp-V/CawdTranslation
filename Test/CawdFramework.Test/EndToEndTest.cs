@@ -586,7 +586,9 @@ internal class EndToEndTest
                 /// <nothrow/>
                 public static bool Fill(MemberDictionary members)
                 {
-                    members.Add("a", new List<string>());
+                    if (!members.ContainsKey("a"))
+                        members.Add("a", new List<string>());
+
                     return members.ContainsKey("a") && members.Count >= 0;
                 }
             }
@@ -653,6 +655,47 @@ internal class EndToEndTest
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(ExitCode, Is.Not.Zero);
         Assert.That(Output, Does.Contain("a precondition for this call could not be proved"));
+    }
+
+    [Test]
+    public void TestDictionaryContracts()
+    {
+        const string Source = """
+            #nullable enable
+            namespace Sample;
+
+            using System.Collections.Generic;
+
+            public sealed class Registry : Dictionary<string, int>
+            {
+                /// <nothrow/>
+                /// <postcondition condition="result"/>
+                public bool Reset(string name)
+                {
+                    Clear();
+                    Add(name, 0);
+                    return ContainsKey(name) && Count == 1;
+                }
+            }
+
+            public static class Tables
+            {
+                /// <nothrow/>
+                /// <postcondition condition="result"/>
+                public static bool Register(Dictionary<string, int> table, string name)
+                {
+                    if (!table.ContainsKey(name))
+                        table.Add(name, 0);
+
+                    bool Found = table.TryGetValue(name, out int Value);
+                    return Found && table.ContainsKey(name);
+                }
+            }
+            """;
+
+        ImmutableArray<SyntaxTree> Trees = [CSharpSyntaxTree.ParseText(Source)];
+
+        AssertVerifies(EndToEnd.CreateNetCompilation("Tables", Trees), Trees);
     }
 
     [Test]

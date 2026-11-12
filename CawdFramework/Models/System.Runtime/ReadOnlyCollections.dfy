@@ -34,7 +34,7 @@ trait i_28c15bcdd6c0baaf<T> extends object, i_47b64351a3ef8fb7<T>
 }
 
 // System.Collections.Generic.IReadOnlyDictionary<TKey, TValue>: a collection of KeyValuePair<TKey, TValue> elements, in an order that is not specified.
-// Its functions and methods have no requires or ensures clause, as those of Dictionary<TKey, TValue>, which is derivable and implements it.
+// Its functions and methods have no requires or ensures clause: each class that implements it, such as Dictionary<TKey, TValue>, states its own.
 trait i_eba4d1fc94287c79<TKey, TValue> extends object, i_47b64351a3ef8fb7<x_67719fdb14743c46<TKey, TValue>>
 {
     // ContainsKey(`0).

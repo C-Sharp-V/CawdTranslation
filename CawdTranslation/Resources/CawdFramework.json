@@ -4902,6 +4902,81 @@
   ],
   "MemberClauses": [
     {
+      "Id": "M:System.Collections.Generic.Dictionary`2.Add(`0,`1)",
+      "Clauses": [
+        "requires !m_2994eed38e6c9de4(p_9ec7284fe333f054)",
+        "ensures |Elements()| == |old(Elements())| + 1",
+        "ensures y_67719fdb14743c46(p_9ec7284fe333f054, p_e8ffa08e99caf1ce) in Elements()",
+        "ensures m_2994eed38e6c9de4(p_9ec7284fe333f054)",
+        "ensures forall k: g_b515c2be3ade8d85 :: old(allocated(k)) ==> (old(m_2994eed38e6c9de4(k)) ==> m_2994eed38e6c9de4(k))"
+      ]
+    },
+    {
+      "Id": "M:System.Collections.Generic.Dictionary`2.Clear",
+      "Clauses": [
+        "ensures Elements() == []",
+        "ensures forall k: g_b515c2be3ade8d85 :: !m_2994eed38e6c9de4(k)"
+      ]
+    },
+    {
+      "Id": "M:System.Collections.Generic.Dictionary`2.ContainsKey(`0)",
+      "Clauses": [
+        "ensures m_2994eed38e6c9de4(p_223a44a997ccc9b1) ==> |Elements()| > 0"
+      ]
+    },
+    {
+      "Id": "M:System.Collections.Generic.Dictionary`2.Remove(`0)",
+      "Clauses": [
+        "ensures result == old(m_2994eed38e6c9de4(p_6ab2805ea61ff81b))",
+        "ensures !m_2994eed38e6c9de4(p_6ab2805ea61ff81b)",
+        "ensures result ==> |Elements()| == |old(Elements())| - 1",
+        "ensures !result ==> Elements() == old(Elements())",
+        "ensures forall k: g_b515c2be3ade8d85 :: old(allocated(k)) ==> (m_2994eed38e6c9de4(k) ==> old(m_2994eed38e6c9de4(k)))"
+      ]
+    },
+    {
+      "Id": "M:System.Collections.Generic.Dictionary`2.TryAdd(`0,`1)",
+      "Clauses": [
+        "ensures result == !old(m_2994eed38e6c9de4(p_b9e8bd8dc8273a87))",
+        "ensures m_2994eed38e6c9de4(p_b9e8bd8dc8273a87)",
+        "ensures result ==> |Elements()| == |old(Elements())| + 1 && y_67719fdb14743c46(p_b9e8bd8dc8273a87, p_783e9fafd594a9d3) in Elements()",
+        "ensures !result ==> Elements() == old(Elements())",
+        "ensures forall k: g_b515c2be3ade8d85 :: old(allocated(k)) ==> (old(m_2994eed38e6c9de4(k)) ==> m_2994eed38e6c9de4(k))",
+        "ensures !result ==> forall k: g_b515c2be3ade8d85 :: old(allocated(k)) ==> (m_2994eed38e6c9de4(k) == old(m_2994eed38e6c9de4(k)))"
+      ]
+    },
+    {
+      "Id": "M:System.Collections.Generic.Dictionary`2.TryGetValue(`0,`1@)",
+      "Clauses": [
+        "ensures result == m_2994eed38e6c9de4(p_810b369503739228)",
+        "ensures Elements() == old(Elements())",
+        "ensures forall k: g_b515c2be3ade8d85 :: old(allocated(k)) ==> (m_2994eed38e6c9de4(k) == old(m_2994eed38e6c9de4(k)))"
+      ]
+    },
+    {
+      "Id": "M:System.Collections.Generic.Dictionary`2.get_Keys",
+      "Clauses": [
+        "ensures Elements() == old(Elements())",
+        "ensures forall k: g_b515c2be3ade8d85 :: old(allocated(k)) ==> (m_2994eed38e6c9de4(k) == old(m_2994eed38e6c9de4(k)))"
+      ]
+    },
+    {
+      "Id": "M:System.Collections.Generic.Dictionary`2.get_Values",
+      "Clauses": [
+        "ensures Elements() == old(Elements())",
+        "ensures forall k: g_b515c2be3ade8d85 :: old(allocated(k)) ==> (m_2994eed38e6c9de4(k) == old(m_2994eed38e6c9de4(k)))"
+      ]
+    },
+    {
+      "Id": "M:System.Collections.Generic.Dictionary`2.set_Item(`0,`1)",
+      "Clauses": [
+        "ensures m_2994eed38e6c9de4(p_9cc9ee338ff4dcdb)",
+        "ensures |Elements()| == |old(Elements())| + (if old(m_2994eed38e6c9de4(p_9cc9ee338ff4dcdb)) then 0 else 1)",
+        "ensures !old(m_2994eed38e6c9de4(p_9cc9ee338ff4dcdb)) ==> y_67719fdb14743c46(p_9cc9ee338ff4dcdb, p_05c73cea395c714c) in Elements()",
+        "ensures forall k: g_b515c2be3ade8d85 :: old(allocated(k)) ==> (old(m_2994eed38e6c9de4(k)) ==> m_2994eed38e6c9de4(k))"
+      ]
+    },
+    {
       "Id": "M:System.Collections.Generic.List`1.Add(`0)",
       "Clauses": [
         "ensures Elements() == old(Elements()) + [p_ccf225ee86a7460b]"
