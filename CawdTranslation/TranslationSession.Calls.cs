@@ -56,6 +56,14 @@ internal sealed partial class TranslationSession
 
     // A member without source is the member of another compilation of the list, or a member declared in the framework.
     private IMethodSymbol ResolveMember(IMethodSymbol method, Location location)
+    {
+        IMethodSymbol Resolved = ResolveMemberSource(method, location);
+
+        CheckDeclaredGeneratedMember(Resolved, location);
+        return Resolved;
+    }
+
+    private IMethodSymbol ResolveMemberSource(IMethodSymbol method, Location location)
         => !method.DeclaringSyntaxReferences.IsEmpty || framework.IsDeclaredMethod(method.OriginalDefinition) || IsDeclaredExternalMethod(method)
             ? method
             : TryResolveInCompilations(method.ContainingType, out INamedTypeSymbol? SourceType) &&

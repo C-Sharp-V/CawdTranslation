@@ -23,7 +23,7 @@ internal sealed partial class TranslationSession
     /// <exception cref="ArgumentException">The type is not declared in the framework.</exception>
     public ImmutableArray<IMethodSymbol> GetFrameworkMembers(INamedTypeSymbol type)
         => framework.TryGetType(type, out ManifestType? DeclaredType)
-            ? [.. GetSortedMembers(type.OriginalDefinition).Where(p => IsGeneratedCandidate(p, DeclaredType.IsCollection))]
+            ? [.. GetSortedMembers(type.OriginalDefinition).Where(p => IsGeneratedCandidate(p, DeclaredType.IsCollection, isInternalVisible: false))]
             : throw new ArgumentException($"The type {type.ToDisplayString()} is not declared in the framework.", nameof(type));
 
     /// <summary>
@@ -103,7 +103,7 @@ internal sealed partial class TranslationSession
 
     // A member of a type declared in the framework that is generated: not a framework function, and whose declaration can be generated.
     private bool IsFrameworkGenerated(IMethodSymbol method, bool isCollection)
-        => IsGeneratedCandidate(method.OriginalDefinition, isCollection) && !framework.IsFunction(method, out _) && GetGenerationFailure(method) is null;
+        => IsGeneratedCandidate(method.OriginalDefinition, isCollection, isInternalVisible: false) && !framework.IsFunction(method, out _) && GetGenerationFailure(method) is null;
 
     // A generated method of a base type that is not modeled. The methods of a Dafny model are not redeclared.
     private bool IsInheritedFrameworkMethod(IMethodSymbol method)

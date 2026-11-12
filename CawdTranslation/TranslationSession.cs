@@ -127,6 +127,10 @@ internal sealed partial class TranslationSession(TranslatorOptions options, Fram
         if (symbol is INamedTypeSymbol Embedded && IsEmbedded(Embedded))
             return;
 
+        // A generated type is declared only if translated code uses it, as a dependency.
+        if (symbol is INamedTypeSymbol Generated && IsGeneratedType(Generated))
+            return;
+
         Translate(symbol is INamedTypeSymbol Type ? Type.OriginalDefinition : throw UnsupportedKind(symbol));
     }
 
@@ -144,6 +148,12 @@ internal sealed partial class TranslationSession(TranslatorOptions options, Fram
     {
         if (!HandledSet.Add(type))
             return;
+
+        if (IsGeneratedType(type))
+        {
+            TranslateGeneratedType(type);
+            return;
+        }
 
         if (type.DeclaringSyntaxReferences.IsEmpty)
         {

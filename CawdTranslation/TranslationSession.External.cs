@@ -114,7 +114,7 @@ internal sealed partial class TranslationSession
     /// <param name="method">The member.</param>
     /// <returns><see langword="true"/> if the member is declared; otherwise, <see langword="false"/>.</returns>
     private bool IsDeclaredExternalMethod(IMethodSymbol method)
-        => IsExternalType(method.ContainingType.OriginalDefinition) && IsGeneratedCandidate(method.OriginalDefinition, isCollection: false) && GetGenerationFailure(method) is null;
+        => IsExternalType(method.ContainingType.OriginalDefinition) && IsGeneratedCandidate(method.OriginalDefinition, isCollection: false, isInternalVisible: false) && GetGenerationFailure(method) is null;
 
     // An instance member declared by an external type is a member of the Dafny type of the receiver only if the external type is a base that the receiver's
     // type follows: a type declared in the framework only extends the bases that the manifest declares for it.
@@ -156,7 +156,7 @@ internal sealed partial class TranslationSession
         else if (type.TypeKind == TypeKind.Struct)
         {
             Name = GetTypeName(type, IdentifierKind.Datatype, Location.None);
-            WriteExternalStructure(Writer, type, Name);
+            WriteExternalStructure(Writer, type, Name, IsDeclaredExternalMethod);
         }
         else if (type.TypeKind == TypeKind.Interface)
         {
@@ -166,7 +166,7 @@ internal sealed partial class TranslationSession
         else if (type.TypeKind == TypeKind.Class)
         {
             Name = GetTypeName(type, IdentifierKind.Class, Location.None);
-            WriteExternalClass(Writer, type, Name);
+            WriteExternalClass(Writer, type, Name, IsDeclaredExternalMethod);
         }
         else
         {
@@ -193,21 +193,21 @@ internal sealed partial class TranslationSession
         return [.. Bases.Where(IsResolvedType)];
     }
 
-    // The trait of an external class, followed by its class, unless it is abstract or static. The base class must be resolved.
-    private void WriteExternalClass(DafnyWriter writer, INamedTypeSymbol type, string name)
+    // The trait of an external or generated class, followed by its class, unless it is abstract or static. The base class must be resolved.
+    private void WriteExternalClass(DafnyWriter writer, INamedTypeSymbol type, string name, Func<IMethodSymbol, bool> isDeclared)
     {
         if (type.BaseType is INamedTypeSymbol BaseType && BaseType.SpecialType != SpecialType.System_Object && !IsResolvedType(BaseType))
             throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The base class {BaseType.ToDisplayString()} of the external type {type.ToDisplayString()} has no source, and is not declared in the CAWD framework.", Location.None, BaseType);
 
         string TraitName = GetTypeName(type, IdentifierKind.Trait, Location.None);
 
-        WriteGeneratedTrait(writer, type, TraitName, GetExternalBases(type), IsDeclaredExternalMethod);
+        WriteGeneratedTrait(writer, type, TraitName, GetExternalBases(type), isDeclared);
 
         if (type.IsAbstract || type.IsStatic)
             return;
 
         writer.WriteLine();
-        WriteGeneratedClass(writer, type, name, TraitName, GetExternalInheritedTypes(type), IsDeclaredExternalMethod, IsDeclaredWithoutBody);
+        WriteGeneratedClass(writer, type, name, TraitName, GetExternalInheritedTypes(type), isDeclared, IsDeclaredWithoutBody);
     }
 
     // The resolved base classes and interfaces of an external class, directly or indirectly.
@@ -222,14 +222,14 @@ internal sealed partial class TranslationSession
         return TypeList;
     }
 
-    // A generated method of an external type, or a method declared in the framework that is not a function.
+    // A declared method of an external or generated type, or a method declared in the framework that is not a function.
     private bool IsDeclaredWithoutBody(IMethodSymbol method)
         => method.MethodKind is MethodKind.Ordinary or MethodKind.PropertyGet or MethodKind.PropertySet &&
-           (IsDeclaredExternalMethod(method) || (framework.IsDeclaredMethod(method.OriginalDefinition) && !framework.IsFunction(method.OriginalDefinition, out _)));
+           (IsDeclaredExternalMethod(method) || IsDeclaredGeneratedMethod(method) || (framework.IsDeclaredMethod(method.OriginalDefinition) && !framework.IsFunction(method.OriginalDefinition, out _)));
 
     // datatype <<#name>><<typeParameters>> = <<#constructor>>() { <<methods>> }: a readonly structure is a datatype without fields, whose default value exists.
     // Only the static methods of a structure that is not readonly are declared, since its values are not supported.
-    private void WriteExternalStructure(DafnyWriter writer, INamedTypeSymbol type, string name)
+    private void WriteExternalStructure(DafnyWriter writer, INamedTypeSymbol type, string name, Func<IMethodSymbol, bool> isDeclared)
     {
         writer.WriteText($"datatype {name}", Counterpart.Approximate);
         WriteGeneratedTypeParameters(writer, [.. GetAllTypeParameters(type)]);
@@ -239,7 +239,7 @@ internal sealed partial class TranslationSession
         writer.WriteLine();
         writer.Indent();
 
-        foreach (IMethodSymbol Method in GetSortedMembers(type).Where(p => (type.IsReadOnly || p.IsStatic) && IsDeclaredExternalMethod(p)))
+        foreach (IMethodSymbol Method in GetSortedMembers(type).Where(p => (type.IsReadOnly || p.IsStatic) && isDeclared(p)))
             WriteGeneratedMethod(writer, Method, Method, isRedeclaration: false);
 
         writer.Unindent();

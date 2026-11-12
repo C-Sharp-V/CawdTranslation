@@ -88,7 +88,7 @@ internal sealed partial class TranslationSession
             IsFirst = false;
         }
 
-        foreach (IMethodSymbol Constructor in type.InstanceConstructors.Where(p => !IsGeneratedCopyConstructor(p)))
+        foreach (IMethodSymbol Constructor in type.InstanceConstructors.Where(p => !IsGeneratedCopyConstructor(p) && !IsGeneratedMember(p)))
         {
             WriteSeparator(writer, ref IsFirst);
             _ = Recover(() => WriteConstructorBodyMethod(writer, Constructor));
@@ -105,9 +105,11 @@ internal sealed partial class TranslationSession
         writer.WriteLine();
     }
 
-    // The methods and the accessors of the properties, in the order of the parts and of declaration.
+    // The methods and the accessors of the properties, in the order of the parts and of declaration. A generated method or property is declared without body.
     private void WriteMembers(DafnyWriter writer, INamedTypeSymbol type, IEnumerable<TypeDeclarationSyntax> parts, ref bool isFirst)
     {
+        HashSet<ISymbol> GeneratedSet = new(SymbolEqualityComparer.Default);
+
         foreach (MemberDeclarationSyntax Member in parts.SelectMany(p => p.Members))
         {
             SemanticModel Model = GetSemanticModel(Member.SyntaxTree);
@@ -119,6 +121,12 @@ internal sealed partial class TranslationSession
                 if (IsRecordEqualityMember(type, MethodSymbol) || IsUnsupportedSymbol(MethodSymbol))
                     continue;
 
+                if (IsGeneratedMember(MethodSymbol))
+                {
+                    WriteGeneratedMember(writer, type, MethodSymbol.PartialDefinitionPart ?? MethodSymbol, GeneratedSet, ref isFirst);
+                    continue;
+                }
+
                 WriteSeparator(writer, ref isFirst);
                 _ = Recover(() => WriteMethod(writer, MethodSymbol, Method));
             }
@@ -128,6 +136,12 @@ internal sealed partial class TranslationSession
 
                 if (IsUnsupportedSymbol(PropertySymbol))
                     continue;
+
+                if (IsGeneratedMember(PropertySymbol))
+                {
+                    WriteGeneratedMember(writer, type, PropertySymbol.PartialDefinitionPart ?? PropertySymbol, GeneratedSet, ref isFirst);
+                    continue;
+                }
 
                 WriteSeparator(writer, ref isFirst);
                 _ = Recover(() => WriteProperty(writer, PropertySymbol, Property));
@@ -164,7 +178,7 @@ internal sealed partial class TranslationSession
 
         bool IsFirst = true;
 
-        foreach (IMethodSymbol Constructor in type.InstanceConstructors.Where(p => !IsGeneratedCopyConstructor(p) && !NeedsInitializerConstructor(type, p)))
+        foreach (IMethodSymbol Constructor in type.InstanceConstructors.Where(p => !IsGeneratedCopyConstructor(p) && !IsGeneratedMember(p) && !NeedsInitializerConstructor(type, p)))
         {
             WriteSeparator(writer, ref IsFirst);
             _ = Recover(() => WriteConstructor(writer, Constructor));
@@ -180,15 +194,19 @@ internal sealed partial class TranslationSession
             WriteWithConstructor(writer, type, nameCounterpart, ref IsFirst);
 
         WriteOverridingGetters(writer, type, ref IsFirst);
+        WriteGeneratedRedeclarations(writer, type, ref IsFirst);
         WriteFrameworkRedeclarations(writer, type, nameCounterpart, ref IsFirst);
         writer.Unindent();
         writer.Write("}", nameCounterpart);
         writer.WriteLine();
     }
 
-    // A base class must have source, or be a derivable class declared in the framework.
+    // A base class must have source and not be generated, or be a derivable class declared in the framework.
     private void CheckBaseClass(INamedTypeSymbol type, Location location)
     {
+        if (type.BaseType is INamedTypeSymbol Generated && IsGeneratedType(Generated))
+            throw UnsupportedException.Create(UnsupportedCode.FrameworkBaseClass, $"The base class {Generated.ToDisplayString()} of {type.ToDisplayString()} is generated code, which is not derivable.", location);
+
         if (type.BaseType is not INamedTypeSymbol Base || Base.SpecialType == SpecialType.System_Object || !Base.DeclaringSyntaxReferences.IsEmpty)
             return;
 
@@ -203,7 +221,7 @@ internal sealed partial class TranslationSession
     private void CheckClassMembers(INamedTypeSymbol type)
     {
         foreach (ISymbol Member in type.GetMembers().Where(p => !p.IsImplicitlyDeclared))
-            _ = RecoverSymbol(Member, () => CheckClassMember(type, Member));
+            _ = RecoverSymbol(Member, IsGeneratedMember(Member) ? () => CheckGeneratedMember(type, Member) : () => CheckClassMember(type, Member));
     }
 
     private static void CheckClassMember(INamedTypeSymbol type, ISymbol member)

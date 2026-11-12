@@ -28,18 +28,23 @@ internal sealed partial class TranslationSession
     /// </summary>
     /// <param name="method">The member.</param>
     /// <param name="isCollection">Whether the type is a collection.</param>
+    /// <param name="isInternalVisible">Whether an internal or protected internal member is a candidate, for a generated type of a compilation of the list.</param>
     /// <returns><see langword="true"/> if the member is a candidate; otherwise, <see langword="false"/>.</returns>
-    private static bool IsGeneratedCandidate(IMethodSymbol method, bool isCollection)
-        => method.DeclaredAccessibility == Accessibility.Public &&
+    private static bool IsGeneratedCandidate(IMethodSymbol method, bool isCollection, bool isInternalVisible)
+        => IsCandidateAccessibility(method.DeclaredAccessibility, isInternalVisible) &&
            !method.IsImplicitlyDeclared &&
            ((method.MethodKind == MethodKind.Ordinary && method.CanBeReferencedByName) ||
             method.MethodKind is MethodKind.Constructor or MethodKind.UserDefinedOperator or MethodKind.Conversion or MethodKind.ExplicitInterfaceImplementation ||
-            (method.MethodKind is MethodKind.PropertyGet or MethodKind.PropertySet && IsGeneratedAccessor(method, isCollection)));
+            (method.MethodKind is MethodKind.PropertyGet or MethodKind.PropertySet && IsGeneratedAccessor(method, isCollection, isInternalVisible)));
+
+    // A public member, or an internal or protected internal one if it is visible.
+    private static bool IsCandidateAccessibility(Accessibility accessibility, bool isInternalVisible)
+        => accessibility == Accessibility.Public || (isInternalVisible && accessibility is Accessibility.Internal or Accessibility.ProtectedOrInternal);
 
     // The accessor of a public property other than an indexer, or the set accessor of the indexer of a collection.
-    private static bool IsGeneratedAccessor(IMethodSymbol accessor, bool isCollection)
+    private static bool IsGeneratedAccessor(IMethodSymbol accessor, bool isCollection, bool isInternalVisible)
         => accessor.AssociatedSymbol is IPropertySymbol Property &&
-           Property.DeclaredAccessibility == Accessibility.Public &&
+           IsCandidateAccessibility(Property.DeclaredAccessibility, isInternalVisible) &&
            (!Property.IsIndexer || (isCollection && accessor.MethodKind == MethodKind.PropertySet));
 
     /// <summary>
@@ -190,7 +195,7 @@ internal sealed partial class TranslationSession
         INamedTypeSymbol Type = method.ContainingType;
         bool IsConstructor = method.MethodKind == MethodKind.Constructor;
         bool IsStructureConstructor = IsConstructor && Type.TypeKind == TypeKind.Struct;
-        bool IsThrowing = !IsConstructor && FrameworkMethodCanThrow(method);
+        bool IsThrowing = !IsConstructor && (IsGeneratedMember(method) ? CanThrow(method) : FrameworkMethodCanThrow(method));
 
         if (IsConstructor && !IsStructureConstructor)
         {

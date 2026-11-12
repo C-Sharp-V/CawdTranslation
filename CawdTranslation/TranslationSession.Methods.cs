@@ -48,6 +48,10 @@ internal sealed partial class TranslationSession
         if (Root.DeclaringSyntaxReferences.IsEmpty && (framework.IsDeclaredMethod(Root) || IsDeclaredExternalMethod(Root) || TryResolveInCompilations(Root.ContainingType, out _)))
             return Remember(Method, CanThrow(Root));
 
+        // A generated method can throw, unless it overrides or implements a method whose rule gives it its Dafny signature.
+        if (IsGeneratedMember(Method))
+            return Remember(Method, SymbolEqualityComparer.Default.Equals(Root, Method) || CanThrow(Root));
+
         if (HasNoThrowTag(Root))
             return Remember(Method, false);
 
