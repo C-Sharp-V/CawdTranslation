@@ -64,6 +64,11 @@ internal sealed partial class TranslationSession
     }
 
     private IMethodSymbol ResolveMemberSource(IMethodSymbol method, Location location)
+        => IsExternalExtensionMember(method, out IMethodSymbol? Implementation)
+            ? ResolveExternalExtensionMember(method, Implementation, location)
+            : ResolveOtherMemberSource(method, location);
+
+    private IMethodSymbol ResolveOtherMemberSource(IMethodSymbol method, Location location)
         => !method.DeclaringSyntaxReferences.IsEmpty || framework.IsDeclaredMethod(method.OriginalDefinition) || IsDeclaredExternalMethod(method)
             ? method
             : TryResolveInCompilations(method.ContainingType, out INamedTypeSymbol? SourceType) &&

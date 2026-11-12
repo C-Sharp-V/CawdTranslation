@@ -54,6 +54,32 @@ internal class ExternalTypeTest
 
             public record Info(int A);
 
+            public static class TargetExtensions
+            {
+                extension(Target target)
+                {
+                    public int Twice(int x) => x * 2;
+                    public bool IsValid => target.Value > 0;
+                    public int Size { get => target.Value; set => target.Value = value; }
+                }
+
+                extension(Target)
+                {
+                    public static Target Create() => new Target(0);
+                    public static int Limit => 3;
+                }
+
+                extension(Mode mode)
+                {
+                    public void Untranslatable(object o) { }
+                }
+
+                extension<T>(Outer<T> outer)
+                {
+                    public T Pick<U>(T item, U other) => item;
+                }
+            }
+
             public class Outer<T>
             {
                 public class Inner
@@ -179,6 +205,63 @@ internal class ExternalTypeTest
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Result.UnsupportedFeatures.Select(p => p.Message), Is.Empty);
         Assert.That(Content, Does.StartWith($"trait {Trait}<{T}> extends object\n").And.Contain($"\nclass {Class}<{T}> extends {Trait}<{T}>\n"), "A type nested in a generic type has the type parameters of its containing type.");
+    }
+
+    [Test]
+    public void TestExtensionMembers()
+    {
+        TranslationResult Result = Translate("Target t = Target.Create(); t.Size = t.Twice(1); bool v = t.IsValid; return t.Size + Target.Limit;");
+        string Extensions = Names.Get(IdentifierKind.Class, "T:Fake0123456789.TargetExtensions");
+        string Trait = Names.Get(IdentifierKind.Trait, "T:Fake0123456789.TargetExtensions");
+        string TargetTrait = Names.Get(IdentifierKind.Trait, "T:Fake0123456789.Target");
+        string Create = Names.Get(IdentifierKind.Method, "Create");
+        string Twice = Names.Get(IdentifierKind.Method, "Twice(Fake0123456789.Target,System.Int32)");
+        string GetIsValid = Names.Get(IdentifierKind.Method, "get_IsValid(Fake0123456789.Target)");
+        string GetSize = Names.Get(IdentifierKind.Method, "get_Size(Fake0123456789.Target)");
+        string SetSize = Names.Get(IdentifierKind.Method, "set_Size(Fake0123456789.Target,System.Int32)");
+        string GetLimit = Names.Get(IdentifierKind.Method, "get_Limit");
+        string Receiver = Names.Get(IdentifierKind.Parameter, "M:Fake0123456789.TargetExtensions.Twice(Fake0123456789.Target,System.Int32)/target");
+        string X = Names.Get(IdentifierKind.Parameter, "M:Fake0123456789.TargetExtensions.Twice(Fake0123456789.Target,System.Int32)/x");
+        string T = Names.Get(IdentifierKind.Variable, "M:App.User.Use/t");
+        string V = Names.Get(IdentifierKind.Variable, "M:App.User.Use/v");
+        string Declaration = Result.DafnyFiles.Single(p => p.Name == $"{Extensions}.dfy").Content;
+        string User = Result.DafnyFiles.Single(p => p.Name == $"{Names.Get(IdentifierKind.Class, "T:App.User")}.dfy").Content;
+        string Expected = $"        var {T}: {TargetTrait} := {Trait}.{Create}();\n" +
+                          $"        var h_1: int32 := {Trait}.{Twice}({T}, 1);\n" +
+                          $"        {Trait}.{SetSize}({T}, h_1);\n" +
+                          $"        var {V}: bool := {Trait}.{GetIsValid}({T});\n" +
+                          $"        var h_2: int32 := {Trait}.{GetSize}({T});\n" +
+                          $"        var h_3: int32 := {Trait}.{GetLimit}();\n";
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Result.UnsupportedFeatures.Select(p => p.Message), Is.Empty);
+        Assert.That(User, Does.Contain(Expected), "A use of an extension member is a call of its implementation method, with the receiver as its first argument.");
+        Assert.That(Declaration, Does.StartWith($"trait {Trait} extends object\n").And.Not.Contain("class "), "The static class is declared as a trait.");
+        Assert.That(Declaration, Does.Contain($"    static method {Twice}({Receiver}: {TargetTrait}, {X}: int32) returns (result: int32)\n"), "The implementation method of an instance member has the receiver as its first parameter.");
+        Assert.That(Declaration, Does.Contain($"    static method {GetLimit}() returns (result: int32)\n"), "The implementation method of a static member has no receiver.");
+        Assert.That(Result.TrustedAssemblies.Select(p => p.Name), Is.EqualTo([FakeAssemblyName]));
+    }
+
+    [Test]
+    public void TestGenericExtensionMember()
+    {
+        TranslationResult Result = Translate("Outer<int> o = new Outer<int>(); return o.Pick(1, true);");
+        string Trait = Names.Get(IdentifierKind.Trait, "T:Fake0123456789.TargetExtensions");
+        string Pick = Names.Get(IdentifierKind.Method, "Pick``2(Fake0123456789.Outer{``0},``0,``1)");
+        string O = Names.Get(IdentifierKind.Variable, "M:App.User.Use/o");
+        string User = Result.DafnyFiles.Single(p => p.Name == $"{Names.Get(IdentifierKind.Class, "T:App.User")}.dfy").Content;
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Result.UnsupportedFeatures.Select(p => p.Message), Is.Empty);
+        Assert.That(User, Does.Contain($"{Trait}.{Pick}<int32, bool>({O}, 1, true)"), "The type arguments of the block come before those of the member.");
+    }
+
+    [Test]
+    public void TestUndeclaredExtensionMember()
+    {
+        TranslationResult Result = Translate("Mode m = Mode.On; m.Untranslatable(m); return 0;");
+
+        Assert.That(Result.UnsupportedFeature.Message, Is.EqualTo("CAWD1002: The extension member Fake0123456789.TargetExtensions.extension(Fake0123456789.Mode).Untranslatable(object) of the external type Fake0123456789.TargetExtensions has an implementation method that is not declared."));
     }
 
     [Test]

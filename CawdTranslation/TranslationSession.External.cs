@@ -114,7 +114,24 @@ internal sealed partial class TranslationSession
     /// <param name="method">The member.</param>
     /// <returns><see langword="true"/> if the member is declared; otherwise, <see langword="false"/>.</returns>
     private bool IsDeclaredExternalMethod(IMethodSymbol method)
-        => IsExternalType(method.ContainingType.OriginalDefinition) && IsGeneratedCandidate(method.OriginalDefinition, isCollection: false, isInternalVisible: false) && GetGenerationFailure(method) is null;
+        => !IsExtensionMember(method) &&
+           IsExternalType(method.ContainingType.OriginalDefinition) &&
+           IsGeneratedCandidate(method.OriginalDefinition, isCollection: false, isInternalVisible: false) &&
+           GetGenerationFailure(method) is null;
+
+    // An extension member of an external static class, whose implementation method, a static method of that class, represents it.
+    private bool IsExternalExtensionMember(IMethodSymbol method, [NotNullWhen(true)] out IMethodSymbol? implementation)
+    {
+        implementation = IsExtensionMember(method) && method.DeclaringSyntaxReferences.IsEmpty ? method.OriginalDefinition.AssociatedExtensionImplementation : null;
+
+        return implementation is not null && IsExternalType(implementation.ContainingType);
+    }
+
+    // An extension member of an external static class is not declared itself: its uses are calls of its implementation method, which must be declared.
+    private IMethodSymbol ResolveExternalExtensionMember(IMethodSymbol member, IMethodSymbol implementation, Location location)
+        => IsDeclaredExternalMethod(implementation)
+            ? implementation
+            : throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The extension member {member.ToDisplayString()} of the external type {implementation.ContainingType.ToDisplayString()} has an implementation method that is not declared.", location, member);
 
     // An instance member declared by an external type is a member of the Dafny type of the receiver only if the external type is a base that the receiver's
     // type follows: a type declared in the framework only extends the bases that the manifest declares for it.
