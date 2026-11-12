@@ -1,5 +1,5 @@
 {
-  "CatalogVersion": "3.0.1",
+  "CatalogVersion": "3.0.2",
   "ReferencePackVersion": "10.0.14",
   "RuntimeAssemblies": [
     "Microsoft.CSharp",

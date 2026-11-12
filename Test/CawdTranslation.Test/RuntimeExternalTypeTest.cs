@@ -41,6 +41,14 @@ internal class RuntimeExternalTypeTest
     }
 
     [Test]
+    public void TestMemberOfUndeclaredBase()
+    {
+        TranslationResult Result = Translate(Sample.CreateNetCompilation(CreateSource("return typeof(string).Name.Length;")));
+
+        Assert.That(Result.UnsupportedFeatures.Select(p => p.Message), Is.EqualTo(["CAWD1002: The member System.Reflection.MemberInfo.Name.get of the external type System.Reflection.MemberInfo is used through System.Type, which doesn't derive from it in the CAWD framework."]), "The framework declares System.Type without its base class.");
+    }
+
+    [Test]
     public void TestBuiltInType()
     {
         TranslationResult Result = Translate(Sample.CreateNetCompilation(CreateSource("return Flag ? 1 : 0; }\nprivate static bool Flag;\nprivate static void Nothing() {")));

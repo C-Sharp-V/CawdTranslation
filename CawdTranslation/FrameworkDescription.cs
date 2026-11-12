@@ -66,14 +66,42 @@ internal class FrameworkDescription(FrameworkManifest manifest)
     }
 
     /// <summary>
-    /// Gets whether the computation of a root method can follow a member from a type to a base class or an interface of that type. From a type declared in the framework, only the base classes and the interfaces that the manifest declares for it are followed, directly or through the declared types. From another type, all of them are.
+    /// Gets whether the computation of a root method can follow a member from a type to a base class or an interface of that type. From a type declared in the framework, only the base classes and the interfaces that the manifest declares for it are followed, directly or through the declared types. From another type, its direct base class and interfaces are followed, and the bases that are followed from them.
     /// </summary>
     /// <param name="type">The type that declares the member.</param>
     /// <param name="target">The base class or the interface that declares the overridden or implemented member.</param>
     /// <returns><see langword="true"/> if the member can be followed; otherwise, <see langword="false"/>.</returns>
     public bool IsFollowed(INamedTypeSymbol type, INamedTypeSymbol target)
-        => !TryGetType(type, out ManifestType? DeclaredType) ||
-           (target.OriginalDefinition.GetDocumentationCommentId() is string TargetId && GetFollowedTypeSet(DeclaredType).Contains(TargetId));
+    {
+        HashSet<INamedTypeSymbol> VisitedSet = new(SymbolEqualityComparer.Default);
+        Queue<INamedTypeSymbol> PendingQueue = new([type]);
+
+        while (PendingQueue.Count > 0)
+        {
+            INamedTypeSymbol Current = PendingQueue.Dequeue();
+
+            if (TryGetType(Current, out ManifestType? DeclaredType))
+            {
+                if (target.OriginalDefinition.GetDocumentationCommentId() is string TargetId && GetFollowedTypeSet(DeclaredType).Contains(TargetId))
+                    return true;
+
+                continue;
+            }
+
+            foreach (INamedTypeSymbol Base in GetDirectBases(Current).Where(p => VisitedSet.Add(p.OriginalDefinition)))
+            {
+                if (SymbolEqualityComparer.Default.Equals(Base.OriginalDefinition, target.OriginalDefinition))
+                    return true;
+
+                PendingQueue.Enqueue(Base);
+            }
+        }
+
+        return false;
+    }
+
+    private static IEnumerable<INamedTypeSymbol> GetDirectBases(INamedTypeSymbol type)
+        => type.BaseType is INamedTypeSymbol BaseType ? type.Interfaces.Prepend(BaseType) : type.Interfaces;
 
     /// <summary>
     /// Gets the declaration of a type in the framework, found by the documentation comment ID of its original definition, whatever the assembly that contains it.

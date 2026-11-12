@@ -233,7 +233,26 @@ internal class ExternalTypeTest
         Assert.That(Result.UnsupportedFeature.Message, Is.EqualTo("CAWD1002: The base class Other.Base of the external type Fake0123456789.Derived has no source, and is not declared in the CAWD framework."));
     }
 
-    private static TranslationResult Translate(string body, string assemblyName = FakeAssemblyName, string version = FakeVersion)
+    // Implementer is declared in the framework without its base class Target, which is an external type.
+    [TestCase("i.Run();", "CAWD1002: The member Fake0123456789.Target.Run() of the external type Fake0123456789.Target is used through Fake0123456789.Implementer, which doesn't derive from it in the CAWD framework.")]
+    [TestCase("i.Value = 1;", "CAWD1002: The member Fake0123456789.Target.Value.set of the external type Fake0123456789.Target is used through Fake0123456789.Implementer, which doesn't derive from it in the CAWD framework.")]
+    [TestCase("int v = i.Value;", "CAWD1002: The member Fake0123456789.Target.Value.get of the external type Fake0123456789.Target is used through Fake0123456789.Implementer, which doesn't derive from it in the CAWD framework.")]
+    public void TestMemberOfUndeclaredBase(string statement, string expected)
+    {
+        TranslationResult Result = Translate($"return 0; }}\npublic static void Call(Implementer i, Target t) {{ t.Run(); t.Value = 1; {statement}", framework: CreateImplementerFramework());
+
+        Assert.That(Result.UnsupportedFeatures.Select(p => p.Message), Is.EqualTo([expected]), "The calls through Target are translated.");
+    }
+
+    private static FrameworkDescription CreateImplementerFramework()
+    {
+        FrameworkManifest Manifest = TestFramework.CreateManifest();
+        ManifestType Implementer = new("T:Fake0123456789.Implementer", FakeAssemblyName, TestFramework.ObjectReference, [], IsCollection: false, ElementsReadsNoState: false, IsDerivable: false, IsModeled: false, HasDefault: false);
+
+        return new(Manifest with { Types = Manifest.Types.Add(Implementer) });
+    }
+
+    private static TranslationResult Translate(string body, string assemblyName = FakeAssemblyName, string version = FakeVersion, FrameworkDescription? framework = null)
     {
         Compilation Fake = Sample.CreateCompilation(assemblyName, $$"""
             #nullable enable
@@ -245,7 +264,7 @@ internal class ExternalTypeTest
             """);
         Compilation Application = CreateApplication(body, Fake);
 
-        return new Translator(new TranslatorOptions(), TestFramework.CreateDescription()).Translate([Application], [GetUser(Application)]);
+        return new Translator(new TranslatorOptions(), framework ?? TestFramework.CreateDescription()).Translate([Application], [GetUser(Application)]);
     }
 
     private static Microsoft.CodeAnalysis.CSharp.CSharpCompilation CreateApplication(string body, Compilation referenced)

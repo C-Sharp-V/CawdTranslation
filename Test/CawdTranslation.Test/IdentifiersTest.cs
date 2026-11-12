@@ -32,6 +32,7 @@ internal class IdentifiersTest
             public class Both : IA, IB { public void M() { } public void G<W>() { } }
             public class Gen<T> { public void Use(T t) { } }
             public class Empty { }
+            public class Items : System.Collections.Generic.List<int> { }
         }
         """;
 
@@ -160,9 +161,16 @@ internal class IdentifiersTest
         INamedTypeSymbol List = GetType("System.Collections.Generic.List`1");
         INamedTypeSymbol ReadOnlyCollection = GetType("System.Collections.Generic.IReadOnlyCollection`1");
         INamedTypeSymbol Collection = GetType("System.Collections.Generic.ICollection`1");
+        INamedTypeSymbol Box = GetType("My.Namespace.IBox`1");
+        INamedTypeSymbol Items = GetType("My.Namespace.Items");
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(Framework.IsFollowed(GetType("My.Namespace.Foo"), Collection), Is.True, "A type of the compilation.");
+        Assert.That(Framework.IsFollowed(GetType("My.Namespace.Foo"), Box), Is.True, "An interface of a type of the compilation.");
+        Assert.That(Framework.IsFollowed(GetType("My.Namespace.Bar"), Box), Is.True, "An interface of a base of the compilation.");
+        Assert.That(Framework.IsFollowed(GetType("My.Namespace.Foo"), Collection), Is.False, "A type that is not a base.");
+        Assert.That(Framework.IsFollowed(Items, List), Is.True, "A base class declared in the framework.");
+        Assert.That(Framework.IsFollowed(Items, GetType("System.Collections.Generic.IReadOnlyList`1")), Is.True, "An interface that a base declared in the framework declares.");
+        Assert.That(Framework.IsFollowed(Items, Collection), Is.False, "An interface that a base declared in the framework doesn't declare.");
         Assert.That(Framework.IsFollowed(List, GetType("System.Object")), Is.True, "The declared base class.");
         Assert.That(Framework.IsFollowed(List, GetType("System.Collections.Generic.IReadOnlyList`1")), Is.True, "A declared interface.");
         Assert.That(Framework.IsFollowed(List, ReadOnlyCollection), Is.False, "An interface of an interface that is not declared.");

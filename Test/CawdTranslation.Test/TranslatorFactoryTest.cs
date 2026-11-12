@@ -33,7 +33,7 @@ internal class TranslatorFactoryTest
 
     [Test]
     public void TestLoadedCatalogVersion()
-        => Assert.That(TranslatorFactory.LoadedCatalogVersion, Is.EqualTo("3.0.1"));
+        => Assert.That(TranslatorFactory.LoadedCatalogVersion, Is.EqualTo("3.0.2"));
 
     [Test]
     public void TestPackageVersionWithMetadata()

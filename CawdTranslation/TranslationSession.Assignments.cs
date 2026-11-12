@@ -209,6 +209,8 @@ internal sealed partial class TranslationSession
         if (Property.IsIndexer && property.Arguments.Length != 1)
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedElementAccess, $"The element access {property.Syntax} is not supported.", TargetLocation);
 
+        CheckExternalReceiver(property.Instance?.Type, Property.SetMethod, TargetLocation);
+
         if (Property.IsStatic)
         {
             WriteStaticPrefix(Prefix, Property.ContainingType, NameCounterpart, TargetLocation);

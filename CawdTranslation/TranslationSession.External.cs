@@ -116,6 +116,26 @@ internal sealed partial class TranslationSession
     private bool IsDeclaredExternalMethod(IMethodSymbol method)
         => IsExternalType(method.ContainingType.OriginalDefinition) && IsGeneratedCandidate(method.OriginalDefinition, isCollection: false) && GetGenerationFailure(method) is null;
 
+    // An instance member declared by an external type is a member of the Dafny type of the receiver only if the external type is a base that the receiver's
+    // type follows: a type declared in the framework only extends the bases that the manifest declares for it.
+    private void CheckExternalReceiver(ITypeSymbol? receiverType, IMethodSymbol method, Location location)
+    {
+        INamedTypeSymbol DeclaringType = method.ContainingType;
+
+        if (method.IsStatic ||
+            receiverType is not INamedTypeSymbol Receiver ||
+            SymbolEqualityComparer.Default.Equals(Receiver.OriginalDefinition, DeclaringType.OriginalDefinition) ||
+            !method.DeclaringSyntaxReferences.IsEmpty ||
+            framework.IsDeclaredMethod(method.OriginalDefinition) ||
+            !IsDeclaredExternalMethod(method) ||
+            framework.IsFollowed(Receiver, DeclaringType))
+        {
+            return;
+        }
+
+        throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The member {method.ToDisplayString()} of the external type {DeclaringType.ToDisplayString()} is used through {Receiver.ToDisplayString()}, which doesn't derive from it in the CAWD framework.", location);
+    }
+
     /// <summary>
     /// Translates an external type into the declarations generated from its metadata, and records its assembly as trusted.
     /// </summary>

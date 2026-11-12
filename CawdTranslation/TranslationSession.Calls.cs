@@ -231,6 +231,7 @@ internal sealed partial class TranslationSession
         }
         else
         {
+            CheckExternalReceiver(instance?.Type, method, CallLocation);
             WriteReceiver(writer, instance, method.ContainingType, NameCounterpart, out IsBase);
         }
 
