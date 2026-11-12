@@ -49,6 +49,9 @@ internal static class AttributeRules
         "System.Text.Json.Serialization",
         "System.ComponentModel.DataAnnotations",
         "McMaster.Extensions.CommandLineUtils",
+        "NUnit.Framework",
+        "Microsoft.VisualStudio.TestTools.UnitTesting",
+        "Xunit",
     ];
 
     private static readonly ImmutableHashSet<string> CallerInformationNameSet =

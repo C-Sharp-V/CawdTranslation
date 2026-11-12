@@ -446,6 +446,37 @@ internal class DeclarationTest
         Assert.That(Translate(Compilation, GetType(Compilation, "My.IShape"), GetType(Compilation, "My.Level")).Status, Is.EqualTo(TranslationStatus.Success));
     }
 
+    [TestCase("NUnit.Framework")]
+    [TestCase("Microsoft.VisualStudio.TestTools.UnitTesting")]
+    [TestCase("Xunit")]
+    public void TestIgnoredTestFrameworkAttributes(string attributeNamespace)
+    {
+        string Source = $$"""
+            namespace {{attributeNamespace}}
+            {
+                public class FixtureAttribute : System.Attribute { }
+                public class CaseAttribute : System.Attribute { public CaseAttribute(int value) { } public string? Name { get; set; } }
+                public class ValuesAttribute : System.Attribute { public ValuesAttribute(params int[] values) { } }
+            }
+            namespace My
+            {
+                [{{attributeNamespace}}.Fixture]
+                public class Tests
+                {
+                    /// <nothrow/>
+                    [{{attributeNamespace}}.Case(1, Name = "First")]
+                    public int Check([{{attributeNamespace}}.Values(1, 2)] int value) => value;
+                }
+            }
+            """;
+
+        TranslationResult Result = Translate(Source, "My.Tests");
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Result.Status, Is.EqualTo(TranslationStatus.Success), Result.UnsupportedFeature.Message);
+        Assert.That(Result.DafnyFiles[0].Content, Does.Contain(Names.Get(IdentifierKind.Method, "Check(System.Int32)")), "The test method is translated.");
+    }
+
     private static TranslationResult Translate(string source, string typeName)
     {
         Compilation Compilation = Sample.CreateCompilation(source: source);
