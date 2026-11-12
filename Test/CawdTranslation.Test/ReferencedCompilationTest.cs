@@ -110,6 +110,55 @@ internal class ReferencedCompilationTest
         Assert.That(Result.UnsupportedFeature.Message, Is.EqualTo("CAWD1002: The member Lib.Account.Balance is not found in the compilation of the assembly Sample.Library."));
     }
 
+    [Test]
+    public void TestCompilationReference()
+    {
+        const string Records = """
+            #nullable enable
+            namespace Lib
+            {
+                public record Contract(int A)
+                {
+                    public virtual bool Equals(Contract? other)
+                        => other is not null &&
+                           EqualityContract == other.EqualityContract &&
+                           A == other.A;
+
+                    public override int GetHashCode() => A;
+
+                    /// <precondition condition="b &gt; 0" cref="System.ArgumentOutOfRangeException"/>
+                    /// <nothrow/>
+                    public int Scale(int b) => b;
+                }
+            }
+            """;
+
+        // The library is referenced as a compilation, as a project of a solution: the application sees copies of its symbols, made for its own references.
+        Compilation Library = Sample.CreateCompilation("Sample.Library", Records);
+        Compilation Application = Sample.CreateCompilation("Sample.Application", """
+            namespace App
+            {
+                public static class User
+                {
+                    /// <nothrow/>
+                    public static int Use(Lib.Contract a, Lib.Contract b) { int Scaled = a.Scale(1); return a == b ? Scaled : 0; }
+                }
+            }
+            """).AddReferences(Library.ToMetadataReference());
+        INamedTypeSymbol User = GetUser(Application);
+        ITypeSymbol Seen = User.GetMembers("Use").OfType<IMethodSymbol>().First().Parameters[0].Type;
+
+        Assert.That(Seen, Is.Not.EqualTo(Library.GetTypeByMetadataName("Lib.Contract")).Using(SymbolEqualityComparer.Default), "The test needs a copy of the symbol of the library.");
+
+        TranslationResult Result = new Translator(new TranslatorOptions(), TestFramework.CreateDescription()).Translate([Application, Library], [User]);
+        string Scale = Names.Get(IdentifierKind.Method, "Scale(System.Int32)");
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Result.Status, Is.EqualTo(TranslationStatus.Success), Result.UnsupportedFeature.Message);
+        Assert.That(Result.DafnyFiles.Single(p => p.Name == $"{Names.Get(IdentifierKind.Class, "T:Lib.Contract")}.dfy").Content, Does.Contain($"method {Scale}(").And.Contain("requires ("), "The record is translated from the symbols of its own compilation.");
+        Assert.That(GetUserContent(Result), Does.Contain($".{Scale}(1)"));
+    }
+
     private static TranslationResult Translate(string body)
     {
         Compilation Library = Sample.CreateCompilation("Sample.Library", LibrarySource);

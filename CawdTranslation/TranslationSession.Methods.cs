@@ -34,7 +34,7 @@ internal sealed partial class TranslationSession
             return Cached;
 
         // A method of another compilation of the list is decided by its source, and a method declared in the framework by its contract.
-        if (Method.DeclaringSyntaxReferences.IsEmpty)
+        if (!IsOwnSource(Method))
         {
             IMethodSymbol Resolved = ResolveMember(Method, Location.None).OriginalDefinition;
 

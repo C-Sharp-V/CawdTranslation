@@ -69,7 +69,7 @@ internal sealed partial class TranslationSession
             : ResolveOtherMemberSource(method, location);
 
     private IMethodSymbol ResolveOtherMemberSource(IMethodSymbol method, Location location)
-        => !method.DeclaringSyntaxReferences.IsEmpty || framework.IsDeclaredMethod(method.OriginalDefinition) || IsDeclaredExternalMethod(method)
+        => IsOwnSource(method) || framework.IsDeclaredMethod(method.OriginalDefinition) || IsDeclaredExternalMethod(method)
             ? method
             : TryResolveInCompilations(method.ContainingType, out INamedTypeSymbol? SourceType) &&
               SourceType.GetMembers(method.Name).OfType<IMethodSymbol>().FirstOrDefault(p => Identifiers.GetMemberId(p) == Identifiers.GetMemberId(method.OriginalDefinition)) is IMethodSymbol Source

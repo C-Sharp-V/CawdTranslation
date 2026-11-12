@@ -77,6 +77,8 @@ A compilation uses the types of the assemblies it references: the other projects
 3. **An external type.** The symbol is a type of an external assembly, or a member of such a type, which gets declarations generated from its metadata and from the contract catalog, as specified below.
 4. Otherwise, the symbol is not supported (see the [Unsupported Feature Codes](#unsupported-feature-codes) section, `SymbolWithoutSource`).
 
+A compilation can also reference another compilation of the list as a compilation, rather than as an assembly, as a project of a solution references another project. Its symbols then have a source, but they can be copies that Roslyn makes for the referencing compilation when the two compilations don't share the same references, and these copies are not the symbols of the semantic model of the source. A symbol with a source whose assembly has the name of the assembly of a compilation of the list, but is not that assembly, is replaced by the symbol of that compilation as in step 1.
+
 The names of the translation are computed from documentation comment IDs (see the [Identifiers](#identifiers) section), so a type and its members have the same Dafny names whether they are used from their own compilation, from another compilation of the list, or as an external type.
 
 The following is informative:

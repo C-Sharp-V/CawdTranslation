@@ -152,6 +152,13 @@ internal sealed partial class TranslationSession(TranslatorOptions options, Fram
         if (!HandledSet.Add(type))
             return;
 
+        // A type with the source of another compilation of the list, seen through a compilation reference, is translated as the type of that compilation.
+        if (!type.DeclaringSyntaxReferences.IsEmpty && !IsOwnSource(type) && TryResolveInCompilations(type, out INamedTypeSymbol? Own))
+        {
+            Translate(Own);
+            return;
+        }
+
         CollectUnverifiedSymbols(type);
 
         if (IsExcludedType(type))
@@ -239,7 +246,7 @@ internal sealed partial class TranslationSession(TranslatorOptions options, Fram
     /// <returns>The type with a source, or the type itself.</returns>
     /// <exception cref="UnsupportedException">The type belongs to another version of the assembly of a compilation, or is not found in it.</exception>
     private INamedTypeSymbol ToSourceType(INamedTypeSymbol type)
-        => !type.DeclaringSyntaxReferences.IsEmpty || !TryResolveInCompilations(type.OriginalDefinition, out INamedTypeSymbol? Source) ? type
+        => IsOwnSource(type) || !TryResolveInCompilations(type.OriginalDefinition, out INamedTypeSymbol? Source) ? type
             : type.IsGenericType && !type.IsUnboundGenericType && !type.Equals(type.OriginalDefinition, SymbolEqualityComparer.Default) ? Source.Construct([.. type.TypeArguments])
             : Source;
 
@@ -254,7 +261,7 @@ internal sealed partial class TranslationSession(TranslatorOptions options, Fram
     private T ToSourceSymbol<T>(T member)
         where T : class, ISymbol
     {
-        if (!member.DeclaringSyntaxReferences.IsEmpty || member.ContainingType is not INamedTypeSymbol Containing)
+        if (IsOwnSource(member) || member.ContainingType is not INamedTypeSymbol Containing)
             return member;
 
         INamedTypeSymbol SourceType = ToSourceType(Containing);
@@ -270,6 +277,21 @@ internal sealed partial class TranslationSession(TranslatorOptions options, Fram
             ? (T)(ISymbol)Method.Construct([.. Constructed.TypeArguments])
             : Source;
     }
+
+    /// <summary>
+    /// Gets whether a symbol has a source that the translation uses as is: the source of a compilation of the list, or of a copy where conditions are bound. A
+    /// symbol of another compilation of the list seen through a compilation reference has a source too, but can be a copy that Roslyn makes for the referencing
+    /// compilation, whose members are not the symbols of the semantic model of the source: it is replaced by the symbol of that compilation. A symbol with a
+    /// source whose assembly is not the assembly of a compilation of the list is used as is.
+    /// </summary>
+    /// <param name="symbol">The symbol.</param>
+    /// <returns><see langword="true"/> if the symbol is used as is; otherwise, <see langword="false"/>.</returns>
+    private bool IsOwnSource(ISymbol symbol)
+        => !symbol.DeclaringSyntaxReferences.IsEmpty &&
+           (symbol.ContainingAssembly is not IAssemblySymbol Assembly ||
+            compilations.Any(p => SymbolEqualityComparer.Default.Equals(p.Assembly, Assembly)) ||
+            ConditionCompilationTable.ContainsKey(Assembly) ||
+            !compilations.Any(p => string.Equals(p.Assembly.Identity.Name, Assembly.Identity.Name, StringComparison.OrdinalIgnoreCase)));
 
     private static void CheckStructure(INamedTypeSymbol type)
     {
