@@ -30,13 +30,9 @@ internal static class Builder
         datatype Outcome<T> = Normal(value: T) | Thrown(exception: {GetName(IdentifierKind.Trait, "T:System.Exception")})
         """);
 
-    // A null literal is reported by the analyzers as a null passed to a non-nullable parameter; a null of unknown origin is not.
     public static T CreateNull<T>()
         where T : class
-    {
-        T[] Holder = new T[1];
-        return Holder[0];
-    }
+        => null!;
 
     public static string GetName(IdentifierKind kind, string fullIdentifier)
     {

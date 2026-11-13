@@ -12,13 +12,9 @@ internal static class Sample
 {
     public const string AssemblyName = "Sample.Assembly";
 
-    // A null literal is reported by the analyzers, as dead code or as a null passed to a non-nullable parameter; a null of unknown origin is not.
     public static T CreateNull<T>()
         where T : class
-    {
-        T[] Holder = new T[1];
-        return Holder[0];
-    }
+        => null!;
 
     public static CSharpCompilation CreateCompilation(string assemblyName = AssemblyName, string source = "", bool isLinqReferenced = false)
     {

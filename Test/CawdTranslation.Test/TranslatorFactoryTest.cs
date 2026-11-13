@@ -33,7 +33,12 @@ internal class TranslatorFactoryTest
 
     [Test]
     public void TestLoadedCatalogVersion()
-        => Assert.That(TranslatorFactory.LoadedCatalogVersion, Is.EqualTo("3.0.2"));
+    {
+        using Stream Manifest = FrameworkResources.Open(FrameworkResources.ManifestName);
+        FrameworkManifest Content = FrameworkManifestReader.Read(Manifest);
+
+        Assert.That(TranslatorFactory.LoadedCatalogVersion, Is.EqualTo(Content.CatalogVersion), "The embedded framework was built with another version of the contract catalog: run the framework builder.");
+    }
 
     [Test]
     public void TestPackageVersionWithMetadata()

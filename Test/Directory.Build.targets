@@ -1,0 +1,22 @@
+<Project>
+
+    <PropertyGroup>
+        <FrameworkManifestPath>$(MSBuildThisFileDirectory)..\CawdTranslation\Resources\CawdFramework.json</FrameworkManifestPath>
+    </PropertyGroup>
+
+    <!-- Tests that use the embedded framework fail when it was built with another version of the contract catalog than the one the translation library references. -->
+    <Target Name="CheckFrameworkCatalogVersion" AfterTargets="ResolvePackageAssets" Condition="Exists('$(FrameworkManifestPath)')">
+        <ItemGroup>
+            <_CatalogPackage Include="@(RuntimeCopyLocalItems)" Condition="'%(NuGetPackageId)' == 'C-Sharp-V.ContractCatalog' Or '%(NuGetPackageId)' == 'C-Sharp-V.ContractCatalog-Debug'" />
+        </ItemGroup>
+
+        <PropertyGroup>
+            <_ReferencedCatalogVersion>@(_CatalogPackage->'%(NuGetPackageVersion)'->Distinct())</_ReferencedCatalogVersion>
+            <_FrameworkCatalogVersion>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(FrameworkManifestPath)')), '(?&lt;=&quot;CatalogVersion&quot;:\s*&quot;)[^&quot;]+').Value)</_FrameworkCatalogVersion>
+        </PropertyGroup>
+
+        <Error Condition="'$(_ReferencedCatalogVersion)' != '$(_FrameworkCatalogVersion)'"
+               Text="The CAWD framework was built with version $(_FrameworkCatalogVersion) of the contract catalog, but the translation library references version $(_ReferencedCatalogVersion). Run the framework builder (dotnet run --project CawdFramework -- &lt;solution directory&gt;), then build again." />
+    </Target>
+
+</Project>
