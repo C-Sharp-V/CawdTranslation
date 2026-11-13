@@ -17,7 +17,8 @@ trait t_83d1328139c9566c<TKey, TItem> extends object, t_dd8348db862989bc<TItem>
         modifies (iset o: object {:nowarn} | true)
 }
 
-// System.Collections.ObjectModel.ObservableCollection<T>.
+// System.Collections.ObjectModel.ObservableCollection<T>: it has the contracts of Collection<T>, which hold since a handler of its events, which could
+// modify it, cannot be added by translated code.
 trait t_a2271b2f3a407731<T> extends object, t_dd8348db862989bc<T>
 {
     function Elements(): BoundedSeq<T>
@@ -47,6 +48,7 @@ class c_a2271b2f3a407731<T> extends t_a2271b2f3a407731<T>
 
     method {:axiom} m_173b62318bdbb4ec(p_3be1d80830f5f394: T)
         modifies (iset o: object {:nowarn} | true)
+        ensures Elements() == old(Elements()) + [p_3be1d80830f5f394]
 
     method {:axiom} m_83b12c2216efb4fd()
         modifies (iset o: object {:nowarn} | true)
@@ -61,18 +63,28 @@ class c_a2271b2f3a407731<T> extends t_a2271b2f3a407731<T>
 
     method {:axiom} m_fdb181ca923150f6(p_5d307e1435f9c484: T) returns (result: int32)
         modifies (iset o: object {:nowarn} | true)
+        ensures -1 <= result as int < |Elements()|
+        ensures Elements() == old(Elements())
 
     method {:axiom} m_88474373f26e0a93(p_e3090f67aba1a80f: int32, p_3c704f1ddefe5406: T)
+        requires 0 <= p_e3090f67aba1a80f as int <= |Elements()|
         modifies (iset o: object {:nowarn} | true)
+        ensures Elements() == old(Elements())[..p_e3090f67aba1a80f] + [p_3c704f1ddefe5406] + old(Elements())[p_e3090f67aba1a80f..]
 
     method {:axiom} m_a0e61044cdf27576(p_a7e87286c4f42301: T) returns (result: bool)
         modifies (iset o: object {:nowarn} | true)
+        ensures result ==> |Elements()| == |old(Elements())| - 1
+        ensures !result ==> Elements() == old(Elements())
 
     method {:axiom} m_e9556fa17c7b979d(p_ae2964caf1f34a01: int32)
+        requires 0 <= p_ae2964caf1f34a01 as int < |Elements()|
         modifies (iset o: object {:nowarn} | true)
+        ensures Elements() == old(Elements())[..p_ae2964caf1f34a01] + old(Elements())[p_ae2964caf1f34a01 + 1..]
 
     method {:axiom} m_3b151d9fa2a2746e(p_40a617c12c304d96: int32, p_83dfbc773cea8769: T)
+        requires 0 <= p_40a617c12c304d96 as int < |Elements()|
         modifies (iset o: object {:nowarn} | true)
+        ensures Elements() == old(Elements())[p_40a617c12c304d96 := p_83dfbc773cea8769]
 }
 
 // System.Collections.ObjectModel.ReadOnlyObservableCollection<T>. Its static Empty is not declared: it hides that of ReadOnlyCollection<T>.

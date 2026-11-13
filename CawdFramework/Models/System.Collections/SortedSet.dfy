@@ -19,9 +19,8 @@ trait t_6fd40e6663d4edf2<T> extends object, i_28c15bcdd6c0baaf<T>
         ensures Elements() == []
 
     // Contains(`0).
-    method m_1a7a0df50e033b17(item: T) returns (result: bool)
-        modifies (iset o: object {:nowarn} | true)
-        ensures Elements() == old(Elements())
+    function m_1a7a0df50e033b17(item: T): bool
+        reads this
 
     // Remove(`0).
     method m_a0e61044cdf27576(item: T) returns (result: bool)
@@ -54,9 +53,8 @@ class c_6fd40e6663d4edf2<T> extends t_6fd40e6663d4edf2<T>
         modifies (iset o: object {:nowarn} | true)
         ensures Elements() == []
 
-    method {:axiom} m_1a7a0df50e033b17(item: T) returns (result: bool)
-        modifies (iset o: object {:nowarn} | true)
-        ensures Elements() == old(Elements())
+    function {:axiom} m_1a7a0df50e033b17(item: T): bool
+        reads this
 
     method {:axiom} m_a0e61044cdf27576(item: T) returns (result: bool)
         modifies (iset o: object {:nowarn} | true)

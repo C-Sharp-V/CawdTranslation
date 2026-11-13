@@ -737,6 +737,98 @@ internal class EndToEndTest
     }
 
     [Test]
+    public void TestDerivedFromCollectionAndHashSet()
+    {
+        const string Source = """
+            #nullable enable
+            namespace Sample;
+
+            using System.Collections.Generic;
+            using System.Collections.ObjectModel;
+
+            public class Items : Collection<string>
+            {
+                /// <nothrow/>
+                /// <postcondition condition="result"/>
+                public bool Fill()
+                {
+                    Clear();
+                    Add("a");
+                    Insert(0, "b");
+                    this[1] = "c";
+                    RemoveAt(0);
+                    return Count == 1 && IndexOf("c") < 1;
+                }
+            }
+
+            /// <postcondition condition="Count == 0"/>
+            public class TagSet() : HashSet<string>
+            {
+                /// <nothrow/>
+                /// <postcondition condition="result"/>
+                public bool Fill(string tag, string other)
+                {
+                    Clear();
+                    bool IsAdded = Add(tag);
+                    bool IsAddedAgain = Add(tag);
+                    bool HasOther = Remove(other);
+                    return IsAdded && !IsAddedAgain && !Contains(other) && Count <= 1;
+                }
+            }
+
+            public static class Sets
+            {
+                /// <nothrow/>
+                /// <postcondition condition="result"/>
+                public static bool Create(string tag)
+                {
+                    TagSet Tags = new();
+                    bool IsEmpty = Tags.Count == 0 && !Tags.Contains(tag);
+                    Tags.Add(tag);
+                    IReadOnlySet<string> View = Tags;
+                    return IsEmpty && View.Contains(tag) == Tags.Contains(tag) && Tags.Contains(tag);
+                }
+            }
+            """;
+
+        ImmutableArray<SyntaxTree> Trees = [CSharpSyntaxTree.ParseText(Source)];
+
+        AssertVerifies(EndToEnd.CreateNetCompilation("Sets", Trees), Trees);
+    }
+
+    [Test]
+    public void TestDerivedFromCollectionPrecondition()
+    {
+        const string Source = """
+            #nullable enable
+            namespace Sample;
+
+            using System.Collections.ObjectModel;
+
+            public class Items : Collection<string>
+            {
+                /// <nothrow/>
+                public void InsertSecond(string item)
+                {
+                    Insert(1, item);
+                }
+            }
+            """;
+
+        ImmutableArray<SyntaxTree> Trees = [CSharpSyntaxTree.ParseText(Source)];
+        TranslationResult Result = EndToEnd.Translate(EndToEnd.CreateNetCompilation("Items", Trees), Trees);
+
+        Assert.That(Result.Status, Is.EqualTo(TranslationStatus.Success), Result.UnsupportedFeature.Message);
+
+        int ExitCode = EndToEnd.Verify(Result, out string Output);
+
+        // The collection can be empty: the precondition of Insert, copied from the model of Collection<T>, is not proved.
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(ExitCode, Is.Not.Zero);
+        Assert.That(Output, Does.Contain("a precondition for this call could not be proved"));
+    }
+
+    [Test]
     public void TestDictionaryContracts()
     {
         const string Source = """

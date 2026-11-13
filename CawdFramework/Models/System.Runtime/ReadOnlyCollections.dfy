@@ -28,9 +28,8 @@ trait i_21d5deb6da6174ae<T> extends object, i_47b64351a3ef8fb7<T>
 trait i_28c15bcdd6c0baaf<T> extends object, i_47b64351a3ef8fb7<T>
 {
     // Contains(`0).
-    method m_1a7a0df50e033b17(item: T) returns (result: bool)
-        modifies (iset o: object {:nowarn} | true)
-        ensures Elements() == old(Elements())
+    function m_1a7a0df50e033b17(item: T): bool
+        reads this
 }
 
 // System.Collections.Generic.IReadOnlyDictionary<TKey, TValue>: a collection of KeyValuePair<TKey, TValue> elements, in an order that is not specified.

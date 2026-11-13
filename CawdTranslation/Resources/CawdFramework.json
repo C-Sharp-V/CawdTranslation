@@ -694,7 +694,7 @@
       ],
       "IsCollection": true,
       "ElementsReadsNoState": false,
-      "IsDerivable": false,
+      "IsDerivable": true,
       "IsModeled": true,
       "HasDefault": false
     },
@@ -1343,7 +1343,7 @@
       ],
       "IsCollection": true,
       "ElementsReadsNoState": false,
-      "IsDerivable": false,
+      "IsDerivable": true,
       "IsModeled": true,
       "HasDefault": false
     },
@@ -3635,6 +3635,11 @@
       "HasBody": true
     },
     {
+      "Id": "M:System.Collections.Frozen.FrozenSet`1.Contains(`0)",
+      "ReadsNoState": false,
+      "HasBody": false
+    },
+    {
       "Id": "M:System.Collections.Frozen.FrozenSet`1.get_Count",
       "ReadsNoState": false,
       "HasBody": true
@@ -3658,6 +3663,11 @@
       "Id": "M:System.Collections.Generic.Dictionary`2.get_Count",
       "ReadsNoState": false,
       "HasBody": true
+    },
+    {
+      "Id": "M:System.Collections.Generic.HashSet`1.Contains(`0)",
+      "ReadsNoState": false,
+      "HasBody": false
     },
     {
       "Id": "M:System.Collections.Generic.HashSet`1.get_Count",
@@ -3691,6 +3701,11 @@
     },
     {
       "Id": "M:System.Collections.Generic.IReadOnlyList`1.get_Item(System.Int32)",
+      "ReadsNoState": false,
+      "HasBody": false
+    },
+    {
+      "Id": "M:System.Collections.Generic.IReadOnlySet`1.Contains(`0)",
       "ReadsNoState": false,
       "HasBody": false
     },
@@ -3780,6 +3795,11 @@
       "HasBody": true
     },
     {
+      "Id": "M:System.Collections.Generic.SortedSet`1.Contains(`0)",
+      "ReadsNoState": false,
+      "HasBody": false
+    },
+    {
       "Id": "M:System.Collections.Generic.SortedSet`1.get_Count",
       "ReadsNoState": false,
       "HasBody": true
@@ -3835,6 +3855,11 @@
       "HasBody": true
     },
     {
+      "Id": "M:System.Collections.Immutable.ImmutableHashSet`1.Contains(`0)",
+      "ReadsNoState": false,
+      "HasBody": false
+    },
+    {
       "Id": "M:System.Collections.Immutable.ImmutableHashSet`1.get_Count",
       "ReadsNoState": false,
       "HasBody": true
@@ -3885,6 +3910,11 @@
       "HasBody": true
     },
     {
+      "Id": "M:System.Collections.Immutable.ImmutableSortedSet`1.Contains(`0)",
+      "ReadsNoState": false,
+      "HasBody": false
+    },
+    {
       "Id": "M:System.Collections.Immutable.ImmutableSortedSet`1.get_Count",
       "ReadsNoState": false,
       "HasBody": true
@@ -3928,6 +3958,11 @@
       "Id": "M:System.Collections.ObjectModel.ReadOnlyDictionary`2.get_Count",
       "ReadsNoState": false,
       "HasBody": true
+    },
+    {
+      "Id": "M:System.Collections.ObjectModel.ReadOnlySet`1.Contains(`0)",
+      "ReadsNoState": false,
+      "HasBody": false
     },
     {
       "Id": "M:System.Collections.ObjectModel.ReadOnlySet`1.get_Count",
@@ -4991,6 +5026,47 @@
       ]
     },
     {
+      "Id": "M:System.Collections.Generic.HashSet`1.#ctor",
+      "Clauses": [
+        "ensures Elements() == []",
+        "ensures forall x: g_41997e1afc446f24 :: !m_1a7a0df50e033b17(x)"
+      ]
+    },
+    {
+      "Id": "M:System.Collections.Generic.HashSet`1.Add(`0)",
+      "Clauses": [
+        "ensures result == !old(m_1a7a0df50e033b17(p_6e2cda02505a8c80))",
+        "ensures m_1a7a0df50e033b17(p_6e2cda02505a8c80)",
+        "ensures result ==> |Elements()| == |old(Elements())| + 1 && p_6e2cda02505a8c80 in Elements()",
+        "ensures !result ==> Elements() == old(Elements())",
+        "ensures forall x: g_41997e1afc446f24 :: old(allocated(x)) ==> (old(m_1a7a0df50e033b17(x)) ==> m_1a7a0df50e033b17(x))",
+        "ensures !result ==> forall x: g_41997e1afc446f24 :: old(allocated(x)) ==> (m_1a7a0df50e033b17(x) == old(m_1a7a0df50e033b17(x)))"
+      ]
+    },
+    {
+      "Id": "M:System.Collections.Generic.HashSet`1.Clear",
+      "Clauses": [
+        "ensures Elements() == []",
+        "ensures forall x: g_41997e1afc446f24 :: !m_1a7a0df50e033b17(x)"
+      ]
+    },
+    {
+      "Id": "M:System.Collections.Generic.HashSet`1.Contains(`0)",
+      "Clauses": [
+        "ensures m_1a7a0df50e033b17(p_c3225358e66bba41) ==> |Elements()| > 0"
+      ]
+    },
+    {
+      "Id": "M:System.Collections.Generic.HashSet`1.Remove(`0)",
+      "Clauses": [
+        "ensures result == old(m_1a7a0df50e033b17(p_84d68e254bcd7f92))",
+        "ensures !m_1a7a0df50e033b17(p_84d68e254bcd7f92)",
+        "ensures result ==> |Elements()| == |old(Elements())| - 1",
+        "ensures !result ==> Elements() == old(Elements())",
+        "ensures forall x: g_41997e1afc446f24 :: old(allocated(x)) ==> (m_1a7a0df50e033b17(x) ==> old(m_1a7a0df50e033b17(x)))"
+      ]
+    },
+    {
       "Id": "M:System.Collections.Generic.List`1.#ctor",
       "Clauses": [
         "ensures Elements() == []"
@@ -5039,6 +5115,65 @@
       "Clauses": [
         "requires 0 <= p_6c582316add45bab as int < |Elements()|",
         "ensures Elements() == old(Elements())[p_6c582316add45bab := p_d13d352fcefb6293]"
+      ]
+    },
+    {
+      "Id": "M:System.Collections.ObjectModel.Collection`1.#ctor",
+      "Clauses": [
+        "ensures Elements() == []"
+      ]
+    },
+    {
+      "Id": "M:System.Collections.ObjectModel.Collection`1.Add(`0)",
+      "Clauses": [
+        "ensures Elements() == old(Elements()) + [p_3be1d80830f5f394]"
+      ]
+    },
+    {
+      "Id": "M:System.Collections.ObjectModel.Collection`1.Clear",
+      "Clauses": [
+        "ensures Elements() == []"
+      ]
+    },
+    {
+      "Id": "M:System.Collections.ObjectModel.Collection`1.Contains(`0)",
+      "Clauses": [
+        "ensures Elements() == old(Elements())"
+      ]
+    },
+    {
+      "Id": "M:System.Collections.ObjectModel.Collection`1.IndexOf(`0)",
+      "Clauses": [
+        "ensures -1 <= result as int < |Elements()|",
+        "ensures Elements() == old(Elements())"
+      ]
+    },
+    {
+      "Id": "M:System.Collections.ObjectModel.Collection`1.Insert(System.Int32,`0)",
+      "Clauses": [
+        "requires 0 <= p_e3090f67aba1a80f as int <= |Elements()|",
+        "ensures Elements() == old(Elements())[..p_e3090f67aba1a80f] + [p_3c704f1ddefe5406] + old(Elements())[p_e3090f67aba1a80f..]"
+      ]
+    },
+    {
+      "Id": "M:System.Collections.ObjectModel.Collection`1.Remove(`0)",
+      "Clauses": [
+        "ensures result ==> |Elements()| == |old(Elements())| - 1",
+        "ensures !result ==> Elements() == old(Elements())"
+      ]
+    },
+    {
+      "Id": "M:System.Collections.ObjectModel.Collection`1.RemoveAt(System.Int32)",
+      "Clauses": [
+        "requires 0 <= p_ae2964caf1f34a01 as int < |Elements()|",
+        "ensures Elements() == old(Elements())[..p_ae2964caf1f34a01] + old(Elements())[p_ae2964caf1f34a01 + 1..]"
+      ]
+    },
+    {
+      "Id": "M:System.Collections.ObjectModel.Collection`1.set_Item(System.Int32,`0)",
+      "Clauses": [
+        "requires 0 <= p_40a617c12c304d96 as int < |Elements()|",
+        "ensures Elements() == old(Elements())[p_40a617c12c304d96 := p_83dfbc773cea8769]"
       ]
     }
   ],

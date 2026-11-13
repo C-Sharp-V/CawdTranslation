@@ -18,6 +18,7 @@ trait t_dd8348db862989bc<T> extends object, i_21d5deb6da6174ae<T>
     // Add(`0).
     method m_173b62318bdbb4ec(item: T)
         modifies (iset o: object {:nowarn} | true)
+        ensures Elements() == old(Elements()) + [item]
 
     // Clear.
     method m_83b12c2216efb4fd()
@@ -33,21 +34,29 @@ trait t_dd8348db862989bc<T> extends object, i_21d5deb6da6174ae<T>
     method m_003db5cb9b4c9ae1(pArray: array<T>, index: int32)
         modifies (iset o: object {:nowarn} | true)
 
-    // IndexOf(`0).
+    // IndexOf(`0): the elements are compared with the default comparer of T, which Dafny doesn't know.
     method m_fdb181ca923150f6(item: T) returns (result: int32)
         modifies (iset o: object {:nowarn} | true)
+        ensures -1 <= result as int < |Elements()|
+        ensures Elements() == old(Elements())
 
     // Insert(System.Int32,`0).
     method m_88474373f26e0a93(index: int32, item: T)
+        requires 0 <= index as int <= |Elements()|
         modifies (iset o: object {:nowarn} | true)
+        ensures Elements() == old(Elements())[..index] + [item] + old(Elements())[index..]
 
-    // Remove(`0).
+    // Remove(`0): the elements are compared with the default comparer of T, which Dafny doesn't know.
     method m_a0e61044cdf27576(item: T) returns (result: bool)
         modifies (iset o: object {:nowarn} | true)
+        ensures result ==> |Elements()| == |old(Elements())| - 1
+        ensures !result ==> Elements() == old(Elements())
 
     // RemoveAt(System.Int32).
     method m_e9556fa17c7b979d(index: int32)
+        requires 0 <= index as int < |Elements()|
         modifies (iset o: object {:nowarn} | true)
+        ensures Elements() == old(Elements())[..index] + old(Elements())[index + 1..]
 
     // get_Count.
     function m_da35e7cb300d1e2c(): (result: int32)
@@ -59,7 +68,9 @@ trait t_dd8348db862989bc<T> extends object, i_21d5deb6da6174ae<T>
 
     // set_Item(System.Int32,`0).
     method m_3b151d9fa2a2746e(index: int32, value: T)
+        requires 0 <= index as int < |Elements()|
         modifies (iset o: object {:nowarn} | true)
+        ensures Elements() == old(Elements())[index := value]
 }
 
 class c_dd8348db862989bc<T> extends t_dd8348db862989bc<T>
@@ -78,6 +89,7 @@ class c_dd8348db862989bc<T> extends t_dd8348db862989bc<T>
 
     method {:axiom} m_173b62318bdbb4ec(item: T)
         modifies (iset o: object {:nowarn} | true)
+        ensures Elements() == old(Elements()) + [item]
 
     method {:axiom} m_83b12c2216efb4fd()
         modifies (iset o: object {:nowarn} | true)
@@ -92,18 +104,28 @@ class c_dd8348db862989bc<T> extends t_dd8348db862989bc<T>
 
     method {:axiom} m_fdb181ca923150f6(item: T) returns (result: int32)
         modifies (iset o: object {:nowarn} | true)
+        ensures -1 <= result as int < |Elements()|
+        ensures Elements() == old(Elements())
 
     method {:axiom} m_88474373f26e0a93(index: int32, item: T)
+        requires 0 <= index as int <= |Elements()|
         modifies (iset o: object {:nowarn} | true)
+        ensures Elements() == old(Elements())[..index] + [item] + old(Elements())[index..]
 
     method {:axiom} m_a0e61044cdf27576(item: T) returns (result: bool)
         modifies (iset o: object {:nowarn} | true)
+        ensures result ==> |Elements()| == |old(Elements())| - 1
+        ensures !result ==> Elements() == old(Elements())
 
     method {:axiom} m_e9556fa17c7b979d(index: int32)
+        requires 0 <= index as int < |Elements()|
         modifies (iset o: object {:nowarn} | true)
+        ensures Elements() == old(Elements())[..index] + old(Elements())[index + 1..]
 
     method {:axiom} m_3b151d9fa2a2746e(index: int32, value: T)
+        requires 0 <= index as int < |Elements()|
         modifies (iset o: object {:nowarn} | true)
+        ensures Elements() == old(Elements())[index := value]
 }
 
 // System.Collections.ObjectModel.ReadOnlyCollection<T>: a read-only view of a list, whose elements are given by Elements.
@@ -297,9 +319,8 @@ trait t_9230490c63adbe95<T> extends object, i_28c15bcdd6c0baaf<T>
         reads this
 
     // Contains(`0).
-    method m_1a7a0df50e033b17(item: T) returns (result: bool)
-        modifies (iset o: object {:nowarn} | true)
-        ensures Elements() == old(Elements())
+    function m_1a7a0df50e033b17(item: T): bool
+        reads this
 
     // get_Count.
     function m_da35e7cb300d1e2c(): (result: int32)
@@ -323,7 +344,6 @@ class c_9230490c63adbe95<T> extends t_9230490c63adbe95<T>
     constructor {:axiom} n_231db1577eb155c8(pSet: i_2fe7c8560d6eae11<T>)
         modifies (iset o: object {:nowarn} | true)
 
-    method {:axiom} m_1a7a0df50e033b17(item: T) returns (result: bool)
-        modifies (iset o: object {:nowarn} | true)
-        ensures Elements() == old(Elements())
+    function {:axiom} m_1a7a0df50e033b17(item: T): bool
+        reads this
 }

@@ -13,9 +13,8 @@ trait t_d1eeed278ad31e10<T> extends object, i_28c15bcdd6c0baaf<T>
     }
 
     // Contains(`0).
-    method m_1a7a0df50e033b17(item: T) returns (result: bool)
-        modifies (iset o: object {:nowarn} | true)
-        ensures Elements() == old(Elements())
+    function m_1a7a0df50e033b17(item: T): bool
+        reads this
 
     // get_Empty.
     static method {:axiom} m_1a29d671420f2c4b() returns (result: t_d1eeed278ad31e10<T>)

@@ -16,9 +16,8 @@ trait t_040d7dc2d7bc70a3<T> extends object, i_28c15bcdd6c0baaf<T>
         ensures result.Elements() == [] && Elements() == old(Elements())
 
     // Contains(`0).
-    method m_1a7a0df50e033b17(value: T) returns (result: bool)
-        modifies (iset o: object {:nowarn} | true)
-        ensures Elements() == old(Elements())
+    function m_1a7a0df50e033b17(value: T): bool
+        reads this
 
     // IndexOf(`0).
     method m_fdb181ca923150f6(item: T) returns (result: int32)
@@ -65,9 +64,8 @@ class c_040d7dc2d7bc70a3<T> extends t_040d7dc2d7bc70a3<T>
         modifies (iset o: object {:nowarn} | true)
         ensures result.Elements() == [] && Elements() == old(Elements())
 
-    method {:axiom} m_1a7a0df50e033b17(value: T) returns (result: bool)
-        modifies (iset o: object {:nowarn} | true)
-        ensures Elements() == old(Elements())
+    function {:axiom} m_1a7a0df50e033b17(value: T): bool
+        reads this
 
     method {:axiom} m_fdb181ca923150f6(item: T) returns (result: int32)
         modifies (iset o: object {:nowarn} | true)
