@@ -7,6 +7,7 @@ using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Operations;
 
 /// <summary>
 /// Translates <see langword="foreach"/>, <see langword="using"/> and <see langword="lock"/> statements (see the Foreach Statement, Using Statement and Lock Statement sections of the specification).
@@ -41,6 +42,9 @@ internal sealed partial class TranslationSession
 
         if (!IsArray && !IsChain && !IsFrameworkCollection(CollectionType))
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedCollection, $"The collection {statement.Expression} of type {CollectionType.ToDisplayString()} is not an array, a framework collection or a LINQ chain.", CollectionLocation);
+
+        if (IsChain && StripImplicitConversion(Collection) is IInvocationOperation StatefulChain && IsStatefulLinqCall(StatefulChain))
+            throw UnsupportedException.Create(UnsupportedCode.UnsupportedLinqCall, $"The LINQ chain {statement.Expression} has a lambda that reads mutable state or has effects, and is the collection of a foreach statement.", CollectionLocation);
 
         if (!Info.ElementConversion.IsImplicit)
             throw UnsupportedException.Create(UnsupportedCode.ForeachExplicitConversion, $"The iteration variable {Local?.Name} needs an explicit conversion from {ElementType.ToDisplayString()}.", statement.GetLocation());

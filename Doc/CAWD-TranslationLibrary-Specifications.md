@@ -3592,7 +3592,7 @@ In an operator, the operator expression is hoisted, and the throw expression is 
 
 The pattern also stands for the form with a single parameter and no parentheses, `<<name>> => <<body>>`.
 
-A lambda is supported only if it just computes a value: it reads no mutable state, has no effect, and its result depends only on its parameters and on values that don't change. This is checked as follows.
+A lambda is supported only if it just computes a value: it reads no mutable state, has no effect, and its result depends only on its parameters and on values that don't change. This is checked as follows. A lambda given as an argument to a LINQ call is an exception, translated with the call (see the [LINQ Calls With Effects](#linq-calls-with-effects) section), and so is a lambda converted to an action type (see the [Closures](#closures) section).
 
 The lambda must be converted to a `System.Func` type, as given by the semantic model (see the [Function Types](#function-types) section). A lambda converted to an action type gives a closure, with other rules (see the [Closures](#closures) section). A lambda converted to another delegate type or to an expression tree is not supported, nor is an anonymous method written with the `delegate` keyword.
 
@@ -3825,9 +3825,65 @@ The following is informative:
 + `First()` and `First(<<p>>)` throw `InvalidOperationException` in C# when no element matches. In the translation, Dafny reports an error if it cannot prove that the sequence is not empty, as for an index out of range.
 + `Count()` and `Count(<<p>>)` convert the length to `int32`. Dafny reports an error if it cannot prove that the length is in the range of `int32`, which holds for arrays and framework collections, but not necessarily for a chain built with `Append` or `Concat`, where C# throws `OverflowException`.
 + In C#, a chain consumed by `foreach` is evaluated as the loop runs, so that a change to the source in the body can be visible in later iterations. The translation evaluates it once, before the loop, as for the elements of a framework collection (see the [Foreach Statement](#foreach-statement) section). For an array source, the translation therefore doesn't see a change to a later element made in the body, which C# would see.
-+ Since the lambdas given to LINQ calls are total functions without effects, the number of times C# calls them, and their order, cannot be observed, and translating a chain to a sequence gives the same elements.
++ Since the lambdas given to LINQ calls that are not stateful are total functions without effects, the number of times C# calls them, and their order, cannot be observed, and translating a chain to a sequence gives the same elements.
 
 Counterparts (see the [Token Mapping](#token-mapping) section): the tokens of the translation of a LINQ call, outside the translated source and arguments, have the name of the method as their counterpart. For a source, `[..]` and `.Elements()` have the source as their counterpart.
+
+##### LINQ Calls With Effects
+
+A lambda given as an argument to a LINQ call is stateful if it doesn't satisfy the rules of the computed expression of the [Lambda Expression](#lambda-expression) section: it reads mutable state, calls a method, creates an object or assigns. A LINQ call is stateful if a lambda given to it, or to a chain of its source, at any depth, is stateful. A stateful LINQ call is translated to a loop over the elements of its source, hoisted before the statement that contains it, which evaluates the lambdas as C# does: one element at a time, through all the chain, and only until the result is known. A LINQ call that is not stateful is translated as specified above.
+
+A stateful LINQ call must satisfy the following, otherwise it is not supported (`UnsupportedLinqCall`):
++ Its chain is a sequence of `Where` and `Select` calls, in any order and in any number, on a source that is an array or a framework collection.
++ It is a query among `Any`, `All`, `Count`, `Contains` and `FirstOrDefault`, a materialization, or the source of a spread element. A stateful chain that is the collection of a `foreach` statement, or the source of `First` or `SequenceEqual`, is not supported.
++ Each stateful lambda has an expression body, or a block that contains only a `return` statement with a value, as a lambda that is not stateful.
++ It is not written in the condition of a `while`, `do` or `for` statement, whose hoisted statements are written twice (see the [Loop Conditions](#loop-conditions) section).
+
+In a lambda converted to a `Func` type, or in a contract, where nothing can be hoisted, a stateful lambda is not supported (`LambdaWithState`), as specified in the [Lambda Expression](#lambda-expression) section.
+
+The translation is:
+
+```text
+var <<sequence>>: seq<<<elementType>>> := <<source>>;
+<<resultDeclaration>>
+var <<index>>: int := 0;
+while <<index>> < |<<sequence>>|
+    invariant 0 <= <<index>> <= |<<sequence>>|
+    <<resultInvariant>>
+{
+    var <<element>>: <<elementType>> := <<sequence>>[<<index>>];
+    <<index>> := <<index>> + 1;
+    <<stages>>
+}
+```
+
+where *sequence*, *index* and *element* are temporary variables (see the [Temporary Variables](#temporary-variables) section), and *source* is the sequence of the source of the chain, `<<array>>[..]` or `<<collection>>.Elements()`. The value of the LINQ call is the temporary variable *result*, or `(<<result>> as int32)` for `Count`.
+
+*stages* applies each `Where` and `Select` call of the chain, from the source, to the current element, then the query. A lambda is applied to an element by declaring its parameter as a local variable, `var <<#parameter>>: <<type>> := <<element>>;`, followed by the statements of the hoisted parts of its expression, translated as in a method body (see the [Call Hoisting](#call-hoisting) section): its calls are calls, with their contracts, and a call that can throw has the exception exit of the enclosing method, at the place where C# throws the exception. A `Func` value that is not a lambda is applied as a function, `<<function>>(<<element>>)`.
++ `Where(<<p>>)`: `if <<p>> { <<rest>> }`, where *rest* is the translation of the following stages, so that an element that doesn't satisfy *p* goes no further.
++ `Select(<<f>>)`: `var <<next>>: <<resultType>> := <<f>>;`, where *next* is a temporary variable, the element of the following stages.
+
+The query, with *result* declared in *resultDeclaration*:
+
+| C# | *resultDeclaration* | Last stage | *resultInvariant* |
+| -- | ------------------- | ---------- | ----------------- |
+| `Any()` | `var <<result>>: bool := false;` | `<<result>> := true; break;` | |
+| `Any(<<p>>)` | `var <<result>>: bool := false;` | `if <<p>> { <<result>> := true; break; }` | |
+| `All(<<p>>)` | `var <<result>>: bool := true;` | `if !<<p>> { <<result>> := false; break; }` | |
+| `Count()` | `var <<result>>: int := 0;` | `<<result>> := <<result>> + 1;` | `invariant 0 <= <<result>> <= <<index>>` |
+| `Count(<<p>>)` | `var <<result>>: int := 0;` | `if <<p>> { <<result>> := <<result>> + 1; }` | `invariant 0 <= <<result>> <= <<index>>` |
+| `Contains(<<x>>)` | `var <<value>>: <<elementType>> := <<x>>; var <<result>>: bool := false;` | `if eq(<<element>>, <<value>>) { <<result>> := true; break; }` | |
+| `FirstOrDefault()` | `var <<result>>: <<type>> := <<default>>;` | `<<result>> := <<element>>; break;` | |
+| `FirstOrDefault(<<p>>)` | `var <<result>>: <<type>> := <<default>>;` | `if <<p>> { <<result>> := <<element>>; break; }` | |
+| A materialization, or a spread element | `var <<result>>: seq<<<elementType>>> := [];` | `<<result>> := <<result>> + [<<element>>];` | `invariant \|<<result>>\| <= <<index>>` |
+
+*value* is a temporary variable, since C# evaluates *x* once, before the elements. *type*, *default* and *eq* are those of the queries above. For a materialization or a spread element, *result* is the sequence of the chain, used as specified in the [Spread Elements](#spread-elements) section.
+
+The following is informative:
++ C# evaluates a chain lazily: for `s.Where(p).Any(q)`, it calls *p* on the first element, then *q* on it if *p* is true, and so on, until *q* is true. The loop calls the lambdas in the same order and the same number of times, so that their effects are those of C#.
++ The sequence of the source is read once, before the loop, as for a `foreach` statement (see the [Foreach Statement](#foreach-statement) section). A lambda that modifies its source sees, in the translation, the elements that the source had before the loop: C# throws `InvalidOperationException` when a `List<T>` is modified while it is enumerated, and sees the change of a later element of an array.
++ The invariants bound the count and the length of the materialized sequence, so that Dafny can prove the conversion of the count to `int32`.
++ The loop has no other invariant: after it, Dafny knows the result, but not what the postconditions of the calls in the lambdas said about each element. For example, the elements of `names.Select(p => Weight(p)).ToArray()` are not known to satisfy the postcondition of `Weight`.
 
 #### Patterns
 
@@ -4195,7 +4251,7 @@ A code marked *Obsolete* is no longer used: the feature is supported since the v
 | 5018 | `InitializerValueWithCall` | A call in the value of an `init` or `required` member in an object initializer | [Object and Collection Initializers](#object-and-collection-initializers) |
 | 5019 | `UnsupportedCollectionExpression` | A collection expression whose type is not an array or a class with `Add` | [Object and Collection Initializers](#object-and-collection-initializers) |
 | 5020 | `ThrowExpressionPosition` | A throw expression in a lambda, a `switch` expression arm that cannot be hoisted, or a contract | [Throw Expression](#throw-expression) |
-| 5021 | `LambdaWithState` | A lambda that reads mutable state, calls a method, creates an object, assigns, or captures a variable that is assigned | [Lambda Expression](#lambda-expression) |
+| 5021 | `LambdaWithState` | A lambda that reads mutable state, calls a method, creates an object, assigns, or captures a variable that is assigned, other than a lambda converted to an action type or given to a LINQ call | [Lambda Expression](#lambda-expression) |
 | 5022 | `FunctionComparison` | A comparison of a `Func` value with `null` or with another `Func` value, or of two action values | [Function Types](#function-types), [Action Delegates](#action-delegates) |
 | 5023 | `ListPattern` | A list pattern | [Patterns](#patterns) |
 | 5024 | `UnsupportedPattern` | A pattern that is not listed, or a type pattern on a type that is not supported | [Patterns](#patterns) |
@@ -4204,7 +4260,7 @@ A code marked *Obsolete* is no longer used: the feature is supported since the v
 | 5027 | `RecordGeneratedMemberCall` | A call of a member generated for a record and not translated, such as `ToString()` | [Records](#records) |
 | 5028 | `TypeParameterReceiver` | A member accessed on a type parameter value through a type that is not one of its bounds | [Call](#call), [Field Access](#field-access) |
 | 5029 | `NullCoalescingOperand` | `??` with a left operand of a type that is not supported | [Null-Coalescing Operator](#null-coalescing-operator) |
-| 5030 | `UnsupportedLinqCall` | A LINQ method or overload that is not listed, a chain that is not consumed in the expression where it is written, or a source that is not an array, a framework collection or a chain | [LINQ](#linq) |
+| 5030 | `UnsupportedLinqCall` | A LINQ method or overload that is not listed, a chain that is not consumed in the expression where it is written, a source that is not an array, a framework collection or a chain, or a stateful LINQ call that is not supported | [LINQ](#linq), [LINQ Calls With Effects](#linq-calls-with-effects) |
 | 5031 | `ThrowingClosure` | A lambda converted to an action type whose body can throw, or a method group converted to an action type whose method can throw | [Closures](#closures) |
 | 5032 | `UnsupportedCapture` | A local variable that must be boxed and has no initializer, is passed as an `out` or `ref` argument, or is a pattern, iteration, `catch` or `using` variable, or a lambda converted to an action type that declares or calls a local function | [Lambdas](#lambdas) |
 

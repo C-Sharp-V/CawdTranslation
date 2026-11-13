@@ -116,7 +116,7 @@ internal sealed partial class TranslationSession
             SemanticModel Model = GetSemanticModel(Declaration.SyntaxTree);
 
             // The bodies of local functions and lambdas are analyzed when they are called.
-            foreach (SyntaxNode Node in Declaration.DescendantNodes(p => p == Declaration || p is not (LocalFunctionStatementSyntax or AnonymousFunctionExpressionSyntax)))
+            foreach (SyntaxNode Node in Declaration.DescendantNodes(p => p == Declaration || p is not (LocalFunctionStatementSyntax or AnonymousFunctionExpressionSyntax) || IsLinqLambda(p, Model)))
             {
                 if (Node is ThrowStatementSyntax or ThrowExpressionSyntax && !IsArgumentExceptionThrow(Node, Model))
                     return true;

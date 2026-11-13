@@ -76,7 +76,19 @@ internal sealed partial class TranslationSession
         writer.WriteSpace();
         writer.Write("=>", ArrowCounterpart);
         writer.WriteSpace();
-        WriteLambdaExpression(writer, Expression);
+
+        // A stateful LINQ call cannot be hoisted out of a Dafny lambda.
+        PureLambdaDepth++;
+
+        try
+        {
+            WriteLambdaExpression(writer, Expression);
+        }
+        finally
+        {
+            PureLambdaDepth--;
+        }
+
         writer.Write(")", ArrowCounterpart);
     }
 

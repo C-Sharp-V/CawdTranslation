@@ -1,0 +1,130 @@
+namespace CSharpV.Cawd.Translation.Test;
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Microsoft.CodeAnalysis;
+using NUnit.Framework;
+
+[TestFixture]
+internal class LinqEffectsTest
+{
+    private const string RunId = "M:My.Shape.Run(System.Int32[],System.Int32,System.Collections.Generic.List{System.Int32})";
+    private const string Frame = "modifies (iset o: object {:nowarn} | true)";
+
+    [Test]
+    public void TestStatefulQuery()
+    {
+        string Big = Names.Get(IdentifierKind.Method, "Big(System.Int32)");
+        string A = Names.Get(IdentifierKind.Parameter, $"{RunId}/a");
+        string K = Names.Get(IdentifierKind.Parameter, $"{RunId}/k");
+        string X1 = Names.Get(IdentifierKind.Parameter, $"{RunId}/1/x");
+        string X2 = Names.Get(IdentifierKind.Parameter, $"{RunId}/2/x");
+        string B = Names.Get(IdentifierKind.Variable, $"{RunId}/b");
+
+        Assert.That(TranslateRun("bool b = a.Where(x => Big(x)).Any(x => x > k);"), Is.EqualTo(Lines(
+            $"var h_1: seq<int32> := {A}[..];",
+            "var h_2: bool := false;",
+            "var h_3: int := 0;",
+            "while h_3 < |h_1|",
+            "    invariant 0 <= h_3 <= |h_1|",
+            "{",
+            "    var h_4: int32 := h_1[h_3];",
+            "    h_3 := h_3 + 1;",
+            $"    var {X1}: int32 := h_4;",
+            $"    var h_5: bool := {Big}({X1});",
+            "    if h_5",
+            "    {",
+            $"        var {X2}: int32 := h_4;",
+            $"        if ({X2} > {K})",
+            "        {",
+            "            h_2 := true;",
+            "            break;",
+            "        }",
+            "    }",
+            "}",
+            $"var {B}: bool := h_2;")));
+    }
+
+    [Test]
+    public void TestStatefulSpread()
+    {
+        string Big = Names.Get(IdentifierKind.Method, "Big(System.Int32)");
+        string List = Names.Get(IdentifierKind.Parameter, $"{RunId}/list");
+        string X1 = Names.Get(IdentifierKind.Parameter, $"{RunId}/1/x");
+
+        Assert.That(TranslateRun("int[] r = [.. list.Where(x => Big(x))];"), Does.StartWith(Lines(
+            $"var h_1: seq<int32> := {List}.Elements();",
+            "var h_2: seq<int32> := [];",
+            "var h_3: int := 0;",
+            "while h_3 < |h_1|",
+            "    invariant 0 <= h_3 <= |h_1|",
+            "    invariant |h_2| <= h_3",
+            "{",
+            "    var h_4: int32 := h_1[h_3];",
+            "    h_3 := h_3 + 1;",
+            $"    var {X1}: int32 := h_4;",
+            $"    var h_5: bool := {Big}({X1});",
+            "    if h_5",
+            "    {",
+            "        h_2 := h_2 + [h_4];",
+            "    }",
+            "}")));
+    }
+
+    [TestCase("int f = a.Where(x => Big(x)).First();", UnsupportedCode.UnsupportedLinqCall, "The LINQ query First in a.Where(x => Big(x)).First() is not supported with a lambda that reads mutable state or has effects.")]
+    [TestCase("bool b = a.Where(x => Big(x)).Skip(1).Any();", UnsupportedCode.UnsupportedLinqCall, "The LINQ chain Skip in a.Where(x => Big(x)).Skip(1) is not supported with a lambda that reads mutable state or has effects.")]
+    [TestCase("foreach (int v in a.Where(x => Big(x))) { }", UnsupportedCode.UnsupportedLinqCall, "The LINQ chain a.Where(x => Big(x)) has a lambda that reads mutable state or has effects, and is the collection of a foreach statement.")]
+    [TestCase("while (a.Any(x => Big(x))) { break; }", UnsupportedCode.UnsupportedLinqCall, "The LINQ call a.Any(x => Big(x)), with a lambda that reads mutable state or has effects, is in the condition of a loop.")]
+    [TestCase("bool b = a.Any(x => { int y = x; return Big(y); });", UnsupportedCode.LambdaWithState, "The body of the lambda x => { int y = x; return Big(y); } is not an expression or a block with only a return statement.")]
+    [TestCase("System.Func<int, bool> f = y => a.Any(x => Big(x));", UnsupportedCode.LambdaWithState, "The lambda y => a.Any(x => Big(x)) contains a.Any(x => Big(x)), which reads mutable state, has an effect, or is not supported in a lambda.")]
+    public void TestUnsupported(string body, UnsupportedCode code, string detail)
+        => Assert.That(Translate(Source(body)).UnsupportedFeature.Message, Is.EqualTo($"{Unsupported.GetIdentifier(code)}: {detail}"));
+
+    private static string Lines(params IEnumerable<string> lines)
+        => string.Concat(lines.Select(p => $"        {p}\n"));
+
+    private static string TranslateRun(string body)
+    {
+        TranslationResult Result = Translate(Source(body));
+
+        if (Result.Status != TranslationStatus.Success)
+            throw new AssertionException(Result.UnsupportedFeature.Message);
+
+        const string Header = $"{Frame}\n    {{\n";
+        string Content = Result.DafnyFiles.First(p => p.Name == $"{Names.Get(IdentifierKind.Class, "T:My.Shape")}.dfy").Content;
+        string Run = Names.Get(IdentifierKind.Method, RunId[(RunId.IndexOf(".Run(", StringComparison.Ordinal) + 1)..]);
+        int Start = Content.IndexOf(Header, Content.IndexOf($"method {Run}(", StringComparison.Ordinal), StringComparison.Ordinal) + Header.Length;
+        int End = Content.IndexOf("\n    }\n", Start - 1, StringComparison.Ordinal) + 1;
+
+        return Content[Start..End];
+    }
+
+    private static string Source(string body)
+        => $$"""
+            #nullable enable
+            using System.Linq;
+            namespace My
+            {
+                public class Shape
+                {
+                    /// <nothrow/>
+                    public bool Big(int value) => value > 10;
+
+                    /// <nothrow/>
+                    public void Run(int[] a, int k, System.Collections.Generic.List<int> list)
+                    {
+                        {{body}}
+                    }
+                }
+            }
+            """;
+
+    private static TranslationResult Translate(string source)
+    {
+        Compilation Compilation = Sample.CreateCompilation(source: source, isLinqReferenced: true);
+        INamedTypeSymbol Shape = Compilation.GetTypeByMetadataName("My.Shape") ?? throw new AssertionException("No type My.Shape.");
+
+        return new Translator(new TranslatorOptions(), TestFramework.CreateDescription()).Translate(Compilation, [Shape]);
+    }
+}

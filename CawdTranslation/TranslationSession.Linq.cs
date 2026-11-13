@@ -136,7 +136,7 @@ internal sealed partial class TranslationSession
         if (Source is IInvocationOperation Invocation && IsLinqChain(Invocation))
         {
             CheckLinqCall(Invocation);
-            writer.Append(TranslateChain(Invocation));
+            writer.Append(IsStatefulLinqCall(Invocation) ? WriteStatefulLinqCall(Invocation) : TranslateChain(Invocation));
             return true;
         }
 
@@ -225,6 +225,12 @@ internal sealed partial class TranslationSession
     // The translation of a query, an expression of the type of its result.
     private void WriteLinqQuery(DafnyWriter writer, IInvocationOperation query)
     {
+        if (IsStatefulLinqCall(query))
+        {
+            writer.Append(WriteStatefulLinqCall(query));
+            return;
+        }
+
         Counterpart NameCounterpart = GetLinqCounterpart(query);
         DafnyWriter Source = TranslateLinqSource(query);
         bool HasArgument = GetLinqArgument(query, 1) is not null;
