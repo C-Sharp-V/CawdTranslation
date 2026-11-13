@@ -3241,6 +3241,17 @@
       "HasDefault": false
     },
     {
+      "Id": "T:System.StringComparison",
+      "Assembly": "System.Runtime",
+      "BaseClass": null,
+      "Interfaces": [],
+      "IsCollection": false,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": false
+    },
+    {
       "Id": "T:System.SystemException",
       "Assembly": "System.Runtime",
       "BaseClass": "System.Exception",
@@ -4687,9 +4698,64 @@
       "HasBody": false
     },
     {
+      "Id": "M:System.String.Contains(System.Char)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.String.Contains(System.String,System.StringComparison)",
+      "ReadsNoState": true,
+      "HasBody": false
+    },
+    {
+      "Id": "M:System.String.EndsWith(System.Char)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.String.EndsWith(System.String,System.StringComparison)",
+      "ReadsNoState": true,
+      "HasBody": false
+    },
+    {
+      "Id": "M:System.String.Equals(System.String,System.String,System.StringComparison)",
+      "ReadsNoState": true,
+      "HasBody": false
+    },
+    {
+      "Id": "M:System.String.Equals(System.String,System.StringComparison)",
+      "ReadsNoState": true,
+      "HasBody": false
+    },
+    {
+      "Id": "M:System.String.IndexOf(System.Char)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.String.IndexOf(System.String,System.StringComparison)",
+      "ReadsNoState": true,
+      "HasBody": false
+    },
+    {
       "Id": "M:System.String.IsNullOrEmpty(System.String)",
       "ReadsNoState": true,
       "HasBody": true
+    },
+    {
+      "Id": "M:System.String.LastIndexOf(System.String,System.StringComparison)",
+      "ReadsNoState": true,
+      "HasBody": false
+    },
+    {
+      "Id": "M:System.String.StartsWith(System.Char)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.String.StartsWith(System.String,System.StringComparison)",
+      "ReadsNoState": true,
+      "HasBody": false
     },
     {
       "Id": "M:System.String.Substring(System.Int32)",
@@ -6661,26 +6727,20 @@
     "M:System.String.Concat(System.String,System.String,System.String,System.String)",
     "M:System.String.Concat(System.String[])",
     "M:System.String.Concat``1(System.Collections.Generic.IEnumerable{``0})",
-    "M:System.String.Contains(System.Char)",
     "M:System.String.Contains(System.Char,System.StringComparison)",
     "M:System.String.Contains(System.String)",
-    "M:System.String.Contains(System.String,System.StringComparison)",
     "M:System.String.Copy(System.String)",
     "M:System.String.CopyTo(System.Int32,System.Char[],System.Int32,System.Int32)",
     "M:System.String.CopyTo(System.Span{System.Char})",
     "M:System.String.Create(System.IFormatProvider,System.Runtime.CompilerServices.DefaultInterpolatedStringHandler@)",
     "M:System.String.Create(System.IFormatProvider,System.Span{System.Char},System.Runtime.CompilerServices.DefaultInterpolatedStringHandler@)",
     "M:System.String.Create``1(System.Int32,``0,System.Buffers.SpanAction{System.Char,``0})",
-    "M:System.String.EndsWith(System.Char)",
     "M:System.String.EndsWith(System.String)",
     "M:System.String.EndsWith(System.String,System.Boolean,System.Globalization.CultureInfo)",
-    "M:System.String.EndsWith(System.String,System.StringComparison)",
     "M:System.String.EnumerateRunes",
     "M:System.String.Equals(System.Object)",
     "M:System.String.Equals(System.String)",
     "M:System.String.Equals(System.String,System.String)",
-    "M:System.String.Equals(System.String,System.String,System.StringComparison)",
-    "M:System.String.Equals(System.String,System.StringComparison)",
     "M:System.String.Format(System.IFormatProvider,System.String,System.Object)",
     "M:System.String.Format(System.IFormatProvider,System.String,System.Object,System.Object)",
     "M:System.String.Format(System.IFormatProvider,System.String,System.Object,System.Object,System.Object)",
@@ -6703,7 +6763,6 @@
     "M:System.String.GetHashCode(System.StringComparison)",
     "M:System.String.GetPinnableReference",
     "M:System.String.GetTypeCode",
-    "M:System.String.IndexOf(System.Char)",
     "M:System.String.IndexOf(System.Char,System.Int32)",
     "M:System.String.IndexOf(System.Char,System.Int32,System.Int32)",
     "M:System.String.IndexOf(System.Char,System.StringComparison)",
@@ -6712,7 +6771,6 @@
     "M:System.String.IndexOf(System.String,System.Int32,System.Int32)",
     "M:System.String.IndexOf(System.String,System.Int32,System.Int32,System.StringComparison)",
     "M:System.String.IndexOf(System.String,System.Int32,System.StringComparison)",
-    "M:System.String.IndexOf(System.String,System.StringComparison)",
     "M:System.String.IndexOfAny(System.Char[])",
     "M:System.String.IndexOfAny(System.Char[],System.Int32)",
     "M:System.String.IndexOfAny(System.Char[],System.Int32,System.Int32)",
@@ -6743,7 +6801,6 @@
     "M:System.String.LastIndexOf(System.String,System.Int32,System.Int32)",
     "M:System.String.LastIndexOf(System.String,System.Int32,System.Int32,System.StringComparison)",
     "M:System.String.LastIndexOf(System.String,System.Int32,System.StringComparison)",
-    "M:System.String.LastIndexOf(System.String,System.StringComparison)",
     "M:System.String.LastIndexOfAny(System.Char[])",
     "M:System.String.LastIndexOfAny(System.Char[],System.Int32)",
     "M:System.String.LastIndexOfAny(System.Char[],System.Int32,System.Int32)",
@@ -6772,10 +6829,8 @@
     "M:System.String.Split(System.String,System.StringSplitOptions)",
     "M:System.String.Split(System.String[],System.Int32,System.StringSplitOptions)",
     "M:System.String.Split(System.String[],System.StringSplitOptions)",
-    "M:System.String.StartsWith(System.Char)",
     "M:System.String.StartsWith(System.String)",
     "M:System.String.StartsWith(System.String,System.Boolean,System.Globalization.CultureInfo)",
-    "M:System.String.StartsWith(System.String,System.StringComparison)",
     "M:System.String.ToCharArray",
     "M:System.String.ToCharArray(System.Int32,System.Int32)",
     "M:System.String.ToLower",
@@ -6800,7 +6855,6 @@
     "M:System.StringComparer.Compare(System.Object,System.Object)",
     "M:System.StringComparer.Create(System.Globalization.CultureInfo,System.Globalization.CompareOptions)",
     "M:System.StringComparer.Equals(System.Object,System.Object)",
-    "M:System.StringComparer.FromComparison(System.StringComparison)",
     "M:System.StringComparer.GetHashCode(System.Object)",
     "M:System.StringComparer.IsWellKnownCultureAwareComparer(System.Collections.Generic.IEqualityComparer{System.String},System.Globalization.CompareInfo@,System.Globalization.CompareOptions@)",
     "M:System.Text.Encoding.Clone",

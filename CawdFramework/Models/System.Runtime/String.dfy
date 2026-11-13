@@ -55,6 +55,124 @@ trait t_ea6d3ad5882a4b9b extends object
     {
         value == null || |value.Value| == 0
     }
+
+    // StartsWith(System.String,System.StringComparison): ArgumentException, for a comparison that is not a member of the enum, is a precondition. The result
+    // is specified for Ordinal, and an ordinal match is also a match for OrdinalIgnoreCase.
+    function {:axiom} m_86ce583b928860a8(value: t_ea6d3ad5882a4b9b, comparisonType: u_b07e4a7c58ca7624): bool
+        requires 0 <= comparisonType <= 5
+        ensures comparisonType == 4 ==> (m_86ce583b928860a8(value, comparisonType) <==> OrdinalStartsWith(Value, value.Value))
+        ensures comparisonType == 5 && OrdinalStartsWith(Value, value.Value) ==> m_86ce583b928860a8(value, comparisonType)
+
+    // EndsWith(System.String,System.StringComparison), as StartsWith.
+    function {:axiom} m_d842598c61c4fbb4(value: t_ea6d3ad5882a4b9b, comparisonType: u_b07e4a7c58ca7624): bool
+        requires 0 <= comparisonType <= 5
+        ensures comparisonType == 4 ==> (m_d842598c61c4fbb4(value, comparisonType) <==> OrdinalEndsWith(Value, value.Value))
+        ensures comparisonType == 5 && OrdinalEndsWith(Value, value.Value) ==> m_d842598c61c4fbb4(value, comparisonType)
+
+    // Contains(System.String,System.StringComparison), as StartsWith.
+    function {:axiom} m_5b39bd72cf2ea2c8(value: t_ea6d3ad5882a4b9b, comparisonType: u_b07e4a7c58ca7624): bool
+        requires 0 <= comparisonType <= 5
+        ensures comparisonType == 4 ==> (m_5b39bd72cf2ea2c8(value, comparisonType) <==> OrdinalContains(Value, value.Value))
+        ensures comparisonType == 5 && OrdinalContains(Value, value.Value) ==> m_5b39bd72cf2ea2c8(value, comparisonType)
+
+    // IndexOf(System.String,System.StringComparison): the first ordinal match for Ordinal, and a position in the string or -1 otherwise.
+    function {:axiom} m_0c11a71593ade9f9(value: t_ea6d3ad5882a4b9b, comparisonType: u_b07e4a7c58ca7624): int32
+        requires 0 <= comparisonType <= 5
+        ensures -1 <= m_0c11a71593ade9f9(value, comparisonType) as int <= |Value|
+        ensures comparisonType == 4 ==> m_0c11a71593ade9f9(value, comparisonType) as int == OrdinalIndexOf(Value, value.Value, 0)
+
+    // LastIndexOf(System.String,System.StringComparison): the last ordinal match of a value that is not empty for Ordinal, and a position in the string or -1
+    // otherwise.
+    function {:axiom} m_0ab52c896240c938(value: t_ea6d3ad5882a4b9b, comparisonType: u_b07e4a7c58ca7624): int32
+        requires 0 <= comparisonType <= 5
+        ensures -1 <= m_0ab52c896240c938(value, comparisonType) as int <= |Value|
+        ensures comparisonType == 4 && |value.Value| > 0 ==> m_0ab52c896240c938(value, comparisonType) as int == OrdinalLastIndexOf(Value, value.Value, |Value|)
+
+    // Equals(System.String,System.StringComparison): specified for Ordinal; for any comparison, a string equals the same characters, and not null.
+    function {:axiom} m_eb668498632a003c(value: t_ea6d3ad5882a4b9b?, comparisonType: u_b07e4a7c58ca7624): bool
+        requires 0 <= comparisonType <= 5
+        ensures comparisonType == 4 ==> (m_eb668498632a003c(value, comparisonType) <==> value != null && Value == value.Value)
+        ensures value != null && Value == value.Value ==> m_eb668498632a003c(value, comparisonType)
+        ensures value == null ==> !m_eb668498632a003c(value, comparisonType)
+
+    // Equals(System.String,System.String,System.StringComparison), as the instance Equals, with two null strings equal.
+    static function {:axiom} m_3759c729e2151acc(a: t_ea6d3ad5882a4b9b?, b: t_ea6d3ad5882a4b9b?, comparisonType: u_b07e4a7c58ca7624): bool
+        requires 0 <= comparisonType <= 5
+        ensures comparisonType == 4 ==> (m_3759c729e2151acc(a, b, comparisonType) <==> m_0d3d16036dbaaf31(a, b))
+        ensures m_0d3d16036dbaaf31(a, b) ==> m_3759c729e2151acc(a, b, comparisonType)
+        ensures (a == null) != (b == null) ==> !m_3759c729e2151acc(a, b, comparisonType)
+
+    // StartsWith(System.Char), which is ordinal.
+    function m_b9caf54de7ace937(value: char16): bool
+    {
+        |Value| > 0 && Value[0] == value
+    }
+
+    // EndsWith(System.Char), which is ordinal.
+    function m_1268832e85b34c14(value: char16): bool
+    {
+        |Value| > 0 && Value[|Value| - 1] == value
+    }
+
+    // Contains(System.Char), which is ordinal.
+    function m_6c15df42b9ceb994(value: char16): bool
+    {
+        value in Value
+    }
+
+    // IndexOf(System.Char), which is ordinal.
+    function m_6b6753c206f96c51(value: char16): int32
+    {
+        OrdinalIndexOf(Value, [value], 0) as int32
+    }
+}
+
+// System.StringComparison, an enum: CurrentCulture (0), CurrentCultureIgnoreCase (1), InvariantCulture (2), InvariantCultureIgnoreCase (3), Ordinal (4) and
+// OrdinalIgnoreCase (5) (see the Enums section).
+newtype u_b07e4a7c58ca7624 = int32
+
+// Whether p is a prefix of s, comparing the UTF-16 code units. The definitions are recursive on the code units, rather than comparisons of slices or
+// quantifiers, so that Dafny can evaluate them on the characters of literals.
+predicate OrdinalStartsWith(s: seq<char16>, p: seq<char16>)
+    decreases |p|
+{
+    |p| == 0 || (|s| > 0 && s[0] == p[0] && OrdinalStartsWith(s[1..], p[1..]))
+}
+
+// Whether p is a suffix of s, comparing the UTF-16 code units.
+predicate OrdinalEndsWith(s: seq<char16>, p: seq<char16>)
+{
+    |p| <= |s| && OrdinalStartsWith(s[|s| - |p|..], p)
+}
+
+// Whether p occurs in s, comparing the UTF-16 code units.
+predicate OrdinalContains(s: seq<char16>, p: seq<char16>)
+    decreases |s|
+{
+    OrdinalStartsWith(s, p) || (|s| > 0 && OrdinalContains(s[1..], p))
+}
+
+// The first position from start where p occurs in s, or -1.
+function OrdinalIndexOf(s: seq<char16>, p: seq<char16>, start: nat): int
+    requires start <= |s|
+    ensures -1 <= OrdinalIndexOf(s, p, start) <= |s|
+    decreases |s| - start
+{
+    if start + |p| > |s| then -1
+    else if OrdinalStartsWith(s[start..], p) then start
+    else if start == |s| then -1
+    else OrdinalIndexOf(s, p, start + 1)
+}
+
+// The last position before end where p, not empty, occurs in s, or -1.
+function OrdinalLastIndexOf(s: seq<char16>, p: seq<char16>, end: nat): int
+    requires end <= |s|
+    ensures -1 <= OrdinalLastIndexOf(s, p, end) < |s|
+    decreases end
+{
+    if end < |p| || |p| == 0 then -1
+    else if OrdinalStartsWith(s[end - |p|..], p) then end - |p|
+    else OrdinalLastIndexOf(s, p, end - 1)
 }
 
 // The characters of a string that can be null, with those of an empty string for null.

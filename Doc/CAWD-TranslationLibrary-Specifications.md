@@ -1667,6 +1667,7 @@ The following is informative. The framework represents a string as an immutable 
 + Calls of framework functions are expressions, and can be used in contracts. For example, Dafny can prove that `s.Substring(0, 3) == prefix` holds after `s = prefix + suffix` if `prefix.Length == 3`.
 + The exceptions that a `System.String` method throws for invalid arguments, such as the `ArgumentOutOfRangeException` of `Substring`, are preconditions of the framework function, as with the translation of `throw` (see the [Throw Statement](#throw-statement) section). Dafny reports an error at each call where it cannot prove them.
 + Members whose result depends on the current culture, such as `ToUpper()` or `StartsWith(string)` without a `StringComparison`, can be declared, but Dafny then knows little of their result beyond its type.
++ The members that take a `System.StringComparison`, such as `StartsWith(string, StringComparison)`, are framework functions whose result is specified for `StringComparison.Ordinal` and only partly for the other comparisons (see the Requirements of the Translation Library section of the [CAWD Framework specification](CAWD-Framework-Specifications.md)). A `StringComparison` argument is an enum constant, translated as its numeric value (see the [Enums](#enums) section).
 
 #### Interpolated Strings
 
