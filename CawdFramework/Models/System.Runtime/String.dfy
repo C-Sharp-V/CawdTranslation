@@ -75,18 +75,21 @@ trait t_ea6d3ad5882a4b9b extends object
         ensures comparisonType == 4 ==> (m_5b39bd72cf2ea2c8(value, comparisonType) <==> OrdinalContains(Value, value.Value))
         ensures comparisonType == 5 && OrdinalContains(Value, value.Value) ==> m_5b39bd72cf2ea2c8(value, comparisonType)
 
-    // IndexOf(System.String,System.StringComparison): the first ordinal match for Ordinal, and a position in the string or -1 otherwise.
-    function {:axiom} m_0c11a71593ade9f9(value: t_ea6d3ad5882a4b9b, comparisonType: u_b07e4a7c58ca7624): int32
+    // IndexOf(System.String,System.StringComparison): the first ordinal match for Ordinal, and a position in the string or -1 otherwise. A body, rather than a
+    // postcondition, lets Dafny evaluate the ordinal position on the characters of literals.
+    function m_0c11a71593ade9f9(value: t_ea6d3ad5882a4b9b, comparisonType: u_b07e4a7c58ca7624): int32
         requires 0 <= comparisonType <= 5
-        ensures -1 <= m_0c11a71593ade9f9(value, comparisonType) as int <= |Value|
-        ensures comparisonType == 4 ==> m_0c11a71593ade9f9(value, comparisonType) as int == OrdinalIndexOf(Value, value.Value, 0)
+    {
+        if comparisonType == 4 then OrdinalIndexOf(Value, value.Value, 0) as int32 else UnspecifiedPosition(Value, value.Value, comparisonType, 0)
+    }
 
     // LastIndexOf(System.String,System.StringComparison): the last ordinal match of a value that is not empty for Ordinal, and a position in the string or -1
     // otherwise.
-    function {:axiom} m_0ab52c896240c938(value: t_ea6d3ad5882a4b9b, comparisonType: u_b07e4a7c58ca7624): int32
+    function m_0ab52c896240c938(value: t_ea6d3ad5882a4b9b, comparisonType: u_b07e4a7c58ca7624): int32
         requires 0 <= comparisonType <= 5
-        ensures -1 <= m_0ab52c896240c938(value, comparisonType) as int <= |Value|
-        ensures comparisonType == 4 && |value.Value| > 0 ==> m_0ab52c896240c938(value, comparisonType) as int == OrdinalLastIndexOf(Value, value.Value, |Value|)
+    {
+        if comparisonType == 4 && |value.Value| > 0 then OrdinalLastIndexOf(Value, value.Value, |Value|) as int32 else UnspecifiedPosition(Value, value.Value, comparisonType, 1)
+    }
 
     // Equals(System.String,System.StringComparison): specified for Ordinal; for any comparison, a string equals the same characters, and not null.
     function {:axiom} m_eb668498632a003c(value: t_ea6d3ad5882a4b9b?, comparisonType: u_b07e4a7c58ca7624): bool
@@ -125,6 +128,29 @@ trait t_ea6d3ad5882a4b9b extends object
     {
         OrdinalIndexOf(Value, [value], 0) as int32
     }
+
+    // IndexOf(System.Char,System.StringComparison): the first ordinal match for Ordinal, and a position in the string or -1 otherwise.
+    function m_7edb90aa2c082e14(value: char16, comparisonType: u_b07e4a7c58ca7624): int32
+        requires 0 <= comparisonType <= 5
+    {
+        if comparisonType == 4 then OrdinalIndexOf(Value, [value], 0) as int32 else UnspecifiedPosition(Value, [value], comparisonType, 2)
+    }
+
+    // Replace(System.String,System.String,System.StringComparison): ArgumentException, for an empty oldValue or a comparison that is not a member of the
+    // enum, is a precondition. The result is specified for Ordinal. As for Concat, a result too long for a string is an exit with an exception in C#.
+    function {:axiom} m_cebbde1db00efdef(oldValue: t_ea6d3ad5882a4b9b, newValue: t_ea6d3ad5882a4b9b?, comparisonType: u_b07e4a7c58ca7624): t_ea6d3ad5882a4b9b
+        requires |oldValue.Value| > 0
+        requires 0 <= comparisonType <= 5
+        ensures comparisonType == 4 ==> m_cebbde1db00efdef(oldValue, newValue, comparisonType).Value == OrdinalReplace(Value, oldValue.Value, StringCharacters(newValue))
+
+    // Replace(System.String,System.String), which is ordinal.
+    function {:axiom} m_65a0d76636dcbf1a(oldValue: t_ea6d3ad5882a4b9b, newValue: t_ea6d3ad5882a4b9b?): t_ea6d3ad5882a4b9b
+        requires |oldValue.Value| > 0
+        ensures m_65a0d76636dcbf1a(oldValue, newValue).Value == OrdinalReplace(Value, oldValue.Value, StringCharacters(newValue))
+
+    // Replace(System.Char,System.Char), which is ordinal.
+    function {:axiom} m_6d086c3e64a21942(oldChar: char16, newChar: char16): t_ea6d3ad5882a4b9b
+        ensures m_6d086c3e64a21942(oldChar, newChar).Value == OrdinalReplaceChar(Value, oldChar, newChar)
 }
 
 // System.StringComparison, an enum: CurrentCulture (0), CurrentCultureIgnoreCase (1), InvariantCulture (2), InvariantCultureIgnoreCase (3), Ordinal (4) and
@@ -173,6 +199,28 @@ function OrdinalLastIndexOf(s: seq<char16>, p: seq<char16>, end: nat): int
     if end < |p| || |p| == 0 then -1
     else if OrdinalStartsWith(s[end - |p|..], p) then end - |p|
     else OrdinalLastIndexOf(s, p, end - 1)
+}
+
+// A position in s, or -1, for a comparison that is not specified: member tells IndexOf (0), LastIndexOf (1) and IndexOf with a character (2) apart.
+function {:axiom} UnspecifiedPosition(s: seq<char16>, p: seq<char16>, comparisonType: u_b07e4a7c58ca7624, member: int): int32
+    requires |s| < 0x8000_0000
+    ensures -1 <= UnspecifiedPosition(s, p, comparisonType, member) as int <= |s|
+
+// The code units of s with each occurrence of p, not empty, replaced with r, from left to right.
+function OrdinalReplace(s: seq<char16>, p: seq<char16>, r: seq<char16>): seq<char16>
+    requires |p| > 0
+    decreases |s|
+{
+    if |s| == 0 then []
+    else if |p| <= |s| && OrdinalStartsWith(s, p) then r + OrdinalReplace(s[|p|..], p, r)
+    else [s[0]] + OrdinalReplace(s[1..], p, r)
+}
+
+// The code units of s with each occurrence of c replaced with r.
+function OrdinalReplaceChar(s: seq<char16>, c: char16, r: char16): seq<char16>
+    decreases |s|
+{
+    if |s| == 0 then [] else [if s[0] == c then r else s[0]] + OrdinalReplaceChar(s[1..], c, r)
 }
 
 // The characters of a string that can be null, with those of an empty string for null.

@@ -4733,9 +4733,14 @@
       "HasBody": true
     },
     {
+      "Id": "M:System.String.IndexOf(System.Char,System.StringComparison)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
       "Id": "M:System.String.IndexOf(System.String,System.StringComparison)",
       "ReadsNoState": true,
-      "HasBody": false
+      "HasBody": true
     },
     {
       "Id": "M:System.String.IsNullOrEmpty(System.String)",
@@ -4744,6 +4749,21 @@
     },
     {
       "Id": "M:System.String.LastIndexOf(System.String,System.StringComparison)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.String.Replace(System.Char,System.Char)",
+      "ReadsNoState": true,
+      "HasBody": false
+    },
+    {
+      "Id": "M:System.String.Replace(System.String,System.String)",
+      "ReadsNoState": true,
+      "HasBody": false
+    },
+    {
+      "Id": "M:System.String.Replace(System.String,System.String,System.StringComparison)",
       "ReadsNoState": true,
       "HasBody": false
     },
@@ -6765,7 +6785,6 @@
     "M:System.String.GetTypeCode",
     "M:System.String.IndexOf(System.Char,System.Int32)",
     "M:System.String.IndexOf(System.Char,System.Int32,System.Int32)",
-    "M:System.String.IndexOf(System.Char,System.StringComparison)",
     "M:System.String.IndexOf(System.String)",
     "M:System.String.IndexOf(System.String,System.Int32)",
     "M:System.String.IndexOf(System.String,System.Int32,System.Int32)",
@@ -6812,10 +6831,7 @@
     "M:System.String.PadRight(System.Int32,System.Char)",
     "M:System.String.Remove(System.Int32)",
     "M:System.String.Remove(System.Int32,System.Int32)",
-    "M:System.String.Replace(System.Char,System.Char)",
-    "M:System.String.Replace(System.String,System.String)",
     "M:System.String.Replace(System.String,System.String,System.Boolean,System.Globalization.CultureInfo)",
-    "M:System.String.Replace(System.String,System.String,System.StringComparison)",
     "M:System.String.ReplaceLineEndings",
     "M:System.String.ReplaceLineEndings(System.String)",
     "M:System.String.Split(System.Char,System.Int32,System.StringSplitOptions)",

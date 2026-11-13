@@ -76,6 +76,52 @@ internal class StringComparisonEndToEndTest
     }
 
     [Test]
+    public void TestIndexOfCharAndReplace()
+    {
+        const string Source = """
+            #nullable enable
+            namespace Sample;
+
+            using System;
+
+            public static class Patterns
+            {
+                /// <nothrow/>
+                /// <postcondition condition="result.Length &gt; 0"/>
+                public static string Placeholder(int index) => index == 0 ? "{0}" : "{1}";
+
+                // The cases of AdptCore: IndexOf with a character and a StringComparison, and Replace with a StringComparison.
+                /// <nothrow/>
+                public static int NameLength(string signature)
+                    => signature.IndexOf('(', StringComparison.Ordinal);
+
+                /// <nothrow/>
+                public static string Expand(string pattern, string name)
+                    => pattern.Replace(Placeholder(0), name, StringComparison.Ordinal);
+
+                // The ordinal members are specified on the characters.
+                /// <nothrow/>
+                /// <postcondition condition="result"/>
+                public static bool Position() => "M(x)".IndexOf('(', StringComparison.Ordinal) == 1;
+
+                /// <nothrow/>
+                /// <postcondition condition="result"/>
+                public static bool Replaced() => "a-b".Replace("-", "+", StringComparison.Ordinal) == "a+b";
+
+                /// <nothrow/>
+                /// <postcondition condition="result"/>
+                public static bool Removed() => "a-b".Replace("-", null) == "ab";
+
+                /// <nothrow/>
+                /// <postcondition condition="result"/>
+                public static bool Characters() => "a-b".Replace('-', '+') == "a+b";
+            }
+            """;
+
+        AssertVerifies(Source, "Patterns");
+    }
+
+    [Test]
     public void TestCultureNotSpecified()
     {
         const string Source = """
