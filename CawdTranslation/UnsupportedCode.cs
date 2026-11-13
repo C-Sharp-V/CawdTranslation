@@ -376,7 +376,7 @@ public enum UnsupportedCode
     SwitchSectionVariables = 4010,
 
     /// <summary>
-    /// Not supported: a <c>using</c> resource that is not a class or interface implementing <c>IDisposable</c>.
+    /// Not supported: a <c>using</c> resource that is not a class or interface implementing <c>IDisposable</c>, or <c>IAsyncDisposable</c> for <c>await using</c>.
     /// </summary>
     UnsupportedResource = 4011,
 
@@ -586,7 +586,7 @@ public enum UnsupportedCode
     ConditionNeedsHoisting = 6002,
 
     /// <summary>
-    /// Not supported: <c>async</c>, <c>await</c>, <c>await foreach</c>, <c>await using</c> and asynchronous iterators.
+    /// Not supported: a task type other than a return type or the type of a task variable, a task expression that is not awaited, returned or stored in a task variable, an <c>async</c> method that returns <c>void</c>, an <c>async</c> lambda, <c>await foreach</c> and asynchronous iterators.
     /// </summary>
     AsynchronousCode = 6003,
 

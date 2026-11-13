@@ -104,6 +104,21 @@ internal sealed class BodyContext(DafnyWriter writer, IMethodSymbol method, bool
     public string? StructureValue { get; set; }
 
     /// <summary>
+    /// Gets or sets the call that creates a task, written without the test of its exception, which is thrown when the task is awaited, or <see langword="null"/> if there is none.
+    /// </summary>
+    public IOperation? DeferredCall { get; set; }
+
+    /// <summary>
+    /// Gets or sets the method of <see cref="DeferredCall"/>, once its call is written, or <see langword="null"/> before.
+    /// </summary>
+    public IMethodSymbol? DeferredMethod { get; set; }
+
+    /// <summary>
+    /// Gets the task variables declared in the body so far, with the method whose call creates their task (see the Task Variables section of the specification).
+    /// </summary>
+    public Dictionary<ILocalSymbol, IMethodSymbol> TaskVariableTable { get; } = new(SymbolEqualityComparer.Default);
+
+    /// <summary>
     /// Creates the name of a new temporary variable, <c>h_</c> followed by its number.
     /// </summary>
     /// <returns>The name.</returns>

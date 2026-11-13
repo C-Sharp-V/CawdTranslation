@@ -67,7 +67,8 @@ internal sealed partial class TranslationSession
             case ICoalesceAssignmentOperation:
                 throw UnsupportedException.Create(UnsupportedCode.NullCoalescingAssignment, $"The operator ??= in {operation.Syntax} is not supported.", operation.Syntax.GetLocation());
             case IAwaitOperation:
-                throw UnsupportedException.Create(UnsupportedCode.AsynchronousCode, $"The await expression {operation.Syntax} is not supported.", operation.Syntax.GetLocation());
+                WriteCallStatement(context, operation, semicolon);
+                break;
             default:
                 throw UnsupportedException.Create(UnsupportedCode.UnsupportedExpression, $"The expression statement {operation.Syntax} is not supported.", operation.Syntax.GetLocation());
         }

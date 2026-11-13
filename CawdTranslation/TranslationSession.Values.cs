@@ -70,6 +70,8 @@ internal sealed partial class TranslationSession
             case ILocalReferenceOperation Local when LocalSubstitutionTable.TryGetValue(Local.Local, out string? Substitute):
                 writer.WriteText(Substitute, ValueCounterpart);
                 break;
+            case ILocalReferenceOperation Local when IsTaskType(Local.Local.Type):
+                throw CreateNotTaskExpression(operation);
             case ILocalReferenceOperation Local:
                 writer.Write(GetLocalName(Local.Local), ValueCounterpart);
                 break;
@@ -189,8 +191,9 @@ internal sealed partial class TranslationSession
                 throw UnsupportedException.Create(UnsupportedCode.NullCoalescingAssignment, $"The operator ??= in {operation.Syntax} is not supported.", operation.Syntax.GetLocation());
             case IAssignmentOperation or IIncrementOrDecrementOperation:
                 throw UnsupportedException.Create(UnsupportedCode.AssignmentAsValue, $"The assignment {operation.Syntax} is used as a value.", operation.Syntax.GetLocation());
-            case IAwaitOperation:
-                throw UnsupportedException.Create(UnsupportedCode.AsynchronousCode, $"The await expression {operation.Syntax} is not supported.", operation.Syntax.GetLocation());
+            case IAwaitOperation Await:
+                WriteAwait(writer, Await);
+                break;
             default:
                 throw UnsupportedException.Create(UnsupportedCode.UnsupportedExpression, $"The expression {operation.Syntax} is not supported.", operation.Syntax.GetLocation());
         }
@@ -346,7 +349,7 @@ internal sealed partial class TranslationSession
     {
         Location ValueLocation = operation.Syntax.GetLocation();
 
-        if (operation.Type is ITypeSymbol Source && GetTargetType(operation) is ITypeSymbol Destination && Source.Equals(Destination, SymbolEqualityComparer.Default) && HasDifferentNestedAnnotations(Source, Destination, ValueLocation))
+        if (operation.Type is ITypeSymbol Source && !IsTaskType(Source) && GetTargetType(operation) is ITypeSymbol Destination && Source.Equals(Destination, SymbolEqualityComparer.Default) && HasDifferentNestedAnnotations(Source, Destination, ValueLocation))
             throw UnsupportedException.Create(UnsupportedCode.NullableAnnotationConversion, $"The value {operation.Syntax} is converted from {Source.ToDisplayString()} to {Destination.ToDisplayString()}, which differ in the nullable annotations of their type arguments or elements.", ValueLocation);
     }
 
@@ -354,7 +357,7 @@ internal sealed partial class TranslationSession
     private static ITypeSymbol? GetTargetType(IOperation operation)
         => operation.Parent switch
         {
-            IReturnOperation Return when Return.ReturnedValue == operation => (operation.SemanticModel?.GetEnclosingSymbol(operation.Syntax.SpanStart) as IMethodSymbol)?.ReturnType,
+            IReturnOperation Return when Return.ReturnedValue == operation => operation.SemanticModel?.GetEnclosingSymbol(operation.Syntax.SpanStart) is IMethodSymbol Method ? GetReturnValueType(Method) : null,
             IVariableInitializerOperation { Parent: IVariableDeclaratorOperation Declarator } => Declarator.Symbol.Type,
             IArgumentOperation Argument => Argument.Parameter?.Type,
             ISimpleAssignmentOperation Assignment when Assignment.Value == operation => Assignment.Target.Type,

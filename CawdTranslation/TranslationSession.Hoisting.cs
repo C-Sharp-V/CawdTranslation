@@ -26,12 +26,13 @@ internal sealed partial class TranslationSession
         {
             IInvocationOperation Invocation => IsLinqMethod(Invocation.TargetMethod)
                 ? IsLinqMaterialization(Invocation) && Invocation.Type?.TypeKind != TypeKind.Struct
-                : !IsFrameworkFunction(Invocation.TargetMethod) && !IsFunctionInvoke(Invocation.TargetMethod) && !IsHasFlag(Invocation.TargetMethod) && !IsEnumIsDefined(Invocation.TargetMethod) && !IsNullableMember(Invocation.TargetMethod) && !IsRecordEqualsCall(Invocation.TargetMethod),
+                : !IsTaskMember(Invocation.TargetMethod) && !IsFrameworkFunction(Invocation.TargetMethod) && !IsFunctionInvoke(Invocation.TargetMethod) && !IsHasFlag(Invocation.TargetMethod) && !IsEnumIsDefined(Invocation.TargetMethod) && !IsNullableMember(Invocation.TargetMethod) && !IsRecordEqualsCall(Invocation.TargetMethod),
+            IAwaitOperation Await => IsHoistedAwait(Await),
             IObjectCreationOperation or IArrayCreationOperation => true,
             ICollectionExpressionOperation Collection => Collection.Type?.TypeKind != TypeKind.Struct,
             IWithOperation With => With.Type?.TypeKind != TypeKind.Struct || HasBypassedPreconditions(With),
             IArrayElementReferenceOperation Element => Element.Indices[0] is IRangeOperation,
-            IPropertyReferenceOperation { Property.GetMethod: IMethodSymbol Getter } Property => !IsArrayMember(Property.Property) && !IsNullableMember(Property.Property) && !Property.Property.IsIndexer && !IsPureGetterRead(Getter) && !IsAssignmentTarget(Property),
+            IPropertyReferenceOperation { Property.GetMethod: IMethodSymbol Getter } Property => !IsTaskMember(Property.Property) && !IsArrayMember(Property.Property) && !IsNullableMember(Property.Property) && !Property.Property.IsIndexer && !IsPureGetterRead(Getter) && !IsAssignmentTarget(Property),
             _ => false,
         };
 

@@ -104,7 +104,7 @@ internal sealed partial class TranslationSession
 
     private void AddReturnClauses(List<(Counterpart Counterpart, Action<DafnyWriter, Counterpart> Write)> clauseList, IMethodSymbol member, string returnValue)
     {
-        if (member.ReturnsVoid || !CanHoldNull(member.ReturnType))
+        if (member.ReturnsVoid || IsTaskType(member.ReturnType) || !CanHoldNull(member.ReturnType))
             return;
 
         ImmutableArray<AttributeData> Attributes = member.GetReturnTypeAttributes();

@@ -122,6 +122,7 @@ internal sealed partial class TranslationSession
         }
 
         CheckTypeParameterReceiver(invocation);
+        CheckTaskCall(invocation);
 
         if (IsUntranslatedRecordMember(invocation.TargetMethod))
             throw UnsupportedException.Create(UnsupportedCode.RecordGeneratedMemberCall, $"The method {invocation.TargetMethod.ToDisplayString()} is generated for a record, or is its GetHashCode method, and is not translated.", CallLocation);
@@ -159,13 +160,26 @@ internal sealed partial class TranslationSession
     {
         BodyContext Context = GetCurrentBody(call);
         Counterpart CallCounterpart = Counterpart.Of(call.Syntax);
+        ITypeSymbol? ResultType = GetResultType(method);
 
-        if (CanThrow(method))
-            writer.Append(WriteThrowingCall(Context, method.ReturnsVoid ? null : method.ReturnType, callFragment, CallCounterpart));
-        else if (Context.DirectOperation == call || method.ReturnsVoid)
+        // The call that creates a task is written in place, and its exception is tested when the task is awaited.
+        if (Context.DeferredCall == call)
+        {
+            Context.DeferredMethod = method;
             writer.Append(callFragment);
+        }
+        else if (CanThrow(method))
+        {
+            writer.Append(WriteThrowingCall(Context, ResultType, callFragment, CallCounterpart));
+        }
+        else if (Context.DirectOperation == call || ResultType is null)
+        {
+            writer.Append(callFragment);
+        }
         else
-            writer.Append(WriteValueTemporary(Context, callFragment, method.ReturnType, CallCounterpart, call.Syntax.GetLocation()));
+        {
+            writer.Append(WriteValueTemporary(Context, callFragment, ResultType, CallCounterpart, call.Syntax.GetLocation()));
+        }
     }
 
     /// <summary>
@@ -507,6 +521,9 @@ internal sealed partial class TranslationSession
     private void WritePropertyRead(DafnyWriter writer, IPropertyReferenceOperation property)
     {
         Location ReadLocation = property.Syntax.GetLocation();
+
+        if (IsTaskMember(property.Property))
+            throw UnsupportedException.Create(UnsupportedCode.AsynchronousCode, $"The member {property.Property.ToDisplayString()} of a task type is not supported here.", ReadLocation);
 
         if (IsExtensionMember(property.Property))
         {

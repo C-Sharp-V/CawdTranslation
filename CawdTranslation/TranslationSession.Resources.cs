@@ -14,6 +14,7 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 internal sealed partial class TranslationSession
 {
     private const string DisposableName = "System.IDisposable";
+    private const string AsyncDisposableName = "System.IAsyncDisposable";
     private const string MonitorName = "System.Threading.Monitor";
     private const string LockName = "System.Threading.Lock";
     private const string ElementsName = "Elements";
@@ -156,15 +157,12 @@ internal sealed partial class TranslationSession
     // using (<<declaration>>) <<body>>, or using (<<expression>>) <<body>>.
     private void WriteUsing(BodyContext context, UsingStatementSyntax statement)
     {
-        if (statement.AwaitKeyword != default)
-            throw UnsupportedException.Create(UnsupportedCode.AsynchronousCode, "An await using statement is not supported.", statement.AwaitKeyword.GetLocation());
-
         Counterpart UsingCounterpart = Counterpart.Of(statement.UsingKeyword);
         List<StatementSyntax> Body = GetStatements(statement.Statement);
 
         if (statement.Declaration is VariableDeclarationSyntax Declaration)
         {
-            WriteUsingDeclarators(context, Declaration, 0, UsingCounterpart, () => WriteStatements(context, Body));
+            WriteUsingDeclarators(context, Declaration, 0, statement.AwaitKeyword != default, UsingCounterpart, () => WriteStatements(context, Body));
             return;
         }
 
@@ -172,16 +170,13 @@ internal sealed partial class TranslationSession
         ITypeSymbol Type = GetDeclaredType(Resource);
         DafnyWriter Value = WriteValueTemporary(context, TranslateValue(context, Resource, isDirect: true), Type, UsingCounterpart, statement.GetLocation());
 
-        WriteTryStatement(context, UsingCounterpart, () => WriteStatements(context, Body), writeCatches: null, () => WriteDisposal(context, Value, Type, UsingCounterpart, statement.GetLocation()), statement.GetLocation());
+        WriteTryStatement(context, UsingCounterpart, () => WriteStatements(context, Body), writeCatches: null, () => WriteDisposal(context, Value, Type, statement.AwaitKeyword != default, UsingCounterpart, statement.GetLocation()), statement.GetLocation());
     }
 
     // A using declaration, whose body is the rest of the enclosing block.
     private void WriteUsingDeclaration(BodyContext context, LocalDeclarationStatementSyntax declaration, List<StatementSyntax> rest, Action onRestWritten)
     {
-        if (declaration.AwaitKeyword != default)
-            throw UnsupportedException.Create(UnsupportedCode.AsynchronousCode, "An await using declaration is not supported.", declaration.AwaitKeyword.GetLocation());
-
-        WriteUsingDeclarators(context, declaration.Declaration, 0, Counterpart.Of(declaration.UsingKeyword), () =>
+        WriteUsingDeclarators(context, declaration.Declaration, 0, declaration.AwaitKeyword != default, Counterpart.Of(declaration.UsingKeyword), () =>
         {
             onRestWritten();
             WriteStatements(context, rest);
@@ -189,7 +184,7 @@ internal sealed partial class TranslationSession
     }
 
     // Each declarator gives a using statement, nested in the body of the previous one.
-    private void WriteUsingDeclarators(BodyContext context, VariableDeclarationSyntax declaration, int index, Counterpart counterpart, Action writeBody)
+    private void WriteUsingDeclarators(BodyContext context, VariableDeclarationSyntax declaration, int index, bool isAwait, Counterpart counterpart, Action writeBody)
     {
         if (index >= declaration.Variables.Count)
         {
@@ -203,19 +198,20 @@ internal sealed partial class TranslationSession
 
         WriteDeclarator(context, declaration, Declarator, counterpart);
         Resource.Write(GetLocalName(Local), Counterpart.Of(Declarator.Identifier));
-        WriteTryStatement(context, counterpart, () => WriteUsingDeclarators(context, declaration, index + 1, counterpart, writeBody), writeCatches: null, () => WriteDisposal(context, Resource, Local.Type, counterpart, Declarator.GetLocation()), declaration.GetLocation());
+        WriteTryStatement(context, counterpart, () => WriteUsingDeclarators(context, declaration, index + 1, isAwait, counterpart, writeBody), writeCatches: null, () => WriteDisposal(context, Resource, Local.Type, isAwait, counterpart, Declarator.GetLocation()), declaration.GetLocation());
     }
 
     // <<resource>>.<<#dispose>>();, in if <<resource>> != null { ... } if the resource can be null.
-    private void WriteDisposal(BodyContext context, DafnyWriter resource, ITypeSymbol type, Counterpart counterpart, Location location)
+    private void WriteDisposal(BodyContext context, DafnyWriter resource, ITypeSymbol type, bool isAwait, Counterpart counterpart, Location location)
     {
-        INamedTypeSymbol? Disposable = FindFrameworkType(DisposableName);
-        IMethodSymbol? DisposeMember = Disposable?.GetMembers(nameof(IDisposable.Dispose)).OfType<IMethodSymbol>().FirstOrDefault();
+        string InterfaceName = isAwait ? AsyncDisposableName : DisposableName;
+        INamedTypeSymbol? Disposable = FindFrameworkType(InterfaceName);
+        IMethodSymbol? DisposeMember = Disposable?.GetMembers(isAwait ? "DisposeAsync" : nameof(IDisposable.Dispose)).OfType<IMethodSymbol>().FirstOrDefault();
 
         if (Disposable is null || DisposeMember is null || type.TypeKind is not (TypeKind.Class or TypeKind.Interface) ||
             !(type.Equals(Disposable, SymbolEqualityComparer.Default) || type.AllInterfaces.Contains(Disposable, SymbolEqualityComparer.Default)))
         {
-            throw UnsupportedException.Create(UnsupportedCode.UnsupportedResource, $"The resource of type {type.ToDisplayString()} is not a class or an interface that implements System.IDisposable.", location);
+            throw UnsupportedException.Create(UnsupportedCode.UnsupportedResource, $"The resource of type {type.ToDisplayString()} is not a class or an interface that implements {InterfaceName}.", location);
         }
 
         IMethodSymbol Dispose = type.FindImplementationForInterfaceMember(DisposeMember) as IMethodSymbol ?? DisposeMember;
@@ -245,11 +241,11 @@ internal sealed partial class TranslationSession
     {
         if (CanThrow(method))
         {
-            _ = WriteThrowingCall(context, method.ReturnsVoid ? null : method.ReturnType, call, counterpart);
+            _ = WriteThrowingCall(context, GetResultType(method), call, counterpart);
             return;
         }
 
-        if (!method.ReturnsVoid)
+        if (GetResultType(method) is not null)
             context.Writer.WriteText("var _ := ", counterpart);
 
         context.Writer.Append(call);

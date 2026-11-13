@@ -207,7 +207,7 @@ internal sealed partial class TranslationSession
             return;
         }
 
-        WriteReturns(writer, implementation.ReturnsVoid ? null : implementation.ReturnType, GetReferenceParameters(implementation), nameCounterpart, NameLocation, isThrowing);
+        WriteReturns(writer, GetResultType(implementation), GetReferenceParameters(implementation), nameCounterpart, NameLocation, isThrowing);
         writer.WriteLine();
         WriteFrameWithContracts(writer, member, nameCounterpart, isThrowing);
     }

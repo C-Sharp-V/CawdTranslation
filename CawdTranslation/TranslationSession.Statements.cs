@@ -128,7 +128,7 @@ internal sealed partial class TranslationSession
         IOperation? PreviousDirect = context.DirectOperation;
         bool WasHoistingReads = context.IsHoistingReads;
 
-        IOperation? Direct = isDirect ? StripNoOpConversion(operation) : null;
+        IOperation? Direct = isDirect ? StripNoOpConversion(StripTaskWrappers(operation)) : null;
 
         context.DirectOperation = Direct;
         context.IsHoistingReads = operation.DescendantsAndSelf().Any(p => IsHoistedCall(p) && !(p == Direct && !IsAlwaysHoisted(p)));
@@ -197,6 +197,13 @@ internal sealed partial class TranslationSession
         DafnyWriter Writer = context.Writer;
         Counterpart TypeCounterpart = Counterpart.Of(declaration.Type);
         ILocalSymbol Local = GetSemanticModel(declaration.SyntaxTree).GetDeclaredSymbol(declarator) as ILocalSymbol ?? throw new InvalidOperationException($"The declarator {declarator} declares no local variable.");
+
+        if (IsTaskType(Local.Type))
+        {
+            WriteTaskVariable(context, declarator, Local);
+            return;
+        }
+
         DafnyWriter? Value = declarator.Initializer is EqualsValueClauseSyntax Initializer ? TranslateValue(context, GetOperation<IVariableInitializerOperation>(Initializer).Value, isDirect: true) : null;
 
         Writer.Write("var", TypeCounterpart);
@@ -230,7 +237,7 @@ internal sealed partial class TranslationSession
     private void WriteReturn(BodyContext context, IOperation? value, Counterpart keyword, Counterpart semicolon)
     {
         DafnyWriter Writer = context.Writer;
-        DafnyWriter? Value = value is null ? null : TranslateValue(context, value, isDirect: !context.IsThrowing);
+        DafnyWriter? Value = value is null ? null : TranslateReturnedValue(context, value);
         bool HasOutcome = context.IsThrowing && (value is not null || context.ReferenceParameters.Count > 0);
 
         if (context.StructureValue is string StructureValue)

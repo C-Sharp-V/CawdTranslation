@@ -124,7 +124,7 @@ internal sealed partial class TranslationSession
                 if (Model.GetOperation(Node) is IInvocationOperation Invocation)
                     CheckTypeParameterReceiver(Invocation);
 
-                if (Node is InvocationExpressionSyntax && Model.GetSymbolInfo(Node).Symbol is IMethodSymbol Called && !IsFunctionInvoke(Called) && !IsLinqMethod(Called) && !IsDebugAssert(Called) && !IsArgumentGuard(Called) && !IsHasFlag(Called) && !IsEnumIsDefined(Called) && !IsNullableMember(Called) && CanThrow(Called))
+                if (Node is InvocationExpressionSyntax && Model.GetSymbolInfo(Node).Symbol is IMethodSymbol Called && !IsFunctionInvoke(Called) && !IsLinqMethod(Called) && !IsDebugAssert(Called) && !IsTaskMember(Called) && !IsArgumentGuard(Called) && !IsHasFlag(Called) && !IsEnumIsDefined(Called) && !IsNullableMember(Called) && CanThrow(Called))
                     return true;
 
                 if (Node is IdentifierNameSyntax or MemberAccessExpressionSyntax && Model.GetOperation(Node) is IPropertyReferenceOperation Property && PropertyAccessCanThrow(Property))
@@ -141,7 +141,7 @@ internal sealed partial class TranslationSession
     {
         IPropertySymbol Property = property.Property;
 
-        if (IsArrayMember(Property) || IsNullableMember(Property))
+        if (IsArrayMember(Property) || IsNullableMember(Property) || IsTaskMember(Property))
             return false;
 
         bool IsAssigned = property.Parent is IAssignmentOperation Assignment && Assignment.Target == property;
@@ -253,9 +253,12 @@ internal sealed partial class TranslationSession
         {
             bool IsIgnored = Modifier.Kind() is SyntaxKind.PublicKeyword or SyntaxKind.PrivateKeyword or SyntaxKind.ProtectedKeyword or SyntaxKind.InternalKeyword;
 
-            // Asynchronous code is a feature left out, with its own code.
+            // Asynchronous code is translated as synchronous code, and async is ignored where it is supported.
             if (Modifier.IsKind(SyntaxKind.AsyncKeyword))
-                throw UnsupportedException.Create(UnsupportedCode.AsynchronousCode, $"The async method {member.ToDisplayString()} is not supported.", Modifier.GetLocation());
+            {
+                CheckAsyncModifier(Modifier, member);
+                continue;
+            }
 
             if (!IsIgnored && !supportedKinds.Contains(Modifier.Kind()))
                 throw UnsupportedException.Create(UnsupportedCode.UnsupportedModifier, $"The modifier {Modifier.ValueText} of {member.ToDisplayString()} is not supported.", Modifier.GetLocation());
@@ -276,7 +279,7 @@ internal sealed partial class TranslationSession
         writer.Write(name, nameCounterpart);
         WriteMethodTypeParameters(writer, method, syntax.TypeParameterList, nameCounterpart);
         WriteParameters(writer, method, syntax.ParameterList);
-        WriteReturns(writer, method.ReturnsVoid ? null : method.ReturnType, GetReferenceParameters(method), Counterpart.Of(syntax.ReturnType), syntax.ReturnType.GetLocation(), isThrowing);
+        WriteReturns(writer, GetResultType(method), GetReferenceParameters(method), Counterpart.Of(syntax.ReturnType), syntax.ReturnType.GetLocation(), isThrowing);
         writer.WriteLine();
         WriteFrameWithContracts(writer, method, nameCounterpart, isThrowing);
     }
@@ -365,7 +368,9 @@ internal sealed partial class TranslationSession
     {
         Location ParameterLocation = GetLocation(parameter);
 
-        CheckAttributes(parameter, AttributeTarget.Parameter);
+        // The attributes of a parameter without source, such as those that the compiler emits for nullable annotations, are not written by the developer.
+        if (!parameter.DeclaringSyntaxReferences.IsEmpty)
+            CheckAttributes(parameter, AttributeTarget.Parameter);
 
         // An out parameter is implicitly scoped.
         if ((parameter.ScopedKind != ScopedKind.None && parameter.RefKind != RefKind.Out) || (parameter.IsParams && parameter.Type is not IArrayTypeSymbol { Rank: 1 }))
@@ -487,7 +492,7 @@ internal sealed partial class TranslationSession
     {
         List<string> TargetList = [];
 
-        if (isThrowing || !method.ReturnsVoid)
+        if (isThrowing || GetResultType(method) is not null)
             TargetList.Add("result");
 
         if (!isThrowing)
@@ -536,7 +541,7 @@ internal sealed partial class TranslationSession
     private void WriteBody(DafnyWriter writer, IMethodSymbol method, BlockSyntax? body, IEnumerable<StatementSyntax> statements, ArrowExpressionClauseSyntax? expressionBody, Counterpart nameCounterpart, bool isThrowing, Action<BodyContext>? prologue = null)
     {
         List<IParameterSymbol> ReferenceParameters = method.MethodKind == MethodKind.Constructor ? [] : GetReferenceParameters(method);
-        bool ReturnsVoid = method.ReturnsVoid;
+        bool ReturnsVoid = method.MethodKind == MethodKind.Constructor ? method.ReturnsVoid : GetResultType(method) is null;
         Counterpart OpenCounterpart = body is not null ? Counterpart.Of(body.OpenBraceToken) : expressionBody is not null ? Counterpart.Of(expressionBody.ArrowToken) : nameCounterpart;
         Counterpart CloseCounterpart = body is not null ? Counterpart.Of(body.CloseBraceToken) : OpenCounterpart;
 

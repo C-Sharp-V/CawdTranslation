@@ -687,6 +687,8 @@ Explicit interface implementations are not supported. *name* must be an identifi
 
 Method hiding is not supported: a method must not have the same signature as a method of a base class or a base interface, unless it overrides or implements that method. This applies even when the `new` modifier is absent, since C# then only reports a warning. Because methods are named by their signature (see [Identifiers](#identifiers)), a hiding method would have the same Dafny name as the hidden one, and Dafny would treat it as an override.
 
+`async` is ignored, and a task type as return type is replaced by the result type of the method, as specified in the [Asynchronous Code](#asynchronous-code) section.
+
 *parameters* can be empty. `out`, `ref` and `in` parameters are translated as specified in the [Reference Parameters](#reference-parameters) section.
 
 There are different translation results whether the method is only a declaration, and whether it returns a value or not.
@@ -1611,6 +1613,7 @@ A type is translated as follows. Other types are not supported.
 | `string` | As a class (see the [Strings](#strings) section) |
 | A single-dimensional array, `<<elementType>>[]` | `array<<<elementType>>>`, or `array?<<<elementType>>>` if the type can be `null` (see the [Arrays](#arrays) section) |
 | `System.Func<<<parameterTypes>>, <<resultType>>>` | A total arrow type (see the [Lambda Expression](#lambda-expression) section) |
+| A task type, `Task`, `Task<<<resultType>>>`, `ValueTask` or `ValueTask<<<resultType>>>`, as the return type of a method | The result type of the method, *resultType* or none (see the [Asynchronous Code](#asynchronous-code) section) |
 | An enum | The hash of the enum with the `u_` prefix (see the [Enums](#enums) section) |
 | A readonly structure | The hash of the structure with the `x_` prefix, followed by *typeArguments* (see the [Readonly Structures](#readonly-structures) section), or with the `e_` prefix if it has invariants (see the [Invariants](#invariants) section) |
 | A tuple type, `(<<type1>>, ..., <<typeN>>)` | `(<<type1>>, ..., <<typeN>>)` (see the [Tuples](#tuples) section) |
@@ -2796,7 +2799,7 @@ using (<<resource>>) <<body>>
 using <<declaration>>;
 ```
 
-*resource* is a local variable declaration, or an expression. In the second form, a using declaration, *declaration* is a local variable declaration, and *body* is the rest of the enclosing block, after the declaration. `await using` is not supported.
+*resource* is a local variable declaration, or an expression. In the second form, a using declaration, *declaration* is a local variable declaration, and *body* is the rest of the enclosing block, after the declaration. `await using` is specified in the [Await Using](#await-using) section.
 
 The type of the resource must be a class or an interface that implements `System.IDisposable`, declared in the [CAWD framework](#cawd-framework). The `Dispose` method that C# calls is obtained from the semantic model.
 
@@ -3106,6 +3109,83 @@ Counterparts (see the [Token Mapping](#token-mapping) section):
 + In the statement of a temporary variable, `var`, *temporary*, `:`, *type*, `:=` and `;` have the hoisted call, creation or field access as their counterpart.
 + Each use of a temporary variable has the hoisted expression as its counterpart.
 + The tokens of the conditional evaluation translation results outside entities have the whole operator expression as their counterpart.
+
+### Asynchronous Code
+
+Asynchronous code is translated as synchronous code. The task types are `System.Threading.Tasks.Task`, `Task<TResult>`, `ValueTask` and `ValueTask<TResult>`. The result type of a method whose return type is a task type is the type argument of `Task<TResult>` or `ValueTask<TResult>`, and the method has no result type for `Task` and `ValueTask`, as a method that returns `void`. The result type of another method is its return type.
+
+#### Task Results
+
+A method whose return type is a task type is translated with its result type as return type, everywhere its return type is used: in its declaration, in the `Outcome` of a method that can throw (see the [Outcome Type](#outcome-type) section), in the declarations of the methods that override or implement it, and in the binding of its contracts, where the return value has the result type. This applies to the methods of the compilation, to the methods declared in the framework or in an external type, and to generated and unverified members. A task type in any other position, such as the type of a parameter, of a field, of a property, of a local variable other than a task variable (see the [Task Variables](#task-variables) section), a type argument such as in `Func<Task>`, or an array element, is not supported (`AsynchronousCode`): a framework, external or generated member whose declaration uses it is not declared, as for a type that is not resolved.
+
+The `async` modifier of a method or of a local function is ignored, except on a method or a local function that returns `void`, which is not supported (`AsynchronousCode`): its exceptions are not observable by its caller. An `async` lambda, an asynchronous iterator and `await foreach` are not supported (`AsynchronousCode`).
+
+In the body of an `async` method, `return <<expression>>;` returns *expression*, whose type is the result type, and `return;` ends a method without result type, as in C#. In the body of a method that returns a task type and is not `async`, the returned expression must be a task expression (see the [Task Expressions](#task-expressions) section): `return <<task>>;` is translated as `return await <<task>>;` would be in an `async` method. An expression body is converted as for any method (see the [Method](#method) section).
+
+#### Task Expressions
+
+A task expression is an expression whose type is a task type, of one of the following forms. Another expression whose type is a task type, wherever it is written, is not supported (`AsynchronousCode`).
++ The call of a method whose return type is a task type, other than the methods of the task types and of `System.Threading.Tasks.Task`. It is translated as a call (see the [Call](#call) section), whose value has the result type of the method.
++ `Task.FromResult(<<value>>)` and `ValueTask.FromResult(<<value>>)`, whose value is *value*, and `Task.CompletedTask` and `ValueTask.CompletedTask`, which have no value.
++ A task variable (see the [Task Variables](#task-variables) section).
++ `<<task>>.ConfigureAwait(<<argument>>)`, where *task* is a task expression: the call is dropped, and the expression is translated as *task*. *argument* must have no hoisted part (see the [Call Hoisting](#call-hoisting) section), and is not translated.
+
+#### Await Expression
+
+```text
+await <<task>>
+```
+
+*task* must be a task expression, or one of the forms below. The value of the `await` expression, if *task* has a value, is the value of *task*, and it is hoisted as a call is (see the [Call Hoisting](#call-hoisting) section): `await M(x)` is the call `M(x)`, with all its contracts. For a task variable, the `await` expression is the second step of the task (see the [Task Variables](#task-variables) section).
+
+The following forms are also supported:
++ `await Task.Delay(<<arguments>>)` and `await Task.Yield()` are translated as `Interleave();`, a method of the [CAWD framework](#cawd-framework) without parameters, without body contracts, with the frame clause of all methods (see the [Frame](#frame) section): after it, Dafny forgets what it knew about the fields of objects, since other code can run while the method waits. The arguments of `Task.Delay` must have no hoisted part, and are not translated. These forms have no value.
++ `await Task.WhenAll(<<task1>>, ..., <<taskN>>)`, used as an expression statement, where each task is a task variable or the call of a method, as in the first form of task expressions: the calls are translated first, each as the first step of a task variable (see the [Task Variables](#task-variables) section), in order, then the tasks are awaited in order, as with `await`. The result of `Task.WhenAll` is not used.
+
+#### Task Variables
+
+A task variable is a local variable whose type is a task type, whose initializer is the call of a method whose return type is a task type, other than the methods of the task types and of `System.Threading.Tasks.Task`. It is never assigned after its declaration, and it is used only as a task expression, in the body that declares it and not in one of its local functions. The task of the call runs in two steps, since C# runs the called method synchronously up to its first `await` of an incomplete task, at the call, and completes it at some point before the `await` of the task variable returns:
++ **The creation**, the declaration of the variable: the method is called, and its result is stored, together with its exception, if it throws, then the frame changes:
+
+  ```text
+  var <<#name>>: <<type>> := <<call>>;
+  Interleave();
+  ```
+
+  *type* is the return type of the call: its result type, or `Outcome<<<resultType>>>` if the method can throw, with `()` for a method without result type. A method that cannot throw and has no result type gives `<<call>>;` without variable. The call is not followed by the test of a thrown exception (see the [Calls of Throwing Methods](#calls-of-throwing-methods) section): its exception is thrown at the `await`. `Interleave()` is the method of the framework described in the [Await Expression](#await-expression) section.
++ **The await**, each `await` of the task variable:
+
+  ```text
+  Interleave();
+  ```
+
+  followed, if the method can throw, by `if <<#name>>.Thrown? { <<exit>> }`, where *exit* is the exception exit of `<<#name>>.exception` (see the [Exception Exits](#exception-exits) section). The value of the `await` expression is `<<#name>>.value` if the method can throw and has a result type, `<<#name>>` if it cannot throw and has a result type, and nothing otherwise.
+
+A task variable that is never awaited is a task whose completion the method doesn't observe: only its creation is translated. `return <<#name>>;` in a method that is not `async` is translated as `return await <<#name>>;`.
+
+The following is informative:
++ The postconditions of the called method are known after the call, in the creation step, and Dafny forgets what they say about the fields of objects at the `Interleave()` that follows. What they say about the result alone, such as `result > 0` for an `int` result, still holds at the `await`. Code between the creation and the `await` cannot rely on the effects of the method, in either direction: it can run before them, or after them, and code that depends on them is incorrect, which the verification reports when this dependency is needed for a proof.
++ C# throws the exceptions of an `async` method at the `await`, including those of its synchronous part. A method that returns a task and is not `async`, such as an external method that checks its arguments, throws at the call. The translation throws at the `await` in both cases: the code between the call and the `await` is then verified on executions that C# doesn't run, which can report an error that doesn't exist, but doesn't miss one, since the state at the `await` is unknown anyway.
++ A task stored in a field, in a collection or passed as an argument, `Task.WhenAny`, `.Result`, `.Wait()`, `ContinueWith` and `Task.Run` are not supported, as any other expression of a task type.
+
+#### Await Using
+
+```text
+await using (<<resource>>) <<body>>
+```
+
+```text
+await using <<declaration>>;
+```
+
+An `await using` statement or declaration is translated as a `using` statement (see the [Using Statement](#using-statement) section), whose resource must be a class or an interface that implements `System.IAsyncDisposable` rather than `System.IDisposable` (`UnsupportedResource` otherwise), and whose *disposal* is the call of its `DisposeAsync` method, awaited: the call itself, as for `await <<resource>>.DisposeAsync()`. `System.IAsyncDisposable` is resolved as any type, in the framework or as an external type (see the [Referenced Assemblies](#referenced-assemblies) section).
+
+The following is informative:
++ Dafny verifies sequential code, and assumes that nothing else modifies the state of the program between two statements of a method. At each `await`, other code can run, and modify any object that the method uses. The translation of an `await` is a call, or `Interleave()`, whose frame clause allows the modification of any object: Dafny forgets what it knew about the fields of objects, as after any call (see the [Frame](#frame) section). Local variables cannot be modified by other code, and keep their values.
++ An `async` method whose awaited tasks are all complete runs synchronously, and that is the execution that the translation verifies. What remains is true parallelism, which the translation leaves to the developer, as for threads (see the [Lock Statement](#lock-statement) and [Shared State Between Threads](#shared-state-between-threads) sections).
++ `Task` is never declared as a type, so that the members of `Task<TResult>`, which hide those of `Task` with other return types, such as `ConfigureAwait`, don't give Dafny declarations with the same name.
+
+Counterparts (see the [Token Mapping](#token-mapping) section): `Interleave();`, the test of the exception of a task variable and the tokens of the second step have the `await` expression as their counterpart, and the tokens of the creation that have no other counterpart have the declarator of the task variable.
 
 ### Expressions
 
@@ -3856,7 +3936,6 @@ The framework declares a first wave of .NET types (see the Requirements of the T
 + `System.Xml.Linq.XElement` and `XAttribute`, whose members often return `IEnumerable<T>` values (see the [Iterators and Lazy Sequences](#iterators-and-lazy-sequences) section).
 + `System.IO.Stream`, `File` and `Path`, and `System.Text.Json.Utf8JsonReader`, for input and output.
 + `System.Span<T>` and `System.ReadOnlySpan<T>`, which are `ref struct` types, and the ranges on them.
-+ `System.Threading.Tasks.Task` and `Task<T>`, which are mostly used with `async` methods, which stay left out (see the [Asynchronous Code](#asynchronous-code) section).
 
 ### More Interpolation Holes
 
@@ -3881,17 +3960,11 @@ An invariant over immutable state is then a particular case, which owns no objec
 
 This section lists C# features that are not supported, and that are not planned to be supported in the foreseeable future, because they cannot be translated in a way that allows a meaningful verification. As for any unsupported feature, the translation of code that uses them fails with `TranslationStatus.Unsupported`.
 
-### Asynchronous Code
-
-`async` methods and the `await` operator are not supported, nor are the constructs that depend on them, such as `await foreach`, `await using` and asynchronous iterators.
-
-Dafny verifies sequential code: it assumes that nothing else modifies the state of the program between two statements of a method. At each `await`, other code can run and modify any object that the method uses, so this assumption doesn't hold. Taking this into account would require reasoning about concurrency in the middle of the code, which is not possible with realistic verification.
-
 ### Shared State Between Threads
 
 `volatile` fields (see the [Fields](#fields) section) and the methods of the `System.Threading.Interlocked` class are not supported, and the `Interlocked` class is not to be declared in the CAWD framework.
 
-Both exist only to share state with other threads while the code runs: a `volatile` field can be modified by another thread at any time, and an `Interlocked` operation is atomic with respect to other threads. For the reason given in the [Asynchronous Code](#asynchronous-code) section, this cannot be verified with Dafny, which assumes that nothing else modifies the state of the program while a method runs. The `lock` statement is supported, since the code it protects runs without interference from the threads that use the same lock (see the [Lock Statement](#lock-statement) section).
+Both exist only to share state with other threads while the code runs: a `volatile` field can be modified by another thread at any time, and an `Interlocked` operation is atomic with respect to other threads. This cannot be verified with Dafny, which assumes that nothing else modifies the state of the program while a method runs, between any two statements, and not only at the calls whose frame allows other code to run (see the [Asynchronous Code](#asynchronous-code) section). The `lock` statement is supported, since the code it protects runs without interference from the threads that use the same lock (see the [Lock Statement](#lock-statement) section).
 
 ## Unsupported Feature Codes
 
@@ -3992,7 +4065,7 @@ A code marked *Obsolete* is no longer used: the feature is supported since the v
 | 4008 | `ForeachExplicitConversion` | A `foreach` whose iteration variable needs an explicit conversion | [Foreach Statement](#foreach-statement) |
 | 4009 | `LocalConstant` | *Obsolete since 1.0.* A local `const` declaration | [Local Variable Declaration](#local-variable-declaration) |
 | 4010 | `SwitchSectionVariables` | A `switch` section with several labels that declares pattern variables | [Switch Statement](#switch-statement) |
-| 4011 | `UnsupportedResource` | A `using` resource that is not a class or interface implementing `IDisposable` | [Using Statement](#using-statement) |
+| 4011 | `UnsupportedResource` | A `using` resource that is not a class or interface implementing `IDisposable`, or an `await using` resource that is not a class or interface implementing `IAsyncDisposable` | [Using Statement](#using-statement), [Await Using](#await-using) |
 | 4012 | `UnsupportedLockType` | A `lock` on an expression that is not a class, an interface or `System.Threading.Lock` | [Lock Statement](#lock-statement) |
 | 4013 | `UnsupportedAssignmentTarget` | An assignment target that is not supported, such as a field of a type parameter receiver | [Expression Statement](#expression-statement) |
 | 4014 | `RefArgumentTarget` | A `ref` or `out` argument that is not a local variable, a `ref` or `out` parameter, a declaration or a discard | [Calls With Out and Ref Arguments](#calls-with-out-and-ref-arguments) |
@@ -4044,7 +4117,7 @@ A code marked *Obsolete* is no longer used: the feature is supported since the v
 | ----- | ---- | ------- | ------- |
 | 6001 | `InvalidContractTag` | A contract tag that is malformed, on a member that doesn't support it, with an `accessor` attribute that is not valid, or whose condition is not valid, or an `<invariant>` tag that the analyzer reports | [Contracts](#contracts), [Invariants](#invariants) |
 | 6002 | `ConditionNeedsHoisting` | A condition of a contract that contains a call, a creation or a pattern variable | [Conditions](#conditions) |
-| 6003 | `AsynchronousCode` | `async`, `await`, `await foreach`, `await using` and asynchronous iterators | [Asynchronous Code](#asynchronous-code) |
+| 6003 | `AsynchronousCode` | A task type in a position other than a return type or a task variable, an expression of a task type that is not a task expression, an `async` method or local function that returns `void`, an `async` lambda, `await foreach`, an asynchronous iterator, or an `await` whose operand is not supported | [Asynchronous Code](#asynchronous-code) |
 | 6004 | `SharedState` | A `volatile` field or a method of `System.Threading.Interlocked` | [Shared State Between Threads](#shared-state-between-threads) |
 | 6005 | `BypassedAccessorPreconditionWithThis` | A precondition that uses `this` on an `init` accessor, or on a `set` accessor bypassed by an assignment of the backing field | [Assignments That Bypass Accessors](#assignments-that-bypass-accessors) |
 | 6006 | `InvariantReadsMutableState` | An invariant whose condition reads mutable state through another value, such as the number of elements of a list | [Invariants](#invariants) |

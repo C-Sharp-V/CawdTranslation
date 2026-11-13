@@ -67,7 +67,7 @@ internal sealed partial class TranslationSession
     {
         BodyContext Context = GetCurrentBody(invocation);
         Counterpart CallCounterpart = Counterpart.Of(invocation.Syntax);
-        ITypeSymbol? ReturnType = invocation.TargetMethod.ReturnsVoid ? null : invocation.TargetMethod.ReturnType;
+        ITypeSymbol? ReturnType = GetResultType(invocation.TargetMethod);
         DafnyWriter Result = new();
 
         if (CanThrow(method))

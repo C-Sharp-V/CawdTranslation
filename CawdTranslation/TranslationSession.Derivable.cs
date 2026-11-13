@@ -133,7 +133,7 @@ internal sealed partial class TranslationSession
         WithNullableFormContext(method, p =>
         {
             WriteParameters(writer, p, syntax: null);
-            WriteReturns(writer, p.ReturnsVoid ? null : p.ReturnType, GetReferenceParameters(p), counterpart, Location.None, FrameworkMethodCanThrow(method));
+            WriteReturns(writer, GetResultType(p), GetReferenceParameters(p), counterpart, Location.None, FrameworkMethodCanThrow(method));
         });
         writer.WriteLine();
         WriteFrame(writer, counterpart);

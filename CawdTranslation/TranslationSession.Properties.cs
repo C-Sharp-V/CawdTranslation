@@ -397,7 +397,7 @@ internal sealed partial class TranslationSession
         writer.WriteSpace();
         writer.Write(name, nameCounterpart);
         WriteParameters(writer, accessor, syntax: null);
-        WriteReturns(writer, accessor.ReturnsVoid ? null : accessor.ReturnType, referenceParameters: [], nameCounterpart, GetLocation(accessor), isThrowing);
+        WriteReturns(writer, GetResultType(accessor), referenceParameters: [], nameCounterpart, GetLocation(accessor), isThrowing);
         writer.WriteLine();
         WriteFrameWithContracts(writer, accessor, nameCounterpart, isThrowing);
     }

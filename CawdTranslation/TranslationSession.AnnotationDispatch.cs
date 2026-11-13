@@ -47,8 +47,9 @@ internal sealed partial class TranslationSession
         for (int i = 0; i < method.Parameters.Length; i++)
             IsDifferent |= IsAnnotationDifferent(method, method.Parameters[i].Type, Implemented.Parameters[i].Type, MethodLocation);
 
-        if (!method.ReturnsVoid)
-            IsDifferent |= IsAnnotationDifferent(method, method.ReturnType, Implemented.ReturnType, MethodLocation);
+        // A task type is compared through its result type, which is the translated return type.
+        if (GetResultType(method) is ITypeSymbol ResultType && GetResultType(Implemented) is ITypeSymbol ImplementedResultType)
+            IsDifferent |= IsAnnotationDifferent(method, ResultType, ImplementedResultType, MethodLocation);
 
         if (!IsDifferent)
             return null;
@@ -111,7 +112,7 @@ internal sealed partial class TranslationSession
         writer.Write(name, nameCounterpart);
         WriteMethodTypeParameters(writer, method, syntax?.TypeParameterList, nameCounterpart);
         WriteParameters(writer, method, syntax?.ParameterList, typeSource: signature);
-        WriteReturns(writer, signature.ReturnsVoid ? null : signature.ReturnType, [], syntax is null ? nameCounterpart : Counterpart.Of(syntax.ReturnType), syntax?.ReturnType.GetLocation() ?? GetLocation(method), isThrowing);
+        WriteReturns(writer, GetResultType(signature), [], syntax is null ? nameCounterpart : Counterpart.Of(syntax.ReturnType), syntax?.ReturnType.GetLocation() ?? GetLocation(method), isThrowing);
         writer.WriteLine();
         WriteFrame(writer, nameCounterpart);
         writer.Write("{", nameCounterpart);
@@ -126,14 +127,14 @@ internal sealed partial class TranslationSession
         string Call = $"{implementationName}{TypeArguments}({string.Join(", ", method.Parameters.Select(GetParameterName))})";
 
         // The value of an outcome is converted only when it is not an exception.
-        if (isThrowing && !method.ReturnsVoid)
+        if (isThrowing && GetResultType(method) is not null)
         {
             WriteLine(writer, $"var h_1 := {Call};", nameCounterpart);
             WriteLine(writer, "result := if h_1.Thrown? then Thrown(h_1.exception) else Normal(h_1.value);", nameCounterpart);
         }
         else
         {
-            WriteLine(writer, isThrowing || !method.ReturnsVoid ? $"result := {Call};" : $"{Call};", nameCounterpart);
+            WriteLine(writer, isThrowing || GetResultType(method) is not null ? $"result := {Call};" : $"{Call};", nameCounterpart);
         }
 
         writer.Unindent();

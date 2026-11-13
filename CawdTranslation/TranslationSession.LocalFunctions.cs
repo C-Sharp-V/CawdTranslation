@@ -223,7 +223,7 @@ internal sealed partial class TranslationSession
         }
 
         WriteParameters(writer, LocalFunction, syntax.ParameterList, CapturedList);
-        WriteReturns(writer, LocalFunction.ReturnsVoid ? null : LocalFunction.ReturnType, GetReferenceParameters(LocalFunction), Counterpart.Of(syntax.ReturnType), syntax.ReturnType.GetLocation(), IsThrowing);
+        WriteReturns(writer, GetResultType(LocalFunction), GetReferenceParameters(LocalFunction), Counterpart.Of(syntax.ReturnType), syntax.ReturnType.GetLocation(), IsThrowing);
         writer.WriteLine();
         WriteFrameWithContracts(writer, LocalFunction, NameCounterpart, IsThrowing);
         WriteBody(writer, LocalFunction, syntax.Body, syntax.Body?.Statements ?? [], syntax.ExpressionBody, NameCounterpart, IsThrowing);

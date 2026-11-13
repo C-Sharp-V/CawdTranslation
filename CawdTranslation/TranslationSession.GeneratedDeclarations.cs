@@ -229,7 +229,7 @@ internal sealed partial class TranslationSession
             }
             else if (!IsConstructor)
             {
-                WriteReturns(writer, p.ReturnsVoid ? null : p.ReturnType, GetReferenceParameters(p), Counterpart.Approximate, Location.None, IsThrowing);
+                WriteReturns(writer, GetResultType(p), GetReferenceParameters(p), Counterpart.Approximate, Location.None, IsThrowing);
             }
         });
 

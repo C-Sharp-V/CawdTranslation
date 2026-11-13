@@ -170,6 +170,7 @@ internal sealed partial class TranslationSession
     private static string? GetReturnTypeText(IMethodSymbol member, SyntaxNode declaration)
         => declaration switch
         {
+            MethodDeclarationSyntax Method when IsTaskType(member.ReturnType) => GetTaskResultText(Method.ReturnType),
             MethodDeclarationSyntax Method when !member.ReturnsVoid => Method.ReturnType.ToString(),
             BasePropertyDeclarationSyntax Property when member.MethodKind == MethodKind.PropertyGet => Property.Type.ToString(),
             _ => null,
