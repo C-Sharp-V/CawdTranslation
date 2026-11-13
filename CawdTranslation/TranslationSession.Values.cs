@@ -72,6 +72,9 @@ internal sealed partial class TranslationSession
                 break;
             case ILocalReferenceOperation Local when IsTaskType(Local.Local.Type):
                 throw CreateNotTaskExpression(operation);
+            case ILocalReferenceOperation Local when IsBoxed(Local.Local):
+                WriteRead(writer, Local, p => WriteBoxedVariable(p, Local));
+                break;
             case ILocalReferenceOperation Local:
                 writer.Write(GetLocalName(Local.Local), ValueCounterpart);
                 break;
@@ -537,6 +540,9 @@ internal sealed partial class TranslationSession
     {
         if (IsFuncType(StripReferenceConversion(binary.LeftOperand).Type) || IsFuncType(StripReferenceConversion(binary.RightOperand).Type))
             throw UnsupportedException.Create(UnsupportedCode.FunctionComparison, $"The operator of {binary.Syntax} compares a Func value.", binary.Syntax.GetLocation());
+
+        if (IsActionComparison(binary))
+            throw UnsupportedException.Create(UnsupportedCode.FunctionComparison, $"The operator of {binary.Syntax} compares two action values.", binary.Syntax.GetLocation());
 
         if (TryWriteNullableNullComparison(writer, binary))
             return;

@@ -45,7 +45,7 @@ internal class GeneratedDeclarationTest
         Assert.That(FileName, Is.EqualTo($"{Trait}.dfy"), "The file is named after the trait of the class.");
         Assert.That(Content, Does.StartWith($"trait {Trait}<{T}> extends object, {Interface}<{T}>\n{{\n}}\n\nclass {Class}<{T}> extends {Trait}<{T}>\n{{\n    constructor {{:axiom}} {Constructor}()\n{Frame}"), "The trait extends the declared interface.");
         Assert.That(Content, Does.EndWith($"    method {{:axiom}} {Report}({Value}: {T})\n{Frame}}}\n"), "The class redeclares the methods of the declared interface.");
-        Assert.That(Excluded.Select(p => (p.Id, p.Feature.Code)), Is.EqualTo([("M:System.Progress`1.#ctor(System.Action{`0})", UnsupportedCode.UnsupportedDelegateType)]), "A constructor with an Action parameter cannot be generated.");
+        Assert.That(Excluded.Select(p => (p.Id, p.Feature.Code)), Is.EqualTo([("M:System.Progress`1.#ctor(System.Action{`0})", UnsupportedCode.SymbolWithoutSource)]), "A constructor with an Action parameter cannot be generated when the framework doesn't declare the action type.");
     }
 
     [Test]

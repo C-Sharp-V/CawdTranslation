@@ -204,6 +204,12 @@ internal sealed partial class TranslationSession
             return;
         }
 
+        if (IsBoxed(Local))
+        {
+            WriteBoxedDeclarator(context, declaration, declarator, Local);
+            return;
+        }
+
         DafnyWriter? Value = declarator.Initializer is EqualsValueClauseSyntax Initializer ? TranslateValue(context, GetOperation<IVariableInitializerOperation>(Initializer).Value, isDirect: true) : null;
 
         Writer.Write("var", TypeCounterpart);

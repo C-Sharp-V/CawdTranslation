@@ -17,7 +17,7 @@ internal sealed partial class TranslationSession
         => invocation.Arguments.Any(p => p.Parameter is IParameterSymbol { RefKind: RefKind.Ref or RefKind.Out });
 
     // The targets of out and ref arguments are local variables, out or ref parameters, declarations or discards, and are distinct variables.
-    private static void CheckReferenceArguments(List<IArgumentOperation> arguments)
+    private void CheckReferenceArguments(List<IArgumentOperation> arguments)
     {
         HashSet<ISymbol> TargetSet = new(SymbolEqualityComparer.Default);
 
@@ -25,6 +25,9 @@ internal sealed partial class TranslationSession
         {
             if (!TryGetReferenceTarget(Argument.Value, out ISymbol? Target))
                 throw UnsupportedException.Create(UnsupportedCode.RefArgumentTarget, $"The argument {Argument.Value.Syntax} of the parameter {Argument.Parameter?.Name} is not a local variable, a ref or out parameter, a declaration or a discard.", Argument.Value.Syntax.GetLocation());
+
+            if (Target is ILocalSymbol Local && IsBoxed(Local))
+                throw UnsupportedException.Create(UnsupportedCode.UnsupportedCapture, $"The variable {Local.Name} is captured by a closure and assigned, and is passed as a ref or out argument.", Argument.Value.Syntax.GetLocation());
 
             if (Target is not null && !TargetSet.Add(Target))
                 throw UnsupportedException.Create(UnsupportedCode.DuplicateRefArgument, $"The variable {Target.Name} is passed more than once as a ref or out argument.", Argument.Value.Syntax.GetLocation());

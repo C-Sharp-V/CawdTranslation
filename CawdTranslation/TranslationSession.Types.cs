@@ -144,7 +144,7 @@ internal sealed partial class TranslationSession
             WriteTupleType(writer, type, counterpart, location);
         else if (type.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T)
             WriteNullableValueType(writer, type, counterpart, location);
-        else if (type.TypeKind == TypeKind.Delegate)
+        else if (type.TypeKind == TypeKind.Delegate && !IsActionType(type))
             WriteFunctionType(writer, type, counterpart, location);
         else
             WriteDeclaredType(writer, type, counterpart, location);
@@ -177,7 +177,7 @@ internal sealed partial class TranslationSession
     private void WriteFunctionType(DafnyWriter writer, INamedTypeSymbol type, Counterpart counterpart, Location location)
     {
         if (!AttributeRules.GetFullName(type.OriginalDefinition).StartsWith(FuncPrefix, System.StringComparison.Ordinal))
-            throw UnsupportedException.Create(UnsupportedCode.UnsupportedDelegateType, $"The delegate type {type.ToDisplayString()} is not supported: only Func types are.", location);
+            throw UnsupportedException.Create(UnsupportedCode.UnsupportedDelegateType, $"The delegate type {type.ToDisplayString()} is not supported: only Func and action types are.", location);
 
         if (CanBeNull(type))
             throw UnsupportedException.Create(UnsupportedCode.NullableFunction, $"The function type {type.ToDisplayString()} can be null.", location);
@@ -198,7 +198,7 @@ internal sealed partial class TranslationSession
     // A parameter type or a result type that is itself an arrow type is enclosed in parentheses.
     private void WriteArrowOperand(DafnyWriter writer, ITypeSymbol type, Counterpart counterpart, Location location)
     {
-        if (type.TypeKind == TypeKind.Delegate)
+        if (type.TypeKind == TypeKind.Delegate && !IsActionType(type))
             WriteTypeList(writer, "(", [type], ")", counterpart, location);
         else
             WriteType(writer, type, counterpart, location);

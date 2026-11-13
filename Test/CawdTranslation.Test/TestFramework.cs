@@ -30,6 +30,8 @@ internal static class TestFramework
     public const string ExceptionId = "T:System.Exception";
     public const string InvalidOperationId = "T:System.InvalidOperationException";
     public const string StreamId = "T:System.IO.Stream";
+    public const string ActionId = "T:System.Action";
+    public const string ActionOfTId = "T:System.Action`1";
     public const string MonitorId = "T:System.Threading.Monitor";
     public const string VersionId = "T:System.Version";
     public const string TypeId = "T:System.Type";
@@ -75,6 +77,8 @@ internal static class TestFramework
                    CreateType(VersionId, RuntimeAssembly, ObjectReference),
                    CreateType(TypeId, RuntimeAssembly, ObjectReference),
                    CreateType(ImmutableArrayId, ImmutableAssembly, null) with { IsCollection = true, ElementsReadsNoState = true, HasDefault = true },
+                   CreateType(ActionId, RuntimeAssembly, null) with { IsModeled = true },
+                   CreateType(ActionOfTId, RuntimeAssembly, null) with { IsModeled = true },
                ],
                [new(SubstringId, ReadsNoState: true, HasBody: true), new(ListGetItemId, ReadsNoState: false, HasBody: true), new(StringEqualityId, ReadsNoState: true, HasBody: true), new(StringInequalityId, ReadsNoState: true, HasBody: true), new(ConcatId, ReadsNoState: true, HasBody: true), new(StringLengthId, ReadsNoState: true, HasBody: true), new(IsNullOrWhiteSpaceId, ReadsNoState: true, HasBody: true), new(SubstringRangeId, ReadsNoState: true, HasBody: true), new(CharsId, ReadsNoState: true, HasBody: true), new(VersionLessThanId, ReadsNoState: true, HasBody: true)],
                [new(ListAddId, [$"ensures Elements() == old(Elements()) + [{ListAddItem}]", $"ensures forall x: {ListElementType} :: x in old(Elements()) ==> x in Elements()"])],

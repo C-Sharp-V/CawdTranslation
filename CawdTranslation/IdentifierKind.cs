@@ -109,4 +109,9 @@ internal enum IdentifierKind
     /// The conversion function of a type with invariants, with the <c>l_</c> prefix.
     /// </summary>
     InvariantConversion,
+
+    /// <summary>
+    /// The class of a closure, with the <c>r_</c> prefix.
+    /// </summary>
+    Closure,
 }

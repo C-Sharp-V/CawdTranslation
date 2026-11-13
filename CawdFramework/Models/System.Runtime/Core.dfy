@@ -1,4 +1,4 @@
-// The declarations with a fixed name that the translated code uses for exceptions, nullable value types, arrays, collections and asynchronous code.
+// The declarations with a fixed name that the translated code uses for exceptions, nullable value types, arrays, collections, asynchronous code and closures.
 
 // The result of a method that can throw (see the Outcome Type section of the translation library specification). The exception is the trait of System.Exception.
 datatype Outcome<T> = Normal(value: T) | Thrown(exception: t_505f6dde21d68468)
@@ -19,4 +19,16 @@ type BoundedSeq<T> = s: seq<T> | |s| < 0x8000_0000 witness []
 method Interleave()
     modifies (iset o: object {:nowarn} | true)
 {
+}
+
+// A local variable that a closure captures and that is assigned, shared by the member and its closures (see the Lambdas section).
+class Cell<T>
+{
+    var Value: T
+
+    constructor(value: T)
+        ensures Value == value
+    {
+        Value := value;
+    }
 }

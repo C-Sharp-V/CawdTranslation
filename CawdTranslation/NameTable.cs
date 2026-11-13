@@ -47,6 +47,7 @@ internal sealed class NameTable : IDisposable
             IdentifierKind.InvariantSubset => "e_",
             IdentifierKind.NullableInvariantSubset => "d_",
             IdentifierKind.InvariantConversion => "l_",
+            IdentifierKind.Closure => "r_",
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "The value is not a kind of name."),
         };
 

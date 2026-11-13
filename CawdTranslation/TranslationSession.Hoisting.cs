@@ -28,6 +28,7 @@ internal sealed partial class TranslationSession
                 ? IsLinqMaterialization(Invocation) && Invocation.Type?.TypeKind != TypeKind.Struct
                 : !IsTaskMember(Invocation.TargetMethod) && !IsFrameworkFunction(Invocation.TargetMethod) && !IsFunctionInvoke(Invocation.TargetMethod) && !IsHasFlag(Invocation.TargetMethod) && !IsEnumIsDefined(Invocation.TargetMethod) && !IsNullableMember(Invocation.TargetMethod) && !IsRecordEqualsCall(Invocation.TargetMethod),
             IAwaitOperation Await => IsHoistedAwait(Await),
+            IDelegateCreationOperation Creation => IsActionType(Creation.Type),
             IObjectCreationOperation or IArrayCreationOperation => true,
             ICollectionExpressionOperation Collection => Collection.Type?.TypeKind != TypeKind.Struct,
             IWithOperation With => With.Type?.TypeKind != TypeKind.Struct || HasBypassedPreconditions(With),

@@ -17,11 +17,17 @@ internal sealed partial class TranslationSession
         => type is INamedTypeSymbol { TypeKind: TypeKind.Delegate } Named && AttributeRules.GetFullName(Named.OriginalDefinition).StartsWith(FuncPrefix, StringComparison.Ordinal);
 
     private static bool IsFunctionInvoke(IMethodSymbol method)
-        => method.MethodKind == MethodKind.DelegateInvoke;
+        => method.MethodKind == MethodKind.DelegateInvoke && IsFuncType(method.ContainingType);
 
     // A lambda converted to a Func type. A method group, an anonymous method and a conversion to another delegate type are not supported.
     private void WriteDelegateCreation(DafnyWriter writer, IDelegateCreationOperation creation)
     {
+        if (IsActionType(creation.Type))
+        {
+            WriteClosureCreation(writer, creation);
+            return;
+        }
+
         Location CreationLocation = creation.Syntax.GetLocation();
 
         if (creation.Target is IMethodReferenceOperation)

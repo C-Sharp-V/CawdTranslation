@@ -129,7 +129,7 @@ internal class TypeTranslationTest
     {
         INamedTypeSymbol EightTuple = Compilation.CreateTupleTypeSymbol([Int32, Int32, Int32, Int32, Int32, Int32, Int32, Int32]);
         INamedTypeSymbol NullableMutable = Compilation.GetSpecialType(SpecialType.System_Nullable_T).Construct(GetType("My.Mutable"));
-        INamedTypeSymbol Action = GetType("System.Action");
+        INamedTypeSymbol Predicate = GetType("System.Predicate`1").Construct(Int32);
         INamedTypeSymbol NullableFunc = GetType("System.Func`1").Construct(Int32).WithNullableAnnotation(NullableAnnotation.Annotated) as INamedTypeSymbol ?? throw new AssertionException("Not a named type.");
 
         using IDisposable Scope = Assert.EnterMultipleScope();
@@ -145,7 +145,7 @@ internal class TypeTranslationTest
         AssertUnsupported(EightTuple, UnsupportedCode.TupleArity, "The tuple type (int, int, int, int, int, int, int, int) doesn't have between 2 and 7 elements.");
         AssertUnsupported(NullableMutable, UnsupportedCode.UnsupportedType, "The nullable value type My.Mutable? is not supported.");
         AssertUnsupported(GetType("My.Mutable"), UnsupportedCode.MutableStructure, "The structure My.Mutable is not readonly.");
-        AssertUnsupported(Action, UnsupportedCode.UnsupportedDelegateType, "The delegate type System.Action is not supported: only Func types are.");
+        AssertUnsupported(Predicate, UnsupportedCode.UnsupportedDelegateType, "The delegate type System.Predicate<int> is not supported: only Func and action types are.");
         AssertUnsupported(NullableFunc, UnsupportedCode.NullableFunction, "The function type System.Func<int>? can be null.");
     }
 

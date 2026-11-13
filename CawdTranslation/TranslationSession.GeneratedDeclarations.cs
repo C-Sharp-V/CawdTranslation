@@ -33,7 +33,7 @@ internal sealed partial class TranslationSession
     private static bool IsGeneratedCandidate(IMethodSymbol method, bool isCollection, bool isInternalVisible)
         => IsCandidateAccessibility(method.DeclaredAccessibility, isInternalVisible) &&
            !method.IsImplicitlyDeclared &&
-           ((method.MethodKind == MethodKind.Ordinary && method.CanBeReferencedByName) ||
+           ((method.MethodKind == MethodKind.Ordinary && method.CanBeReferencedByName) || method.MethodKind == MethodKind.DelegateInvoke ||
             method.MethodKind is MethodKind.Constructor or MethodKind.UserDefinedOperator or MethodKind.Conversion or MethodKind.ExplicitInterfaceImplementation ||
             (method.MethodKind is MethodKind.PropertyGet or MethodKind.PropertySet && IsGeneratedAccessor(method, isCollection, isInternalVisible)));
 

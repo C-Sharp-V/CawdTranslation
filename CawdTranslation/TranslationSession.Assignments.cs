@@ -144,6 +144,11 @@ internal sealed partial class TranslationSession
 
         switch (target)
         {
+            case ILocalReferenceOperation Boxed when IsBoxed(Boxed.Local):
+                DafnyWriter BoxedTarget = new();
+
+                WriteBoxedVariable(BoxedTarget, Boxed);
+                return BoxedTarget;
             case ILocalReferenceOperation:
                 break;
             case IParameterReferenceOperation Parameter when !IsReferenceParameter(Parameter.Parameter):

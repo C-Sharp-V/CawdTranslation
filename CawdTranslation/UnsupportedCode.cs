@@ -576,6 +576,16 @@ public enum UnsupportedCode
     UnsupportedLinqCall = 5030,
 
     /// <summary>
+    /// Not supported: a lambda converted to an action type whose body can throw, or a method group converted to an action type whose method can throw.
+    /// </summary>
+    ThrowingClosure = 5031,
+
+    /// <summary>
+    /// Not supported: a local variable that a closure captures and that is assigned, and that has no initializer, is passed as an <c>out</c> or <c>ref</c> argument, or is not declared by a local declaration statement, or a closure that declares or calls a local function.
+    /// </summary>
+    UnsupportedCapture = 5032,
+
+    /// <summary>
     /// Not supported: a contract tag that is malformed, on a member that doesn't support it, with an <c>accessor</c> attribute that is not valid, or whose condition is not valid, or an <c>&lt;invariant&gt;</c> tag that the analyzer reports.
     /// </summary>
     InvalidContractTag = 6001,
