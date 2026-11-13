@@ -1621,7 +1621,7 @@ A type is translated as follows. Other types are not supported.
 
 *typeArguments* is empty for a type that is not generic. Otherwise, it is `<`, followed by the type arguments, each translated as specified in this section, separated by `, `, and by `>`. For example, `List<Foo?>?` is translated to `t_xxx?<t_yyy?>`, where `xxx` and `yyy` stand for hashes: Dafny writes the `?` of a generic type before its type arguments.
 
-A type parameter type cannot be `null`, and a type parameter with the `?` annotation, such as `T?`, is not supported.
+A type parameter type cannot be `null`, and a type parameter with the `?` annotation, such as `T?`, is not supported, except in the declarations of methods that have no source (see the [Nullable Type Parameters](#nullable-type-parameters) section).
 
 In this specification, the integer types are `sbyte`, `byte`, `short`, `ushort`, `int`, `uint`, `long`, `ulong`, `nint` and `nuint`, and the unsigned integer types are `byte`, `ushort`, `uint`, `ulong` and `nuint`. `char` is not an integer type, although C# converts it implicitly to some of them (see the [Expressions](#expressions) section).
 
@@ -2178,6 +2178,19 @@ Dafny requires the `--type-system-refresh` option for bounds to be used (see the
 The following is informative. The bound ` extends object`, which would state that the type parameter is a reference type, is not used: Dafny 4.11 rejects `object` and `object?` as bounds of a type parameter, with the error `type parameter passed to type must meet type bound 'object'`, even in the declaration of the type parameter.
 
 Counterparts (see the [Token Mapping](#token-mapping) section): in *bounds*, `extends` and the translated type have the C# constraint as their counterpart. In *typeParameters* and *typeArguments*, `<`, `>` and `,` have the corresponding C# tokens as their counterparts if they exist, and the class, interface or method name otherwise.
+
+#### Nullable Type Parameters
+
+Dafny has no nullable form of a type parameter: `?` applies to the types of classes, traits and arrays. A type parameter with the `?` annotation, `T?`, is therefore not supported (`NullableTypeParameter`), except in the declaration of a method whose root method has no source (see the [Identifiers](#identifiers) section), such as a method of an external type (see the [External Types](#external-types) section) or a method that the framework builder generates, when `T` is a type parameter of that method. Such declarations are generated from metadata and have no body. Each type parameter `T` of the method that its signature uses with the `?` annotation, in the type of a parameter, including a `ref` or `out` parameter, or in the return type, at any depth, such as in `List<T?>`, gets a second type parameter, the nullable form of `T`:
++ Its name is the hash of the identifier of `T` followed by `?`, with the `g_` prefix: for `T` identified by `<<signature>>/T` (see the [Identifiers](#identifiers) section), the hash of `<<signature>>/T?`.
++ The nullable forms are added after the type parameters of the method, in the order of the type parameters that they belong to, without bounds, as the type parameters of a method whose root method has no source.
++ Each use of `T?` in the signature is translated to the name of the nullable form, and each use of `T` without annotation to the name of `T`.
+
+A call of such a method gives, after the type arguments of the method, the type argument of each nullable form: the type argument of `T`, translated with the `?` annotation if it is a class, an interface or an array, such as `t_xxx?` for `string`, and translated as it is otherwise, such as `int32` for `int`, since C# gives `T?` the type `T` when `T` is a value type. A type argument that is itself a type parameter has no nullable form, and the call is not supported (`NullableTypeParameter`).
+
+The following is informative:
++ Dafny generics are invariant: the nullable form of `T` cannot be `T` instantiated with a nullable type argument, since `T` can appear elsewhere in the signature without annotation, as in `JsonSerializer.Deserialize<TValue>(string, JsonTypeInfo<TValue>)`, which returns `TValue?`. With its own type parameter, the call `Deserialize<string>(json, info)` is translated with the type arguments `<t_xxx, t_xxx?>`, and `JsonTypeInfo<string>` matches the parameter type.
++ A `T?` of a type parameter of the containing type, such as the return type of `List<T>.Find`, is not supported: a nullable form would be a type parameter of the type, and change all its uses. A `T?` in translated code, whose body must be verified with values of the nullable form, is not supported either.
 
 ### Parameters
 

@@ -305,6 +305,7 @@ internal sealed partial class TranslationSession
                 writer.Write(GetTypeParameterName(method.TypeParameters[i], GetLocation(method.TypeParameters[i])), CounterpartOf(method.TypeParameters[i]));
         }
 
+        WriteNullableForms(writer, method, nameCounterpart);
         writer.Write(">", syntax is null ? nameCounterpart : Counterpart.Of(syntax.GreaterThanToken));
     }
 

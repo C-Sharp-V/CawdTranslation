@@ -174,7 +174,7 @@ Generated declarations have no field and no contract, and always follow these ru
 ### Method Declarations
 
 A method is declared in the trait of its type, without body, as a method of an interface in the translation library specification, with:
-+ The name given by the translation library, and its type parameters, without bounds (see the [Type Parameter Constraints](#type-parameter-constraints) section), and its parameters, translated by the translation library.
++ The name given by the translation library, and its type parameters, without bounds (see the [Type Parameter Constraints](#type-parameter-constraints) section), followed by the nullable forms of those that its signature uses with the `?` annotation, and its parameters, translated by the translation library (see the Nullable Type Parameters section of the translation library specification). A `T?` of a type parameter of the type is not supported, and the method is excluded. A method of a Dafny model whose signature uses `T?` for a type parameter of the method must declare the nullable form in the same way, since the translated calls give its type argument.
 + The return type, or the `Outcome` return type if the method can throw.
 + The frame clause of all methods, `modifies (iset o: object {:nowarn} | true)`.
 

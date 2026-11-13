@@ -927,6 +927,33 @@ internal class EndToEndTest
     }
 
     [Test]
+    public void TestNullableTypeParameter()
+    {
+        const string Source = """
+            #nullable enable
+            namespace Sample;
+
+            using System.Collections.Immutable;
+
+            public static class Reader
+            {
+                // ImmutableDictionary.GetValueOrDefault<TKey, TValue> returns TValue?, the nullable form of TValue.
+                public static string Read(IImmutableDictionary<string, string> names, IImmutableDictionary<string, int> counts)
+                {
+                    string? Name = ImmutableDictionary.GetValueOrDefault(names, "a");
+                    int Count = ImmutableDictionary.GetValueOrDefault(counts, "a");
+
+                    return Count > 0 ? Name ?? string.Empty : string.Empty;
+                }
+            }
+            """;
+
+        ImmutableArray<SyntaxTree> Trees = [CSharpSyntaxTree.ParseText(Source)];
+
+        AssertVerifies(EndToEnd.CreateNetCompilation("Reader", Trees), Trees);
+    }
+
+    [Test]
     public void TestDictionaryContracts()
     {
         const string Source = """

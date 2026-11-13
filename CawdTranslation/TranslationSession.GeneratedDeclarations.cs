@@ -215,7 +215,7 @@ internal sealed partial class TranslationSession
             writer.WriteText(IsAxiom ? $"{{:axiom}} {Name}" : Name, Counterpart.Approximate);
         }
 
-        WriteGeneratedTypeParameters(writer, method.TypeParameters);
+        WriteGeneratedTypeParameters(writer, method.TypeParameters, GetNullableForms(method, Location.None));
         WriteGeneratedParameters(writer, method, signature);
 
         if (IsStructureConstructor)
@@ -251,13 +251,15 @@ internal sealed partial class TranslationSession
     private IMethodSymbol GetImplementedSignature(IMethodSymbol method)
         => Identifiers.GetFollowedMethods(method, framework).ToList() is [IMethodSymbol Implemented] ? Implemented : method;
 
-    // <<#T1>>, ..., <<#TN>> in angle brackets, without bounds, or nothing.
-    private void WriteGeneratedTypeParameters(DafnyWriter writer, ImmutableArray<ITypeParameterSymbol> typeParameters)
+    // <<#T1>>, ..., <<#TN>> in angle brackets, without bounds, followed by the nullable forms of a method, if any, or nothing.
+    private void WriteGeneratedTypeParameters(DafnyWriter writer, ImmutableArray<ITypeParameterSymbol> typeParameters, List<ITypeParameterSymbol>? nullableForms = null)
     {
         if (typeParameters.IsEmpty)
             return;
 
-        writer.WriteText($"<{string.Join(", ", typeParameters.Select(p => GetTypeParameterName(p, Location.None)))}>", Counterpart.Approximate);
+        IEnumerable<string> Names = typeParameters.Select(p => GetTypeParameterName(p, Location.None)).Concat((nullableForms ?? []).Select(p => GetNullableFormName(p, Location.None)));
+
+        writer.WriteText($"<{string.Join(", ", Names)}>", Counterpart.Approximate);
     }
 
     // The parameters, named after those of the member, with the types of its signature in the inheriting type. An out parameter is left out, and a ref

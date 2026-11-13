@@ -126,10 +126,10 @@ internal sealed partial class TranslationSession
 
     private void WriteTypeParameterType(DafnyWriter writer, ITypeParameterSymbol type, Counterpart counterpart, Location location)
     {
-        if (type.NullableAnnotation == NullableAnnotation.Annotated)
+        if (type.NullableAnnotation != NullableAnnotation.Annotated)
+            writer.Write(GetTypeParameterName(type, location), counterpart);
+        else if (!TryWriteNullableForm(writer, type, counterpart, location))
             throw UnsupportedException.Create(UnsupportedCode.NullableTypeParameter, $"The nullable type parameter {type.ToDisplayString()} is not supported.", location);
-
-        writer.Write(GetTypeParameterName(type, location), counterpart);
     }
 
     private void WriteNamedType(DafnyWriter writer, INamedTypeSymbol type, Counterpart counterpart, Location location)

@@ -271,6 +271,7 @@ internal sealed partial class TranslationSession
                 WriteType(writer, method.TypeArguments[i], NameCounterpart, CallLocation);
             }
 
+            WriteNullableTypeArguments(writer, method, NameCounterpart, CallLocation);
             writer.Write(">", NameCounterpart);
         }
 

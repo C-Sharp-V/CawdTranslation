@@ -87,6 +87,17 @@ internal class ExternalTypeTest
                     public int Size() => 0;
                 }
             }
+
+            public interface IReader { T? Read<T>(string json); }
+
+            public class Box<T> { public T? Get() => default; }
+
+            public static class Serializer
+            {
+                public static T? Read<T>(string json) => default;
+                public static T? ReadWith<T>(string json, Outer<T> outer) => default;
+                public static bool TryRead<T>(string json, T? fallback, out T? value) { value = fallback; return true; }
+            }
         """;
 
     [Test]
@@ -350,6 +361,47 @@ internal class ExternalTypeTest
         Assert.That(Result.UnsupportedFeatures.Select(p => p.Message), Is.Empty, "An external type converts to its external base.");
     }
 
+    [Test]
+    public void TestNullableTypeParameter()
+    {
+        TranslationResult Result = Translate("""string? s = Serializer.Read<string>("a"); ITwo? t = Serializer.Read<ITwo>("b"); Target? u = Serializer.ReadWith<Target>("c", new Outer<Target>()); bool ok = Serializer.TryRead<string>("e", null, out string? v); return Serializer.Read<int>("d");""");
+        string Read = Names.Get(IdentifierKind.Method, "Read``1(System.String)");
+        string ReadWith = Names.Get(IdentifierKind.Method, "ReadWith``1(System.String,Fake0123456789.Outer{``0})");
+        string TryRead = Names.Get(IdentifierKind.Method, "TryRead``1(System.String,``0,``0@)");
+        string T = Names.Get(IdentifierKind.TypeParameter, "Read``1(System.String)/T");
+        string NullableT = Names.Get(IdentifierKind.TypeParameter, "Read``1(System.String)/T?");
+        string TryT = Names.Get(IdentifierKind.TypeParameter, "TryRead``1(System.String,``0,``0@)/T");
+        string NullableTryT = Names.Get(IdentifierKind.TypeParameter, "TryRead``1(System.String,``0,``0@)/T?");
+        string WithT = Names.Get(IdentifierKind.TypeParameter, "ReadWith``1(System.String,Fake0123456789.Outer{``0})/T");
+        string NullableWithT = Names.Get(IdentifierKind.TypeParameter, "ReadWith``1(System.String,Fake0123456789.Outer{``0})/T?");
+        string Outer = Names.Get(IdentifierKind.Trait, "T:Fake0123456789.Outer`1");
+        string String = Names.Get(IdentifierKind.Trait, TestFramework.StringId);
+        string Two = Names.Get(IdentifierKind.Interface, "T:Fake0123456789.ITwo");
+        string Target = Names.Get(IdentifierKind.Trait, "T:Fake0123456789.Target");
+        string Declarations = Result.DafnyFiles.Single(p => p.Name == $"{Names.Get(IdentifierKind.Class, "T:Fake0123456789.Serializer")}.dfy").Content;
+        string Content = Result.DafnyFiles[0].Content;
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Result.Status, Is.EqualTo(TranslationStatus.Success), Result.UnsupportedFeature.Message);
+        Assert.That(Declarations, Does.Contain($"static method {Read}<{T}, {NullableT}>("));
+        Assert.That(Declarations, Does.Contain($") returns (result: {NullableT})"));
+        Assert.That(Declarations, Does.Contain($"static method {ReadWith}<{WithT}, {NullableWithT}>("));
+        Assert.That(Declarations, Does.Contain($": {Outer}<{WithT}>) returns (result: {NullableWithT})"), "T without annotation is the type parameter itself.");
+        Assert.That(Declarations, Does.Contain($"static method {TryRead}<{TryT}, {NullableTryT}>("));
+        Assert.That(Declarations, Does.Contain($": {NullableTryT}) returns (result: bool, "));
+        Assert.That(Content, Does.Contain($".{Read}<{String}, {String}?>("), "A class type argument has a nullable form with ?.");
+        Assert.That(Content, Does.Contain($".{Read}<{Two}, {Two}?>("), "So does an interface.");
+        Assert.That(Content, Does.Contain($".{ReadWith}<{Target}, {Target}?>("));
+        Assert.That(Content, Does.Contain($".{TryRead}<{String}, {String}?>("));
+        Assert.That(Content, Does.Contain($".{Read}<int32, int32>("), "The nullable form of a value type is the value type.");
+    }
+
+    [TestCase("return 0; }\npublic static int Pick<U>(string json) { U? u = Serializer.Read<U>(json); return 0;", "CAWD3005: The type argument U of Fake0123456789.Serializer.Read<U>(string) is a type parameter, which has no nullable form.", null)]
+    [TestCase("return 0; }\npublic sealed class Reader : IReader { public T? Read<T>(string json) => default;", "CAWD3005: The method App.User.Reader.Read<T>(string) overrides or implements Fake0123456789.IReader.Read<T>(string), whose signature uses a nullable type parameter.", "Reader")]
+    [TestCase("Box<string> b = new Box<string>(); string? s = b.Get(); return 0;", "CAWD1002: The member Fake0123456789.Box<string>.Get() has no source, and is not declared in the CAWD framework.", null)]
+    public void TestNullableTypeParameterUnsupported(string body, string expected, string? nestedTypeName)
+        => Assert.That(Translate(body, nestedTypeName: nestedTypeName).UnsupportedFeatures.Select(p => p.Message), Does.Contain(expected));
+
     private static FrameworkDescription CreateImplementerFramework()
     {
         FrameworkManifest Manifest = TestFramework.CreateManifest();
@@ -358,7 +410,7 @@ internal class ExternalTypeTest
         return new(Manifest with { Types = Manifest.Types.Add(Implementer) });
     }
 
-    private static TranslationResult Translate(string body, string assemblyName = FakeAssemblyName, string version = FakeVersion, FrameworkDescription? framework = null)
+    private static TranslationResult Translate(string body, string assemblyName = FakeAssemblyName, string version = FakeVersion, FrameworkDescription? framework = null, string? nestedTypeName = null)
     {
         Compilation Fake = Sample.CreateCompilation(assemblyName, $$"""
             #nullable enable
@@ -370,7 +422,10 @@ internal class ExternalTypeTest
             """);
         Compilation Application = CreateApplication(body, Fake);
 
-        return new Translator(new TranslatorOptions(), framework ?? TestFramework.CreateDescription()).Translate([Application], [GetUser(Application)]);
+        INamedTypeSymbol User = GetUser(Application);
+        INamedTypeSymbol[] TypeList = nestedTypeName is null ? [User] : [User, User.GetTypeMembers(nestedTypeName).Single()];
+
+        return new Translator(new TranslatorOptions(), framework ?? TestFramework.CreateDescription()).Translate([Application], TypeList);
     }
 
     private static Microsoft.CodeAnalysis.CSharp.CSharpCompilation CreateApplication(string body, Compilation referenced)
