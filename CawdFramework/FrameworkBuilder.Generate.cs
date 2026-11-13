@@ -190,6 +190,13 @@ internal sealed partial class FrameworkBuilder
             Writer.WriteLine();
             Writer.Indent();
             Session.WriteInheritedFrameworkMembers(Writer, Symbol, new HashSet<ISymbol>(SymbolEqualityComparer.Default), Counterpart.Approximate, ref IsFirst);
+
+            foreach (IMethodSymbol Constructor in Symbol.InstanceConstructors.Where(p => !framework.GetMemberClauses(p).IsEmpty))
+            {
+                Writer.WriteLine();
+                Session.WriteBaseConstructorRedeclaration(Writer, Constructor, Counterpart.Approximate);
+            }
+
             Writer.Unindent();
             Writer.Write("}", Counterpart.Approximate);
             Writer.WriteLine();

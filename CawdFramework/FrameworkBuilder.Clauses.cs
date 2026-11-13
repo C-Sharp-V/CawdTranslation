@@ -9,7 +9,7 @@ using CSharpV.Cawd.Translation;
 using Microsoft.CodeAnalysis;
 
 /// <summary>
-/// Copies the <c>requires</c> and <c>ensures</c> clauses of the methods and functions without body of the Dafny models of the derivable classes to the manifest,
+/// Copies the <c>requires</c> and <c>ensures</c> clauses of the methods and functions without body, and of the constructors, of the Dafny models of the derivable classes to the manifest,
 /// with the names of the declarations that the translation library writes (see the Derivable Classes section of the specification).
 /// </summary>
 internal sealed partial class FrameworkBuilder
@@ -19,6 +19,9 @@ internal sealed partial class FrameworkBuilder
 
     // The list of the named return values of a method, or the named result of a function, after the parameters.
     private static readonly Regex ReturnListRegex = new(@"\G\s*(?:returns|:)\s*\(", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+
+    // The old operator of Dafny, which a clause of a constructor of a derivable class cannot use.
+    private static readonly Regex OldRegex = new(@"(?<![A-Za-z0-9_'?.])old\s*\(", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
     // An identifier, the name of an item of a list of type parameters or of parameters.
     private static readonly Regex IdentifierRegex = new(@"[A-Za-z_][A-Za-z0-9_']*", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
@@ -48,8 +51,13 @@ internal sealed partial class FrameworkBuilder
             Session.WriteInheritedFrameworkMembers(Redeclarations, Symbol, new HashSet<ISymbol>(SymbolEqualityComparer.Default), Counterpart.Approximate, ref IsFirst);
             Session.WriteOwnTypeArguments(TypeArguments, Symbol, Counterpart.Approximate);
 
+            List<string> TypeParameterNames = GetListNames(TypeArguments.Text, 0, isTypeParameterList: true, out _);
+
             foreach (DafnyModel Model in inputs.Models)
-                AddModelClauses(MemberList, Session, framework, Symbol, Model, TraitName, Redeclarations.Text, GetListNames(TypeArguments.Text, 0, isTypeParameterList: true, out _));
+            {
+                AddModelClauses(MemberList, Session, framework, Symbol, Model, TraitName, Redeclarations.Text, TypeParameterNames);
+                AddConstructorClauses(MemberList, Session, Symbol, Model, TypeParameterNames);
+            }
         }
 
         return [.. MemberList.OrderBy(p => p.Id, StringComparer.Ordinal)];
@@ -94,6 +102,48 @@ internal sealed partial class FrameworkBuilder
                     NameTable[ModelNames[i]] = RedeclarationNames[i];
 
                 memberList.Add(new ManifestMemberClauses(GetId(Member), [.. ClauseList.Select(p => TranslationSession.ReplaceNames(p, NameTable))]));
+            }
+        }
+    }
+
+    // The clauses of the constructors of a derivable class in its class of a model, if the model declares it, with the names of the type parameters of the class
+    // and of the parameters of each constructor replaced with those of the translation library, matched by position.
+    private static void AddConstructorClauses(List<ManifestMemberClauses> memberList, TranslationSession session, INamedTypeSymbol type, DafnyModel model, List<string> typeParameterNames)
+    {
+        string Text = CommentRegex.Replace(model.Content, " ");
+        string ClassName = session.GetFrameworkTypeNames(type)[1];
+
+        foreach (Match Class in TypeDeclarationRegex.Matches(Text).Where(p => p.Groups["Name"].Value == ClassName))
+        {
+            if (!TryGetBody(Text, Class.Index + Class.Length, out string ClassBody))
+                continue;
+
+            List<string> ModelTypeParameterNames = GetListNames(Text, Class.Index + Class.Length, isTypeParameterList: true, out _);
+
+            foreach (IMethodSymbol Constructor in session.GetFrameworkMembers(type).Where(p => p.MethodKind == MethodKind.Constructor))
+            {
+                string Name = session.GetFrameworkMemberName(Constructor);
+
+                if (!TryGetDeclarationClauses(ClassBody, Name, out List<string> ModelNames, out List<string> ClauseList) || ClauseList.Count == 0)
+                    continue;
+
+                List<string> ParameterNames = [.. Constructor.Parameters.Select(session.GetParameterName)];
+
+                if (ModelNames.Count != ParameterNames.Count || ModelTypeParameterNames.Count != typeParameterNames.Count)
+                    throw new BuilderException(BuilderExitCode.InvalidInput, $"The declaration of '{Name}' in '{model.Path}' doesn't have the parameters of the constructor that the translation library redeclares");
+
+                if (ClauseList.FirstOrDefault(OldRegex.IsMatch) is string OldClause)
+                    throw new BuilderException(BuilderExitCode.InvalidInput, $"The clause '{OldClause}' of '{Name}' in '{model.Path}' uses old, which a constructor of a derivable class cannot use");
+
+                Dictionary<string, string> NameTable = new(StringComparer.Ordinal);
+
+                for (int i = 0; i < ModelTypeParameterNames.Count; i++)
+                    NameTable[ModelTypeParameterNames[i]] = typeParameterNames[i];
+
+                for (int i = 0; i < ModelNames.Count; i++)
+                    NameTable[ModelNames[i]] = ParameterNames[i];
+
+                memberList.Add(new ManifestMemberClauses(GetId(Constructor), [.. ClauseList.Select(p => TranslationSession.ReplaceNames(p, NameTable))]));
             }
         }
     }

@@ -4902,6 +4902,20 @@
   ],
   "MemberClauses": [
     {
+      "Id": "M:System.Collections.Generic.Dictionary`2.#ctor",
+      "Clauses": [
+        "ensures Elements() == []",
+        "ensures forall k: g_b515c2be3ade8d85 :: !m_2994eed38e6c9de4(k)"
+      ]
+    },
+    {
+      "Id": "M:System.Collections.Generic.Dictionary`2.#ctor(System.Collections.Generic.IEqualityComparer{`0})",
+      "Clauses": [
+        "ensures Elements() == []",
+        "ensures forall k: g_b515c2be3ade8d85 :: !m_2994eed38e6c9de4(k)"
+      ]
+    },
+    {
       "Id": "M:System.Collections.Generic.Dictionary`2.Add(`0,`1)",
       "Clauses": [
         "requires !m_2994eed38e6c9de4(p_9ec7284fe333f054)",
@@ -4974,6 +4988,19 @@
         "ensures |Elements()| == |old(Elements())| + (if old(m_2994eed38e6c9de4(p_9cc9ee338ff4dcdb)) then 0 else 1)",
         "ensures !old(m_2994eed38e6c9de4(p_9cc9ee338ff4dcdb)) ==> y_67719fdb14743c46(p_9cc9ee338ff4dcdb, p_05c73cea395c714c) in Elements()",
         "ensures forall k: g_b515c2be3ade8d85 :: old(allocated(k)) ==> (old(m_2994eed38e6c9de4(k)) ==> m_2994eed38e6c9de4(k))"
+      ]
+    },
+    {
+      "Id": "M:System.Collections.Generic.List`1.#ctor",
+      "Clauses": [
+        "ensures Elements() == []"
+      ]
+    },
+    {
+      "Id": "M:System.Collections.Generic.List`1.#ctor(System.Int32)",
+      "Clauses": [
+        "requires 0 <= p_ea9c2cc2e6394520",
+        "ensures Elements() == []"
       ]
     },
     {

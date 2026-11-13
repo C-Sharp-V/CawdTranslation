@@ -43,7 +43,10 @@ internal sealed partial class TranslationSession
                     _ = OverriddenSet.Add(Overridden.OriginalDefinition);
 
         if (FrameworkBase is not null)
+        {
             WriteInheritedFrameworkMembers(writer, FrameworkBase, OverriddenSet, counterpart, ref isFirst);
+            WriteBaseConstructorRedeclarations(writer, type, counterpart, ref isFirst);
+        }
     }
 
     /// <summary>

@@ -42,7 +42,7 @@ The framework manifest lists:
 + The classes and interfaces declared in the framework, by documentation comment ID, each with the base class and the interfaces that the framework declares for it, which can be fewer than in .NET.
 + For each assembly whose methods the framework declares, the assembly version whose contracts were used to build the framework.
 + The methods, including accessors, that the framework declares as Dafny functions rather than methods, the framework functions (see the [Framework Function Call](#framework-function-call) section), and among them those that read no mutable state, which lambdas can call (see the [Lambda Expression](#lambda-expression) section), and those that have no body, which a class derived from a derivable class redeclares (see the [Exception Classes](#exception-classes) section).
-+ The `requires` and `ensures` clauses of the methods and functions without body of the Dafny models of the derivable classes, which a class derived from them redeclares with these clauses (see the [Exception Classes](#exception-classes) section).
++ The `requires` and `ensures` clauses of the methods and functions without body, and of the constructors, of the Dafny models of the derivable classes, which a class derived from them redeclares with these clauses (see the [Exception Classes](#exception-classes) section).
 + The classes and structures that are collections (see the [Foreach Statement](#foreach-statement) section), and among them those whose `Elements` function reads no mutable state (see the [Lambda Expression](#lambda-expression) section).
 + The classes that a class of the compilation can derive from, the derivable classes, which include all the exception classes (see the [Exception Classes](#exception-classes) section).
 + The readonly structures that have a default value (see the [Structure Constructors](#structure-constructors) section).
@@ -877,7 +877,7 @@ Two patterns are supported, normal bodies and expression bodies:
 
 *parameters*: translated as for a method (see the [Parameters](#parameters) section). The hash of a parameter is based on the documentation comment ID of the constructor.
 
-*initializer*: empty, `base(<<arguments>>)` or `this(<<arguments>>)`, which calls another constructor of the same class (see the [Constructor Chain](#constructor-chain) section). An empty *initializer* is equivalent to `base()` if the class has a base class with source, and means that no other constructor is called otherwise. If the base class is a class declared in the framework, *initializer* is ignored, including its arguments (see the [Exception Classes](#exception-classes) section). *arguments* is translated as the arguments of a call (see the [Call](#call) section).
+*initializer*: empty, `base(<<arguments>>)` or `this(<<arguments>>)`, which calls another constructor of the same class (see the [Constructor Chain](#constructor-chain) section). An empty *initializer* is equivalent to `base()` if the class has a base class with source, and means that no other constructor is called otherwise. If the base class is a class declared in the framework, *initializer* calls no constructor with source: the framework constructor that it calls is represented by its clauses, and its arguments are ignored, except those that these clauses use (see the [Exception Classes](#exception-classes) section). *arguments* is translated as the arguments of a call (see the [Call](#call) section).
 
 A class with no constructor has the implicit parameterless constructor that C# provides. It is translated as a constructor with empty *parameters*, *initializer* and *body*.
 
@@ -947,9 +947,10 @@ For every constructor chain:
 1. For each i from 0 to n:
    + If the *initializer* of Ki is not `this(<<arguments>>)`, for each field of Ci that has an initializer, in the order of declaration, the statement `<<#field>> := <<initializer>>;`, and for a `readonly` field of Ci with no initializer and no phase one assignment in the constructors of Ci in the chain, the statement `<<#field>> := <<default>>;`.
    + If i is less than n, for each parameter of K(i+1), the statement `var <<#parameter>>: <<type>> := <<argument>>;`, where *argument* is the corresponding argument of the *initializer* of Ki. The hash of the parameter is that of K(i+1), so that the phase one assignments and the body call of K(i+1) can use it unchanged.
+   + If i is n, and the *initializer* of Kn calls a framework constructor with clauses, the statements of the arguments that these clauses use (see the [Exception Classes](#exception-classes) section).
 2. For each i from n down to 0, the phase one assignments of Ki, translated as expression statements (see the [Expression Statement](#expression-statement) section).
 
-*bodyCalls*: for each i from n down to 0, the statement `this.<<#bodyName>>(<<arguments>>);`, where `<<#bodyName>>` is the name of the body method of Ki, and *arguments* contains the hashes of the parameters of Ki, separated by `, `.
+*bodyCalls*: if the *initializer* of Kn calls a framework constructor with clauses, the call of its redeclaration (see the [Exception Classes](#exception-classes) section), then, for each i from n down to 0, the statement `this.<<#bodyName>>(<<arguments>>);`, where `<<#bodyName>>` is the name of the body method of Ki, and *arguments* contains the hashes of the parameters of Ki, separated by `, `.
 
 Initializers, arguments and values can contain creations and field reads of other objects, which are hoisted into temporary variables (see the [Call Hoisting](#call-hoisting) section). This is allowed in the first phase, since it doesn't use `this`. The calls and creations of field initializers and of phase one assignments are hoisted even in a direct position, since Dafny doesn't allow the result of a method call to be assigned to a field before `new;`. The arguments of an *initializer* are hoisted as the arguments of a call.
 
@@ -968,6 +969,8 @@ The body method of a constructor doesn't see the first phase, which is in the Da
 ```text
     requires this.<<#field>> == <<value>>
 ```
+
+If the *initializer* of K calls a framework constructor with clauses, the body method of K also gets the `requires` clauses of its base facts, after those of its phase one facts (see the [Exception Classes](#exception-classes) section).
 
 The phase one facts of K are the following assignments, when the field is `readonly`, and is therefore a `const` field, when it is not the backing field of a property with a normalizing `init` accessor (see the [Properties](#properties) section), nor a member that an object initializer of the compilations gives to an initializer constructor, which assigns it another value (see the [Object and Collection Initializers](#object-and-collection-initializers) section), when *value* is a constant (see the [Constants](#constants) section) or a parameter of K, with the implicit conversion that C# applies, if any, and when Dafny can compare values of the type of the field with `==`, which excludes `Func` types, and tuples and structures that contain them (see the [Function Types](#function-types) section):
 + The phase one assignments of K, `<<field>> = <<value>>;`.
@@ -1317,7 +1320,7 @@ Counterparts (see the [Token Mapping](#token-mapping) section): the tokens of a 
 
 The contracts of a constructor give clauses to the members of its translation (see the [Constructors](#constructors) section):
 + The Dafny constructor, and each initializer constructor of the C# constructor (see the [Object and Collection Initializers](#object-and-collection-initializers) section), get a `requires` clause for each precondition and an `ensures` clause for each postcondition.
-+ The body method gets the same clauses, with the `requires` clauses of the phase one facts of the constructor after those of its preconditions (see the [Phase One Facts](#phase-one-facts) section).
++ The body method gets the same clauses, with the `requires` clauses of the phase one facts of the constructor, then those of its base facts, if any, after those of its preconditions (see the [Phase One Facts](#phase-one-facts) and [Exception Classes](#exception-classes) sections).
 
 ```text
 method <<#bodyName>>(<<parameters>>)
@@ -1544,7 +1547,7 @@ Counterparts (see the [Token Mapping](#token-mapping) section): the tokens of th
 
 `System.Exception` and all the public classes that derive from it in the reference assemblies of .NET, such as `System.InvalidOperationException` or `System.IO.IOException`, are declared in the framework (see the Exception Classes section of the [CAWD Framework specification](CAWD-Framework-Specifications.md)). The framework declares them without fields, so that they need no initialization in the first phase of a Dafny constructor (see the [Constructors](#constructors) section).
 
-A class of the compilation can derive from a class declared in the framework only if the framework manifest marks it as derivable, and cannot derive from an external type (see the [External Types](#external-types) section). Every exception class is derivable, and so are other classes that the framework declares without fields, such as `List<T>` and `Dictionary<TKey, TValue>` (see the Type Declarations section of the [CAWD Framework specification](CAWD-Framework-Specifications.md)). The rules of this section apply to all derivable classes. In the constructor chain of a class that derives from a derivable class, the *initializer* of the constructor whose class derives from the framework class is ignored, including its arguments.
+A class of the compilation can derive from a class declared in the framework only if the framework manifest marks it as derivable, and cannot derive from an external type (see the [External Types](#external-types) section). Every exception class is derivable, and so are other classes that the framework declares without fields, such as `List<T>` and `Dictionary<TKey, TValue>` (see the Type Declarations section of the [CAWD Framework specification](CAWD-Framework-Specifications.md)). The rules of this section apply to all derivable classes. In the constructor chain of a class that derives from a derivable class, the *initializer* of the constructor whose class derives from the framework class, Kn (see the [Constructor Chain](#constructor-chain) section), calls no constructor with source: the framework constructor that it calls, the base constructor of the chain, is represented by its clauses, as specified below, and its arguments are ignored, except those that these clauses use.
 
 The Dafny class of such a class must implement every method and function without body that its trait inherits from the traits of the framework: Dafny rejects a class that doesn't, with an error such as `class 'c_MyException' does not implement trait method 't_Exception.m_get_Message'`. The methods of the framework have no body, and a class of the compilation overrides few of them, such as the `get` accessor of `Message`. For this reason, the Dafny class of a class that is not abstract, and that derives from a class declared in the framework, directly or indirectly, redeclares each instance method and function of the framework that its trait inherits without body, and that no class of the compilation in its chain of base classes overrides, as the framework does for its own classes (see the Type Declarations section of the [CAWD Framework specification](CAWD-Framework-Specifications.md)):
 
@@ -1558,9 +1561,34 @@ The redeclaration has the name, the type parameters, the parameters and the retu
 
 The *clauses* are the `requires` and `ensures` clauses of the declaration of the member in the Dafny model of its class, which the framework builder copies to the manifest, one per line, in the order of the model. Each name of a type parameter of the class declared in the framework, as the translation library names it in a generated declaration, is replaced in them with the type argument of the base class, translated as a type (see the [Types](#types) section). A name is an identifier that is not preceded by a letter, a digit, `_`, `'`, `?`, or a `.` that is not part of the `..` operator of a slice, and not followed by a letter, a digit, `_` or `'`. Dafny rejects a redeclaration whose postconditions don't imply those of the declaration it implements, and accepts one with the same clauses. Generated declarations have no contract, so a member of a generated class is redeclared without clauses.
 
-The following is informative. Since the *initializer* is ignored, Dafny doesn't know what the constructor of the framework class guarantees, for example that a new dictionary is empty, nor what its arguments are, such as the comparer of a dictionary. A class that only names a framework type, such as `sealed class MemberDictionary() : Dictionary<string, List<FullMemberName>>(StringComparer.Ordinal);`, is therefore known to be a dictionary, whose content is unknown after its creation, until the framework declares constructors with contracts.
+A constructor of a derivable class can have clauses too: the `requires` and `ensures` clauses of its declaration in the class of the Dafny model, which the framework manifest lists in `MemberClauses` under the documentation comment ID of the constructor, with the same substitution of the type parameters. A framework constructor with clauses is a constructor that has an entry in `MemberClauses`. A parameter of a framework constructor is used by its clauses if its name appears in one of them, recognized as the names of type parameters above.
 
-The tokens of a redeclaration have the name of the class of the compilation as their counterpart (see the [Token Mapping](#token-mapping) section).
+The Dafny class of a class of the compilation that is not abstract, and that derives from a derivable class, redeclares as a method each framework constructor with clauses that is the base constructor of one of its constructor chains:
+
+```text
+method {:axiom} <<#name>>(<<parameters>>)
+    modifies (iset o: object {:nowarn} | true)
+    <<clauses>>
+```
+
+*name* is the hash of the framework constructor with the `k_` prefix, the prefix of body methods (see the [Constructors](#constructors) section), *parameters* are the parameters of the framework constructor that its clauses use, in their order, translated as for a generated declaration, and *clauses* are its clauses. A framework constructor that is the base constructor of several chains is redeclared once.
+
+In the Dafny constructor of the class, for each chain whose base constructor has clauses:
++ In *initialization*, the arguments of the parameters that the clauses use are assigned as those of the parameters of a constructor of the chain: for each such parameter, the statement `var <<#parameter>>: <<type>> := <<argument>>;`, where *argument* is the corresponding argument of the *initializer* of Kn, and the hash of the parameter is that of the framework constructor. The other arguments are ignored, and so are all the arguments of a framework constructor without clauses.
++ *bodyCalls* begins with the statement `this.<<#name>>(<<arguments>>);`, before the body call of Kn, where *arguments* contains the hashes of the parameters that the clauses use, separated by `, `. Dafny checks the preconditions of the framework constructor at this call.
+
+The base facts of Kn are the postconditions of its base constructor that use none of its parameters. The body method of Kn gets a `requires` clause for each of them, `requires <<condition>>`, where *condition* is the clause without its `ensures` keyword, after the clauses of its phase one facts (see the [Phase One Facts](#phase-one-facts) section). Kn always has the same base constructor, whose call immediately precedes its body call in every chain that contains Kn, so the base facts hold at that body call.
+
+The following is informative:
++ With the base facts, the remaining body of Kn, the bodies of the constructors of the derived classes, which follow, and their postconditions can rely on what the framework constructor guarantees, for example that a new `NameList : List<string>` is empty. A creation of the class gives its caller the postconditions of the constructor of the class, not the base facts, which the bodies of the constructors can invalidate: a constructor states what the caller can rely on, such as `Count == 0`, which the base facts let Dafny prove. The postconditions of a primary constructor are in the documentation comment of its class (see the [Contracts](#contracts) section).
++ A postcondition of the base constructor that uses one of its parameters is not a base fact, since that parameter is not a parameter of Kn. It still holds after the call of the redeclaration, in the Dafny constructor.
++ The arguments that are ignored are not evaluated, so their calls and the exceptions they could throw are not represented. Dafny doesn't know them either: in `sealed class MemberDictionary() : Dictionary<string, List<FullMemberName>>(StringComparer.Ordinal);`, the comparer of the dictionary is unknown, since no clause of the constructor uses it, but the dictionary is known to be empty after its creation.
++ The redeclaration is not a constructor, since a Dafny constructor creates an object, and is called only by the Dafny constructors of the class. Since it has no body, its postconditions are trusted, as those of the framework constructor are.
+
+Counterparts (see the [Token Mapping](#token-mapping) section):
++ The tokens of a redeclaration, of a method or of a framework constructor, have the name of the class of the compilation as their counterpart.
++ Each statement for an argument of a framework constructor has the argument as its counterpart, as in the [Constructor Chain](#constructor-chain) section.
++ The call of the redeclaration of a framework constructor in *bodyCalls*, and the base facts in the body method of Kn, have the `base` keyword of the *initializer* of Kn as their counterpart, or the base class in the base list for a primary constructor, or, if Kn has no *initializer*, the name of Kn, or the name of the class for an implicit constructor.
 
 ### Types
 

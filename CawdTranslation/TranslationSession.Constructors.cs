@@ -224,6 +224,7 @@ internal sealed partial class TranslationSession
         writer.WriteLine();
         WriteRequiresClauses(writer, constructor);
         WritePhaseOneFacts(writer, Link);
+        WriteBaseFacts(writer, Link);
         WriteFrame(writer, NameCounterpart);
         WriteEnsuresClauses(writer, constructor, isThrowing: false);
 
@@ -470,7 +471,9 @@ internal sealed partial class TranslationSession
                 WriteFieldInitializers(writer, Link, chain, initSet);
 
             if (i + 1 < chain.Count)
-                WriteNextParameters(writer, Link, chain[i + 1]);
+                WriteNextParameters(writer, Link, chain[i + 1].Constructor, chain[i + 1].Constructor.Parameters);
+            else if (GetBaseConstructor(Link) is IMethodSymbol BaseConstructor)
+                WriteNextParameters(writer, Link, BaseConstructor, GetUsedParameters(BaseConstructor));
         }
 
         for (int i = chain.Count - 1; i >= 0; i--)
@@ -538,26 +541,28 @@ internal sealed partial class TranslationSession
 
     // The parameters of the next constructor are declared as variables, with the arguments of the initializer of the current one: the values of named
     // arguments, omitted optional arguments and params arrays are those of the call, as given by the semantic model. The arguments are evaluated in the order
-    // of the source, and their hoisted parts are written first.
-    private void WriteNextParameters(DafnyWriter writer, ConstructorLink link, ConstructorLink next)
+    // of the source, and their hoisted parts are written first. Only the given parameters are declared, and the arguments of the other ones are ignored.
+    private void WriteNextParameters(DafnyWriter writer, ConstructorLink link, IMethodSymbol next, IEnumerable<IParameterSymbol> parameters)
     {
-        if (next.Constructor.Parameters.IsEmpty || link.InitializerSyntax is not SyntaxNode Initializer)
+        HashSet<int> OrdinalSet = [.. parameters.Select(p => p.Ordinal)];
+
+        if (OrdinalSet.Count == 0 || link.InitializerSyntax is not SyntaxNode Initializer)
             return;
 
         BodyContext Context = GetCurrentBody(GetOperation<IOperation>(Initializer));
         IInvocationOperation Call = GetOperation<IInvocationOperation>(Initializer);
-        List<int> OrdinalList = [.. Call.Arguments.Select(p => p.Parameter?.Ordinal ?? 0)];
+        List<IArgumentOperation> ArgumentList = [.. Call.Arguments.Where(p => OrdinalSet.Contains(p.Parameter?.Ordinal ?? 0))];
+        List<int> OrdinalList = [.. ArgumentList.Select(p => p.Parameter?.Ordinal ?? 0)];
         bool IsInOrder = OrdinalList.SequenceEqual(OrdinalList.OrderBy(p => p));
         Dictionary<int, (DafnyWriter Value, SyntaxNode Syntax)> ValueTable = [];
 
         // Arguments written out of the order of the parameters have their calls hoisted, so that they are evaluated in the order of the source.
-        foreach (IArgumentOperation Argument in Call.Arguments)
+        foreach (IArgumentOperation Argument in ArgumentList)
             ValueTable[Argument.Parameter?.Ordinal ?? 0] = (TranslateValue(Context, Argument.Value, isDirect: IsInOrder), Argument.ArgumentKind == ArgumentKind.Explicit ? Argument.Syntax : Initializer);
 
-        for (int i = 0; i < next.Constructor.Parameters.Length; i++)
+        foreach (IParameterSymbol Parameter in next.Parameters.Where(p => OrdinalSet.Contains(p.Ordinal)))
         {
-            IParameterSymbol Parameter = next.Constructor.Parameters[i];
-            (DafnyWriter Value, SyntaxNode Syntax) = ValueTable[i];
+            (DafnyWriter Value, SyntaxNode Syntax) = ValueTable[Parameter.Ordinal];
             Counterpart ArgumentCounterpart = Counterpart.Of(Syntax);
 
             writer.WriteText("var ", ArgumentCounterpart);
@@ -572,9 +577,12 @@ internal sealed partial class TranslationSession
         }
     }
 
-    // The body methods are called from the last constructor of the chain to the first.
+    // The body methods are called from the last constructor of the chain to the first, after the redeclaration of the framework constructor that the last one
+    // calls, if it has clauses.
     private void WriteBodyCalls(DafnyWriter writer, List<ConstructorLink> chain)
     {
+        WriteBaseConstructorCall(writer, chain[^1]);
+
         for (int i = chain.Count - 1; i >= 0; i--)
         {
             IMethodSymbol Constructor = chain[i].Constructor;

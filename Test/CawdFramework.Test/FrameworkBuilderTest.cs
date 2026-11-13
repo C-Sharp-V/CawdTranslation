@@ -25,6 +25,8 @@ internal class FrameworkBuilderTest
         }
         """;
 
+    private const string SetCapacityConstructorId = "M:System.Collections.Generic.HashSet`1.#ctor(System.Int32)";
+
     private const string DerivableSetSource = """
         {
           "Types": [
@@ -212,6 +214,56 @@ internal class FrameworkBuilderTest
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(ExitCode, Is.EqualTo(BuilderExitCode.InvalidInput));
         Assert.That(Messages, Does.EndWith($"error: The declaration of '{AddName}' in 'System.Collections/HashSet.dfy' doesn't have the type parameters, the parameters and the return values that the translation library redeclares" + Environment.NewLine));
+    }
+
+    [Test]
+    public void TestDerivableConstructorClauses()
+    {
+        string Output = Builder.CreateTemporaryDirectory();
+
+        try
+        {
+            string Capacity = Builder.GetName(IdentifierKind.Parameter, $"{SetCapacityConstructorId}/capacity");
+            string T = Builder.GetName(IdentifierKind.TypeParameter, "T:System.Collections.Generic.HashSet`1/T");
+            BuilderExitCode ExitCode = Builder.Run(Builder.CreateInputs(DerivableSetSource, Output, Builder.Prelude, CreateDerivableSetModelWithConstructor("capacity: int32", "ensures forall x: E :: x !in Elements()")), out string Messages);
+
+            Assert.That(ExitCode, Is.EqualTo(BuilderExitCode.Success), Messages);
+
+            using FileStream Stream = File.OpenRead(Path.Combine(Output, "CawdFramework.json"));
+            FrameworkManifest Manifest = FrameworkManifestReader.Read(Stream);
+
+            using IDisposable Scope = Assert.EnterMultipleScope();
+            Assert.That(Manifest.MemberClauses.Select(p => p.Id), Is.EqualTo([SetCapacityConstructorId, "M:System.Collections.Generic.HashSet`1.Add(`0)"]));
+            Assert.That(Manifest.MemberClauses[0].Clauses, Is.EqualTo([$"requires 0 <= {Capacity}", $"ensures forall x: {T} :: x !in Elements()"]));
+        }
+        finally
+        {
+            Directory.Delete(Output, recursive: true);
+        }
+    }
+
+    [Test]
+    public void TestDerivableConstructorClausesWithOld()
+    {
+        const string Clause = "ensures Elements() == old(Elements())";
+
+        string ConstructorName = Builder.GetName(IdentifierKind.Constructor, SetCapacityConstructorId);
+        BuilderExitCode ExitCode = Builder.Run(Builder.CreateInputs(DerivableSetSource, Path.Combine(Path.GetTempPath(), "unused"), Builder.Prelude, CreateDerivableSetModelWithConstructor("capacity: int32", Clause)), out string Messages);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(ExitCode, Is.EqualTo(BuilderExitCode.InvalidInput));
+        Assert.That(Messages, Does.EndWith($"error: The clause '{Clause}' of '{ConstructorName}' in 'System.Collections/HashSet.dfy' uses old, which a constructor of a derivable class cannot use" + Environment.NewLine));
+    }
+
+    [Test]
+    public void TestDerivableConstructorClausesWithOtherParameters()
+    {
+        string ConstructorName = Builder.GetName(IdentifierKind.Constructor, SetCapacityConstructorId);
+        BuilderExitCode ExitCode = Builder.Run(Builder.CreateInputs(DerivableSetSource, Path.Combine(Path.GetTempPath(), "unused"), Builder.Prelude, CreateDerivableSetModelWithConstructor("capacity: int32, other: int32", "ensures Elements() == []")), out string Messages);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(ExitCode, Is.EqualTo(BuilderExitCode.InvalidInput));
+        Assert.That(Messages, Does.EndWith($"error: The declaration of '{ConstructorName}' in 'System.Collections/HashSet.dfy' doesn't have the parameters of the constructor that the translation library redeclares" + Environment.NewLine));
     }
 
     [Test]
@@ -451,6 +503,20 @@ internal class FrameworkBuilderTest
         string SetName = Builder.GetName(IdentifierKind.Trait, "T:System.Collections.Generic.HashSet`1");
         string AddName = Builder.GetName(IdentifierKind.Method, "Add(`0)");
         string Model = $"type BoundedSeq<T> = s: seq<T> | |s| < 0x8000_0000 witness []\ntrait {SetName}<E> extends object\n{{\n    function Elements(): BoundedSeq<E>\n        reads this\n\n    // Add(`0).\n    method {AddName}({parameters}) returns (added: bool)\n        modifies (iset o: object {{:nowarn}} | true)\n        requires element == element\n        ensures added ==>\n            element in Elements()\n        ensures forall x: E :: x in old(Elements()) ==> x in Elements()\n}}\n";
+
+        return new DafnyModel("System.Collections/HashSet.dfy", Model);
+    }
+
+    // The model of a derivable HashSet<T> whose class declares the constructor HashSet(int) with the given parameters, and the clause requires 0 <= capacity
+    // followed by the given clause.
+    private static DafnyModel CreateDerivableSetModelWithConstructor(string parameters, string clause)
+    {
+        string SetName = Builder.GetName(IdentifierKind.Trait, "T:System.Collections.Generic.HashSet`1");
+        string ClassName = Builder.GetName(IdentifierKind.Class, "T:System.Collections.Generic.HashSet`1");
+        string ConstructorName = Builder.GetName(IdentifierKind.Constructor, SetCapacityConstructorId);
+        string AddName = Builder.GetName(IdentifierKind.Method, "Add(`0)");
+        string AddDeclaration = $"method {AddName}(element: E) returns (added: bool)\n        modifies (iset o: object {{:nowarn}} | true)\n        ensures forall x: E :: x in old(Elements()) ==> x in Elements()\n";
+        string Model = $"type BoundedSeq<T> = s: seq<T> | |s| < 0x8000_0000 witness []\ntrait {SetName}<E> extends object\n{{\n    function Elements(): BoundedSeq<E>\n        reads this\n\n    {AddDeclaration}}}\n\nclass {ClassName}<E> extends {SetName}<E>\n{{\n    constructor {{:axiom}} {ConstructorName}({parameters})\n        requires 0 <= capacity\n        {clause}\n\n    function {{:axiom}} Elements(): BoundedSeq<E>\n        reads this\n\n    {AddDeclaration.Replace("method ", "method {:axiom} ", StringComparison.Ordinal)}}}\n";
 
         return new DafnyModel("System.Collections/HashSet.dfy", Model);
     }

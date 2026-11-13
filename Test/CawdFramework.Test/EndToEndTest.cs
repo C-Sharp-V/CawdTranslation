@@ -658,6 +658,85 @@ internal class EndToEndTest
     }
 
     [Test]
+    public void TestBaseConstructorGuarantees()
+    {
+        const string Source = """
+            #nullable enable
+            namespace Sample;
+
+            using System;
+            using System.Collections.Generic;
+
+            /// <postcondition condition="Count == 0"/>
+            public class Names() : List<string>;
+
+            public class NameList : List<string>
+            {
+                /// <precondition condition="capacity &gt;= 0" cref="System.ArgumentOutOfRangeException"/>
+                /// <postcondition condition="Count == 1"/>
+                public NameList(string name, int capacity) : base(capacity)
+                {
+                    Add(name);
+                }
+            }
+
+            /// <postcondition condition="Count == 0 &amp;&amp; !ContainsKey(&quot;a&quot;)"/>
+            public sealed class MemberDictionary() : Dictionary<string, List<string>>(StringComparer.Ordinal);
+
+            public static class Creations
+            {
+                /// <nothrow/>
+                /// <postcondition condition="result"/>
+                public static bool Create()
+                {
+                    // A creation can modify any object, so each fact is checked right after its creation.
+                    Names Empty = new();
+                    bool IsEmpty = Empty.Count == 0;
+                    NameList One = new("a", 10);
+                    bool HasOne = One.Count == 1;
+                    MemberDictionary Members = new();
+
+                    return IsEmpty && HasOne && Members.Count == 0 && !Members.ContainsKey("a");
+                }
+            }
+            """;
+
+        ImmutableArray<SyntaxTree> Trees = [CSharpSyntaxTree.ParseText(Source)];
+
+        AssertVerifies(EndToEnd.CreateNetCompilation("Creations", Trees), Trees);
+    }
+
+    [Test]
+    public void TestBaseConstructorPrecondition()
+    {
+        const string Source = """
+            #nullable enable
+            namespace Sample;
+
+            using System.Collections.Generic;
+
+            public class NameList : List<string>
+            {
+                public NameList(int capacity) : base(capacity - 1)
+                {
+                }
+            }
+            """;
+
+        ImmutableArray<SyntaxTree> Trees = [CSharpSyntaxTree.ParseText(Source)];
+        TranslationResult Result = EndToEnd.Translate(EndToEnd.CreateNetCompilation("Names", Trees), Trees);
+
+        Assert.That(Result.Status, Is.EqualTo(TranslationStatus.Success), Result.UnsupportedFeature.Message);
+
+        int ExitCode = EndToEnd.Verify(Result, out string Output);
+
+        // The argument can be negative, or overflow: the precondition of the constructor of List<T>, copied from its model, is not proved.
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(ExitCode, Is.Not.Zero);
+        Assert.That(Output, Does.Contain("a precondition for this call could not be proved"));
+    }
+
+    [Test]
     public void TestDictionaryContracts()
     {
         const string Source = """
