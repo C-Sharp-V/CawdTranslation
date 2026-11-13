@@ -281,6 +281,7 @@ internal sealed partial class TranslationSession
 
         Read.Append(prefix);
         Read.Write(GetAccessorName(Getter, prefix, location), counterpart);
+        WriteAccessorTypeArguments(Read, Getter, counterpart, location);
         WriteAccessorArguments(Read, prefix, value: null, counterpart);
 
         if (property.IsIndexer || IsPureGetterRead(Getter))
@@ -312,6 +313,7 @@ internal sealed partial class TranslationSession
 
         Call.Append(prefix);
         Call.Write(GetAccessorName(Setter, prefix, Location.None), operatorCounterpart);
+        WriteAccessorTypeArguments(Call, property.SetMethod, operatorCounterpart, Location.None);
         WriteAccessorArguments(Call, prefix, value, operatorCounterpart);
 
         if (CanThrow(Setter))

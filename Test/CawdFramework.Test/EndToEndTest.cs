@@ -954,6 +954,34 @@ internal class EndToEndTest
     }
 
     [Test]
+    public void TestNullableTypeParameterOfType()
+    {
+        const string Source = """
+            #nullable enable
+            namespace Sample;
+
+            using System.Threading;
+
+            public static class Locals
+            {
+                // AsyncLocal<T> is an external type, whose property Value is a T?: its accessors have the nullable form of T.
+                /// <nothrow/>
+                public static string Read(AsyncLocal<string> name, AsyncLocal<int> count)
+                {
+                    name.Value = "a";
+                    count.Value = 1;
+                    string? Name = name.Value;
+                    return count.Value > 0 ? Name ?? string.Empty : string.Empty;
+                }
+            }
+            """;
+
+        ImmutableArray<SyntaxTree> Trees = [CSharpSyntaxTree.ParseText(Source)];
+
+        AssertVerifies(EndToEnd.CreateNetCompilation("Locals", Trees), Trees);
+    }
+
+    [Test]
     public void TestFailedRemoveKeepsOtherKeys()
     {
         const string Source = """

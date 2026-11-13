@@ -85,12 +85,23 @@ internal class ExternalTypeTest
                 public class Inner
                 {
                     public int Size() => 0;
+                    public T? First() => default;
                 }
             }
 
             public interface IReader { T? Read<T>(string json); }
 
-            public class Box<T> { public T? Get() => default; }
+            public class Box<T>
+            {
+                public T? Get() => default;
+                public T? Or(T fallback) => fallback;
+                public T? Value { get; set; }
+                public virtual T? Peek() => default;
+                public Box(T? initial) { }
+                public Box() { }
+            }
+
+            public class StringBox : Box<string> { }
 
             public static class Serializer
             {
@@ -396,9 +407,47 @@ internal class ExternalTypeTest
         Assert.That(Content, Does.Contain($".{Read}<int32, int32>("), "The nullable form of a value type is the value type.");
     }
 
+    [Test]
+    public void TestNullableTypeParameterOfType()
+    {
+        TranslationResult Result = Translate("""Box<string> b = new Box<string>(); string? s = b.Get(); b.Value = s; string? v = b.Value; Box<int> n = new Box<int>(); StringBox sb = new StringBox(); string? t = sb.Or("x"); string? f = new Outer<string>.Inner().First(); return n.Get();""");
+        string Get = Names.Get(IdentifierKind.Method, "Get");
+        string Or = Names.Get(IdentifierKind.Method, "Or(`0)");
+        string OrForm = Names.Get(IdentifierKind.TypeParameter, "Or(`0)/T:Fake0123456789.Box`1/T?");
+        string Fallback = Names.Get(IdentifierKind.Parameter, "M:Fake0123456789.Box`1.Or(`0)/fallback");
+        string First = Names.Get(IdentifierKind.Method, "First");
+        string FirstForm = Names.Get(IdentifierKind.TypeParameter, "First/T:Fake0123456789.Outer`1/T?");
+        string GetValue = Names.Get(IdentifierKind.Method, "get_Value");
+        string SetValue = Names.Get(IdentifierKind.Method, "set_Value(`0)");
+        string GetForm = Names.Get(IdentifierKind.TypeParameter, "Get/T:Fake0123456789.Box`1/T?");
+        string GetValueForm = Names.Get(IdentifierKind.TypeParameter, "get_Value/T:Fake0123456789.Box`1/T?");
+        string SetValueForm = Names.Get(IdentifierKind.TypeParameter, "set_Value(`0)/T:Fake0123456789.Box`1/T?");
+        string Value = Names.Get(IdentifierKind.Parameter, "M:Fake0123456789.Box`1.set_Value(`0)/value");
+        string String = Names.Get(IdentifierKind.Trait, TestFramework.StringId);
+        string Box = Result.DafnyFiles.Single(p => p.Name == $"{Names.Get(IdentifierKind.Class, "T:Fake0123456789.Box`1")}.dfy").Content;
+        string StringBox = Result.DafnyFiles.Single(p => p.Name == $"{Names.Get(IdentifierKind.Class, "T:Fake0123456789.StringBox")}.dfy").Content;
+        string Content = Result.DafnyFiles[0].Content;
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Result.Status, Is.EqualTo(TranslationStatus.Success), Result.UnsupportedFeature.Message);
+        Assert.That(Box, Does.Contain($"method {Get}<{GetForm}>() returns (result: {GetForm})"), "A method without type parameters gets the nullable form of the type parameter of its type.");
+        Assert.That(Box, Does.Contain($"method {GetValue}<{GetValueForm}>() returns (result: {GetValueForm})"));
+        Assert.That(Box, Does.Contain($"method {SetValue}<{SetValueForm}>({Value}: {SetValueForm})"));
+        Assert.That(StringBox, Does.Contain($"method {{:axiom}} {Get}<{GetForm}>() returns (result: {GetForm})"), "The redeclaration keeps the nullable form when the type argument is not a type parameter.");
+        Assert.That(StringBox, Does.Contain($"method {{:axiom}} {Or}<{OrForm}>({Fallback}: {String}) returns (result: {OrForm})"), "T without annotation is its type argument.");
+        Assert.That(Content, Does.Contain($".{Or}<{String}?>("));
+        Assert.That(Content, Does.Contain($".{First}<{String}?>()"), "The type argument of a type parameter of a containing type comes from the receiver's containing type.");
+        Assert.That(Content, Does.Contain($".{Get}<{String}?>()"));
+        Assert.That(Content, Does.Contain($".{SetValue}<{String}?>("), "The assignment of a property gives the type argument of the nullable form.");
+        Assert.That(Content, Does.Contain($".{GetValue}<{String}?>()"));
+        Assert.That(Content, Does.Contain($".{Get}<int32>()"), "The nullable form of a value type is the value type.");
+    }
+
     [TestCase("return 0; }\npublic static int Pick<U>(string json) { U? u = Serializer.Read<U>(json); return 0;", "CAWD3005: The type argument U of Fake0123456789.Serializer.Read<U>(string) is a type parameter, which has no nullable form.", null)]
     [TestCase("return 0; }\npublic sealed class Reader : IReader { public T? Read<T>(string json) => default;", "CAWD3005: The method App.User.Reader.Read<T>(string) overrides or implements Fake0123456789.IReader.Read<T>(string), whose signature uses a nullable type parameter.", "Reader")]
-    [TestCase("Box<string> b = new Box<string>(); string? s = b.Get(); return 0;", "CAWD1002: The member Fake0123456789.Box<string>.Get() has no source, and is not declared in the CAWD framework.", null)]
+    [TestCase("Box<string> b = new Box<string>(); string? s = b.Peek(); return 0;", "CAWD1002: The member Fake0123456789.Box<string>.Peek() has no source, and is not declared in the CAWD framework.", null)]
+    [TestCase("Box<string> b = new Box<string>(null); return 0;", "CAWD1002: The constructor Fake0123456789.Box<string>.Box(string?) has no source, and is not declared in the CAWD framework.", null)]
+    [TestCase("return 0; }\npublic static int Open<U>(Box<U> box) { U? u = box.Get(); return 0;", "CAWD3005: The type argument U of Fake0123456789.Box<U>.Get() is a type parameter, which has no nullable form.", null)]
     public void TestNullableTypeParameterUnsupported(string body, string expected, string? nestedTypeName)
         => Assert.That(Translate(body, nestedTypeName: nestedTypeName).UnsupportedFeatures.Select(p => p.Message), Does.Contain(expected));
 

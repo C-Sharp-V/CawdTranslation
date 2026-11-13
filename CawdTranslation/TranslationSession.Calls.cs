@@ -259,7 +259,9 @@ internal sealed partial class TranslationSession
         writer.Write(Name, NameCounterpart);
         CheckStringTypeArguments(method.TypeParameters, method.TypeArguments, CallLocation);
 
-        if (!method.TypeArguments.IsEmpty)
+        List<NullableForm> FormList = GetNullableForms(method, CallLocation);
+
+        if (!method.TypeArguments.IsEmpty || FormList.Count > 0)
         {
             writer.Write("<", NameCounterpart);
 
@@ -271,7 +273,7 @@ internal sealed partial class TranslationSession
                 WriteType(writer, method.TypeArguments[i], NameCounterpart, CallLocation);
             }
 
-            WriteNullableTypeArguments(writer, method, NameCounterpart, CallLocation);
+            WriteNullableTypeArguments(writer, method, FormList, NameCounterpart, CallLocation);
             writer.Write(">", NameCounterpart);
         }
 

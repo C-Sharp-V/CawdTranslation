@@ -126,6 +126,9 @@ internal sealed partial class TranslationSession
 
     private void WriteTypeParameterType(DafnyWriter writer, ITypeParameterSymbol type, Counterpart counterpart, Location location)
     {
+        if (TryWriteSubstitutedTypeParameter(writer, type, counterpart, location))
+            return;
+
         if (type.NullableAnnotation != NullableAnnotation.Annotated)
             writer.Write(GetTypeParameterName(type, location), counterpart);
         else if (!TryWriteNullableForm(writer, type, counterpart, location))

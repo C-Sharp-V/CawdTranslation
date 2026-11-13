@@ -215,20 +215,23 @@ internal sealed partial class TranslationSession
             writer.WriteText(IsAxiom ? $"{{:axiom}} {Name}" : Name, Counterpart.Approximate);
         }
 
-        WriteGeneratedTypeParameters(writer, method.TypeParameters, GetNullableForms(method, Location.None));
-        WriteGeneratedParameters(writer, method, signature);
+        WriteGeneratedTypeParameters(writer, method.TypeParameters, IsConstructor ? null : GetNullableForms(method, Location.None));
+        WithNullableFormContext(signature, p =>
+        {
+            WriteGeneratedParameters(writer, method, p);
 
-        if (IsStructureConstructor)
-        {
-            writer.WriteText($" returns ({ResultKeyword}: ", Counterpart.Approximate);
-            writer.Write(GetTypeName(Type, IdentifierKind.Datatype, Location.None), Counterpart.Approximate);
-            WriteOwnTypeArguments(writer, Type, Counterpart.Approximate);
-            writer.Write(")", Counterpart.Approximate);
-        }
-        else if (!IsConstructor)
-        {
-            WriteReturns(writer, signature.ReturnsVoid ? null : signature.ReturnType, GetReferenceParameters(signature), Counterpart.Approximate, Location.None, IsThrowing);
-        }
+            if (IsStructureConstructor)
+            {
+                writer.WriteText($" returns ({ResultKeyword}: ", Counterpart.Approximate);
+                writer.Write(GetTypeName(Type, IdentifierKind.Datatype, Location.None), Counterpart.Approximate);
+                WriteOwnTypeArguments(writer, Type, Counterpart.Approximate);
+                writer.Write(")", Counterpart.Approximate);
+            }
+            else if (!IsConstructor)
+            {
+                WriteReturns(writer, p.ReturnsVoid ? null : p.ReturnType, GetReferenceParameters(p), Counterpart.Approximate, Location.None, IsThrowing);
+            }
+        });
 
         writer.WriteLine();
 
@@ -252,12 +255,12 @@ internal sealed partial class TranslationSession
         => Identifiers.GetFollowedMethods(method, framework).ToList() is [IMethodSymbol Implemented] ? Implemented : method;
 
     // <<#T1>>, ..., <<#TN>> in angle brackets, without bounds, followed by the nullable forms of a method, if any, or nothing.
-    private void WriteGeneratedTypeParameters(DafnyWriter writer, ImmutableArray<ITypeParameterSymbol> typeParameters, List<ITypeParameterSymbol>? nullableForms = null)
+    private void WriteGeneratedTypeParameters(DafnyWriter writer, ImmutableArray<ITypeParameterSymbol> typeParameters, List<NullableForm>? nullableForms = null)
     {
-        if (typeParameters.IsEmpty)
+        if (typeParameters.IsEmpty && (nullableForms is null || nullableForms.Count == 0))
             return;
 
-        IEnumerable<string> Names = typeParameters.Select(p => GetTypeParameterName(p, Location.None)).Concat((nullableForms ?? []).Select(p => GetNullableFormName(p, Location.None)));
+        IEnumerable<string> Names = typeParameters.Select(p => GetTypeParameterName(p, Location.None)).Concat((nullableForms ?? []).Select(p => p.Name));
 
         writer.WriteText($"<{string.Join(", ", Names)}>", Counterpart.Approximate);
     }

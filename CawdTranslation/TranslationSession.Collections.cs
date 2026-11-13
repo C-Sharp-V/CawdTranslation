@@ -190,6 +190,7 @@ internal sealed partial class TranslationSession
         Call.Append(temporary);
         Call.Write(".", counterpart);
         Call.Write(GetName(IdentifierKind.Method, Identifiers.GetSignature(GetRootMethod(add.OriginalDefinition)), add.Name, location), counterpart);
+        WriteAccessorTypeArguments(Call, add, counterpart, location);
         Call.Write("(", counterpart);
         Call.Append(element);
         Call.Write(")", counterpart);

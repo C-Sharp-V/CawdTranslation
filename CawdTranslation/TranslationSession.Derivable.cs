@@ -130,8 +130,11 @@ internal sealed partial class TranslationSession
         writer.WriteText("method {:axiom} ", counterpart);
         writer.Write(name, counterpart);
         WriteMethodTypeParameters(writer, method, syntax: null, counterpart);
-        WriteParameters(writer, method, syntax: null);
-        WriteReturns(writer, method.ReturnsVoid ? null : method.ReturnType, GetReferenceParameters(method), counterpart, Location.None, FrameworkMethodCanThrow(method));
+        WithNullableFormContext(method, p =>
+        {
+            WriteParameters(writer, p, syntax: null);
+            WriteReturns(writer, p.ReturnsVoid ? null : p.ReturnType, GetReferenceParameters(p), counterpart, Location.None, FrameworkMethodCanThrow(method));
+        });
         writer.WriteLine();
         WriteFrame(writer, counterpart);
     }
@@ -142,9 +145,12 @@ internal sealed partial class TranslationSession
         writer.WriteText("function {:axiom} ", counterpart);
         writer.Write(name, counterpart);
         WriteMethodTypeParameters(writer, method, syntax: null, counterpart);
-        WriteParameters(writer, method, syntax: null);
-        writer.WriteText(": ", counterpart);
-        WriteType(writer, method.ReturnType, counterpart, Location.None);
+        WithNullableFormContext(method, p =>
+        {
+            WriteParameters(writer, p, syntax: null);
+            writer.WriteText(": ", counterpart);
+            WriteType(writer, p.ReturnType, counterpart, Location.None);
+        });
         writer.WriteLine();
         WriteReadsThis(writer, readsNoState, counterpart);
     }

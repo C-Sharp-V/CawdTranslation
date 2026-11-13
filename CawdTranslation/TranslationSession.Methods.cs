@@ -283,7 +283,9 @@ internal sealed partial class TranslationSession
 
     private void WriteMethodTypeParameters(DafnyWriter writer, IMethodSymbol method, TypeParameterListSyntax? syntax, Counterpart nameCounterpart)
     {
-        if (method.TypeParameters.IsEmpty)
+        List<NullableForm> FormList = GetNullableForms(method, GetLocation(method));
+
+        if (method.TypeParameters.IsEmpty && FormList.Count == 0)
             return;
 
         // The type parameters of a method whose root is declared in the framework have no bounds.
@@ -305,7 +307,7 @@ internal sealed partial class TranslationSession
                 writer.Write(GetTypeParameterName(method.TypeParameters[i], GetLocation(method.TypeParameters[i])), CounterpartOf(method.TypeParameters[i]));
         }
 
-        WriteNullableForms(writer, method, nameCounterpart);
+        WriteNullableForms(writer, FormList, nameCounterpart, isFirst: method.TypeParameters.IsEmpty);
         writer.Write(">", syntax is null ? nameCounterpart : Counterpart.Of(syntax.GreaterThanToken));
     }
 
