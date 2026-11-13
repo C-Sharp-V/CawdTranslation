@@ -123,14 +123,27 @@ internal sealed partial class TranslationSession
     // and HasValue(<<element>>) for a conversion to the nullable value type of the element type.
     private void WriteElementConversion(DafnyWriter writer, DafnyWriter element, Conversion conversion, ITypeSymbol elementType, ITypeSymbol variableType, Counterpart counterpart, Location location)
     {
-        if (conversion.IsIdentity || conversion.IsReference)
+        if (conversion.IsIdentity)
+        {
             writer.Append(element);
+        }
+        else if (conversion.IsReference)
+        {
+            CheckFollowedBase(variableType, elementType, "The iteration variable", location);
+            writer.Append(element);
+        }
         else if (conversion.IsNumeric && IsNumericSource(elementType) && IsIntegerType(variableType))
+        {
             WriteNumericConversion(writer, p => p.Append(element), elementType, variableType, counterpart);
+        }
         else if (conversion.IsNullable && IsNullableOf(variableType, elementType))
+        {
             WriteNullableWrap(writer, element, counterpart);
+        }
         else
+        {
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedExpression, $"The conversion of the elements of type {elementType.ToDisplayString()} to {variableType.ToDisplayString()} is not supported.", location);
+        }
     }
 
     private static void WriteNullableWrap(DafnyWriter writer, DafnyWriter value, Counterpart counterpart)

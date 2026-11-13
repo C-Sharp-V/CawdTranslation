@@ -131,6 +131,7 @@ internal class CollectionTest
     [TestCase("IList<int> il = [1];", UnsupportedCode.UnsupportedCollectionExpression, "The collection [1] is not of an array type, a class with an Add method, or a framework collection that is a readonly structure.")]
     [TestCase("Box b = [1];", UnsupportedCode.UnsupportedCollectionExpression, "The collection [1] is of the class My.Box, which doesn't have a parameterless constructor and an Add method.")]
     [TestCase("List<long> l = [.. a];", UnsupportedCode.SpreadElement, "The elements of the spread element .. a are converted to the element type of the collection.")]
+    [TestCase("long[] l = [.. a];", UnsupportedCode.SpreadElement, "The elements of the spread element .. a are converted to the element type of the collection.")]
     [TestCase("List<int> l = [.. (IEnumerable<int>)a];", UnsupportedCode.SpreadElement, "The source (IEnumerable<int>)a of a spread element is not an array, a framework collection or a LINQ chain.")]
     [TestCase("ImmutableArray<int> i = [.. (IEnumerable<int>)a];", UnsupportedCode.SpreadElement, "The source (IEnumerable<int>)a of a spread element is not an array, a framework collection or a LINQ chain.")]
     [TestCase("System.Func<int[], ImmutableArray<int>> f = t => [.. t];", UnsupportedCode.LambdaWithState, "The lambda t => [.. t] contains .. t, which reads mutable state, has an effect, or is not supported in a lambda.")]

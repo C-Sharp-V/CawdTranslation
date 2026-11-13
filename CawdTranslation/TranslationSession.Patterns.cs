@@ -184,6 +184,8 @@ internal sealed partial class TranslationSession
         }
         else if (IsSameOrBase(Matched, inputType))
         {
+            CheckFollowedBase(Matched, inputType, $"The type pattern {matchedType.ToDisplayString()}", location);
+
             if (CanValueBeNull)
             {
                 writer.Write("(", counterpart);
@@ -197,6 +199,7 @@ internal sealed partial class TranslationSession
         }
         else if (IsSameOrBase(inputType, Matched))
         {
+            CheckFollowedBase(inputType, Matched, $"The type pattern {matchedType.ToDisplayString()}", location);
             writer.Write("(", counterpart);
 
             if (CanValueBeNull)

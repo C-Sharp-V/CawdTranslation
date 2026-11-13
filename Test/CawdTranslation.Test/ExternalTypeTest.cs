@@ -327,6 +327,29 @@ internal class ExternalTypeTest
         Assert.That(Result.UnsupportedFeatures.Select(p => p.Message), Is.EqualTo([expected]), "The calls through Target are translated.");
     }
 
+    // Implementer is declared in the framework without its base class Target, which is an external type: Dafny doesn't convert one to the other.
+    [TestCase("Target u = i;", "The value i")]
+    [TestCase("Target? u = i as Target;", "The as operator in i as Target")]
+    [TestCase("Implementer? j = t as Implementer;", "The as operator in t as Implementer")]
+    [TestCase("bool b = i is Target;", "The type pattern Fake0123456789.Target")]
+    [TestCase("bool b = t is Implementer;", "The type pattern Fake0123456789.Implementer")]
+    [TestCase("foreach (Target u in items) u.Run();", "The iteration variable")]
+    [TestCase("Target[] all = [.. items];", "The spread element .. items")]
+    public void TestConversionToUndeclaredBase(string statement, string subject)
+    {
+        TranslationResult Result = Translate($"return 0; }}\npublic static void Call(Implementer i, Target t, Implementer[] items) {{ {statement}", framework: CreateImplementerFramework());
+
+        Assert.That(Result.UnsupportedFeatures.Select(p => p.Message), Is.EqualTo([$"CAWD1002: {subject} relies on the conversion of Fake0123456789.Implementer to Fake0123456789.Target, which Fake0123456789.Implementer doesn't derive from in the CAWD framework."]));
+    }
+
+    [Test]
+    public void TestConversionToExternalBase()
+    {
+        TranslationResult Result = Translate("Implementer i = new Implementer(); Target t = i; t.Run(); Target? u = t as Implementer; bool b = t is Implementer; Implementer[] items = [i]; Target[] all = [.. items]; foreach (Target v in items) v.Run(); return 0;");
+
+        Assert.That(Result.UnsupportedFeatures.Select(p => p.Message), Is.Empty, "An external type converts to its external base.");
+    }
+
     private static FrameworkDescription CreateImplementerFramework()
     {
         FrameworkManifest Manifest = TestFramework.CreateManifest();

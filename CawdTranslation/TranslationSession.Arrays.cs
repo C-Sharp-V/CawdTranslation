@@ -189,7 +189,7 @@ internal sealed partial class TranslationSession
 
             IOperation Element = collection.Elements[i];
 
-            WriteSibling(ref IsAbandoned, () => WriteSequencePart(Sequence, Element, OpenCounterpart));
+            WriteSibling(ref IsAbandoned, () => WriteSequencePart(Sequence, Element, Type.ElementType, OpenCounterpart));
         }
 
         ThrowIfAbandoned(IsAbandoned);
@@ -220,7 +220,7 @@ internal sealed partial class TranslationSession
     }
 
     // [<<element>>] for an element, <<source>>[..] for a spread array, and <<source>>.Elements() for a spread framework collection.
-    private void WriteSequencePart(DafnyWriter writer, IOperation element, Counterpart counterpart)
+    private void WriteSequencePart(DafnyWriter writer, IOperation element, ITypeSymbol elementType, Counterpart counterpart)
     {
         if (element is not ISpreadOperation Spread)
         {
@@ -229,6 +229,8 @@ internal sealed partial class TranslationSession
             writer.Write("]", counterpart);
             return;
         }
+
+        CheckSpreadConversion(Spread, elementType);
 
         Counterpart SpreadCounterpart = Spread.Syntax is SpreadElementSyntax Syntax ? Counterpart.Of(Syntax.OperatorToken) : Counterpart.Of(Spread.Syntax);
 

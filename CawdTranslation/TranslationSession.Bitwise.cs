@@ -116,12 +116,15 @@ internal sealed partial class TranslationSession
 
         if (IsSameOrBase(Destination, Source))
         {
+            CheckFollowedBase(Destination, Source, $"The as operator in {conversion.Syntax}", AsLocation);
             WriteValue(writer, conversion.Operand);
             return;
         }
 
         if (!IsSameOrBase(Source, Destination))
             throw UnsupportedException.Create(UnsupportedCode.AsOperator, $"The types of the as operator in {conversion.Syntax} are not related.", AsLocation);
+
+        CheckFollowedBase(Source, Destination, $"The as operator in {conversion.Syntax}", AsLocation);
 
         DafnyWriter Value = new();
         WriteValue(Value, conversion.Operand);

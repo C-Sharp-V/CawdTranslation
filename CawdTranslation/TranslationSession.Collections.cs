@@ -43,7 +43,7 @@ internal sealed partial class TranslationSession
     }
 
     // The parts of a collection expression. A spread element whose elements need a conversion other than an identity or a reference conversion is not supported.
-    private static List<(IOperation Value, bool IsSpread, Counterpart Counterpart)> GetCollectionParts(ICollectionExpressionOperation collection)
+    private List<(IOperation Value, bool IsSpread, Counterpart Counterpart)> GetCollectionParts(ICollectionExpressionOperation collection)
     {
         List<(IOperation Value, bool IsSpread, Counterpart Counterpart)> PartList = [];
 
@@ -55,13 +55,24 @@ internal sealed partial class TranslationSession
                 continue;
             }
 
-            if (!Spread.ElementConversion.IsIdentity && !Spread.ElementConversion.IsReference)
-                throw UnsupportedException.Create(UnsupportedCode.SpreadElement, $"The elements of the spread element {Spread.Syntax} are converted to the element type of the collection.", Spread.Syntax.GetLocation());
-
+            CheckSpreadConversion(Spread, collection.Type is ITypeSymbol CollectionType ? GetEnumerableElementType(CollectionType) : null);
             PartList.Add((Spread.Operand, true, Spread.Syntax is SpreadElementSyntax Syntax ? Counterpart.Of(Syntax.OperatorToken) : Counterpart.Of(Spread.Syntax)));
         }
 
         return PartList;
+    }
+
+    // The elements of a spread element are added to the collection as they are: their conversion to the element type of the collection must be an identity, or a
+    // reference conversion to a base that their type follows.
+    private void CheckSpreadConversion(ISpreadOperation spread, ITypeSymbol? collectionElementType)
+    {
+        Location SpreadLocation = spread.Syntax.GetLocation();
+
+        if (!spread.ElementConversion.IsIdentity && !spread.ElementConversion.IsReference)
+            throw UnsupportedException.Create(UnsupportedCode.SpreadElement, $"The elements of the spread element {spread.Syntax} are converted to the element type of the collection.", SpreadLocation);
+
+        if (spread.ElementConversion.IsReference && spread.ElementType is ITypeSymbol SpreadType && collectionElementType is not null)
+            CheckFollowedBase(collectionElementType, SpreadType, $"The spread element {spread.Syntax}", SpreadLocation);
     }
 
     // <<#structure>><<typeArguments>>.FromElements(<<part1>> + ... + <<partN>>), or FromElements([]) for an empty collection. A structure is a value, so this

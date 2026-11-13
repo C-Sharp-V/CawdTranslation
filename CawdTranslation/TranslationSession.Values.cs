@@ -324,6 +324,7 @@ internal sealed partial class TranslationSession
             if (Destination.SpecialType == SpecialType.System_Object)
                 throw UnsupportedException.Create(UnsupportedCode.UnsupportedType, "The type object is not supported.", ConversionLocation, Destination);
 
+            CheckFollowedBase(Destination, Source, $"The value {conversion.Operand.Syntax}", ConversionLocation);
             WriteValue(writer, conversion.Operand);
         }
         else if (Conversion.IsNullable && Source is not null && Destination is not null && IsNullableOf(Destination, Source))
@@ -620,6 +621,25 @@ internal sealed partial class TranslationSession
         => other.Equals(type, SymbolEqualityComparer.Default) ||
            (other.BaseType is INamedTypeSymbol Base && IsSameOrBase(type, Base)) ||
            other.AllInterfaces.Contains(type, SymbolEqualityComparer.Default);
+
+    // A value of a type converts to a base class or an interface of that type in Dafny only if the type follows it: a type declared in the framework only
+    // extends the bases that the manifest declares for it, directly or through the declared types (see the Expressions section of the specification).
+    private void CheckFollowedBase(ITypeSymbol baseType, ITypeSymbol type, string subject, Location location)
+    {
+        if (baseType is not INamedTypeSymbol Base ||
+            type is not INamedTypeSymbol Derived ||
+            SymbolEqualityComparer.Default.Equals(Base.OriginalDefinition, Derived.OriginalDefinition) ||
+            !IsSameOrBase(Base, Derived) ||
+            framework.IsFollowed(Derived, Base))
+        {
+            return;
+        }
+
+        string DerivedName = Derived.WithNullableAnnotation(NullableAnnotation.NotAnnotated).ToDisplayString();
+        string BaseName = Base.WithNullableAnnotation(NullableAnnotation.NotAnnotated).ToDisplayString();
+
+        throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"{subject} relies on the conversion of {DerivedName} to {BaseName}, which {DerivedName} doesn't derive from in the CAWD framework.", location);
+    }
 
     private static bool IsString(IOperation operand)
         => StripReferenceConversion(operand).Type?.SpecialType == SpecialType.System_String;
