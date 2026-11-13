@@ -829,6 +829,104 @@ internal class EndToEndTest
     }
 
     [Test]
+    public void TestQueueStackAndDictionaryContracts()
+    {
+        const string Source = """
+            #nullable enable
+            namespace Sample;
+
+            using System.Collections.Generic;
+
+            public static class Containers
+            {
+                /// <nothrow/>
+                /// <postcondition condition="result"/>
+                public static bool Queue(Queue<int> queue)
+                {
+                    queue.Clear();
+                    queue.Enqueue(1);
+                    queue.Enqueue(2);
+                    int First = queue.Dequeue();
+                    bool HasNext = queue.TryPeek(out int Next);
+                    return First == 1 && HasNext && Next == 2 && queue.Peek() == 2 && queue.Count == 1;
+                }
+
+                /// <nothrow/>
+                /// <postcondition condition="result"/>
+                public static bool Stack(Stack<int> stack)
+                {
+                    stack.Clear();
+                    stack.Push(1);
+                    stack.Push(2);
+                    int Top = stack.Pop();
+                    bool HasNext = stack.TryPop(out int Next);
+                    bool IsEmpty = !stack.TryPeek(out int Last);
+                    return Top == 2 && HasNext && Next == 1 && IsEmpty && stack.Count == 0;
+                }
+
+                /// <nothrow/>
+                /// <postcondition condition="result"/>
+                public static bool Sorted(SortedDictionary<string, int> table, SortedList<string, int> list, string key, string other)
+                {
+                    table.Clear();
+                    table.Add(key, 1);
+                    table[other] = 2;
+                    bool HasBoth = table.ContainsKey(key) && table.ContainsKey(other) && table.Count <= 2;
+                    list.Clear();
+                    list.Add(key, 1);
+                    int Index = list.IndexOfKey(key);
+                    return HasBoth && Index == 0 && list.GetValueAtIndex(Index) == 1 && list.Count == 1;
+                }
+
+                /// <nothrow/>
+                /// <postcondition condition="result"/>
+                public static bool Ordered(OrderedDictionary<string, int> table, string key, string other)
+                {
+                    table.Clear();
+                    table.Add(key, 1);
+                    bool IsAdded = table.TryAdd(other, 2, out int Index);
+                    KeyValuePair<string, int> First = table.GetAt(0);
+                    return table.Count == (IsAdded ? 2 : 1) && First.Value == 1 && table.IndexOf(key) >= 0 && (!IsAdded || Index == 1);
+                }
+            }
+            """;
+
+        ImmutableArray<SyntaxTree> Trees = [CSharpSyntaxTree.ParseText(Source)];
+
+        AssertVerifies(EndToEnd.CreateNetCompilation("Containers", Trees), Trees);
+    }
+
+    [Test]
+    public void TestQueuePrecondition()
+    {
+        const string Source = """
+            #nullable enable
+            namespace Sample;
+
+            using System.Collections.Generic;
+
+            public static class Queues
+            {
+                /// <nothrow/>
+                public static int First(Queue<int> queue)
+                    => queue.Dequeue();
+            }
+            """;
+
+        ImmutableArray<SyntaxTree> Trees = [CSharpSyntaxTree.ParseText(Source)];
+        TranslationResult Result = EndToEnd.Translate(EndToEnd.CreateNetCompilation("Queues", Trees), Trees);
+
+        Assert.That(Result.Status, Is.EqualTo(TranslationStatus.Success), Result.UnsupportedFeature.Message);
+
+        int ExitCode = EndToEnd.Verify(Result, out string Output);
+
+        // The queue can be empty: the precondition of Dequeue, which throws InvalidOperationException on an empty queue, is not proved.
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(ExitCode, Is.Not.Zero);
+        Assert.That(Output, Does.Contain("a precondition for this call could not be proved"));
+    }
+
+    [Test]
     public void TestDictionaryContracts()
     {
         const string Source = """

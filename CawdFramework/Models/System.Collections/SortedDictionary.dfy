@@ -9,20 +9,29 @@ trait t_2272f2794742f9e8<TKey, TValue> extends object, i_eba4d1fc94287c79<TKey, 
 
     // Add(`0,`1).
     method m_db41e5999db124bc(key: TKey, value: TValue)
+        requires !m_2994eed38e6c9de4(key)
         modifies (iset o: object {:nowarn} | true)
+        ensures |Elements()| == |old(Elements())| + 1
+        ensures y_67719fdb14743c46(key, value) in Elements()
+        ensures m_2994eed38e6c9de4(key)
+        ensures forall k: TKey :: old(allocated(k)) ==> (old(m_2994eed38e6c9de4(k)) ==> m_2994eed38e6c9de4(k))
 
     // Clear.
     method m_83b12c2216efb4fd()
         modifies (iset o: object {:nowarn} | true)
         ensures Elements() == []
+        ensures forall k: TKey :: !m_2994eed38e6c9de4(k)
 
     // ContainsKey(`0).
     function m_2994eed38e6c9de4(key: TKey): bool
         reads this
+        ensures m_2994eed38e6c9de4(key) ==> |Elements()| > 0
 
     // ContainsValue(`1).
     method m_205c2828647303e4(value: TValue) returns (result: bool)
         modifies (iset o: object {:nowarn} | true)
+        ensures Elements() == old(Elements())
+        ensures forall k: TKey :: old(allocated(k)) ==> (m_2994eed38e6c9de4(k) == old(m_2994eed38e6c9de4(k)))
 
     // CopyTo(System.Collections.Generic.KeyValuePair{`0,`1}[],System.Int32).
     method m_cb57159971c1909e(pArray: array<x_67719fdb14743c46<TKey, TValue>>, index: int32)
@@ -31,10 +40,18 @@ trait t_2272f2794742f9e8<TKey, TValue> extends object, i_eba4d1fc94287c79<TKey, 
     // Remove(`0).
     method m_a0e61044cdf27576(key: TKey) returns (result: bool)
         modifies (iset o: object {:nowarn} | true)
+        ensures result == old(m_2994eed38e6c9de4(key))
+        ensures !m_2994eed38e6c9de4(key)
+        ensures result ==> |Elements()| == |old(Elements())| - 1
+        ensures !result ==> Elements() == old(Elements())
+        ensures forall k: TKey :: old(allocated(k)) ==> (m_2994eed38e6c9de4(k) ==> old(m_2994eed38e6c9de4(k)))
 
     // TryGetValue(`0,`1@).
     method m_c2178017b15c3aaa(key: TKey) returns (result: bool, p_c29cd1d137eec144: TValue)
         modifies (iset o: object {:nowarn} | true)
+        ensures Elements() == old(Elements())
+        ensures result == m_2994eed38e6c9de4(key)
+        ensures forall k: TKey :: old(allocated(k)) ==> (m_2994eed38e6c9de4(k) == old(m_2994eed38e6c9de4(k)))
 
     // get_Count.
     function m_da35e7cb300d1e2c(): (result: int32)
@@ -47,14 +64,22 @@ trait t_2272f2794742f9e8<TKey, TValue> extends object, i_eba4d1fc94287c79<TKey, 
     // get_Keys.
     method m_bf5a790b4eb28c5e() returns (result: t_c0009323185e5d4f<TKey, TValue>)
         modifies (iset o: object {:nowarn} | true)
+        ensures Elements() == old(Elements())
+        ensures forall k: TKey :: old(allocated(k)) ==> (m_2994eed38e6c9de4(k) == old(m_2994eed38e6c9de4(k)))
 
     // get_Values.
     method m_60c8de2f4a27db8b() returns (result: t_d892be700974c0d7<TKey, TValue>)
         modifies (iset o: object {:nowarn} | true)
+        ensures Elements() == old(Elements())
+        ensures forall k: TKey :: old(allocated(k)) ==> (m_2994eed38e6c9de4(k) == old(m_2994eed38e6c9de4(k)))
 
     // set_Item(`0,`1).
     method m_814b57b5d2d866de(key: TKey, value: TValue)
         modifies (iset o: object {:nowarn} | true)
+        ensures m_2994eed38e6c9de4(key)
+        ensures |Elements()| == |old(Elements())| + (if old(m_2994eed38e6c9de4(key)) then 0 else 1)
+        ensures !old(m_2994eed38e6c9de4(key)) ==> y_67719fdb14743c46(key, value) in Elements()
+        ensures forall k: TKey :: old(allocated(k)) ==> (old(m_2994eed38e6c9de4(k)) ==> m_2994eed38e6c9de4(k))
 }
 
 class c_2272f2794742f9e8<TKey, TValue> extends t_2272f2794742f9e8<TKey, TValue>
@@ -66,42 +91,68 @@ class c_2272f2794742f9e8<TKey, TValue> extends t_2272f2794742f9e8<TKey, TValue>
     constructor {:axiom} n_f1952e16027a3cc6()
         modifies (iset o: object {:nowarn} | true)
         ensures Elements() == []
+        ensures forall k: TKey :: !m_2994eed38e6c9de4(k)
 
     // #ctor(System.Collections.Generic.IDictionary{`0,`1}).
     constructor {:axiom} n_2fedc6639d045ed4(dictionary: i_295483a888f21450<TKey, TValue>)
         modifies (iset o: object {:nowarn} | true)
 
     method {:axiom} m_db41e5999db124bc(key: TKey, value: TValue)
+        requires !m_2994eed38e6c9de4(key)
         modifies (iset o: object {:nowarn} | true)
+        ensures |Elements()| == |old(Elements())| + 1
+        ensures y_67719fdb14743c46(key, value) in Elements()
+        ensures m_2994eed38e6c9de4(key)
+        ensures forall k: TKey :: old(allocated(k)) ==> (old(m_2994eed38e6c9de4(k)) ==> m_2994eed38e6c9de4(k))
 
     method {:axiom} m_83b12c2216efb4fd()
         modifies (iset o: object {:nowarn} | true)
         ensures Elements() == []
+        ensures forall k: TKey :: !m_2994eed38e6c9de4(k)
 
     // ContainsKey(`0).
     function {:axiom} m_2994eed38e6c9de4(key: TKey): bool
         reads this
+        ensures m_2994eed38e6c9de4(key) ==> |Elements()| > 0
 
     method {:axiom} m_205c2828647303e4(value: TValue) returns (result: bool)
         modifies (iset o: object {:nowarn} | true)
+        ensures Elements() == old(Elements())
+        ensures forall k: TKey :: old(allocated(k)) ==> (m_2994eed38e6c9de4(k) == old(m_2994eed38e6c9de4(k)))
 
     method {:axiom} m_cb57159971c1909e(pArray: array<x_67719fdb14743c46<TKey, TValue>>, index: int32)
         modifies (iset o: object {:nowarn} | true)
 
     method {:axiom} m_a0e61044cdf27576(key: TKey) returns (result: bool)
         modifies (iset o: object {:nowarn} | true)
+        ensures result == old(m_2994eed38e6c9de4(key))
+        ensures !m_2994eed38e6c9de4(key)
+        ensures result ==> |Elements()| == |old(Elements())| - 1
+        ensures !result ==> Elements() == old(Elements())
+        ensures forall k: TKey :: old(allocated(k)) ==> (m_2994eed38e6c9de4(k) ==> old(m_2994eed38e6c9de4(k)))
 
     method {:axiom} m_c2178017b15c3aaa(key: TKey) returns (result: bool, value: TValue)
         modifies (iset o: object {:nowarn} | true)
+        ensures Elements() == old(Elements())
+        ensures result == m_2994eed38e6c9de4(key)
+        ensures forall k: TKey :: old(allocated(k)) ==> (m_2994eed38e6c9de4(k) == old(m_2994eed38e6c9de4(k)))
 
     method {:axiom} m_bf5a790b4eb28c5e() returns (result: t_c0009323185e5d4f<TKey, TValue>)
         modifies (iset o: object {:nowarn} | true)
+        ensures Elements() == old(Elements())
+        ensures forall k: TKey :: old(allocated(k)) ==> (m_2994eed38e6c9de4(k) == old(m_2994eed38e6c9de4(k)))
 
     method {:axiom} m_60c8de2f4a27db8b() returns (result: t_d892be700974c0d7<TKey, TValue>)
         modifies (iset o: object {:nowarn} | true)
+        ensures Elements() == old(Elements())
+        ensures forall k: TKey :: old(allocated(k)) ==> (m_2994eed38e6c9de4(k) == old(m_2994eed38e6c9de4(k)))
 
     method {:axiom} m_814b57b5d2d866de(key: TKey, value: TValue)
         modifies (iset o: object {:nowarn} | true)
+        ensures m_2994eed38e6c9de4(key)
+        ensures |Elements()| == |old(Elements())| + (if old(m_2994eed38e6c9de4(key)) then 0 else 1)
+        ensures !old(m_2994eed38e6c9de4(key)) ==> y_67719fdb14743c46(key, value) in Elements()
+        ensures forall k: TKey :: old(allocated(k)) ==> (old(m_2994eed38e6c9de4(k)) ==> m_2994eed38e6c9de4(k))
 }
 
 // SortedDictionary<TKey, TValue>.KeyCollection: the keys, in order.
