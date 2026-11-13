@@ -954,6 +954,53 @@ internal class EndToEndTest
     }
 
     [Test]
+    public void TestFailedRemoveKeepsOtherKeys()
+    {
+        const string Source = """
+            #nullable enable
+            namespace Sample;
+
+            using System.Collections.Generic;
+
+            // A Remove that returns false leaves the other keys or elements in place, so key is still there unless Remove removed it.
+            public static class Removals
+            {
+                /// <nothrow/>
+                /// <postcondition condition="result"/>
+                public static bool Dictionary(Dictionary<string, int> table, string key, string other)
+                    => !table.ContainsKey(key) || table.Remove(other) || table.ContainsKey(key);
+
+                /// <nothrow/>
+                /// <postcondition condition="result"/>
+                public static bool Sorted(SortedDictionary<string, int> table, SortedList<string, int> list, string key, string other)
+                    => (!table.ContainsKey(key) || table.Remove(other) || table.ContainsKey(key)) &&
+                       (!list.ContainsKey(key) || list.Remove(other) || list.ContainsKey(key));
+
+                /// <nothrow/>
+                /// <postcondition condition="result"/>
+                public static bool Ordered(OrderedDictionary<string, int> table, string key, string other)
+                {
+                    if (!table.ContainsKey(key))
+                        return true;
+
+                    bool IsRemoved = table.Remove(other);
+                    bool IsRemovedAgain = table.Remove(other, out int Value);
+                    return IsRemoved || IsRemovedAgain || table.ContainsKey(key);
+                }
+
+                /// <nothrow/>
+                /// <postcondition condition="result"/>
+                public static bool Set(HashSet<string> set, string item, string other)
+                    => !set.Contains(item) || set.Remove(other) || set.Contains(item);
+            }
+            """;
+
+        ImmutableArray<SyntaxTree> Trees = [CSharpSyntaxTree.ParseText(Source)];
+
+        AssertVerifies(EndToEnd.CreateNetCompilation("Removals", Trees), Trees);
+    }
+
+    [Test]
     public void TestDictionaryContracts()
     {
         const string Source = """

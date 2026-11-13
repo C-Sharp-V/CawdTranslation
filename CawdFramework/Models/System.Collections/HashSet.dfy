@@ -45,6 +45,7 @@ trait t_730546d67c4bd7c3<T> extends object, i_28c15bcdd6c0baaf<T>
         ensures result ==> |Elements()| == |old(Elements())| - 1
         ensures !result ==> Elements() == old(Elements())
         ensures forall x: T :: old(allocated(x)) ==> (m_1a7a0df50e033b17(x) ==> old(m_1a7a0df50e033b17(x)))
+        ensures !result ==> forall x: T :: old(allocated(x)) ==> (m_1a7a0df50e033b17(x) == old(m_1a7a0df50e033b17(x)))
 }
 
 class c_730546d67c4bd7c3<T> extends t_730546d67c4bd7c3<T>
@@ -82,4 +83,5 @@ class c_730546d67c4bd7c3<T> extends t_730546d67c4bd7c3<T>
         ensures result ==> |Elements()| == |old(Elements())| - 1
         ensures !result ==> Elements() == old(Elements())
         ensures forall x: T :: old(allocated(x)) ==> (m_1a7a0df50e033b17(x) ==> old(m_1a7a0df50e033b17(x)))
+        ensures !result ==> forall x: T :: old(allocated(x)) ==> (m_1a7a0df50e033b17(x) == old(m_1a7a0df50e033b17(x)))
 }

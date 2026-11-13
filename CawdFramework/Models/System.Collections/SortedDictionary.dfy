@@ -45,6 +45,7 @@ trait t_2272f2794742f9e8<TKey, TValue> extends object, i_eba4d1fc94287c79<TKey, 
         ensures result ==> |Elements()| == |old(Elements())| - 1
         ensures !result ==> Elements() == old(Elements())
         ensures forall k: TKey :: old(allocated(k)) ==> (m_2994eed38e6c9de4(k) ==> old(m_2994eed38e6c9de4(k)))
+        ensures !result ==> forall k: TKey :: old(allocated(k)) ==> (m_2994eed38e6c9de4(k) == old(m_2994eed38e6c9de4(k)))
 
     // TryGetValue(`0,`1@).
     method m_c2178017b15c3aaa(key: TKey) returns (result: bool, p_c29cd1d137eec144: TValue)
@@ -130,6 +131,7 @@ class c_2272f2794742f9e8<TKey, TValue> extends t_2272f2794742f9e8<TKey, TValue>
         ensures result ==> |Elements()| == |old(Elements())| - 1
         ensures !result ==> Elements() == old(Elements())
         ensures forall k: TKey :: old(allocated(k)) ==> (m_2994eed38e6c9de4(k) ==> old(m_2994eed38e6c9de4(k)))
+        ensures !result ==> forall k: TKey :: old(allocated(k)) ==> (m_2994eed38e6c9de4(k) == old(m_2994eed38e6c9de4(k)))
 
     method {:axiom} m_c2178017b15c3aaa(key: TKey) returns (result: bool, value: TValue)
         modifies (iset o: object {:nowarn} | true)

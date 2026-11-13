@@ -75,6 +75,7 @@ trait t_8c131a953861a700<TKey, TValue> extends object, i_eba4d1fc94287c79<TKey, 
         ensures result ==> |Elements()| == |old(Elements())| - 1
         ensures !result ==> Elements() == old(Elements())
         ensures forall k: TKey :: old(allocated(k)) ==> (m_2994eed38e6c9de4(k) ==> old(m_2994eed38e6c9de4(k)))
+        ensures !result ==> forall k: TKey :: old(allocated(k)) ==> (m_2994eed38e6c9de4(k) == old(m_2994eed38e6c9de4(k)))
 
     // Remove(`0,`1@).
     method m_08b0abc7d4d27e91(key: TKey) returns (result: bool, value: TValue)
@@ -84,6 +85,7 @@ trait t_8c131a953861a700<TKey, TValue> extends object, i_eba4d1fc94287c79<TKey, 
         ensures result ==> |Elements()| == |old(Elements())| - 1
         ensures !result ==> Elements() == old(Elements())
         ensures forall k: TKey :: old(allocated(k)) ==> (m_2994eed38e6c9de4(k) ==> old(m_2994eed38e6c9de4(k)))
+        ensures !result ==> forall k: TKey :: old(allocated(k)) ==> (m_2994eed38e6c9de4(k) == old(m_2994eed38e6c9de4(k)))
 
     // RemoveAt(System.Int32).
     method m_e9556fa17c7b979d(index: int32)
@@ -301,6 +303,7 @@ class c_8c131a953861a700<TKey, TValue> extends t_8c131a953861a700<TKey, TValue>
         ensures result ==> |Elements()| == |old(Elements())| - 1
         ensures !result ==> Elements() == old(Elements())
         ensures forall k: TKey :: old(allocated(k)) ==> (m_2994eed38e6c9de4(k) ==> old(m_2994eed38e6c9de4(k)))
+        ensures !result ==> forall k: TKey :: old(allocated(k)) ==> (m_2994eed38e6c9de4(k) == old(m_2994eed38e6c9de4(k)))
 
     method {:axiom} m_08b0abc7d4d27e91(key: TKey) returns (result: bool, value: TValue)
         modifies (iset o: object {:nowarn} | true)
@@ -309,6 +312,7 @@ class c_8c131a953861a700<TKey, TValue> extends t_8c131a953861a700<TKey, TValue>
         ensures result ==> |Elements()| == |old(Elements())| - 1
         ensures !result ==> Elements() == old(Elements())
         ensures forall k: TKey :: old(allocated(k)) ==> (m_2994eed38e6c9de4(k) ==> old(m_2994eed38e6c9de4(k)))
+        ensures !result ==> forall k: TKey :: old(allocated(k)) ==> (m_2994eed38e6c9de4(k) == old(m_2994eed38e6c9de4(k)))
 
     method {:axiom} m_e9556fa17c7b979d(index: int32)
         requires 0 <= index as int < |Elements()|

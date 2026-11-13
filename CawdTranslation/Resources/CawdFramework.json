@@ -4980,7 +4980,8 @@
         "ensures !m_2994eed38e6c9de4(p_6ab2805ea61ff81b)",
         "ensures result ==> |Elements()| == |old(Elements())| - 1",
         "ensures !result ==> Elements() == old(Elements())",
-        "ensures forall k: g_b515c2be3ade8d85 :: old(allocated(k)) ==> (m_2994eed38e6c9de4(k) ==> old(m_2994eed38e6c9de4(k)))"
+        "ensures forall k: g_b515c2be3ade8d85 :: old(allocated(k)) ==> (m_2994eed38e6c9de4(k) ==> old(m_2994eed38e6c9de4(k)))",
+        "ensures !result ==> forall k: g_b515c2be3ade8d85 :: old(allocated(k)) ==> (m_2994eed38e6c9de4(k) == old(m_2994eed38e6c9de4(k)))"
       ]
     },
     {
@@ -5063,7 +5064,8 @@
         "ensures !m_1a7a0df50e033b17(p_84d68e254bcd7f92)",
         "ensures result ==> |Elements()| == |old(Elements())| - 1",
         "ensures !result ==> Elements() == old(Elements())",
-        "ensures forall x: g_41997e1afc446f24 :: old(allocated(x)) ==> (m_1a7a0df50e033b17(x) ==> old(m_1a7a0df50e033b17(x)))"
+        "ensures forall x: g_41997e1afc446f24 :: old(allocated(x)) ==> (m_1a7a0df50e033b17(x) ==> old(m_1a7a0df50e033b17(x)))",
+        "ensures !result ==> forall x: g_41997e1afc446f24 :: old(allocated(x)) ==> (m_1a7a0df50e033b17(x) == old(m_1a7a0df50e033b17(x)))"
       ]
     },
     {

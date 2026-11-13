@@ -44,6 +44,7 @@ trait t_9019d2c5d6990e80<TKey, TValue> extends object, i_eba4d1fc94287c79<TKey, 
         ensures result ==> |Elements()| == |old(Elements())| - 1
         ensures !result ==> Elements() == old(Elements())
         ensures forall k: TKey :: old(allocated(k)) ==> (m_2994eed38e6c9de4(k) ==> old(m_2994eed38e6c9de4(k)))
+        ensures !result ==> forall k: TKey :: old(allocated(k)) ==> (m_2994eed38e6c9de4(k) == old(m_2994eed38e6c9de4(k)))
 
     // TryAdd(`0,`1).
     method m_82eda0b8bfd48492(key: TKey, value: TValue) returns (result: bool)
@@ -122,6 +123,7 @@ class c_9019d2c5d6990e80<TKey, TValue> extends t_9019d2c5d6990e80<TKey, TValue>
         ensures result ==> |Elements()| == |old(Elements())| - 1
         ensures !result ==> Elements() == old(Elements())
         ensures forall k: TKey :: old(allocated(k)) ==> (m_2994eed38e6c9de4(k) ==> old(m_2994eed38e6c9de4(k)))
+        ensures !result ==> forall k: TKey :: old(allocated(k)) ==> (m_2994eed38e6c9de4(k) == old(m_2994eed38e6c9de4(k)))
 
     method {:axiom} m_82eda0b8bfd48492(key: TKey, value: TValue) returns (result: bool)
         modifies (iset o: object {:nowarn} | true)

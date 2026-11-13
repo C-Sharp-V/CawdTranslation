@@ -69,6 +69,7 @@ trait t_7d5bff62b1b7f7a7<TKey, TValue> extends object, i_eba4d1fc94287c79<TKey, 
         ensures result ==> |Elements()| == |old(Elements())| - 1
         ensures !result ==> Elements() == old(Elements())
         ensures forall k: TKey :: old(allocated(k)) ==> (m_2994eed38e6c9de4(k) ==> old(m_2994eed38e6c9de4(k)))
+        ensures !result ==> forall k: TKey :: old(allocated(k)) ==> (m_2994eed38e6c9de4(k) == old(m_2994eed38e6c9de4(k)))
 
     // RemoveAt(System.Int32).
     method m_e9556fa17c7b979d(index: int32)
@@ -219,6 +220,7 @@ class c_7d5bff62b1b7f7a7<TKey, TValue> extends t_7d5bff62b1b7f7a7<TKey, TValue>
         ensures result ==> |Elements()| == |old(Elements())| - 1
         ensures !result ==> Elements() == old(Elements())
         ensures forall k: TKey :: old(allocated(k)) ==> (m_2994eed38e6c9de4(k) ==> old(m_2994eed38e6c9de4(k)))
+        ensures !result ==> forall k: TKey :: old(allocated(k)) ==> (m_2994eed38e6c9de4(k) == old(m_2994eed38e6c9de4(k)))
 
     method {:axiom} m_e9556fa17c7b979d(index: int32)
         requires 0 <= index as int < |Elements()|
