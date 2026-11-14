@@ -3806,10 +3806,15 @@ A query is a call of one of the following methods on a source, translated to an 
 | `Sum()` | `LinqSum<<suffix>>(<<s>>)` |
 | `Sum(<<f>>)` | `LinqSum<<suffix>>(LinqSelect(<<s>>, <<f>>))` |
 | `MaxBy(<<f>>)` | `LinqMaxBy<<suffix>>(<<s>>, <<f>>)`, or `(if \|<<s>>\| > 0 then LinqMaxBy<<suffix>>(<<s>>, <<f>>) else <<default>>)` for an element type that can be `null` |
+| `Aggregate(<<f>>)` | `LinqReduce(<<s>>, <<f>>)` |
+| `Aggregate(<<seed>>, <<f>>)` | `LinqAggregate(<<s>>, <<seed>>, <<f>>)` |
+| `Aggregate(<<seed>>, <<f>>, <<r>>)` | `(<<r>>)(LinqAggregate(<<s>>, <<seed>>, <<f>>))` |
 
 *default* is the default value of the element type (see the [Fields](#fields) section), which must have one: for a type that cannot be `null`, the result of `FirstOrDefault` has the type that can be `null`, as given by the semantic model, and *default* is `null`. The overloads that take an `IEqualityComparer<T>` or a default value are not supported, except when the comparer is an optional parameter whose argument is omitted, or `null`, which selects the default comparer, as for `ImmutableArrayExtensions.SequenceEqual`.
 
 `Sum` is supported for elements of type `int` or `long`, and `MaxBy` for keys of type `int` or `long`, compared as `Comparer<TKey>.Default` does, and *suffix* is `Int32` or `Int64`, the type of the elements of `Sum` or of the keys of `MaxBy`. The other overloads, such as `Sum` on `double` or on `int?`, and `MaxBy` with a comparer, are not supported. For `MaxBy`, *default* is `null`: on an empty source, C# returns `null` when the element type can be `null`, a reference type or a nullable value type, and throws `InvalidOperationException` otherwise, which is the precondition of `LinqMaxBy<<suffix>>` that the sequence is not empty. An element type that is a type parameter not known to be a reference type or a value type is not supported.
+
+The function of `Aggregate` takes the accumulator and an element, and its result selector the result of the fold, as lambdas or `Func` values. Without a seed, `InvalidOperationException`, thrown for an empty source, is the precondition of `LinqReduce` that the sequence is not empty.
 
 A materialization is a call of `ToArray()`, `ToList()` or `ToImmutableArray()` on a source, translated as the collection expression `[..<<source>>]` of the result type, as specified in the [Spread Elements](#spread-elements) section. Other materializations, such as `ToDictionary` or `ToHashSet`, are not supported.
 
@@ -3826,13 +3831,14 @@ The translation relies on the following functions of the framework, whose names 
 + `LinqReverse<T>(s: seq<T>): seq<T>`, which returns the elements of *s* in reverse order. Its postconditions state that its length is that of *s*, and that its element at index *i* is the element of *s* at index `|s| - 1 - i`.
 + `LinqSumInt32(s: seq<int32>): int32` and `LinqSumInt64(s: seq<int64>): int64`, which return the sum of the elements of *s*. Their precondition states that the sum of the positive elements and the sum of the negative elements are in the range of the result type: C# throws `OverflowException` when a partial sum overflows, and .NET can add the elements of an array or a list in several lanes, in an order that is not specified, so that the sums of the elements of each sign bound every partial sum.
 + `LinqMaxByInt32<T>(s: seq<T>, k: T -> int32): T` and `LinqMaxByInt64<T>(s: seq<T>, k: T -> int64): T`, which return the first element of *s* with the largest key, as .NET does. Their precondition states that *s* is not empty, and their postconditions that the result is an element of *s* whose key is at least that of each element of *s*.
++ `LinqAggregate<T, A>(s: seq<T>, seed: A, f: (A, T) -> A): A`, which folds the elements of *s* from the left with *f*, starting from *seed*, as .NET does, and `LinqReduce<T>(s: seq<T>, f: (T, T) -> T): T`, whose precondition states that *s* is not empty, which folds the elements after the first one, starting from the first one.
 
 `Select` and `Reverse` are translated to functions rather than to sequence constructors such as `seq(|<<s>>|, i => <<f>>(<<s>>[i]))`, since *s* would then be read in a lambda, and Dafny requires a `reads` clause for a lambda that reads the elements of an array, as in `<<array>>[..]`, while a translated `Func` lambda that contains a chain must read no mutable state.
 
 The following is informative:
 + `First()` and `First(<<p>>)` throw `InvalidOperationException` in C# when no element matches. In the translation, Dafny reports an error if it cannot prove that the sequence is not empty, as for an index out of range.
 + `Count()` and `Count(<<p>>)` convert the length to `int32`. Dafny reports an error if it cannot prove that the length is in the range of `int32`, which holds for arrays and framework collections, but not necessarily for a chain built with `Append` or `Concat`, where C# throws `OverflowException`.
-+ The functions of `Sum` and `MaxBy` are recursive, with a fuel that lets Dafny evaluate them on the elements of a short collection, such as a collection expression. On a longer sequence, or one whose elements are not known, the precondition of `Sum` usually needs an induction, which the translated code cannot state: Dafny then reports that it cannot prove the precondition.
++ The functions of `Sum`, `MaxBy` and `Aggregate` are recursive, with a fuel that lets Dafny evaluate them on the elements of a short collection, such as a collection expression. On a longer sequence, or one whose elements are not known, the precondition of `Sum` usually needs an induction, which the translated code cannot state: Dafny then reports that it cannot prove the precondition.
 + In C#, a chain consumed by `foreach` is evaluated as the loop runs, so that a change to the source in the body can be visible in later iterations. The translation evaluates it once, before the loop, as for the elements of a framework collection (see the [Foreach Statement](#foreach-statement) section). For an array source, the translation therefore doesn't see a change to a later element made in the body, which C# would see.
 + Since the lambdas given to LINQ calls that are not stateful are total functions without effects, the number of times C# calls them, and their order, cannot be observed, and translating a chain to a sequence gives the same elements.
 
@@ -3844,7 +3850,7 @@ A lambda given as an argument to a LINQ call is stateful if it doesn't satisfy t
 
 A stateful LINQ call must satisfy the following, otherwise it is not supported (`UnsupportedLinqCall`):
 + Its chain is a sequence of `Where` and `Select` calls, in any order and in any number, on a source that is an array or a framework collection.
-+ It is a query among `Any`, `All`, `Count`, `Contains`, `FirstOrDefault`, `Sum` and `MaxBy`, a materialization, or the source of a spread element. A stateful chain that is the collection of a `foreach` statement, or the source of `First` or `SequenceEqual`, is not supported.
++ It is a query among `Any`, `All`, `Count`, `Contains`, `FirstOrDefault`, `Sum`, `MaxBy` and `Aggregate` with a seed, a materialization, or the source of a spread element. A stateful chain that is the collection of a `foreach` statement, or the source of `First` or `SequenceEqual`, is not supported.
 + Each stateful lambda has an expression body, or a block that contains only a `return` statement with a value, as a lambda that is not stateful.
 + It is not written in the condition of a `while`, `do` or `for` statement, whose hoisted statements are written twice (see the [Loop Conditions](#loop-conditions) section).
 
@@ -3887,11 +3893,14 @@ The query, with *result* declared in *resultDeclaration*:
 | `Sum()` | `var <<result>>: seq<<<sumType>>> := [];` | `<<result>> := <<result>> + [<<element>>];` | |
 | `Sum(<<f>>)` | `var <<result>>: seq<<<sumType>>> := [];` | `<<result>> := <<result>> + [<<f>>];` | |
 | `MaxBy(<<f>>)` | `var <<result>>: seq<<<elementType>>> := [];` | `<<result>> := <<result>> + [<<element>>];` | |
+| `Aggregate(<<seed>>, <<f>>)`, `Aggregate(<<seed>>, <<f>>, <<r>>)` | `var <<result>>: <<accumulateType>> := <<seed>>;` | `<<result>> := <<f>>;` | |
 | A materialization, or a spread element | `var <<result>>: seq<<<elementType>>> := [];` | `<<result>> := <<result>> + [<<element>>];` | `invariant \|<<result>>\| <= <<index>>` |
 
 *value* is a temporary variable, since C# evaluates *x* once, before the elements. *type*, *default* and *eq* are those of the queries above. For a materialization or a spread element, *result* is the sequence of the chain, used as specified in the [Spread Elements](#spread-elements) section.
 
 `Sum` and `MaxBy` collect the values in *result*, and the value of the LINQ call is the translation of the query above with *result* as its sequence, `LinqSum<<suffix>>(<<result>>)` or the translation of `MaxBy`. *sumType* is `int32` or `int64`, the result type of `Sum`, and the selector of `Sum` is applied to the element as the lambda of `Select`. The key of `MaxBy` is applied after the loop, as a function: a key that is stateful is not supported (`UnsupportedLinqCall`). Since the loop has no invariant on the collected values, Dafny usually cannot prove the precondition of `Sum` after the loop.
+
+For `Aggregate`, *accumulateType* is the type of the accumulator, *result* is the accumulator, and the function is applied as a lambda with two parameters, the first one declared with *result* and the second one with the element, or as a `Func` value, `(<<f>>)(<<result>>, <<element>>)`. The value of the call is *result*, or the result selector applied to it, `(<<r>>)(<<result>>)`, which must not be stateful (`UnsupportedLinqCall`). `Aggregate` without a seed, whose accumulator has no value before the first element, is not supported with a stateful lambda (`UnsupportedLinqCall`).
 
 The following is informative:
 + C# evaluates a chain lazily: for `s.Where(p).Any(q)`, it calls *p* on the first element, then *q* on it if *p* is true, and so on, until *q* is true. The loop calls the lambdas in the same order and the same number of times, so that their effects are those of C#.
@@ -4108,7 +4117,7 @@ A hole of an interpolated string must have the type `string`, without alignment 
 
 ### More LINQ Methods
 
-`OrderBy`, `ThenBy`, `GroupBy`, `SelectMany`, `Aggregate`, `Min`, `Max`, `MinBy`, and `Sum` and `MaxBy` on types other than `int` and `long`, are not supported (see the [LINQ](#linq) section).
+`OrderBy`, `ThenBy`, `GroupBy`, `SelectMany`, `Min`, `Max`, `MinBy`, and `Sum` and `MaxBy` on types other than `int` and `long`, are not supported (see the [LINQ](#linq) section).
 
 ### Precise Frames and Mutable Invariants
 

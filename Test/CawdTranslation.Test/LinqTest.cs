@@ -75,6 +75,15 @@ internal class LinqTest
     }
 
     [Test]
+    public void TestAggregate()
+    {
+        Assert.That(TranslateRun("int g = a.Aggregate((x, y) => x + y); int g2 = a.Aggregate(k, (x, y) => x * y); int g3 = a.Aggregate(0, (x, y) => x - y, x => -x);"), Is.EqualTo(Lines(
+            "var {g}: int32 := LinqReduce({a}[..], (({1/x}: int32, {1/y}: int32) => ({1/x} + {1/y})));",
+            "var {g2}: int32 := LinqAggregate({a}[..], {k}, (({2/x}: int32, {2/y}: int32) => ({2/x} * {2/y})));",
+            "var {g3}: int32 := ((({4/x}: int32) => -{4/x}))(LinqAggregate({a}[..], 0, (({3/x}: int32, {3/y}: int32) => ({3/x} - {3/y}))));")));
+    }
+
+    [Test]
     public void TestForeachOverChain()
     {
         const string Body = "foreach (int e in a.Where(x => x > k)) { }";
@@ -140,13 +149,13 @@ internal class LinqTest
         foreach (KeyValuePair<string, string> Entry in NameTable)
             Result = Result.Replace(Entry.Key, Entry.Value, StringComparison.Ordinal);
 
-        for (int Number = 1; Number <= 3; Number++)
+        for (int Number = 1; Number <= 4; Number++)
         {
-            foreach (string Parameter in new[] { "x", "c", "t" })
+            foreach (string Parameter in new[] { "x", "y", "c", "t" })
                 Result = Result.Replace($"{{{Number}/{Parameter}}}", Names.Get(IdentifierKind.Parameter, $"{RunId}/{Number}/{Parameter}"), StringComparison.Ordinal);
         }
 
-        foreach (string Local in new[] { "b", "b2", "b3", "n", "n2", "f", "f2", "f3", "f4", "c", "e", "d", "r", "r2", "r3", "sb", "h", "lb", "fs", "u", "u2", "u3", "m" })
+        foreach (string Local in new[] { "b", "b2", "b3", "n", "n2", "f", "f2", "f3", "f4", "c", "e", "d", "r", "r2", "r3", "sb", "h", "lb", "fs", "u", "u2", "u3", "m", "g", "g2", "g3" })
             Result = Result.Replace($"{{{Local}}}", Names.Get(IdentifierKind.Variable, $"{RunId}/{Local}"), StringComparison.Ordinal);
 
         return Result;

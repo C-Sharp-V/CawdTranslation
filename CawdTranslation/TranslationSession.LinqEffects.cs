@@ -13,7 +13,7 @@ using Microsoft.CodeAnalysis.Operations;
 /// </summary>
 internal sealed partial class TranslationSession
 {
-    private static readonly string[] StatefulQueryNames = ["Any", "All", "Count", "Contains", "FirstOrDefault", "Sum", "MaxBy"];
+    private static readonly string[] StatefulQueryNames = ["Any", "All", "Count", "Contains", "FirstOrDefault", "Sum", "MaxBy", "Aggregate"];
 
     private int PureLambdaDepth;
 
@@ -65,6 +65,7 @@ internal sealed partial class TranslationSession
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedLinqCall, $"The LINQ query {call.TargetMethod.Name} in {call.Syntax} is not supported with a lambda that reads mutable state or has effects.", call.Syntax.GetLocation());
 
         CheckMaxByKey(call, IsQuery);
+        CheckStatefulAggregate(call, IsQuery);
 
         DafnyWriter SourceSequence = new();
 
@@ -100,6 +101,25 @@ internal sealed partial class TranslationSession
         }
     }
 
+    // Aggregate needs a seed to initialize the accumulator before the loop, and its result selector is applied after the loop, as a function.
+    private void CheckStatefulAggregate(IInvocationOperation call, bool isQuery)
+    {
+        if (!isQuery || call.TargetMethod.Name != "Aggregate")
+            return;
+
+        int ParameterCount = GetAggregateParameterCount(call);
+
+        if (ParameterCount == 2)
+            throw UnsupportedException.Create(UnsupportedCode.UnsupportedLinqCall, $"The LINQ query Aggregate without a seed in {call.Syntax} is not supported with a lambda that reads mutable state or has effects.", call.Syntax.GetLocation());
+
+        if (ParameterCount == 4 &&
+            StripImplicitConversion(GetRequiredLinqArgument(call, 3)) is IDelegateCreationOperation { Target: IAnonymousFunctionOperation Selector } &&
+            IsStatefulLambda(Selector))
+        {
+            throw UnsupportedException.Create(UnsupportedCode.UnsupportedLinqCall, $"The result selector {Selector.Syntax} of {call.Syntax} reads mutable state or has effects.", Selector.Syntax.GetLocation());
+        }
+    }
+
     // The value of a stateful LINQ call: the result, converted for Count, or the function of Sum or MaxBy applied to the collected elements.
     private DafnyWriter WriteStatefulValue(IInvocationOperation call, bool isQuery, Dictionary<IOperation, string> functionTable, string result, Counterpart counterpart)
     {
@@ -112,6 +132,9 @@ internal sealed partial class TranslationSession
                 break;
             case "Sum":
                 WriteLinqSum(Value, call, Text(result, counterpart), counterpart);
+                break;
+            case "Aggregate":
+                WriteAggregateResult(Value, call, Text(result, counterpart), counterpart);
                 break;
             case "MaxBy":
                 {
@@ -227,6 +250,9 @@ internal sealed partial class TranslationSession
             case "MaxBy":
                 WriteSequenceType(writer, call.TargetMethod.TypeArguments[0], counterpart, Location.None);
                 break;
+            case "Aggregate":
+                WriteType(writer, call.TargetMethod.TypeArguments[1], counterpart, Location.None);
+                break;
             default:
                 WriteSequenceType(writer, call.TargetMethod.TypeArguments[^1], counterpart, Location.None);
                 break;
@@ -250,6 +276,9 @@ internal sealed partial class TranslationSession
                 break;
             case "FirstOrDefault":
                 WriteDefaultValue(Value, call.Type, call);
+                break;
+            case "Aggregate":
+                Value.Append(TranslateLinqArgument(call, 1));
                 break;
             default:
                 Value.WriteText("[]", counterpart);
@@ -369,6 +398,18 @@ internal sealed partial class TranslationSession
 
         string Name = call.TargetMethod.Name;
 
+        // Aggregate assigns the accumulator the result of the function on the accumulator and the element.
+        if (Name == "Aggregate")
+        {
+            DafnyWriter Folded = ApplyAggregateFunction(context, call, result, element);
+
+            Main.WriteText($"{result} := ", counterpart);
+            Main.Append(Folded);
+            Main.WriteText(";", counterpart);
+            Main.WriteLine();
+            return;
+        }
+
         // Sum and MaxBy collect the values, to which their function is applied after the loop.
         if (Name is "Sum" or "MaxBy")
         {
@@ -451,16 +492,42 @@ internal sealed partial class TranslationSession
         if (Lambda.Body.Operations is not [IReturnOperation { ReturnedValue: IOperation Expression }])
             throw UnsupportedException.Create(UnsupportedCode.LambdaWithState, $"The body of the lambda {Lambda.Syntax} is not an expression or a block with only a return statement.", Lambda.Syntax.GetLocation());
 
-        IParameterSymbol Parameter = Lambda.Symbol.Parameters[0];
-        Counterpart ParameterCounterpart = CounterpartOf(Parameter);
-
-        CheckLambdaParameter(Parameter);
-        context.Writer.WriteText($"var {GetParameterName(Parameter)}: ", ParameterCounterpart);
-        WriteType(context.Writer, Parameter.Type, ParameterCounterpart, GetLocation(Parameter));
-        context.Writer.WriteText($" := {element};", ParameterCounterpart);
-        context.Writer.WriteLine();
-
+        WriteLambdaParameter(context, Lambda.Symbol.Parameters[0], element);
         return TranslateValue(context, Expression);
+    }
+
+    // The function of Aggregate applied to the accumulator and the element: the declarations of the parameters of the lambda, the hoisted parts of its
+    // expression, and the value of the expression, or a Func value applied as a function.
+    private DafnyWriter ApplyAggregateFunction(BodyContext context, IInvocationOperation call, string result, string element)
+    {
+        IOperation Argument = GetRequiredLinqArgument(call, 2);
+
+        if (StripImplicitConversion(Argument) is not IDelegateCreationOperation { Target: IAnonymousFunctionOperation Lambda })
+        {
+            DafnyWriter Applied = new();
+
+            WriteParts(Applied, Counterpart.Of(Argument.Syntax), "(", TranslateLinqArgument(call, 2), $")({result}, {element})");
+            return Applied;
+        }
+
+        if (Lambda.Body.Operations is not [IReturnOperation { ReturnedValue: IOperation Expression }])
+            throw UnsupportedException.Create(UnsupportedCode.LambdaWithState, $"The body of the lambda {Lambda.Syntax} is not an expression or a block with only a return statement.", Lambda.Syntax.GetLocation());
+
+        WriteLambdaParameter(context, Lambda.Symbol.Parameters[0], result);
+        WriteLambdaParameter(context, Lambda.Symbol.Parameters[1], element);
+        return TranslateValue(context, Expression);
+    }
+
+    // var <<#parameter>>: <<type>> := <<value>>;
+    private void WriteLambdaParameter(BodyContext context, IParameterSymbol parameter, string value)
+    {
+        Counterpart ParameterCounterpart = CounterpartOf(parameter);
+
+        CheckLambdaParameter(parameter);
+        context.Writer.WriteText($"var {GetParameterName(parameter)}: ", ParameterCounterpart);
+        WriteType(context.Writer, parameter.Type, ParameterCounterpart, GetLocation(parameter));
+        context.Writer.WriteText($" := {value};", ParameterCounterpart);
+        context.Writer.WriteLine();
     }
 
     // A lambda given to a LINQ call is translated with the call, and can throw: its body is analyzed with the body that contains it.

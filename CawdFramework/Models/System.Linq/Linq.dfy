@@ -108,3 +108,17 @@ function {:fuel 5} LinqMaxByInt64<T>(s: seq<T>, k: T -> int64): T
 {
     if |s| == 1 then s[0] else var m := LinqMaxByInt64(s[1..], k); if k(m) > k(s[0]) then m else s[0]
 }
+
+// Aggregate: the elements of s folded from the left with f, from seed, as .NET does.
+function {:fuel 5} LinqAggregate<T, A>(s: seq<T>, seed: A, f: (A, T) -> A): A
+    decreases |s|
+{
+    if |s| == 0 then seed else LinqAggregate(s[1..], f(seed, s[0]), f)
+}
+
+// Aggregate without a seed: the first element is the seed. InvalidOperationException, for an empty sequence, is a precondition.
+function LinqReduce<T>(s: seq<T>, f: (T, T) -> T): T
+    requires |s| > 0
+{
+    LinqAggregate(s[1..], s[0], f)
+}

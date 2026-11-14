@@ -22,7 +22,7 @@ internal sealed partial class TranslationSession
     private const string QuantifierAttribute = "{:nowarn}";
 
     private static readonly ImmutableArray<string> ChainNames = ["Select", "Where", "Append", "Concat", "Skip", "Take", "Reverse"];
-    private static readonly ImmutableArray<string> QueryNames = ["Any", "All", "Count", "Contains", "First", "FirstOrDefault", "SequenceEqual", "Sum", "MaxBy"];
+    private static readonly ImmutableArray<string> QueryNames = ["Any", "All", "Count", "Contains", "First", "FirstOrDefault", "SequenceEqual", "Sum", "MaxBy", "Aggregate"];
     private static readonly ImmutableArray<string> MaterializationNames = ["ToArray", "ToList", ToImmutableArrayName];
 
     private static bool IsLinqMethod(IMethodSymbol method)
@@ -102,6 +102,7 @@ internal sealed partial class TranslationSession
             "SequenceEqual" => ParameterList.Length == 2 || (ParameterList.Length == 3 && IsDefaultComparer(GetLinqArgument(invocation, 2))),
             "Sum" => (ParameterList.Length == 1 || HasFunction) && GetLinqIntegerSuffix(invocation.TargetMethod.ReturnType) is not null,
             "MaxBy" => HasFunction && GetLinqIntegerSuffix(invocation.TargetMethod.TypeArguments[1]) is not null,
+            "Aggregate" => ParameterList.Length >= 2,
             _ => ParameterList.Length == 1,
         };
     }
@@ -268,6 +269,9 @@ internal sealed partial class TranslationSession
             case ("MaxBy", true):
                 WriteLinqMaxBy(writer, query, Source, Argument, NameCounterpart);
                 break;
+            case ("Aggregate", true):
+                WriteLinqAggregate(writer, query, Source, Argument, NameCounterpart);
+                break;
             case ("Any", false):
                 WriteParts(writer, NameCounterpart, "(|", Source, "| > 0)");
                 break;
@@ -355,6 +359,37 @@ internal sealed partial class TranslationSession
         WriteParts(writer, counterpart, "(if |", sequence, "| > 0 then ", Function, sequence, ", ", key, ") else ");
         WriteDefaultValue(writer, query.Type, query);
         writer.Write(")", counterpart);
+    }
+
+    // The number of parameters of an overload of Aggregate, the source included: 2 without a seed, 3 with a seed, and 4 with a result selector.
+    private static int GetAggregateParameterCount(IInvocationOperation query)
+        => (query.TargetMethod.ReducedFrom ?? query.TargetMethod).Parameters.Length;
+
+    // LinqReduce(<<s>>, <<f>>) without a seed, whose precondition states that the sequence is not empty, LinqAggregate(<<s>>, <<seed>>, <<f>>) with a seed,
+    // and the result selector applied to it.
+    private void WriteLinqAggregate(DafnyWriter writer, IInvocationOperation query, DafnyWriter sequence, DafnyWriter first, Counterpart counterpart)
+    {
+        int ParameterCount = GetAggregateParameterCount(query);
+
+        if (ParameterCount == 2)
+        {
+            WriteParts(writer, counterpart, "LinqReduce(", sequence, ", ", first, ")");
+            return;
+        }
+
+        DafnyWriter Fold = new();
+
+        WriteParts(Fold, counterpart, "LinqAggregate(", sequence, ", ", first, ", ", TranslateLinqArgument(query, 2), ")");
+        WriteAggregateResult(writer, query, Fold, counterpart);
+    }
+
+    // The fold, or the result selector applied to it.
+    private void WriteAggregateResult(DafnyWriter writer, IInvocationOperation query, DafnyWriter fold, Counterpart counterpart)
+    {
+        if (GetAggregateParameterCount(query) < 4)
+            writer.Append(fold);
+        else
+            WriteParts(writer, counterpart, "(", TranslateLinqArgument(query, 3), ")(", fold, ")");
     }
 
     // Writes text and translated fragments in order, the text with the given counterpart.

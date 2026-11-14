@@ -105,6 +105,73 @@ internal class LinqAggregateEndToEndTest
     }
 
     [Test]
+    public void TestAggregate()
+    {
+        const string Source = """
+            #nullable enable
+            namespace Sample;
+
+            using System;
+            using System.Collections.Generic;
+            using System.Collections.Immutable;
+            using System.Linq;
+
+            [Flags]
+            public enum Accessors
+            {
+                None = 0,
+                Getter = 1,
+                Setter = 2,
+            }
+
+            public class Folds
+            {
+                public int Calls;
+
+                // The case of AdptCore: the union of flags.
+                /// <nothrow/>
+                public static Accessors Union(List<Accessors> accessorsList)
+                    => accessorsList.Aggregate(Accessors.None, (p, q) => p | q);
+
+                // The fold is specified on the elements.
+                /// <nothrow/>
+                /// <postcondition condition="result"/>
+                public static bool Literals()
+                {
+                    ImmutableArray<int> Values = [1, 2, 3];
+                    return Values.Aggregate(10, (p, q) => p > -100 && p < 100 && q > -100 && q < 100 ? p + q : 0) == 16 &&
+                           Values.Aggregate((p, q) => p > -100 && p < 100 && q > -100 && q < 100 ? p * q : 0) == 6 &&
+                           Values.Aggregate(0, (p, q) => p > -100 && p < 100 && q > -100 && q < 100 ? p + q : 0, p => p > 0) == true;
+                }
+
+                /// <nothrow/>
+                /// <postcondition condition="result"/>
+                public static bool BothFlags()
+                {
+                    ImmutableArray<Accessors> Values = [Accessors.Getter, Accessors.Setter];
+                    return Values.Aggregate(Accessors.None, (p, q) => p | q) == (Accessors.Getter | Accessors.Setter);
+                }
+
+                /// <nothrow/>
+                public int Touch(int value)
+                {
+                    if (Calls >= 0 && Calls < 1000)
+                        Calls = Calls + 1;
+
+                    return value;
+                }
+
+                // A function that calls a method is applied in a loop.
+                /// <nothrow/>
+                public int Last(List<int> values)
+                    => values.Aggregate(0, (p, q) => Touch(q));
+            }
+            """;
+
+        AssertVerifies(Source, "Folds");
+    }
+
+    [Test]
     public void TestSumNotBounded()
     {
         const string Source = """

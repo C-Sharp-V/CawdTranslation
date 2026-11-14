@@ -115,6 +115,35 @@ internal class LinqEffectsTest
             $"var {M}: int32 := LinqMaxByInt32(h_7, (({X3}: int32) => -{X3}));")));
     }
 
+    [Test]
+    public void TestStatefulAggregate()
+    {
+        string Big = Names.Get(IdentifierKind.Method, "Big(System.Int32)");
+        string A = Names.Get(IdentifierKind.Parameter, $"{RunId}/a");
+        string K = Names.Get(IdentifierKind.Parameter, $"{RunId}/k");
+        string X1 = Names.Get(IdentifierKind.Parameter, $"{RunId}/1/x");
+        string Y1 = Names.Get(IdentifierKind.Parameter, $"{RunId}/1/y");
+        string G = Names.Get(IdentifierKind.Variable, $"{RunId}/g");
+
+        Assert.That(TranslateRun("int g = a.Aggregate(k, (x, y) => Big(y) ? x : y);"), Is.EqualTo(Lines(
+            $"var h_1: seq<int32> := {A}[..];",
+            $"var h_2: int32 := {K};",
+            "var h_3: int := 0;",
+            "while h_3 < |h_1|",
+            "    invariant 0 <= h_3 <= |h_1|",
+            "{",
+            "    var h_4: int32 := h_1[h_3];",
+            "    h_3 := h_3 + 1;",
+            $"    var {X1}: int32 := h_2;",
+            $"    var {Y1}: int32 := h_4;",
+            $"    var h_5: bool := {Big}({Y1});",
+            $"    h_2 := (if h_5 then {X1} else {Y1});",
+            "}",
+            $"var {G}: int32 := h_2;")));
+    }
+
+    [TestCase("int g = a.Aggregate((x, y) => Big(y) ? x : y);", UnsupportedCode.UnsupportedLinqCall, "The LINQ query Aggregate without a seed in a.Aggregate((x, y) => Big(y) ? x : y) is not supported with a lambda that reads mutable state or has effects.")]
+    [TestCase("int g = a.Aggregate(0, (x, y) => x + y, x => Big(x) ? 1 : 0);", UnsupportedCode.UnsupportedLinqCall, "The result selector x => Big(x) ? 1 : 0 of a.Aggregate(0, (x, y) => x + y, x => Big(x) ? 1 : 0) reads mutable state or has effects.")]
     [TestCase("int m = a.MaxBy(x => Big(x) ? 1 : 0);", UnsupportedCode.UnsupportedLinqCall, "The key x => Big(x) ? 1 : 0 of a.MaxBy(x => Big(x) ? 1 : 0) reads mutable state or has effects.")]
     [TestCase("int f = a.Where(x => Big(x)).First();", UnsupportedCode.UnsupportedLinqCall, "The LINQ query First in a.Where(x => Big(x)).First() is not supported with a lambda that reads mutable state or has effects.")]
     [TestCase("bool b = a.Where(x => Big(x)).Skip(1).Any();", UnsupportedCode.UnsupportedLinqCall, "The LINQ chain Skip in a.Where(x => Big(x)).Skip(1) is not supported with a lambda that reads mutable state or has effects.")]
