@@ -309,6 +309,47 @@ internal class ExternalTypeTest
     public void TestUnsupported(string body, string assemblyName, string version, string expected)
         => Assert.That(Translate(body, assemblyName, version).UnsupportedFeature.Message, Is.EqualTo(expected));
 
+    [TestCase("Completed", "Run", true)]
+    [TestCase("Completing", "AddException", true)]
+    [TestCase("Completing", "RemoveExceptions", false)]
+    [TestCase("Completing", "ReplacePreconditions", true)]
+    [TestCase("Completing", "RemovePreconditions", true)]
+    [TestCase("Completing", "AddPostcondition", true)]
+    [TestCase("Completed", "get_Value", true)]
+    [TestCase("Completed", "set_Value", false)]
+    [TestCase("Completing", "get_Value", true)]
+    [TestCase("Completing", "set_Value", true)]
+    public void TestInheritedContracts(string typeName, string methodName, bool expected)
+    {
+        Compilation Fake = Sample.CreateCompilation(FakeAssemblyName, $$"""
+            [assembly: System.Reflection.AssemblyVersion("{{FakeVersion}}")]
+            namespace Fake0123456789
+            {
+                public class Completed
+                {
+                    public int Run(string value) => 0;
+                    public int Value { get; set; }
+                }
+
+                public class Completing
+                {
+                    public int AddException(string value) => 0;
+                    public int RemoveExceptions(string value) => 0;
+                    public int ReplacePreconditions(string value) => 0;
+                    public int RemovePreconditions(string value) => 0;
+                    public int AddPostcondition(string value) => 0;
+                    public int Value { get; set; }
+                }
+            }
+            """);
+        Compilation Application = CreateApplication("return 0;", Fake);
+        INamedTypeSymbol Type = Application.GetTypeByMetadataName($"Fake0123456789.{typeName}") ?? throw new AssertionException($"No type {typeName}.");
+        IMethodSymbol Method = Type.GetMembers(methodName).OfType<IMethodSymbol>().Single();
+        using TranslationSession Session = new(new TranslatorOptions(), TestFramework.CreateDescription(), [Application]);
+
+        Assert.That(Session.FrameworkMethodCanThrow(Method), Is.EqualTo(expected));
+    }
+
     [Test]
     public void TestDerivedFromExternal()
     {

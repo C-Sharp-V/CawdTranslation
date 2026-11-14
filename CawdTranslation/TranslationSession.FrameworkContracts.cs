@@ -27,61 +27,82 @@ internal sealed partial class TranslationSession
 
         return !framework.IsFunction(Method, out _) &&
                GetFrameworkContract(Method) is MemberContract Contract &&
-               !Contract.NoThrow &&
+               Contract.ThrowBehavior != ThrowBehavior.NoThrow &&
                Contract.Exceptions.Any(p => !IsArgumentExceptionName(p));
     }
 
-    // The contract of a method, or of an accessor in the entry of its property, with the inherited documentation.
+    // The effective contract of a method, or of an accessor in the entries of its property, combined with the inherited contracts.
     private MemberContract? GetFrameworkContract(IMethodSymbol method)
         => method.AssociatedSymbol is IPropertySymbol Property
-            ? GetPropertyEntry(Property) is PropertyContract Entry
-                ? method.MethodKind == MethodKind.PropertyGet ? Entry.GetterContract : Entry.SetterContract
-                : null
-            : GetMethodEntry(method)?.Contract;
+            ? CombineContracts(GetPropertyChain(Property).Select(p => method.MethodKind == MethodKind.PropertyGet ? p.GetterContract : p.SetterContract))
+            : CombineContracts(GetMethodChain(method).Select(p => (MemberContract?)p.Contract));
 
-    // The chain of inherited documentation is followed until an entry that inherits nothing. It is abandoned, and the entry of the member itself gives the
-    // contract, if it comes back to a member already queried or if an inherited member has no entry.
-    private MethodContract? GetMethodEntry(IMethodSymbol method)
+    // The entries of the chain of inherited documentation, from the member to the entry that inherits nothing. The chain is abandoned, and only the entry of
+    // the member itself is returned, if it comes back to a member already queried or if an inherited member has no entry.
+    private List<MethodContract> GetMethodChain(IMethodSymbol method)
     {
-        MethodContract? Entry = QueryMethod(method);
+        if (QueryMethod(method) is not MethodContract Entry)
+            return [];
+
+        List<MethodContract> ChainList = [Entry];
         HashSet<string> VisitedSet = new(StringComparer.Ordinal) { GetId(method) };
         IMethodSymbol Current = method;
-        MethodContract? Inherited = Entry;
 
-        while (Inherited?.InheritDoc is FullMemberName Name)
+        while (ChainList[^1].InheritDoc is FullMemberName Name)
         {
             IMethodSymbol? Next = Name == FullMemberName.Empty ? GetInheritedMethod(Current) : FindMember<IMethodSymbol>(Name);
 
             if (Next is null || !VisitedSet.Add(GetId(Next)) || QueryMethod(Next) is not MethodContract NextEntry)
-                return Entry;
+                return [Entry];
 
             Current = Next;
-            Inherited = NextEntry;
+            ChainList.Add(NextEntry);
         }
 
-        return Inherited;
+        return ChainList;
     }
 
-    private PropertyContract? GetPropertyEntry(IPropertySymbol property)
+    private List<PropertyContract> GetPropertyChain(IPropertySymbol property)
     {
-        PropertyContract? Entry = QueryProperty(property);
+        if (QueryProperty(property) is not PropertyContract Entry)
+            return [];
+
+        List<PropertyContract> ChainList = [Entry];
         HashSet<string> VisitedSet = new(StringComparer.Ordinal) { GetId(property) };
         IPropertySymbol Current = property;
-        PropertyContract? Inherited = Entry;
 
-        while (Inherited?.InheritDoc is FullMemberName Name)
+        while (ChainList[^1].InheritDoc is FullMemberName Name)
         {
             IPropertySymbol? Next = Name == FullMemberName.Empty ? GetInheritedProperty(Current) : FindMember<IPropertySymbol>(Name);
 
             if (Next is null || !VisitedSet.Add(GetId(Next)) || QueryProperty(Next) is not PropertyContract NextEntry)
-                return Entry;
+                return [Entry];
 
             Current = Next;
-            Inherited = NextEntry;
+            ChainList.Add(NextEntry);
         }
 
-        return Inherited;
+        return ChainList;
     }
+
+    // The contracts of a chain, from the member to the entry that inherits nothing, are combined starting from the end, each completing the contract it inherits.
+    // A null contract adds nothing, and the result is null only if all contracts are null.
+    private static MemberContract? CombineContracts(IEnumerable<MemberContract?> chain)
+    {
+        MemberContract? Effective = null;
+
+        foreach (MemberContract? Local in chain.Reverse())
+            Effective = Effective is null ? Local : CombineContract(Effective, Local ?? MemberContract.Empty);
+
+        return Effective;
+    }
+
+    // The rules of the Inherited Contracts section of the data model specification, except that a local NoThrow removes the inherited exceptions.
+    private static MemberContract CombineContract(MemberContract inherited, MemberContract local)
+        => new(local.Preconditions.Length > 0 ? local.Preconditions : inherited.Preconditions,
+               [.. inherited.Postconditions, .. local.Postconditions],
+               local.ThrowBehavior == ThrowBehavior.NoThrow ? local.Exceptions : [.. inherited.Exceptions, .. local.Exceptions],
+               local.ThrowBehavior != ThrowBehavior.Unspecified ? local.ThrowBehavior : inherited.ThrowBehavior);
 
     private static string GetId(ISymbol symbol)
         => symbol.OriginalDefinition.GetDocumentationCommentId() ?? symbol.Name;
