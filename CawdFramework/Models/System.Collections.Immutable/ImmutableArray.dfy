@@ -36,6 +36,13 @@ datatype x_8c38be41520c07df<T> = y_8c38be41520c07df | ImmutableArrayOf(Items: se
         Elements()[index]
     }
 
+    // AsSpan: the span over the elements, which never change.
+    function m_739ba42e9cf82edc(): e_3cfbd306079e2535<T>
+        requires ImmutableArrayOf?
+    {
+        x_3cfbd306079e2535<T>.FromElements(Elements())
+    }
+
     // SetItem(System.Int32,`0): an array with the item at the index. ArgumentOutOfRangeException is a precondition.
     function m_bcb549d61a330ebb(index: int32, item: T): x_8c38be41520c07df<T>
         requires ImmutableArrayOf?

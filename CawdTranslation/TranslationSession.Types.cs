@@ -226,7 +226,7 @@ internal sealed partial class TranslationSession
             WriteType(writer, type, counterpart, location);
     }
 
-    // A class or a structure with invariants is its subset type, e_<<#name>>, or d_<<#name>> if it can be null, unless the trait itself is written.
+    // A class or a structure with invariants, and a span, is its subset type, e_<<#name>>, or d_<<#name>> if it can be null, unless the trait itself is written.
     private void WriteDeclaredType(DafnyWriter writer, INamedTypeSymbol type, Counterpart counterpart, Location location, bool isTrait = false)
     {
         if (type.TypeKind == TypeKind.Error)
@@ -242,7 +242,7 @@ internal sealed partial class TranslationSession
 
         RequireType(type);
 
-        if (!isTrait && Kind is IdentifierKind.Trait or IdentifierKind.Datatype && HasInvariants(type))
+        if (!isTrait && Kind is IdentifierKind.Trait or IdentifierKind.Datatype && (HasInvariants(type) || IsReadOnlySpan(type)))
         {
             IdentifierKind SubsetKind = Kind == IdentifierKind.Trait && CanBeNull(type) ? IdentifierKind.NullableInvariantSubset : IdentifierKind.InvariantSubset;
 

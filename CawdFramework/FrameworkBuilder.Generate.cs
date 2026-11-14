@@ -77,8 +77,8 @@ internal sealed partial class FrameworkBuilder
     }
 
     // Each method, function or constructor that a model declares for a modeled type has the name of a member of the type: a member that the framework declares,
-    // a framework function, an instance member of a declared base type, which the class of the type redeclares, or a name that the translation library uses
-    // for collections.
+    // a framework function, an instance member of a declared base type, which the class of the type redeclares, a name that the translation library uses
+    // for collections, or a fixed name of the model of ReadOnlySpan<T>.
     private void CheckModelNames(TranslationSession session, FrameworkDescription framework, INamedTypeSymbol type, ImmutableArray<string> typeNames, ImmutableArray<IMethodSymbol> members)
     {
         IEnumerable<IMethodSymbol> Functions = type.GetMembers().OfType<IMethodSymbol>().Where(p => framework.IsFunction(p, out _));
@@ -89,6 +89,9 @@ internal sealed partial class FrameworkBuilder
         HashSet<string> AllowedSet = new(StringComparer.Ordinal) { ElementsName, FromElementsName };
 
         AllowedSet.UnionWith(members.Concat(Functions).Concat(Inherited).Select(session.GetFrameworkMemberName));
+
+        if (GetId(type) == TranslationSession.ReadOnlySpanId)
+            AllowedSet.UnionWith(TranslationSession.SpanModelNames);
 
         foreach (DafnyModel Model in inputs.Models)
             foreach (string Name in GetTypeBodies(Model.Content, typeNames).SelectMany(p => DeclarationNameRegex.Matches(p)).Select(p => p.Groups["Name"].Value))

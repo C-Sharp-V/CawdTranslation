@@ -376,8 +376,8 @@ internal sealed partial class TranslationSession
         if (!parameter.DeclaringSyntaxReferences.IsEmpty)
             CheckAttributes(parameter, AttributeTarget.Parameter);
 
-        // An out parameter is implicitly scoped.
-        if ((parameter.ScopedKind != ScopedKind.None && parameter.RefKind != RefKind.Out) || (parameter.IsParams && parameter.Type is not IArrayTypeSymbol { Rank: 1 }))
+        // An out parameter is implicitly scoped. The scoped modifier of a span only restricts where the span escapes, and is ignored.
+        if ((parameter.ScopedKind != ScopedKind.None && parameter.RefKind != RefKind.Out && !IsScopedSpan(parameter)) || (parameter.IsParams && !IsSupportedParamsType(parameter.Type)))
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedParameterModifier, $"The modifier of the parameter {parameter.Name} is not supported.", ParameterLocation);
 
         if (method.MethodKind == MethodKind.Constructor && IsReferenceParameter(parameter))

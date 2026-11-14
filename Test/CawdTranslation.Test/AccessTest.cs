@@ -147,7 +147,7 @@ internal class AccessTest
     [TestCase("string u = $\"{k}\";", UnsupportedCode.InterpolatedString, "The hole {k} of an interpolated string is not a string, or has an alignment or a format.")]
     [TestCase("string u = $\"{s,5}\";", UnsupportedCode.InterpolatedString, "The hole {s,5} of an interpolated string is not a string, or has an alignment or a format.")]
     [TestCase("System.FormattableString u = $\"a{s}\";", UnsupportedCode.InterpolatedString, "The interpolated string $\"a{s}\" is converted to System.FormattableString.")]
-    [TestCase("int x = list[^1];", UnsupportedCode.RangeOrIndexFromEnd, "The index or the range of list[^1] is applied to a type other than an array or a string.")]
+    [TestCase("int x = list[^1];", UnsupportedCode.RangeOrIndexFromEnd, "The index or the range of list[^1] is applied to a type other than an array, a string or a span.")]
     [TestCase("System.Index i = ^1;", UnsupportedCode.RangeOrIndexFromEnd, "The index or the range ^1 is a value of type System.Index or System.Range.")]
     [TestCase("System.Range g = 1..2;", UnsupportedCode.RangeOrIndexFromEnd, "The index or the range 1..2 is a value of type System.Index or System.Range.")]
     public void TestUnsupported(string body, UnsupportedCode code, string detail)

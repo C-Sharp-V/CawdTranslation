@@ -163,7 +163,7 @@ internal class ExternalTypeTest
         Assert.That(Regex(Content, $@"method \{{:axiom\}} {Second}\(\)"), Is.EqualTo(1), "A method of the type that implements a method of an interface is redeclared once.");
         Assert.That(Result.DafnyFiles.Select(p => p.Name), Has.Member($"{Interface}.dfy"));
         Assert.That(Content, Does.Contain($"({Names.Get(IdentifierKind.Parameter, "M:Fake0123456789.Implementer.Add(System.Int32,System.Int32)/a")}: int32, {Names.Get(IdentifierKind.Parameter, "M:Fake0123456789.Implementer.Add(System.Int32,System.Int32)/b")}: int32)"));
-        Assert.That(Content, Does.Not.Contain(Names.Get(IdentifierKind.Method, "Spread(System.ReadOnlySpan{System.Int32})")), "A params parameter that is not an array is not supported.");
+        Assert.That(Content, Does.Contain(Names.Get(IdentifierKind.Method, "Spread(System.ReadOnlySpan{System.Int32})")), "A params span parameter is supported.");
     }
 
     [Test]

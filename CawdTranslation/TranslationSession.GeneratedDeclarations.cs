@@ -277,7 +277,7 @@ internal sealed partial class TranslationSession
         {
             IParameterSymbol Parameter = method.Parameters[i];
 
-            if (Parameter.IsParams && Parameter.Type is not IArrayTypeSymbol { Rank: 1 })
+            if (Parameter.IsParams && !IsSupportedParamsType(Parameter.Type))
                 throw UnsupportedException.Create(UnsupportedCode.UnsupportedParameterModifier, $"The modifier of the parameter {Parameter.Name} is not supported.", Location.None);
 
             if (Parameter.RefKind == RefKind.Out)

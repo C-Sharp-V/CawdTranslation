@@ -21,7 +21,7 @@ internal sealed partial class TranslationSession
     private const string ElementsName = "Elements";
 
     // { var q_k: seq<<<elementType>>> := <<collection>>.Elements(); var j_k: int := 0; while j_k < |q_k| { var <<#name>>: <<type>> := q_k[j_k]; j_k := j_k + 1; <<body>> } },
-    // with the array itself and ArrayLength for an array.
+    // with the array itself and ArrayLength for an array, and with the span itself, get_Length and get_Item for a span, whose elements are read when reached.
     private void WriteForeach(BodyContext context, CommonForEachStatementSyntax statement)
     {
         if (statement.AwaitKeyword != default)
@@ -37,6 +37,8 @@ internal sealed partial class TranslationSession
         ITypeSymbol CollectionType = GetDeclaredType(Collection);
         ITypeSymbol ElementType = Info.ElementType ?? throw new InvalidOperationException($"The foreach statement {statement} has no element type.");
         bool IsArray = CollectionType is IArrayTypeSymbol { Rank: 1 };
+        bool IsSpan = IsReadOnlySpan(CollectionType);
+        bool IsIndexed = IsArray || IsSpan;
         bool IsChain = IsLinqChain(StripImplicitConversion(Collection));
         Location CollectionLocation = statement.Expression.GetLocation();
 
@@ -64,11 +66,11 @@ internal sealed partial class TranslationSession
         // The sequence of a chain is evaluated once, before the loop, as the elements of a framework collection.
         DafnyWriter Value = IsChain
             ? TranslateValue(context, Collection, write: p => _ = TryWriteSequence(p, Collection, CollectionCounterpart))
-            : TranslateValue(context, Collection, isDirect: IsArray);
+            : TranslateValue(context, Collection, isDirect: IsIndexed);
 
         Writer.WriteText($"var {Sequence}: ", CollectionCounterpart);
 
-        if (IsArray)
+        if (IsIndexed)
             WriteType(Writer, CollectionType, CollectionCounterpart, CollectionLocation);
         else
             WriteSequenceType(Writer, ElementType, CollectionCounterpart, CollectionLocation);
@@ -76,20 +78,24 @@ internal sealed partial class TranslationSession
         Writer.WriteText(" := ", CollectionCounterpart);
         Writer.Append(Value);
 
-        if (!IsArray && !IsChain)
+        if (!IsIndexed && !IsChain)
             Writer.WriteText($".{ElementsName}()", CollectionCounterpart);
 
         Writer.Write(";", CollectionCounterpart);
         Writer.WriteLine();
         Writer.WriteText($"var {Index}: int := 0;", CollectionCounterpart);
         Writer.WriteLine();
-        Writer.WriteText(IsArray ? $"while {Index} < ArrayLength({Sequence}) as int" : $"while {Index} < |{Sequence}|", ForeachCounterpart);
+        string Length = IsArray ? $"ArrayLength({Sequence}) as int"
+            : IsSpan ? $"{Sequence}.{GetIndexedFunctionName((INamedTypeSymbol)CollectionType, LengthGetterName, 0, CollectionLocation)}() as int"
+            : $"|{Sequence}|";
+
+        Writer.WriteText($"while {Index} < {Length}", ForeachCounterpart);
         Writer.WriteLine();
         WriteInBlock(Writer, ForeachCounterpart, () =>
         {
             DafnyWriter Element = new();
 
-            Element.WriteText($"{Sequence}[{Index}]", InCounterpart);
+            Element.WriteText(IsSpan ? $"{Sequence}.{GetIndexedFunctionName((INamedTypeSymbol)CollectionType, ItemGetterName, 1, CollectionLocation)}({Index} as int32)" : $"{Sequence}[{Index}]", InCounterpart);
 
             if (Local is not null && statement is ForEachStatementSyntax Declared)
             {

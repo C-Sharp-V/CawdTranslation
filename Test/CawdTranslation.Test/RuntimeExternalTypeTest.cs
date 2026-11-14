@@ -59,7 +59,7 @@ internal class RuntimeExternalTypeTest
     }
 
     [TestCase("System.Span<int> s = new System.Span<int>(new int[1]); return 0;", "", "CAWD1001: The structure System.Span<int> is a ref struct.")]
-    [TestCase("return 0;", "System.ReadOnlySpan<int> s", "CAWD1001: The structure System.ReadOnlySpan<T> is a ref struct.")]
+    [TestCase("return 0;", "System.Span<int> s", "CAWD1001: The structure System.Span<T> is a ref struct.")]
     public void TestRefStruct(string body, string parameters, string expected)
         => Assert.That(Translate(Sample.CreateNetCompilation(CreateSource(body, parameters))).UnsupportedFeature.Message, Is.EqualTo(expected));
 

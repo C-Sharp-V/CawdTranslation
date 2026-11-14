@@ -341,6 +341,10 @@ internal sealed partial class TranslationSession
         {
             WriteNumericConversion(writer, p => WriteValue(p, conversion.Operand), Source, Destination, Counterpart.Of(conversion.Operand.Syntax));
         }
+        else if (IsSpanConversion(conversion))
+        {
+            WriteSpanConversion(writer, conversion);
+        }
         else
         {
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedExpression, $"The conversion of {conversion.Operand.Syntax} from {Source?.ToDisplayString()} to {Destination?.ToDisplayString()} is not supported.", ConversionLocation);

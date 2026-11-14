@@ -200,7 +200,7 @@ internal sealed partial class TranslationSession
             : WriteValueTemporary(GetCurrentBody(receiver), Value, GetDeclaredType(receiver), Counterpart.Of(receiver.Syntax), location);
     }
 
-    // ArrayLength(<<receiver>>) for an array, and the call of the framework function get_Length for a string.
+    // ArrayLength(<<receiver>>) for an array, and the call of the framework function get_Length for a string or a span.
     private void WriteLengthOf(DafnyWriter writer, DafnyWriter receiver, ITypeSymbol type, Counterpart counterpart, Location location)
     {
         if (type is IArrayTypeSymbol)
@@ -213,22 +213,23 @@ internal sealed partial class TranslationSession
 
         writer.Append(receiver);
         writer.Write(".", counterpart);
-        writer.Write(GetStringFunctionName((INamedTypeSymbol)type, "get_Length", 0, location), counterpart);
+        writer.Write(GetIndexedFunctionName((INamedTypeSymbol)type, LengthGetterName, 0, location), counterpart);
         writer.WriteText("()", counterpart);
     }
 
-    // The name of a framework function of System.String with a number of parameters.
-    private string GetStringFunctionName(INamedTypeSymbol stringType, string name, int parameterCount, Location location)
+    // The name of a framework function of System.String or of a span with a number of parameters: get_Length, the getter of the indexer, or a method whose
+    // parameters are integers.
+    private string GetIndexedFunctionName(INamedTypeSymbol type, string name, int parameterCount, Location location)
     {
-        IMethodSymbol? Function = name == "get_Length"
-            ? stringType.GetMembers("Length").OfType<IPropertySymbol>().FirstOrDefault()?.GetMethod
-            : name == CharsName
-                ? stringType.GetMembers().OfType<IPropertySymbol>().FirstOrDefault(p => p.IsIndexer)?.GetMethod
-                : stringType.GetMembers(name).OfType<IMethodSymbol>().FirstOrDefault(p => p.Parameters.Length == parameterCount && p.Parameters.All(q => q.Type.SpecialType == SpecialType.System_Int32));
+        IMethodSymbol? Function = name == LengthGetterName
+            ? type.GetMembers(LengthName).OfType<IPropertySymbol>().FirstOrDefault()?.GetMethod
+            : name is CharsName or ItemGetterName
+                ? type.GetMembers().OfType<IPropertySymbol>().FirstOrDefault(p => p.IsIndexer)?.GetMethod
+                : type.GetMembers(name).OfType<IMethodSymbol>().FirstOrDefault(p => p.Parameters.Length == parameterCount && p.Parameters.All(q => q.Type.SpecialType == SpecialType.System_Int32));
 
         return Function is not null && framework.IsFunction(Function, out _)
-            ? GetName(IdentifierKind.Method, Identifiers.GetSignature(GetRootMethod(Function)), Function.Name, location)
-            : throw UnsupportedException.Create(UnsupportedCode.RangeOrIndexFromEnd, $"The index or the range needs the framework function {name} of System.String.", location);
+            ? GetName(IdentifierKind.Method, Identifiers.GetSignature(GetRootMethod(Function.OriginalDefinition)), Function.Name, location)
+            : throw UnsupportedException.Create(UnsupportedCode.RangeOrIndexFromEnd, $"The index or the range needs the framework function {name} of {type.ContainingNamespace.ToDisplayString()}.{type.Name}.", location);
     }
 
     // An index: (<<length>> - <<k>>) for ^k, and the value otherwise. A value of type System.Index is not supported.
@@ -308,15 +309,19 @@ internal sealed partial class TranslationSession
             length(writer);
     }
 
-    // <<string>>.<<#chars>>((<<length>> - <<k>>)) for ^k, and the call of Substring for a range.
+    // <<string>>.<<#chars>>((<<length>> - <<k>>)) for ^k, and the call of Substring for a range. A span has get_Item and Slice instead.
     private void WriteImplicitIndexer(DafnyWriter writer, IImplicitIndexerReferenceOperation indexer)
     {
         Location IndexerLocation = indexer.Syntax.GetLocation();
         ITypeSymbol Type = GetDeclaredType(indexer.Instance);
         Counterpart IndexCounterpart = Counterpart.Of(indexer.Argument.Syntax);
 
-        if (Type is not INamedTypeSymbol { SpecialType: SpecialType.System_String } StringType)
-            throw UnsupportedException.Create(UnsupportedCode.RangeOrIndexFromEnd, $"The index or the range of {indexer.Syntax} is applied to a type other than an array or a string.", IndexerLocation);
+        if (Type is not INamedTypeSymbol IndexedType || (IndexedType.SpecialType != SpecialType.System_String && !IsReadOnlySpan(IndexedType)))
+            throw UnsupportedException.Create(UnsupportedCode.RangeOrIndexFromEnd, $"The index or the range of {indexer.Syntax} is applied to a type other than an array, a string or a span.", IndexerLocation);
+
+        bool IsSpan = IsReadOnlySpan(IndexedType);
+        string ElementName = IsSpan ? ItemGetterName : CharsName;
+        string RangeName = IsSpan ? SliceName : SubstringName;
 
         DafnyWriter Receiver = TranslateIndexedReceiver(indexer.Instance, IndexerLocation);
 
@@ -330,7 +335,7 @@ internal sealed partial class TranslationSession
 
         if (indexer.Argument is not IRangeOperation Range)
         {
-            writer.Write(GetStringFunctionName(StringType, CharsName, 1, IndexerLocation), IndexCounterpart);
+            writer.Write(GetIndexedFunctionName(IndexedType, ElementName, 1, IndexerLocation), IndexCounterpart);
             writer.Write("(", IndexCounterpart);
             WriteIndex(writer, indexer.Argument, Length, IndexCounterpart);
             writer.Write(")", IndexCounterpart);
@@ -342,14 +347,14 @@ internal sealed partial class TranslationSession
 
         if (Range.RightOperand is null)
         {
-            writer.Write(GetStringFunctionName(StringType, SubstringName, 1, IndexerLocation), IndexCounterpart);
+            writer.Write(GetIndexedFunctionName(IndexedType, RangeName, 1, IndexerLocation), IndexCounterpart);
             writer.Write("(", IndexCounterpart);
             writer.Append(Start);
             writer.Write(")", IndexCounterpart);
             return;
         }
 
-        writer.Write(GetStringFunctionName(StringType, SubstringName, 2, IndexerLocation), IndexCounterpart);
+        writer.Write(GetIndexedFunctionName(IndexedType, RangeName, 2, IndexerLocation), IndexCounterpart);
         writer.Write("(", IndexCounterpart);
         writer.Append(Start);
         writer.WriteText(", (", IndexCounterpart);
