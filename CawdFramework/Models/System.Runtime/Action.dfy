@@ -1,5 +1,6 @@
-// The action types, System.Action and System.Action<T1, ..., Tn>, whose closures the translation library writes (see the Action Delegates and
-// Closures sections of the translation library specification). Invoke has no contract and cannot throw.
+// The delegate types of .NET whose closures the translation library writes: the action types, System.Action and System.Action<T1, ..., Tn>,
+// System.Predicate<T> and System.Comparison<T> (see the Delegate Types and Closures sections of the translation library specification). Invoke
+// has no contract and cannot throw.
 
 // System.Action.
 trait t_ad92d6ec5ac87dbf extends object
@@ -134,5 +135,21 @@ trait t_6fc915d646cae416<T1, T2, T3, T4, T5, T6, T7, T8, T9, T10, T11, T12, T13,
 {
     // Invoke(`0,`1,`2,`3,`4,`5,`6,`7,`8,`9,`10,`11,`12,`13,`14,`15).
     method m_e6390d02d252e25d(p_b99733b5e206084c: T1, p_ce7907b76a78bcf3: T2, p_9f6edef4c3d617be: T3, p_1cd43e58228edb07: T4, p_d1638f6de15cc041: T5, p_18cca20d66ddfdd6: T6, p_555995cb39e5a733: T7, p_6a74e48a993f69c4: T8, p_ebbc32bc54f238e1: T9, p_0e348993ae847002: T10, p_ff4aee332de89e8c: T11, p_83de8d8b3d03a907: T12, p_f263bc942ec8a29b: T13, p_3b7f52f3d0f78d53: T14, p_13cb45a8a39d757b: T15, p_c81bda89df1e5b6f: T16)
+        modifies (iset o: object {:nowarn} | true)
+}
+
+// System.Predicate`1, whose closures the translation library writes as for the action types. Invoke has no contract and cannot throw.
+trait t_0e807f29ee2bfd35<T> extends object
+{
+    // Invoke(`0).
+    method m_4eb2de004b439377(p_22cf0f19bbcf1f98: T) returns (result: bool)
+        modifies (iset o: object {:nowarn} | true)
+}
+
+// System.Comparison`1, as System.Predicate`1.
+trait t_93d5b3d46ff65ac7<T> extends object
+{
+    // Invoke(`0,`0).
+    method m_47306d62954639ed(p_aa9b8324c4f40f7b: T, p_ce398bd705cfe7d1: T) returns (result: int32)
         modifies (iset o: object {:nowarn} | true)
 }

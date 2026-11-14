@@ -11,7 +11,7 @@ public enum UnsupportedCode
     None = 0,
 
     /// <summary>
-    /// Not supported: a listed symbol, or a dependency, that is not a class, a record, an interface, an enum or a readonly structure, such as a delegate type.
+    /// Not supported: a listed symbol, or a dependency, that is not a class, a record, an interface, an enum, a readonly structure or a delegate type, such as a method.
     /// </summary>
     UnsupportedSymbolKind = 1001,
 
@@ -316,7 +316,8 @@ public enum UnsupportedCode
     NullableFunction = 3018,
 
     /// <summary>
-    /// Not supported: a delegate type other than <c>Func</c>, including <c>Action</c>, and an expression tree.
+    /// Not supported: a delegate type that is not a <c>Func</c> type and is not declared in the framework or in the compilation, a declared delegate type with a
+    /// variant type parameter, a ref, out or in parameter, or a result returned by reference, and an expression tree.
     /// </summary>
     UnsupportedDelegateType = 3019,
 
@@ -576,7 +577,7 @@ public enum UnsupportedCode
     UnsupportedLinqCall = 5030,
 
     /// <summary>
-    /// Not supported: a lambda converted to an action type whose body can throw, or a method group converted to an action type whose method can throw.
+    /// Not supported: a lambda converted to a closure type whose body can throw, or a method group converted to a closure type whose method can throw.
     /// </summary>
     ThrowingClosure = 5031,
 

@@ -361,7 +361,7 @@ The method creates the hash algorithm with `SHA256.Create()` and disposes of it 
 The method enumerates symbols in the provided list, and for each of them:
 + If the symbol is an embedded type, there is nothing to translate, and the symbol is skipped, as a symbol declared in the framework: it gives no `DafnyFile`, whether it has a source or not, and whatever its kind. An embedded type is a type that has the `Microsoft.CodeAnalysis.EmbeddedAttribute` attribute, the class `Microsoft.CodeAnalysis.EmbeddedAttribute` itself, which source generators declare without the attribute, or a type nested in an embedded type, at any depth, such as a private helper class of a polyfill (see the [Attributes](#attributes) section).
 + If the symbol is a generated type, it is not translated, and is skipped: it gives no `DafnyFile`, and no unsupported feature. If translated code uses it, it is declared when it is required as a dependency (see the [Generated Code](#generated-code) section).
-+ If the symbol type is not supported (see the [Translation To Dafny](#translation-to-dafny) section), an unsupported feature is added to `UnsupportedFeatureList`, the symbol is added to `UnsupportedSymbolSet`, and enumeration continues with the next symbol. Currently, the supported symbol types are classes, including records (see the [Records](#records) section), interfaces, enums (see the [Enums](#enums) section), and readonly structures, including readonly record structures (see the [Readonly Structures](#readonly-structures) section). Each of them can be a nested type (see the [Nested Types](#nested-types) section).
++ If the symbol type is not supported (see the [Translation To Dafny](#translation-to-dafny) section), an unsupported feature is added to `UnsupportedFeatureList`, the symbol is added to `UnsupportedSymbolSet`, and enumeration continues with the next symbol. Currently, the supported symbol types are classes, including records (see the [Records](#records) section), interfaces, enums (see the [Enums](#enums) section), readonly structures, including readonly record structures (see the [Readonly Structures](#readonly-structures) section), and delegate types (see the [Delegate Types](#delegate-types) section). Each of them can be a nested type (see the [Nested Types](#nested-types) section).
 + If the symbol has no source, it is resolved as specified in the [Referenced Assemblies](#referenced-assemblies) section:
   * A symbol of another compilation of the list is replaced by its symbol in that compilation, and the following rules apply to it.
   * A symbol declared in the [CAWD framework](#cawd-framework) gives nothing to translate, and is skipped.
@@ -377,7 +377,7 @@ Translating a symbol may require other symbols, its dependencies. Currently, the
 + The classes and interfaces that declare the methods called in its methods and constructors (see the [Call](#call) section).
 + The classes created in its methods and constructors (see the [Creation](#creation) section), and the structures whose constructors they call.
 
-An enum has no dependencies. The dependencies of an external type are the types of its declaration: its base class and interfaces, and the types of the signatures of its declared members (see the [External Types](#external-types) section). The dependencies of a generated type are those of an external type, and a generated type that is a dependency is declared as specified in the [Generated Code](#generated-code) section, whether it was listed or not. An embedded type is never a dependency, and neither is the class of a guard polyfill when the only use of the class is a call of a guard polyfill (see the [Argument Guards](#argument-guards) section).
+An enum has no dependencies. The dependencies of a delegate type are the types of the parameters and of the result of its `Invoke` method, and the bounds of its type parameters. The dependencies of an external type are the types of its declaration: its base class and interfaces, and the types of the signatures of its declared members (see the [External Types](#external-types) section). The dependencies of a generated type are those of an external type, and a generated type that is a dependency is declared as specified in the [Generated Code](#generated-code) section, whether it was listed or not. An embedded type is never a dependency, and neither is the class of a guard polyfill when the only use of the class is a call of a guard polyfill (see the [Argument Guards](#argument-guards) section).
 
 A dependency that is not already translated, or being translated, is translated as if it had been listed, with the same rules, including those for unsupported symbol types and symbols with no source. In particular, a dependency declared in the framework is not translated, and a dependency of another compilation of the list is translated from its source. As a result, a successful translation, together with the framework, is a complete Dafny program: every type that the generated code refers to is defined in `DafnyFiles`, translated or declared as an external type, or in the framework.
 
@@ -642,7 +642,7 @@ The tokens of the resulting `DafnyFile` can have counterparts in several C# file
 
 ### Nested Types
 
-A class, an interface, a record, an enum or a readonly structure can be declared in another class, record or readonly structure. A nested type is translated as a type declared in a namespace, in its own `DafnyFile`: its documentation comment ID, such as `T:My.Namespace.Outer.Inner`, already distinguishes it from other types, and Dafny has no access control that would require nesting. Declaring a nested type doesn't make it a dependency of the containing type: it is translated if it is listed, or if it is a dependency of a translated symbol (see the [Translate](#translate-method) method).
+A class, an interface, a record, an enum, a readonly structure or a delegate type can be declared in another class, record or readonly structure. A nested type is translated as a type declared in a namespace, in its own `DafnyFile`: its documentation comment ID, such as `T:My.Namespace.Outer.Inner`, already distinguishes it from other types, and Dafny has no access control that would require nesting. Declaring a nested type doesn't make it a dependency of the containing type: it is translated if it is listed, or if it is a dependency of a translated symbol (see the [Translate](#translate-method) method).
 
 In C#, a type nested in a generic type has the type parameters of its containing types, which it can use without declaring them: in `Outer<T>.Inner<U>`, `Inner` uses `T` and `U`. Dafny types have no implicit type parameters, so the translation of a nested type declares the type parameters of its containing types, from the outermost, followed by its own: `trait t_xxx<g_yyy, g_zzz>` for `Outer<T>.Inner<U>`, where `g_yyy` is the hash of the type parameter `T` of `Outer`, with its bounds. The type `Outer<int>.Inner<bool>` is translated with all the type arguments, in the same order: `t_xxx<int32, bool>`. These type arguments are obtained from the semantic model, through the containing types of the named type symbol.
 
@@ -1613,7 +1613,7 @@ A type is translated as follows. Other types are not supported.
 | `string` | As a class (see the [Strings](#strings) section) |
 | A single-dimensional array, `<<elementType>>[]` | `array<<<elementType>>>`, or `array?<<<elementType>>>` if the type can be `null` (see the [Arrays](#arrays) section) |
 | `System.Func<<<parameterTypes>>, <<resultType>>>` | A total arrow type (see the [Lambda Expression](#lambda-expression) section) |
-| An action type, `System.Action` or `System.Action<<<typeArguments>>>` | The trait of the action type, as a class (see the [Action Delegates](#action-delegates) section) |
+| A closure type, a delegate type other than a `Func` type, such as `System.Action<<<typeArguments>>>` | The trait of the delegate type, as a class (see the [Delegate Types](#delegate-types) section) |
 | A task type, `Task`, `Task<<<resultType>>>`, `ValueTask` or `ValueTask<<<resultType>>>`, as the return type of a method | The result type of the method, *resultType* or none (see the [Asynchronous Code](#asynchronous-code) section) |
 | An enum | The hash of the enum with the `u_` prefix (see the [Enums](#enums) section) |
 | A readonly structure | The hash of the structure with the `x_` prefix, followed by *typeArguments* (see the [Readonly Structures](#readonly-structures) section), or with the `e_` prefix if it has invariants (see the [Invariants](#invariants) section) |
@@ -3593,9 +3593,9 @@ In an operator, the operator expression is hoisted, and the throw expression is 
 
 The pattern also stands for the form with a single parameter and no parentheses, `<<name>> => <<body>>`.
 
-A lambda is supported only if it just computes a value: it reads no mutable state, has no effect, and its result depends only on its parameters and on values that don't change. This is checked as follows. A lambda given as an argument to a LINQ call is an exception, translated with the call (see the [LINQ Calls With Effects](#linq-calls-with-effects) section), and so is a lambda converted to an action type (see the [Closures](#closures) section).
+A lambda is supported only if it just computes a value: it reads no mutable state, has no effect, and its result depends only on its parameters and on values that don't change. This is checked as follows. A lambda given as an argument to a LINQ call is an exception, translated with the call (see the [LINQ Calls With Effects](#linq-calls-with-effects) section), and so is a lambda converted to a closure type (see the [Closures](#closures) section).
 
-The lambda must be converted to a `System.Func` type, as given by the semantic model (see the [Function Types](#function-types) section). A lambda converted to an action type gives a closure, with other rules (see the [Closures](#closures) section). A lambda converted to another delegate type or to an expression tree is not supported, nor is an anonymous method written with the `delegate` keyword.
+The lambda must be converted to a `System.Func` type, as given by the semantic model (see the [Function Types](#function-types) section). A lambda converted to a closure type gives a closure, with other rules (see the [Closures](#closures) section). A lambda converted to another delegate type or to an expression tree is not supported, nor is an anonymous method written with the `delegate` keyword.
 
 *modifiers*: `static` is ignored, and other modifiers, such as `async`, are not supported.
 
@@ -3647,38 +3647,42 @@ Each type is translated as specified in the [Types](#types) section. A parameter
 
 A Dafny arrow type cannot be `null`. A `Func` type that can be `null` (see the [Types](#types) section) is therefore not supported, nor is a comparison of a `Func` value with `null` or with another `Func` value. A `Func` type cannot be the type argument of a type parameter with the `class` constraint, since an arrow type is not a reference type.
 
-The action types, `Action` and `Action<T1, ..., Tn>`, are specified in the [Action Delegates](#action-delegates) section. Other delegate types, including `Predicate<T>`, `Comparison<T>` and declared delegate types, are not supported, nor are events. The conversion of a method group to a `Func` type, such as `Func<int, int> f = Math.Abs;`, is not supported, nor are conversions between `Func` types that rely on variance.
+The other delegate types, the closure types, such as `Action`, `Predicate<T>`, `Comparison<T>` and the delegate types declared in the compilation, are specified in the [Delegate Types](#delegate-types) section. Events are not supported. The conversion of a method group to a `Func` type, such as `Func<int, int> f = Math.Abs;`, is not supported, nor are conversions between `Func` types that rely on variance.
 
 The tokens of a translated function type have the C# type as their counterpart.
 
-#### Action Delegates
+#### Delegate Types
 
-`System.Action` and `System.Action<T1, ..., Tn>`, for *n* from 1 to 16, are the action types. Each is declared in the [CAWD framework](#cawd-framework) as a trait, named as a class, with the `t_` prefix, followed by `?` if the type can be `null`, then by *typeArguments* (see the [Types](#types) section), with a single method, `Invoke`, named as any method (see the [Identifiers](#identifiers) section):
+A delegate type other than a `Func` type is a closure type, whose values are closures (see the [Closures](#closures) section). A closure type is supported if it is declared in the [CAWD framework](#cawd-framework), as the action types, `System.Action` and `System.Action<T1, ..., Tn>` for *n* from 1 to 16, `System.Predicate<T>` and `System.Comparison<T>`, or if it is declared in a compilation of the list. Another delegate type, such as a delegate type of an external assembly, is not supported (`UnsupportedDelegateType`), nor are events.
+
+A closure type is a trait, named as a class, with the `t_` prefix, followed by `?` if the type can be `null`, then by *typeArguments* (see the [Types](#types) section), with a single method, `Invoke`, named as any method (see the [Identifiers](#identifiers) section):
 
 ```text
-trait <<#Action>><T1, ..., Tn> extends object
+trait <<#delegate>><<typeParameters>> extends object
 {
-    method <<#Invoke>>(<<#arg1>>: T1, ..., <<#argN>>: Tn)
+    method <<#Invoke>>(<<#arg1>>: <<type1>>, ..., <<#argN>>: <<typeN>>) returns (result: <<returnType>>)
         modifies (iset o: object {:nowarn} | true)
 }
 ```
 
-`Invoke` has no result, no contract, the frame clause of all methods (see the [Frame](#frame) section), and cannot throw (see the [Throwing Methods](#throwing-methods) section). Its parameters have the names of the parameters of `Invoke` in .NET, `obj` for `Action<T>`, and `arg1` to `argN` otherwise.
+`returns (result: <<returnType>>)` is omitted when `Invoke` returns `void`, as for the action types. `Invoke` has no contract, the frame clause of all methods (see the [Frame](#frame) section), and cannot throw (see the [Throwing Methods](#throwing-methods) section). Its parameters have the names of the parameters of `Invoke` in .NET: `obj` for `Action<T>` and `Predicate<T>`, `arg1` to `argN` for the other action types, `x` and `y` for `Comparison<T>`, and the names of the declaration for a declared delegate type.
 
-An action value is a reference: its type can be `null`, as a class type, and it can be compared with `null`. A comparison of two action values is not supported (`FunctionComparison`), since C# compares their targets and methods, not their references.
+A delegate type declared in a compilation of the list is translated to this trait, in its own `DafnyFile`, named after the trait, whose *typeParameters* are those of its containing types, then its own, with their bounds (see the [Type Parameters](#type-parameters) section). Its only supported modifiers are the accessibility modifiers (`UnsupportedModifier`). A variant type parameter, declared with `in` or `out`, a `ref`, `out` or `in` parameter of `Invoke`, or a result returned by reference, is not supported (`UnsupportedDelegateType`).
 
-An invocation of an action value, `<<action>>(<<arguments>>)` or `<<action>>.Invoke(<<arguments>>)`, is the call of its `Invoke` method, translated as a call of a method that cannot throw (see the [Call](#call) section): it is hoisted, and Dafny learns nothing from it, except that any object may have changed. `<<action>>?.Invoke(<<arguments>>)` follows the [Null-Conditional Operators](#null-conditional-operators) section.
+A value of a closure type is a reference: its type can be `null`, as a class type, and it can be compared with `null`. A comparison of two values of a closure type is not supported (`FunctionComparison`), since C# compares their targets and methods, not their references.
 
-An action value is created by the conversion of a lambda or of a method group to an action type, which gives a closure (see the [Closures](#closures) section). Other delegate types, such as `Predicate<T>`, `Comparison<T>` and declared delegate types, are not supported, nor are events (see the [Function Types](#function-types) section).
+An invocation of a value of a closure type, `<<delegate>>(<<arguments>>)` or `<<delegate>>.Invoke(<<arguments>>)`, is the call of its `Invoke` method, translated as a call of a method that cannot throw (see the [Call](#call) section): it is hoisted, and Dafny learns nothing from it, except that any object may have changed, and, for a delegate that returns a value, that the value has its type. `<<delegate>>?.Invoke(<<arguments>>)` follows the [Null-Conditional Operators](#null-conditional-operators) section.
+
+A value of a closure type is created by the conversion of a lambda or of a method group to the type, which gives a closure (see the [Closures](#closures) section).
 
 #### Closures
 
-A lambda converted to an action type, or a method group converted to an action type, gives a closure: a Dafny class that implements the trait of the action type, whose `Invoke` method runs the body of the lambda or calls the method. Each conversion is translated to the creation of an instance of its class, whose fields hold the captured variables.
+A lambda or a method group converted to a closure type gives a closure: a Dafny class that implements the trait of the closure type, whose `Invoke` method runs the body of the lambda or calls the method. Each conversion is translated to the creation of an instance of its class, whose fields hold the captured variables.
 
 The class of a closure is written in the `DafnyFile` of the type that contains the conversion, after the declarations of the type:
 
 ```text
-class <<#closure>><<typeParameters>> extends <<#Action>><<typeArguments>>
+class <<#closure>><<typeParameters>> extends <<#delegate>><<typeArguments>>
 {
     const <<#captured1>>: <<capturedType1>>
     ...
@@ -3691,7 +3695,7 @@ class <<#closure>><<typeParameters>> extends <<#Action>><<typeArguments>>
         this.<<#capturedN>> := <<#capturedN>>;
     }
 
-    method <<#Invoke>>(<<#arg1>>: <<type1>>, ..., <<#argM>>: <<typeM>>)
+    method <<#Invoke>>(<<#arg1>>: <<type1>>, ..., <<#argM>>: <<typeM>>) returns (result: <<returnType>>)
         modifies (iset o: object {:nowarn} | true)
     {
         <<body>>
@@ -3699,21 +3703,21 @@ class <<#closure>><<typeParameters>> extends <<#Action>><<typeArguments>>
 }
 ```
 
-*closure* is the hash of the documentation comment ID of the member that contains the conversion, followed by `/=>` and the position of the conversion among the closures of the member, counted from 1 in the order of the source, with the `r_` prefix. *typeParameters* are the type parameters of the type that contains the conversion, then those of the member, of the local functions and of the lambdas that contain it, from the outermost, with their bounds (see the [Type Parameters](#type-parameters) section), so that the class can be used wherever the conversion is. *typeArguments* are the type arguments of the action type. The parameters of `Invoke` have the names of the parameters of `Invoke` in the trait, since Dafny requires an overriding method to keep them, and their types are the type arguments of the action type.
+*closure* is the hash of the documentation comment ID of the member that contains the conversion, followed by `/=>` and the position of the conversion among the closures of the member, counted from 1 in the order of the source, with the `r_` prefix. *typeParameters* are the type parameters of the type that contains the conversion, then those of the member, of the local functions and of the lambdas that contain it, from the outermost, with their bounds (see the [Type Parameters](#type-parameters) section), so that the class can be used wherever the conversion is. *typeArguments* are the type arguments of the closure type. The parameters of `Invoke` have the names of the parameters of `Invoke` in the trait, since Dafny requires an overriding method to keep them, and the types of the parameters of `Invoke` for the closure type, and its result is omitted when `Invoke` returns `void`.
 
 A closure can't throw: a lambda whose body can throw, decided as for a method (see the [Throwing Methods](#throwing-methods) section), or a method group whose method can throw, is not supported (`ThrowingClosure`).
 
 The creation of a closure is hoisted as the creation of an object (see the [Call Hoisting](#call-hoisting) section):
 
 ```text
-var <<temporary>>: <<#Action>><<typeArguments>> := new <<#closure>><<typeParameters>>(<<value1>>, ..., <<valueN>>);
+var <<temporary>>: <<#delegate>><<typeArguments>> := new <<#closure>><<typeParameters>>(<<value1>>, ..., <<valueN>>);
 ```
 
 where each *value* is the value of a captured variable, in the order of the fields, and *typeParameters* are the names of the type parameters of the class. The value of the conversion is *temporary*.
 
 ##### Lambdas
 
-A lambda converted to an action type has the *modifiers* and the *parameters* of the [Lambda Expression](#lambda-expression) section. Its *body* is an expression, translated as an expression statement, or a block, translated as the body of a method that returns no value: a `return;` statement leaves `Invoke`. The rules of the [Lambda Expression](#lambda-expression) section on the computed expression don't apply: the body can read and modify any state, call methods and create objects, as a method body. Each parameter of the lambda is declared at the beginning of the body of `Invoke` as a local variable, `var <<#parameter>>: <<type>> := <<#arg>>;`, initialized with the parameter of `Invoke` at the same position, so that *body* uses it unchanged. A lambda that declares a local function, or that calls one, is not supported (`UnsupportedCapture`): a local function is a method of the containing type, which receives the variables it captures from its caller.
+A lambda converted to a closure type has the *modifiers* and the *parameters* of the [Lambda Expression](#lambda-expression) section. Its *body* is an expression, translated as an expression statement, or as `result := <<expression>>;` when `Invoke` returns a value, or a block, translated as the body of a method that returns no value, or that returns the result of `Invoke`: a `return;` statement leaves `Invoke`, and a `return <<value>>;` statement assigns *result* and leaves it. The rules of the [Lambda Expression](#lambda-expression) section on the computed expression don't apply: the body can read and modify any state, call methods and create objects, as a method body. Each parameter of the lambda is declared at the beginning of the body of `Invoke` as a local variable, `var <<#parameter>>: <<type>> := <<#arg>>;`, initialized with the parameter of `Invoke` at the same position, so that *body* uses it unchanged. A lambda that declares a local function, or that calls one, is not supported (`UnsupportedCapture`): a local function is a method of the containing type, which receives the variables it captures from its caller.
 
 The captured variables of a lambda are the variables declared outside the lambda that the lambda uses, directly or in a lambda or a local function that it contains, in the order of their declaration, followed by `this` if the lambda uses it, explicitly or implicitly:
 + `this` is held in the `Receiver` field, whose type is the type that contains the lambda, translated without `?`. In *body*, `this` is translated as `Receiver`, and the members of the containing type are accessed through it.
@@ -3722,7 +3726,7 @@ The captured variables of a lambda are the variables declared outside the lambda
 
 The field of a captured variable has the hash of the variable as its name, so that *body* uses it unchanged.
 
-A local variable is boxed if a lambda converted to an action type captures it, and if it is the target of an assignment, an increment or a decrement after its declaration, in the member or in a lambda. Such a variable lives in a cell, an object of the `Cell<T>` class of the [CAWD framework](#cawd-framework), which has a single mutable field, `Value`, so that the member and the closures see the same variable, as in C#:
+A local variable is boxed if a lambda converted to a closure type captures it, and if it is the target of an assignment, an increment or a decrement after its declaration, in the member or in a lambda. Such a variable lives in a cell, an object of the `Cell<T>` class of the [CAWD framework](#cawd-framework), which has a single mutable field, `Value`, so that the member and the closures see the same variable, as in C#:
 + Its declaration is translated to `var <<#name>>: Cell<<<type>>> := new Cell<<<type>>>(<<value>>);`, where *value* is its initializer. A boxed variable must have an initializer.
 + Each use of the variable, in the member or in a closure, is translated to `<<#name>>.Value`, and each assignment to `<<#name>>.Value := <<value>>;`.
 
@@ -3730,16 +3734,16 @@ A boxed variable cannot be passed as an `out` or `ref` argument, and a pattern v
 
 ##### Method Groups
 
-A method group converted to an action type, `<<receiver>>.<<name>>` or `<<name>>`, gives a closure whose `Invoke` method calls the method with the parameters of `Invoke`:
+A method group converted to a closure type, `<<receiver>>.<<name>>` or `<<name>>`, gives a closure whose `Invoke` method calls the method with the parameters of `Invoke`, and assigns its result to *result* when `Invoke` returns a value:
 
 ```text
-Receiver.<<#method>>(<<#arg1>>, ..., <<#argM>>);
+result := Receiver.<<#method>>(<<#arg1>>, ..., <<#argM>>);
 ```
 
-or, for a static method, the call of a static method (see the [Static Methods](#static-methods) section). The method must be resolved as for a call (see the [Referenced Assemblies](#referenced-assemblies) section), must return `void`, must have no `out` or `ref` parameter, no type parameter, and must not be a local function, an extension member or a method of a structure (`MethodGroupConversion`). For an instance method, the receiver, `this` if it is not written, is evaluated at the conversion and held in the `Receiver` field, whose type is the type of the receiver, translated without `?`: Dafny reports an error if it cannot prove that the receiver is not `null`, where C# throws `ArgumentException`.
+or, for a static method, the call of a static method (see the [Static Methods](#static-methods) section). The method must be resolved as for a call (see the [Referenced Assemblies](#referenced-assemblies) section), must return `void` when `Invoke` returns `void`, and the type that `Invoke` returns otherwise, must have no `out` or `ref` parameter, no type parameter, and must not be a local function, an extension member or a method of a structure (`MethodGroupConversion`). For an instance method, the receiver, `this` if it is not written, is evaluated at the conversion and held in the `Receiver` field, whose type is the type of the receiver, translated without `?`: Dafny reports an error if it cannot prove that the receiver is not `null`, where C# throws `ArgumentException`.
 
 The following is informative:
-+ The `Invoke` method of a closure is verified as any method, with the frame of all objects and no precondition: it must be correct for all the values of its parameters and of its captured variables. A call of `Invoke` tells the caller nothing, as the call of a method without postcondition.
++ The `Invoke` method of a closure is verified as any method, with the frame of all objects and no precondition: it must be correct for all the values of its parameters and of its captured variables. A call of `Invoke` tells the caller nothing, as the call of a method without postcondition. For example, the comparison given to `List<T>.Sort(Comparison<T>)` can be called with any two elements, in any order.
 + After a call, Dafny forgets the value of a boxed variable, as of any field, since a closure can have changed it. A variable that doesn't need to change can be copied instead, by assigning it only in its declaration.
 + A local variable declared in the body of a loop is a new variable at each iteration, in C# as in the translation, which creates a new cell at each execution of its declaration.
 
@@ -4098,11 +4102,9 @@ Methods that use `yield`, and values of type `IEnumerable<T>` and the other enum
 
 A future version will need a model of enumeration: for example, an iterator translated to a Dafny `iterator` or to a class with a state and a `MoveNext` method, and a `foreach` statement over an interface translated to calls of these methods, with a `decreases` clause for termination. LINQ chains stored as `IEnumerable<T>` values would then be supported in the same way.
 
-### Delegates Other Than Func
+### Events and Delegate Variance
 
-`Action`, `Predicate<T>`, `Comparison<T>`, declared delegate types and events are not supported (see the [Function Types](#function-types) section). A `Func` value is translated to a Dafny function, which has no effect, while these delegates are mostly used for callbacks that have effects, such as `Action<string> reportProblem`.
-
-A future version can translate them by closure conversion: a delegate type becomes a trait of the framework with an `Invoke` method, which can modify any object, and each lambda converted to it becomes a class of the translation that implements the trait, whose fields hold the captured values. A captured variable that the lambda or the enclosing method assigns after the creation of the lambda must then be shared through an object, so that both see the same variable, as in C#.
+Events, the variance of the type parameters of a delegate type, and the delegate types of external assemblies are not supported (see the [Delegate Types](#delegate-types) section). A future version can translate an event as a field of a closure type with `add` and `remove` methods, and a delegate type of an external assembly as an external type.
 
 ### More .NET Types
 
@@ -4151,7 +4153,7 @@ A code marked *Obsolete* is no longer used: the feature is supported since the v
 | Value | Name | Feature | Section |
 | ----- | ---- | ------- | ------- |
 | 0 | `None` | No unsupported feature: the empty value of `Unsupported` | [Unsupported Class](#unsupported-class) |
-| 1001 | `UnsupportedSymbolKind` | A listed symbol, or a dependency, that is not a class, a record, an interface, an enum or a readonly structure, such as a delegate type, or a ref struct without source | [Translate](#translate-method) |
+| 1001 | `UnsupportedSymbolKind` | A listed symbol, or a dependency, that is not a class, a record, an interface, an enum, a readonly structure or a delegate type, such as a method, or a ref struct without source | [Translate](#translate-method) |
 | 1002 | `SymbolWithoutSource` | A symbol with no source that is not in a compilation of the list, not declared in the CAWD framework, and not an external type or a declared member of one, such as a type of an assembly that the contract catalog doesn't know, or a .NET type that the framework doesn't declare, a generated member that is not declared, or a generated field, constructor, operator or event of a type written by hand | [Referenced Assemblies](#referenced-assemblies), [Translate](#translate-method), [Translation To Dafny](#translation-to-dafny), [Generated Code](#generated-code) |
 | 1003 | `UnsupportedModifier` | A modifier that is not listed as supported or ignored | All sections with *modifiers* |
 | 1004 | `UnsupportedAttribute` | An attribute that the Attributes section doesn't list as ignored | [Attributes](#attributes) |
@@ -4193,7 +4195,7 @@ A code marked *Obsolete* is no longer used: the feature is supported since the v
 | 2015 | `UnsupportedParameterModifier` | A parameter modifier that is not supported, such as `scoped`, `params` on a type that is not an array, an `out` or `ref` parameter of a constructor, or a modifier on a primary constructor or lambda parameter | [Parameters](#parameters), [Primary Constructors](#primary-constructors), [Lambda Expression](#lambda-expression) |
 | 2016 | `ParameterAssignment` | An assignment of a parameter that is neither `ref` nor `out` | [Parameters](#parameters) |
 | 2017 | `LocalFunctionCapture` | A local function that uses a variable it cannot capture, or assigns a captured variable | [Local Function Statement](#local-function-statement) |
-| 2018 | `MethodGroupConversion` | A method group converted to a delegate type other than an action type, or to an action type when the method returns a value, has `out` or `ref` parameters or type parameters, or is a local function, an extension member or a method of a structure | [Local Function Statement](#local-function-statement), [Function Types](#function-types), [Method Groups](#method-groups) |
+| 2018 | `MethodGroupConversion` | A method group converted to a `Func` type, or to a closure type when the method doesn't return the type that the delegate returns, has `out` or `ref` parameters or type parameters, or is a local function, an extension member or a method of a structure | [Local Function Statement](#local-function-statement), [Function Types](#function-types), [Method Groups](#method-groups) |
 | 2019 | `UserDefinedOperator` | A user-defined operator or conversion, declared or used, other than an operator of a framework type that the framework declares as a framework function | [Structure Equality](#structure-equality), [Class](#class), [Binary Operators](#binary-operators) |
 | 2020 | `EventDeclaration` | An event, declared or used | [Function Types](#function-types) |
 | 2021 | `Finalizer` | A finalizer | [Class](#class) |
@@ -4222,7 +4224,7 @@ A code marked *Obsolete* is no longer used: the feature is supported since the v
 | 3016 | `UnsupportedConstraint` | A constraint that is not supported, such as `struct`, `unmanaged`, `new()` or a type parameter, or a constraint on a structure | [Type Parameters](#type-parameters), [Readonly Structures](#readonly-structures) |
 | 3017 | `ConstraintWithBases` | A class or interface constraint that has bases | [Type Parameters](#type-parameters) |
 | 3018 | `NullableFunction` | A `Func` type that can be `null` | [Function Types](#function-types) |
-| 3019 | `UnsupportedDelegateType` | A delegate type other than `Func` and the action types, such as `Predicate<T>` or a declared delegate type, and an expression tree | [Function Types](#function-types), [Lambda Expression](#lambda-expression) |
+| 3019 | `UnsupportedDelegateType` | A delegate type that is not a `Func` type and is not declared in the framework or in the compilation, a declared delegate type with a variant type parameter, a `ref`, `out` or `in` parameter, or a result returned by reference, and an expression tree | [Function Types](#function-types), [Delegate Types](#delegate-types), [Lambda Expression](#lambda-expression) |
 | 3020 | `StructureWithoutDefault` | The default value of a structure that has a field without default value | [Structure Constructors](#structure-constructors) |
 
 ### Statements
@@ -4274,8 +4276,8 @@ A code marked *Obsolete* is no longer used: the feature is supported since the v
 | 5018 | `InitializerValueWithCall` | A call in the value of an `init` or `required` member in an object initializer | [Object and Collection Initializers](#object-and-collection-initializers) |
 | 5019 | `UnsupportedCollectionExpression` | A collection expression whose type is not an array or a class with `Add` | [Object and Collection Initializers](#object-and-collection-initializers) |
 | 5020 | `ThrowExpressionPosition` | A throw expression in a lambda, a `switch` expression arm that cannot be hoisted, or a contract | [Throw Expression](#throw-expression) |
-| 5021 | `LambdaWithState` | A lambda that reads mutable state, calls a method, creates an object, assigns, or captures a variable that is assigned, other than a lambda converted to an action type or given to a LINQ call | [Lambda Expression](#lambda-expression) |
-| 5022 | `FunctionComparison` | A comparison of a `Func` value with `null` or with another `Func` value, or of two action values | [Function Types](#function-types), [Action Delegates](#action-delegates) |
+| 5021 | `LambdaWithState` | A lambda that reads mutable state, calls a method, creates an object, assigns, or captures a variable that is assigned, other than a lambda converted to a closure type or given to a LINQ call | [Lambda Expression](#lambda-expression) |
+| 5022 | `FunctionComparison` | A comparison of a `Func` value with `null` or with another `Func` value, or of two values of a closure type | [Function Types](#function-types), [Delegate Types](#delegate-types) |
 | 5023 | `ListPattern` | A list pattern | [Patterns](#patterns) |
 | 5024 | `UnsupportedPattern` | A pattern that is not listed, or a type pattern on a type that is not supported | [Patterns](#patterns) |
 | 5025 | `LiftedBooleanLogic` | `&` or `\|` on `bool?` | [Nullable Value Types](#nullable-value-types) |
@@ -4284,8 +4286,8 @@ A code marked *Obsolete* is no longer used: the feature is supported since the v
 | 5028 | `TypeParameterReceiver` | A member accessed on a type parameter value through a type that is not one of its bounds | [Call](#call), [Field Access](#field-access) |
 | 5029 | `NullCoalescingOperand` | `??` with a left operand of a type that is not supported | [Null-Coalescing Operator](#null-coalescing-operator) |
 | 5030 | `UnsupportedLinqCall` | A LINQ method or overload that is not listed, a chain that is not consumed in the expression where it is written, a source that is not an array, a framework collection or a chain, or a stateful LINQ call that is not supported | [LINQ](#linq), [LINQ Calls With Effects](#linq-calls-with-effects) |
-| 5031 | `ThrowingClosure` | A lambda converted to an action type whose body can throw, or a method group converted to an action type whose method can throw | [Closures](#closures) |
-| 5032 | `UnsupportedCapture` | A local variable that must be boxed and has no initializer, is passed as an `out` or `ref` argument, or is a pattern, iteration, `catch` or `using` variable, or a lambda converted to an action type that declares or calls a local function | [Lambdas](#lambdas) |
+| 5031 | `ThrowingClosure` | A lambda converted to a closure type whose body can throw, or a method group converted to a closure type whose method can throw | [Closures](#closures) |
+| 5032 | `UnsupportedCapture` | A local variable that must be boxed and has no initializer, is passed as an `out` or `ref` argument, or is a pattern, iteration, `catch` or `using` variable, or a lambda converted to a closure type that declares or calls a local function | [Lambdas](#lambdas) |
 
 ### Contracts and Features Left Out
 

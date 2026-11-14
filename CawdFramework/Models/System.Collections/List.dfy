@@ -57,6 +57,13 @@ trait t_e1144ecedee9ca69<T> extends object, i_21d5deb6da6174ae<T>
         ensures result ==> exists i :: 0 <= i < |old(Elements())| && Elements() == old(Elements())[..i] + old(Elements())[i + 1..]
         ensures !result ==> Elements() == old(Elements())
 
+    // Sort(System.Comparison{`0}): the elements are reordered. Invoke is a method, so the order for the comparison cannot be stated, and .NET throws
+    // ArgumentException for a comparison that is not consistent, which is assumed not to happen.
+    method m_91063752623980e4(comparison: t_93d5b3d46ff65ac7<T>)
+        modifies (iset o: object {:nowarn} | true)
+        ensures |Elements()| == |old(Elements())|
+        ensures multiset(Elements()) == multiset(old(Elements()))
+
     // RemoveAt(System.Int32).
     method m_e9556fa17c7b979d(index: int32)
         requires 0 <= index as int < |Elements()|
@@ -109,6 +116,11 @@ class c_e1144ecedee9ca69<T> extends t_e1144ecedee9ca69<T>
         modifies (iset o: object {:nowarn} | true)
         ensures result ==> exists i :: 0 <= i < |old(Elements())| && Elements() == old(Elements())[..i] + old(Elements())[i + 1..]
         ensures !result ==> Elements() == old(Elements())
+
+    method {:axiom} m_91063752623980e4(comparison: t_93d5b3d46ff65ac7<T>)
+        modifies (iset o: object {:nowarn} | true)
+        ensures |Elements()| == |old(Elements())|
+        ensures multiset(Elements()) == multiset(old(Elements()))
 
     method {:axiom} m_e9556fa17c7b979d(index: int32)
         requires 0 <= index as int < |Elements()|

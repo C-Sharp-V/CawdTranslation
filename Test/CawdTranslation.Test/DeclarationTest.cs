@@ -298,14 +298,12 @@ internal class DeclarationTest
     [Test]
     public void TestUnsupportedSymbolKinds()
     {
-        const string Source = "namespace My { public delegate void Handler(); public class Shape { public void M() { } } }";
+        const string Source = "namespace My { public class Shape { public void M() { } } }";
 
         Compilation Compilation = Sample.CreateCompilation(source: Source);
         ISymbol Method = GetType(Compilation, "My.Shape").GetMembers("M").Single();
 
-        using IDisposable Scope = Assert.EnterMultipleScope();
-        AssertUnsupported(Translate(Compilation, GetType(Compilation, "My.Handler")), UnsupportedCode.UnsupportedSymbolKind, "The symbol My.Handler is not a class, a record, an interface, an enum or a readonly structure.", "Handler");
-        AssertUnsupported(Translate(Compilation, Method), UnsupportedCode.UnsupportedSymbolKind, "The symbol My.Shape.M() is not a class, a record, an interface, an enum or a readonly structure.", "M");
+        AssertUnsupported(Translate(Compilation, Method), UnsupportedCode.UnsupportedSymbolKind, "The symbol My.Shape.M() is not a class, a record, an interface, an enum, a readonly structure or a delegate type.", "M");
     }
 
     [Test]

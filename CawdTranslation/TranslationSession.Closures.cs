@@ -10,27 +10,33 @@ using Microsoft.CodeAnalysis.Operations;
 using Microsoft.CodeAnalysis.Text;
 
 /// <summary>
-/// Translates the conversions of lambdas and method groups to action types into closures, and the local variables that they capture and that are assigned into
-/// cells (see the Action Delegates and Closures sections of the specification).
+/// Translates the conversions of lambdas and method groups to closure types into closures, and the local variables that they capture and that are assigned into
+/// cells (see the Delegate Types and Closures sections of the specification).
 /// </summary>
 internal sealed partial class TranslationSession
 {
     private const string ReceiverName = "Receiver";
     private const string CellName = "Cell";
     private const string CellValueName = "Value";
-    private const int MaxActionArity = 16;
+    private const string ResultName = "result";
 
     private readonly Dictionary<ILocalSymbol, bool> BoxedTable = new(SymbolEqualityComparer.Default);
     private readonly List<DafnyWriter> ClosureList = [];
 
     /// <summary>
-    /// Gets whether a type is an action type: <c>System.Action</c> or <c>System.Action&lt;T1, ..., Tn&gt;</c>.
+    /// Gets whether a type is a closure type: a delegate type other than a <c>Func</c> type, whose values are closures.
     /// </summary>
     /// <param name="type">The type.</param>
-    /// <returns><see langword="true"/> if the type is an action type; otherwise, <see langword="false"/>.</returns>
-    public static bool IsActionType(ITypeSymbol? type)
-        => type is INamedTypeSymbol { TypeKind: TypeKind.Delegate, Name: "Action", ContainingType: null, Arity: <= MaxActionArity } Named &&
-           Named.ContainingNamespace.ToDisplayString() == nameof(System);
+    /// <returns><see langword="true"/> if the type is a closure type; otherwise, <see langword="false"/>.</returns>
+    public static bool IsClosureType(ITypeSymbol? type)
+        => type is INamedTypeSymbol { TypeKind: TypeKind.Delegate } && !IsFuncType(type);
+
+    // A closure type must be declared in the framework, as the action types, Predicate<T> and Comparison<T>, or in a compilation of the list.
+    private void CheckClosureType(INamedTypeSymbol type, Location location)
+    {
+        if (!framework.TryGetType(type.OriginalDefinition, out _) && type.DeclaringSyntaxReferences.IsEmpty && !TryResolveInCompilations(type, out _))
+            throw UnsupportedException.Create(UnsupportedCode.UnsupportedDelegateType, $"The delegate type {type.ToDisplayString()} is not supported: only Func types, and the delegate types declared in the framework or in the compilation are.", location);
+    }
 
     // Writes the classes of the closures of the type just translated after its declarations, and forgets them.
     private void WriteClosures(DafnyWriter writer)
@@ -44,13 +50,15 @@ internal sealed partial class TranslationSession
         ClosureList.Clear();
     }
 
-    // The conversion of a lambda or a method group to an action type: the creation of an instance of the class of its closure, hoisted.
+    // The conversion of a lambda or a method group to a closure type: the creation of an instance of the class of its closure, hoisted.
     private void WriteClosureCreation(DafnyWriter writer, IDelegateCreationOperation creation)
     {
         BodyContext Context = GetCurrentBody(creation);
         INamedTypeSymbol ActionType = (INamedTypeSymbol)(creation.Type ?? throw new System.InvalidOperationException($"The conversion {creation.Syntax} has no type."));
         Counterpart CreationCounterpart = Counterpart.Of(creation.Syntax);
         Location CreationLocation = creation.Syntax.GetLocation();
+        CheckClosureType(ActionType, CreationLocation);
+
         IMethodSymbol Enclosing = GetEnclosingMethod(creation);
         List<ITypeParameterSymbol> TypeParameterList = GetClosureTypeParameters(Enclosing);
         string Name = GetClosureName(creation, Enclosing, CreationLocation);
@@ -103,15 +111,15 @@ internal sealed partial class TranslationSession
     {
         ISymbol Member = ToExtensionImplementation(enclosing.MethodKind is MethodKind.LocalFunction or MethodKind.AnonymousFunction ? GetContainingMember(enclosing) : enclosing);
         SemanticModel Model = creation.SemanticModel ?? GetSemanticModel(creation.Syntax.SyntaxTree);
-        List<SyntaxNode> ConversionList = [.. Member.DeclaringSyntaxReferences.SelectMany(p => p.GetSyntax().DescendantNodes()).Where(p => IsActionConversionTarget(Model.GetOperation(p)))];
+        List<SyntaxNode> ConversionList = [.. Member.DeclaringSyntaxReferences.SelectMany(p => p.GetSyntax().DescendantNodes()).Where(p => IsClosureConversionTarget(Model.GetOperation(p)))];
         int Position = ConversionList.IndexOf(creation.Target.Syntax) + 1;
 
         return GetName(IdentifierKind.Closure, $"{Identifiers.GetMemberId(Member)}/=>{Position.ToString(CultureInfo.InvariantCulture)}", "closure", location);
     }
 
-    // A lambda or a method group converted to an action type.
-    private static bool IsActionConversionTarget(IOperation? operation)
-        => operation is IAnonymousFunctionOperation or IMethodReferenceOperation && operation.Parent is IDelegateCreationOperation Conversion && IsActionType(Conversion.Type);
+    // A lambda or a method group converted to a closure type.
+    private static bool IsClosureConversionTarget(IOperation? operation)
+        => operation is IAnonymousFunctionOperation or IMethodReferenceOperation && operation.Parent is IDelegateCreationOperation Conversion && IsClosureType(Conversion.Type);
 
     // class <<#closure>><<typeParameters>> extends <<#Action>><<typeArguments>>, with the fields, the constructor and the Invoke method of a lambda.
     private void WriteLambdaClosure(IDelegateCreationOperation creation, IAnonymousFunctionOperation lambda, LambdaExpressionSyntax syntax, INamedTypeSymbol actionType, string name, List<ITypeParameterSymbol> typeParameterList, DafnyWriter arguments)
@@ -280,6 +288,15 @@ internal sealed partial class TranslationSession
         }
 
         writer.Write(")", counterpart);
+
+        // The result of a delegate that returns a value, as declared in the trait of its type.
+        if (!Invoke.ReturnsVoid)
+        {
+            writer.WriteText($" returns ({ResultName}: ", counterpart);
+            WriteType(writer, Invoke.ReturnType, counterpart, Location.None);
+            writer.Write(")", counterpart);
+        }
+
         writer.WriteLine();
         WriteFrame(writer, counterpart);
     }
@@ -334,16 +351,29 @@ internal sealed partial class TranslationSession
         writer.WriteLine();
     }
 
-    // An expression body is an expression statement.
+    // An expression body is an expression statement, or the value of the result for a delegate that returns a value.
     private void WriteLambdaExpressionBody(BodyContext context, IAnonymousFunctionOperation lambda, Counterpart counterpart)
     {
         foreach (IOperation Operation in lambda.Body.Operations)
         {
             if (Operation is IExpressionStatementOperation Statement)
                 RecoverStatement(context, () => WriteExpressionStatement(context, Statement.Operation, counterpart));
+            else if (Operation is IReturnOperation { ReturnedValue: IOperation Value })
+                RecoverStatement(context, () => WriteResultAssignment(context, Value, counterpart));
             else if (Operation is not IReturnOperation { ReturnedValue: null })
                 throw UnsupportedException.Create(UnsupportedCode.UnsupportedStatement, $"The body of the lambda {lambda.Syntax} is not supported.", lambda.Syntax.GetLocation());
         }
+    }
+
+    // result := <<value>>;
+    private void WriteResultAssignment(BodyContext context, IOperation value, Counterpart counterpart)
+    {
+        DafnyWriter Value = TranslateValue(context, value);
+
+        context.Writer.WriteText($"{ResultName} := ", counterpart);
+        context.Writer.Append(Value);
+        context.Writer.Write(";", counterpart);
+        context.Writer.WriteLine();
     }
 
     // The values of the captured variables, in the order of the fields: the variable itself, or its cell for a boxed variable, and this.
@@ -391,6 +421,9 @@ internal sealed partial class TranslationSession
         Class.WriteLine();
         Class.Indent();
 
+        if (!Invoke.ReturnsVoid)
+            Class.WriteText($"{ResultName} := ", GroupCounterpart);
+
         if (ReceiverType is null)
             WriteStaticPrefix(Class, Method.ContainingType, GroupCounterpart, GroupLocation);
         else
@@ -419,14 +452,16 @@ internal sealed partial class TranslationSession
             WriteThisValue(writer, counterpart);
     }
 
-    // The method of a method group returns void, has no out or ref parameter and no type parameter, is not a local function, an extension member or a method
-    // of a structure, and cannot throw.
+    // The method of a method group returns the type that the delegate returns, or void, has no out or ref parameter and no type parameter, is not a local
+    // function, an extension member or a method of a structure, and cannot throw.
     private IMethodSymbol CheckGroupMethod(IMethodReferenceOperation group, INamedTypeSymbol actionType, Location location)
     {
         IMethodSymbol Method = group.Method;
+        IMethodSymbol Invoke = GetActionInvoke(actionType);
+        bool HasSameResult = Invoke.ReturnsVoid ? Method.ReturnsVoid : !Method.ReturnsVoid && SymbolEqualityComparer.Default.Equals(Method.ReturnType, Invoke.ReturnType);
 
-        if (!Method.ReturnsVoid || Method.Parameters.Any(IsReferenceParameter) || !Method.TypeParameters.IsEmpty || Method.MethodKind == MethodKind.LocalFunction || Method.IsExtensionMethod || Method.ContainingType.IsExtension || Method.ContainingType.TypeKind == TypeKind.Struct)
-            throw UnsupportedException.Create(UnsupportedCode.MethodGroupConversion, $"The method {Method.ToDisplayString()} is converted to {actionType.ToDisplayString()}, and returns a value, has out or ref parameters or type parameters, or is a local function, an extension member or a method of a structure.", location);
+        if (!HasSameResult || Method.Parameters.Any(IsReferenceParameter) || !Method.TypeParameters.IsEmpty || Method.MethodKind == MethodKind.LocalFunction || Method.IsExtensionMethod || Method.ContainingType.IsExtension || Method.ContainingType.TypeKind == TypeKind.Struct)
+            throw UnsupportedException.Create(UnsupportedCode.MethodGroupConversion, $"The method {Method.ToDisplayString()} is converted to {actionType.ToDisplayString()}, and returns another type than the delegate, has out or ref parameters or type parameters, or is a local function, an extension member or a method of a structure.", location);
 
         IMethodSymbol Resolved = ResolveMember(Method, location);
 
@@ -436,7 +471,7 @@ internal sealed partial class TranslationSession
     }
 
     /// <summary>
-    /// Gets whether a local variable is boxed: a lambda converted to an action type captures it, and it is assigned after its declaration.
+    /// Gets whether a local variable is boxed: a lambda converted to a closure type captures it, and it is assigned after its declaration.
     /// </summary>
     /// <param name="local">The local variable.</param>
     /// <returns><see langword="true"/> if the variable is boxed; otherwise, <see langword="false"/>.</returns>
@@ -464,11 +499,11 @@ internal sealed partial class TranslationSession
         return Result;
     }
 
-    // A reference inside a lambda converted to an action type, which doesn't contain the declaration of the variable.
+    // A reference inside a lambda converted to a closure type, which doesn't contain the declaration of the variable.
     private static bool IsCapturedByClosure(IOperation reference, SyntaxNode declaration)
     {
         for (IOperation? Current = reference.Parent; Current is not null; Current = Current.Parent)
-            if (Current is IAnonymousFunctionOperation Lambda && Lambda.Parent is IDelegateCreationOperation Creation && IsActionType(Creation.Type) && !Lambda.Syntax.Span.Contains(declaration.Span))
+            if (Current is IAnonymousFunctionOperation Lambda && Lambda.Parent is IDelegateCreationOperation Creation && IsClosureType(Creation.Type) && !Lambda.Syntax.Span.Contains(declaration.Span))
                 return true;
 
         return false;
@@ -505,7 +540,7 @@ internal sealed partial class TranslationSession
 
     // == or != between two action values, neither of which is null: C# compares their targets and methods, not their references.
     private static bool IsActionComparison(IBinaryOperation binary)
-        => (IsActionType(StripReferenceConversion(binary.LeftOperand).Type) || IsActionType(StripReferenceConversion(binary.RightOperand).Type)) &&
+        => (IsClosureType(StripReferenceConversion(binary.LeftOperand).Type) || IsClosureType(StripReferenceConversion(binary.RightOperand).Type)) &&
            !IsNullConstant(binary.LeftOperand) && !IsNullConstant(binary.RightOperand);
 
     private static bool IsNullConstant(IOperation operand)

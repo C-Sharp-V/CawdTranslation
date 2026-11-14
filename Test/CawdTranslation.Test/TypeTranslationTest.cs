@@ -145,7 +145,7 @@ internal class TypeTranslationTest
         AssertUnsupported(EightTuple, UnsupportedCode.TupleArity, "The tuple type (int, int, int, int, int, int, int, int) doesn't have between 2 and 7 elements.");
         AssertUnsupported(NullableMutable, UnsupportedCode.UnsupportedType, "The nullable value type My.Mutable? is not supported.");
         AssertUnsupported(GetType("My.Mutable"), UnsupportedCode.MutableStructure, "The structure My.Mutable is not readonly.");
-        AssertUnsupported(Predicate, UnsupportedCode.UnsupportedDelegateType, "The delegate type System.Predicate<int> is not supported: only Func and action types are.");
+        AssertUnsupported(Predicate, UnsupportedCode.UnsupportedDelegateType, "The delegate type System.Predicate<int> is not supported: only Func types, and the delegate types declared in the framework or in the compilation are.");
         AssertUnsupported(NullableFunc, UnsupportedCode.NullableFunction, "The function type System.Func<int>? can be null.");
     }
 

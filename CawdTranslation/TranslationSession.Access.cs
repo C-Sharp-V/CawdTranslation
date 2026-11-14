@@ -24,7 +24,7 @@ internal sealed partial class TranslationSession
     {
         receiverType = GetDeclaredType(access.Operation);
 
-        if (!(receiverType.TypeKind is TypeKind.Class or TypeKind.Interface or TypeKind.Array || IsActionType(receiverType) || IsNullableValueType(receiverType)))
+        if (!(receiverType.TypeKind is TypeKind.Class or TypeKind.Interface or TypeKind.Array || IsClosureType(receiverType) || IsNullableValueType(receiverType)))
             throw UnsupportedException.Create(UnsupportedCode.NullConditional, $"The receiver of {access.Syntax} has a type that is not supported.", access.Syntax.GetLocation());
 
         DafnyWriter Receiver = new();

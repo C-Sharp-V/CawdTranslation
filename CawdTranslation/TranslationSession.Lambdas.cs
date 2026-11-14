@@ -22,7 +22,7 @@ internal sealed partial class TranslationSession
     // A lambda converted to a Func type. A method group, an anonymous method and a conversion to another delegate type are not supported.
     private void WriteDelegateCreation(DafnyWriter writer, IDelegateCreationOperation creation)
     {
-        if (IsActionType(creation.Type))
+        if (IsClosureType(creation.Type))
         {
             WriteClosureCreation(writer, creation);
             return;

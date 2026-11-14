@@ -143,6 +143,70 @@ internal class ClosureEndToEndTest
         AssertVerifies(Source, "Store");
     }
 
+    [Test]
+    public void TestDelegatesWithResult()
+    {
+        const string Source = """
+            #nullable enable
+            namespace Sample;
+
+            using System;
+            using System.Collections.Generic;
+
+            public delegate int Transform(int value);
+
+            public delegate T Pick<T>(T first, T second);
+
+            public class Patterns
+            {
+                // The case of AdptCore: a method group converted to Comparison<string>, given to List<T>.Sort.
+                /// <nothrow/>
+                /// <postcondition condition="result"/>
+                public bool Sorted(List<string> names)
+                {
+                    int Count = names.Count;
+                    names.Sort(Compare);
+                    return names.Count == Count;
+                }
+
+                /// <nothrow/>
+                public int Compare(string x, string y)
+                    => x.Length < y.Length ? -1 : x.Length > y.Length ? 1 : 0;
+
+                // Predicate<T> and Comparison<T> from lambdas, with an expression body and a block body.
+                /// <nothrow/>
+                public static bool Test(int value)
+                {
+                    Predicate<int> IsPositive = x => x > 0;
+                    Comparison<int> Order = (x, y) =>
+                    {
+                        if (x < y)
+                            return -1;
+
+                        return x == y ? 0 : 1;
+                    };
+
+                    return IsPositive(value) && Order(value, 3) == 0;
+                }
+
+                // Delegate types declared in the compilation, with a capture and a generic method group.
+                /// <nothrow/>
+                public static int Apply(int offset, int value)
+                {
+                    Transform Shift = x => x > -1000 && x < 1000 && offset > -1000 && offset < 1000 ? x + offset : 0;
+                    Pick<string> Longest = First;
+                    return Shift(value) == 0 || Longest("a", "bc").Length == 1 ? 1 : 0;
+                }
+
+                /// <nothrow/>
+                public static string First(string first, string second)
+                    => first;
+            }
+            """;
+
+        AssertVerifies(Source, "Patterns");
+    }
+
     private static void AssertVerifies(string source, string assemblyName)
     {
         ImmutableArray<SyntaxTree> Trees = [CSharpSyntaxTree.ParseText(source)];

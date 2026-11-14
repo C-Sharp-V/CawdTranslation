@@ -33,6 +33,10 @@ internal sealed partial class TranslationSession
         if (ThrowTable.TryGetValue(Method, out bool Cached))
             return Cached;
 
+        // The Invoke method of a delegate type cannot throw, since a closure cannot (see the Closures section).
+        if (Method.MethodKind == MethodKind.DelegateInvoke && IsClosureType(Method.ContainingType))
+            return Remember(Method, false);
+
         // A method of another compilation of the list is decided by its source, and a method declared in the framework by its contract.
         if (!IsOwnSource(Method))
         {

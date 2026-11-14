@@ -190,6 +190,10 @@ internal sealed partial class TranslationSession(TranslatorOptions options, Fram
             CheckStructure(type);
             TranslateStructure(type);
         }
+        else if (type.TypeKind == TypeKind.Delegate)
+        {
+            TranslateDelegate(type);
+        }
         else
         {
             throw UnsupportedKind(type);
@@ -300,5 +304,5 @@ internal sealed partial class TranslationSession(TranslatorOptions options, Fram
     }
 
     private static UnsupportedException UnsupportedKind(ISymbol symbol)
-        => UnsupportedException.Create(UnsupportedCode.UnsupportedSymbolKind, $"The symbol {symbol.ToDisplayString()} is not a class, a record, an interface, an enum or a readonly structure.", GetLocation(symbol));
+        => UnsupportedException.Create(UnsupportedCode.UnsupportedSymbolKind, $"The symbol {symbol.ToDisplayString()} is not a class, a record, an interface, an enum, a readonly structure or a delegate type.", GetLocation(symbol));
 }

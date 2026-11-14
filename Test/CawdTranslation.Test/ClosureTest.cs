@@ -94,10 +94,55 @@ internal class ClosureTest
         Assert.That(Content, Does.Contain($"    method {Invoke}()\n        {Frame}\n    {{\n        Receiver.{Reset}();\n    }}"));
     }
 
+    [Test]
+    public void TestDeclaredDelegate()
+    {
+        TranslationResult Result = Translate(Source("Transform Next = x => x + 1; int y = Next(2);"));
+        string Transform = Names.Get(IdentifierKind.Trait, "T:My.Transform");
+        string Invoke = Names.Get(IdentifierKind.Method, "Invoke(System.Int32)");
+        string Value = Names.Get(IdentifierKind.Parameter, "M:My.Transform.Invoke(System.Int32)/value");
+        string Closure = Names.Get(IdentifierKind.Closure, $"{RunId}/=>1");
+        string X = Names.Get(IdentifierKind.Parameter, $"{RunId}/1/x");
+        string Next = Local("Next");
+
+        Assert.That(Result.Status, Is.EqualTo(TranslationStatus.Success), Result.UnsupportedFeature.Message);
+
+        string Content = Result.DafnyFiles[0].Content;
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Result.DafnyFiles.Single(p => p.Name == $"{Transform}.dfy").Content, Is.EqualTo(string.Join("\n",
+            $"trait {Transform} extends object",
+            "{",
+            $"    method {Invoke}({Value}: int32) returns (result: int32)",
+            $"        {Frame}",
+            "}",
+            string.Empty)));
+        Assert.That(GetRunBody(Content), Is.EqualTo(Lines(
+            $"var h_1: {Transform} := new {Closure}();",
+            $"var {Next}: {Transform} := h_1;",
+            $"var {Local("y")}: int32 := {Next}.{Invoke}(2);")));
+        Assert.That(Content, Does.Contain(string.Join("\n",
+            $"class {Closure} extends {Transform}",
+            "{",
+            "    constructor()",
+            "    {",
+            "    }",
+            string.Empty,
+            $"    method {Invoke}({Value}: int32) returns (result: int32)",
+            $"        {Frame}",
+            "    {",
+            $"        var {X}: int32 := {Value};",
+            $"        result := ({X} + 1);",
+            "    }",
+            "}")));
+    }
+
+    [TestCase("Changer<int> c = v => { };", UnsupportedCode.UnsupportedDelegateType, "The type parameter T of the delegate type My.Changer<T> is variant.")]
+    [TestCase("ByRef? r = null;", UnsupportedCode.UnsupportedDelegateType, "The delegate type My.ByRef has ref, out or in parameters, or returns by reference.")]
     [TestCase("System.Action a = () => throw new System.InvalidOperationException();", UnsupportedCode.ThrowingClosure, "The lambda () => throw new System.InvalidOperationException() is converted to System.Action, and its body can throw.")]
     [TestCase("System.Action a = Fail;", UnsupportedCode.ThrowingClosure, "The method My.Shape.Fail() is converted to System.Action, and can throw.")]
-    [TestCase("System.Action<int> a = Generic<int>;", UnsupportedCode.MethodGroupConversion, "The method My.Shape.Generic<int>(int) is converted to System.Action<int>, and returns a value, has out or ref parameters or type parameters, or is a local function, an extension member or a method of a structure.")]
-    [TestCase("void Local() { } System.Action a = Local;", UnsupportedCode.MethodGroupConversion, "The method Local() is converted to System.Action, and returns a value, has out or ref parameters or type parameters, or is a local function, an extension member or a method of a structure.")]
+    [TestCase("System.Action<int> a = Generic<int>;", UnsupportedCode.MethodGroupConversion, "The method My.Shape.Generic<int>(int) is converted to System.Action<int>, and returns another type than the delegate, has out or ref parameters or type parameters, or is a local function, an extension member or a method of a structure.")]
+    [TestCase("void Local() { } System.Action a = Local;", UnsupportedCode.MethodGroupConversion, "The method Local() is converted to System.Action, and returns another type than the delegate, has out or ref parameters or type parameters, or is a local function, an extension member or a method of a structure.")]
     [TestCase("int x; x = 1; System.Action a = () => x = 2;", UnsupportedCode.UnsupportedCapture, "The variable x is captured by a closure and assigned, and is not declared by a local declaration with an initializer.")]
     [TestCase("int x = 0; System.Action a = () => x = 2; Set(out x);", UnsupportedCode.UnsupportedCapture, "The variable x is captured by a closure and assigned, and is passed as a ref or out argument.")]
     [TestCase("int Twice(int v) => v; System.Action a = () => Count = Twice(1);", UnsupportedCode.UnsupportedCapture, "The lambda () => Count = Twice(1) is converted to System.Action, and calls the local function Twice.")]
@@ -135,6 +180,12 @@ internal class ClosureTest
             #nullable enable
             namespace My
             {
+                public delegate int Transform(int value);
+
+                public delegate void Changer<in T>(T value);
+
+                public delegate void ByRef(ref int value);
+
                 public class Shape
                 {
                     public int Count;

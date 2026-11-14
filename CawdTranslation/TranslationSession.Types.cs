@@ -144,10 +144,10 @@ internal sealed partial class TranslationSession
             WriteTupleType(writer, type, counterpart, location);
         else if (type.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T)
             WriteNullableValueType(writer, type, counterpart, location);
-        else if (type.TypeKind == TypeKind.Delegate && !IsActionType(type))
+        else if (IsFuncType(type))
             WriteFunctionType(writer, type, counterpart, location);
         else
-            WriteDeclaredType(writer, type, counterpart, location);
+            WriteDeclaredOrClosureType(writer, type, counterpart, location);
     }
 
     private void WriteTupleType(DafnyWriter writer, INamedTypeSymbol type, Counterpart counterpart, Location location)
@@ -174,11 +174,17 @@ internal sealed partial class TranslationSession
         WriteTypeList(writer, "<", [Underlying], ">", counterpart, location);
     }
 
+    // A closure type, a delegate type other than a Func type, is written as the trait of a class.
+    private void WriteDeclaredOrClosureType(DafnyWriter writer, INamedTypeSymbol type, Counterpart counterpart, Location location)
+    {
+        if (IsClosureType(type))
+            CheckClosureType(type, location);
+
+        WriteDeclaredType(writer, type, counterpart, location);
+    }
+
     private void WriteFunctionType(DafnyWriter writer, INamedTypeSymbol type, Counterpart counterpart, Location location)
     {
-        if (!AttributeRules.GetFullName(type.OriginalDefinition).StartsWith(FuncPrefix, System.StringComparison.Ordinal))
-            throw UnsupportedException.Create(UnsupportedCode.UnsupportedDelegateType, $"The delegate type {type.ToDisplayString()} is not supported: only Func and action types are.", location);
-
         if (CanBeNull(type))
             throw UnsupportedException.Create(UnsupportedCode.NullableFunction, $"The function type {type.ToDisplayString()} can be null.", location);
 
@@ -198,7 +204,7 @@ internal sealed partial class TranslationSession
     // A parameter type or a result type that is itself an arrow type is enclosed in parentheses.
     private void WriteArrowOperand(DafnyWriter writer, ITypeSymbol type, Counterpart counterpart, Location location)
     {
-        if (type.TypeKind == TypeKind.Delegate && !IsActionType(type))
+        if (IsFuncType(type))
             WriteTypeList(writer, "(", [type], ")", counterpart, location);
         else
             WriteType(writer, type, counterpart, location);
