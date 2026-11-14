@@ -3299,7 +3299,7 @@ Translation result:
 
 *receiver* and `<<#name>>` are translated as in the [Call](#call) section, and *index* as an argument.
 
-The following is informative. For a `string`, Dafny checks the precondition of `get_Chars`, and reports an error if it cannot prove that *index* is in range. For a `Dictionary<TKey, TValue>`, Dafny checks the precondition of `get_Item`, and reports an error if it cannot prove that the dictionary contains the key, for which C# throws `KeyNotFoundException`.
+The following is informative. For a `string`, Dafny checks the precondition of `get_Chars`, and reports an error if it cannot prove that *index* is in range. For a `Dictionary<TKey, TValue>`, `SortedDictionary<TKey, TValue>`, `SortedList<TKey, TValue>` or `OrderedDictionary<TKey, TValue>`, Dafny checks the precondition of `get_Item`, and reports an error if it cannot prove that the dictionary contains the key, for which C# throws `KeyNotFoundException`.
 
 Counterparts (see the [Token Mapping](#token-mapping) section): `.` and `<<#name>>` have `[` as their counterpart, `(` has `[` and `)` has `]`.
 

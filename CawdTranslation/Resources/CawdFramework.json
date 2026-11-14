@@ -3958,6 +3958,11 @@
       "HasBody": true
     },
     {
+      "Id": "M:System.Collections.Generic.OrderedDictionary`2.get_Item(`0)",
+      "ReadsNoState": false,
+      "HasBody": false
+    },
+    {
       "Id": "M:System.Collections.Generic.PriorityQueue`2.UnorderedItemsCollection.get_Count",
       "ReadsNoState": false,
       "HasBody": true
@@ -3988,6 +3993,11 @@
       "HasBody": true
     },
     {
+      "Id": "M:System.Collections.Generic.SortedDictionary`2.get_Item(`0)",
+      "ReadsNoState": false,
+      "HasBody": false
+    },
+    {
       "Id": "M:System.Collections.Generic.SortedList`2.ContainsKey(`0)",
       "ReadsNoState": false,
       "HasBody": false
@@ -3996,6 +4006,11 @@
       "Id": "M:System.Collections.Generic.SortedList`2.get_Count",
       "ReadsNoState": false,
       "HasBody": true
+    },
+    {
+      "Id": "M:System.Collections.Generic.SortedList`2.get_Item(`0)",
+      "ReadsNoState": false,
+      "HasBody": false
     },
     {
       "Id": "M:System.Collections.Generic.SortedSet`1.Contains(`0)",

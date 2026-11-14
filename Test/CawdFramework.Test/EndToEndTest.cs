@@ -1239,6 +1239,62 @@ internal class EndToEndTest
     }
 
     [Test]
+    public void TestOtherDictionaryIndexers()
+    {
+        const string Source = """
+            #nullable enable
+            namespace Sample;
+
+            using System.Collections.Generic;
+
+            public static class Tables
+            {
+                // The value read is the value written, and the value of a key is kept by the methods that don't change it.
+                /// <nothrow/>
+                /// <postcondition condition="result"/>
+                public static bool Sorted(SortedDictionary<string, int> table, string name)
+                {
+                    table[name] = 1;
+                    bool IsFound = table.TryGetValue(name, out int Value);
+                    bool HasValue = table.ContainsValue(2);
+                    return IsFound && Value == 1 && table[name] == 1;
+                }
+
+                /// <nothrow/>
+                /// <postcondition condition="result"/>
+                public static bool List(SortedList<string, int> list, string name, string other)
+                {
+                    list[name] = 1;
+
+                    if (list.ContainsKey(other))
+                        return true;
+
+                    list.Add(other, 2);
+
+                    int Index = list.IndexOfKey(name);
+                    return Index >= 0 && list[name] == 1 && list[other] == 2;
+                }
+
+                /// <nothrow/>
+                /// <postcondition condition="result"/>
+                public static bool Ordered(OrderedDictionary<string, int> table, string name)
+                {
+                    if (table.ContainsKey(name))
+                        return true;
+
+                    table.Insert(0, name, 1);
+                    bool IsRead = table[name] == 1;
+                    return IsRead && table.Remove(name, out int Removed) && Removed == 1;
+                }
+            }
+            """;
+
+        ImmutableArray<SyntaxTree> Trees = [CSharpSyntaxTree.ParseText(Source)];
+
+        AssertVerifies(EndToEnd.CreateNetCompilation("Tables", Trees), Trees);
+    }
+
+    [Test]
     public void TestDictionaryReadWithoutKey()
     {
         const string Source = """
@@ -1280,7 +1336,7 @@ internal class EndToEndTest
             public static class Tables
             {
                 /// <nothrow/>
-                public static void Increment(SortedDictionary<string, int> prices)
+                public static void Increment(System.Collections.Concurrent.ConcurrentDictionary<string, int> prices)
                 {
                     prices["a"] += 1;
                 }
@@ -1290,7 +1346,7 @@ internal class EndToEndTest
         ImmutableArray<SyntaxTree> Trees = [CSharpSyntaxTree.ParseText(Source)];
         TranslationResult Result = EndToEnd.Translate(EndToEnd.CreateNetCompilation("Tables", Trees), Trees);
 
-        Assert.That(Result.UnsupportedFeature.Message, Is.EqualTo("CAWD5014: The element of System.Collections.Generic.SortedDictionary<string, int> is read, but its get accessor is not a framework function."));
+        Assert.That(Result.UnsupportedFeature.Message, Is.EqualTo("CAWD5014: The element of System.Collections.Concurrent.ConcurrentDictionary<string, int> is read, but its get accessor is not a framework function."));
     }
 
     [Test]
