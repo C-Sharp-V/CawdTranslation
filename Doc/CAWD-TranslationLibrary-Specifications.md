@@ -1137,7 +1137,7 @@ Translation result:
 <<#type>><<classTypeArguments>>.<<#name>><<typeArguments>>(<<arguments>>)
 ```
 
-Here `<<#type>>` is the hash of the class that declares the called method, as given by the semantic model, with the `t_` prefix, or the hash of the structure with the `x_` prefix (see the [Readonly Structures](#readonly-structures) section). *classTypeArguments* contains the type arguments of that class, translated as specified in the [Types](#types) section, and is empty if the class is not generic. *name*, *typeArguments* and *arguments* are translated as in the [Call](#call) section, and the call is translated in place or hoisted with the same rules. `<<#type>>`, *classTypeArguments* and the following `.` have the C# *type* as their counterpart, or the method name in the second pattern.
+Here `<<#type>>` is the hash of the class that declares the called method, as given by the semantic model, with the `t_` prefix, or the hash of the structure with the `x_` prefix (see the [Readonly Structures](#readonly-structures) section), or the fixed name of the newtype of an integer type or of `char`, such as `char16` for `char.IsAsciiDigit` (see the [Types](#types) section). *classTypeArguments* contains the type arguments of that class, translated as specified in the [Types](#types) section, and is empty if the class is not generic. *name*, *typeArguments* and *arguments* are translated as in the [Call](#call) section, and the call is translated in place or hoisted with the same rules. `<<#type>>`, *classTypeArguments* and the following `.` have the C# *type* as their counterpart, or the method name in the second pattern.
 
 The class or the structure that declares the called method can be declared in the [CAWD framework](#cawd-framework). A static method of a structure declared in the framework is called with these rules whether the .NET structure is readonly or not, such as `System.HashCode.Combine`: the framework declares the structure as a datatype, which holds its static members. Only the values of a structure that is not readonly are not supported (see the [Readonly Structures](#readonly-structures) section), and the framework declares no instance member for such a structure.
 
@@ -4104,7 +4104,7 @@ The framework declares a first wave of .NET types (see the Requirements of the T
 
 ### More Interpolation Holes
 
-A hole of an interpolated string must have the type `string`, without alignment and format (see the [Interpolated Strings](#interpolated-strings) section). A future version can support holes of integer types, `char`, `bool` and enum types, converted to strings with functions of the framework, whose results depend on the current culture for numbers, and alignments and formats, with functions that apply them.
+A hole of an interpolated string must have the type `string`, without alignment and format (see the [Interpolated Strings](#interpolated-strings) section). A future version can support holes of integer types, `char`, `bool` and enum types, converted to strings with functions of the framework, whose results depend on the current culture for numbers, and alignments and formats, with functions that apply them. It can then support `string.Create(IFormatProvider?, ref DefaultInterpolatedStringHandler)`, which formats the holes with the culture of the provider, such as `string.Create(Culture, $"{Name} found {Count} time(s).")`.
 
 ### More LINQ Methods
 

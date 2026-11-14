@@ -706,6 +706,17 @@
       "HasDefault": false
     },
     {
+      "Id": "T:System.Char",
+      "Assembly": "System.Runtime",
+      "BaseClass": null,
+      "Interfaces": [],
+      "IsCollection": false,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": false
+    },
+    {
       "Id": "T:System.Collections.Concurrent.BlockingCollection`1",
       "Assembly": "System.Collections.Concurrent",
       "BaseClass": null,
@@ -3793,6 +3804,21 @@
   ],
   "Functions": [
     {
+      "Id": "M:System.Char.IsAsciiDigit(System.Char)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Char.IsAsciiLetterOrDigit(System.Char)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Char.IsWhiteSpace(System.Char)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
       "Id": "M:System.Collections.Concurrent.BlockingCollection`1.get_Count",
       "ReadsNoState": false,
       "HasBody": true
@@ -4030,6 +4056,11 @@
     {
       "Id": "M:System.Collections.Immutable.ImmutableArray`1.Builder.get_Count",
       "ReadsNoState": false,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Collections.Immutable.ImmutableArray`1.SetItem(System.Int32,`0)",
+      "ReadsNoState": true,
       "HasBody": true
     },
     {
@@ -4758,6 +4789,11 @@
       "HasBody": true
     },
     {
+      "Id": "M:System.String.IndexOf(System.Char,System.Int32)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
       "Id": "M:System.String.IndexOf(System.Char,System.StringComparison)",
       "ReadsNoState": true,
       "HasBody": true
@@ -4809,6 +4845,11 @@
     },
     {
       "Id": "M:System.String.Substring(System.Int32,System.Int32)",
+      "ReadsNoState": true,
+      "HasBody": false
+    },
+    {
+      "Id": "M:System.String.Trim",
       "ReadsNoState": true,
       "HasBody": false
     },
@@ -5415,6 +5456,20 @@
       ]
     },
     {
+      "Id": "M:System.Collections.Generic.List`1.IndexOf(`0)",
+      "Clauses": [
+        "ensures Elements() == old(Elements())",
+        "ensures -1 <= result as int < |Elements()|"
+      ]
+    },
+    {
+      "Id": "M:System.Collections.Generic.List`1.Remove(`0)",
+      "Clauses": [
+        "ensures result ==> exists i :: 0 <= i < |old(Elements())| && Elements() == old(Elements())[..i] + old(Elements())[i + 1..]",
+        "ensures !result ==> Elements() == old(Elements())"
+      ]
+    },
+    {
       "Id": "M:System.Collections.Generic.List`1.RemoveAt(System.Int32)",
       "Clauses": [
         "requires 0 <= p_c9191c27bbfb52fd as int < |Elements()|",
@@ -5557,6 +5612,67 @@
     "M:System.ArgumentOutOfRangeException.GetObjectData(System.Runtime.Serialization.SerializationInfo,System.Runtime.Serialization.StreamingContext)",
     "M:System.ArgumentOutOfRangeException.get_ActualValue",
     "M:System.BadImageFormatException.GetObjectData(System.Runtime.Serialization.SerializationInfo,System.Runtime.Serialization.StreamingContext)",
+    "M:System.Char.CompareTo(System.Char)",
+    "M:System.Char.CompareTo(System.Object)",
+    "M:System.Char.ConvertFromUtf32(System.Int32)",
+    "M:System.Char.ConvertToUtf32(System.Char,System.Char)",
+    "M:System.Char.ConvertToUtf32(System.String,System.Int32)",
+    "M:System.Char.Equals(System.Char)",
+    "M:System.Char.Equals(System.Object)",
+    "M:System.Char.GetHashCode",
+    "M:System.Char.GetNumericValue(System.Char)",
+    "M:System.Char.GetNumericValue(System.String,System.Int32)",
+    "M:System.Char.GetTypeCode",
+    "M:System.Char.GetUnicodeCategory(System.Char)",
+    "M:System.Char.GetUnicodeCategory(System.String,System.Int32)",
+    "M:System.Char.IsAscii(System.Char)",
+    "M:System.Char.IsAsciiHexDigit(System.Char)",
+    "M:System.Char.IsAsciiHexDigitLower(System.Char)",
+    "M:System.Char.IsAsciiHexDigitUpper(System.Char)",
+    "M:System.Char.IsAsciiLetter(System.Char)",
+    "M:System.Char.IsAsciiLetterLower(System.Char)",
+    "M:System.Char.IsAsciiLetterUpper(System.Char)",
+    "M:System.Char.IsBetween(System.Char,System.Char,System.Char)",
+    "M:System.Char.IsControl(System.Char)",
+    "M:System.Char.IsControl(System.String,System.Int32)",
+    "M:System.Char.IsDigit(System.Char)",
+    "M:System.Char.IsDigit(System.String,System.Int32)",
+    "M:System.Char.IsHighSurrogate(System.Char)",
+    "M:System.Char.IsHighSurrogate(System.String,System.Int32)",
+    "M:System.Char.IsLetter(System.Char)",
+    "M:System.Char.IsLetter(System.String,System.Int32)",
+    "M:System.Char.IsLetterOrDigit(System.Char)",
+    "M:System.Char.IsLetterOrDigit(System.String,System.Int32)",
+    "M:System.Char.IsLowSurrogate(System.Char)",
+    "M:System.Char.IsLowSurrogate(System.String,System.Int32)",
+    "M:System.Char.IsLower(System.Char)",
+    "M:System.Char.IsLower(System.String,System.Int32)",
+    "M:System.Char.IsNumber(System.Char)",
+    "M:System.Char.IsNumber(System.String,System.Int32)",
+    "M:System.Char.IsPunctuation(System.Char)",
+    "M:System.Char.IsPunctuation(System.String,System.Int32)",
+    "M:System.Char.IsSeparator(System.Char)",
+    "M:System.Char.IsSeparator(System.String,System.Int32)",
+    "M:System.Char.IsSurrogate(System.Char)",
+    "M:System.Char.IsSurrogate(System.String,System.Int32)",
+    "M:System.Char.IsSurrogatePair(System.Char,System.Char)",
+    "M:System.Char.IsSurrogatePair(System.String,System.Int32)",
+    "M:System.Char.IsSymbol(System.Char)",
+    "M:System.Char.IsSymbol(System.String,System.Int32)",
+    "M:System.Char.IsUpper(System.Char)",
+    "M:System.Char.IsUpper(System.String,System.Int32)",
+    "M:System.Char.IsWhiteSpace(System.String,System.Int32)",
+    "M:System.Char.Parse(System.String)",
+    "M:System.Char.ToLower(System.Char)",
+    "M:System.Char.ToLower(System.Char,System.Globalization.CultureInfo)",
+    "M:System.Char.ToLowerInvariant(System.Char)",
+    "M:System.Char.ToString",
+    "M:System.Char.ToString(System.Char)",
+    "M:System.Char.ToString(System.IFormatProvider)",
+    "M:System.Char.ToUpper(System.Char)",
+    "M:System.Char.ToUpper(System.Char,System.Globalization.CultureInfo)",
+    "M:System.Char.ToUpperInvariant(System.Char)",
+    "M:System.Char.TryParse(System.String,System.Char@)",
     "M:System.Collections.Concurrent.BlockingCollection`1.GetConsumingEnumerable",
     "M:System.Collections.Concurrent.BlockingCollection`1.GetConsumingEnumerable(System.Threading.CancellationToken)",
     "M:System.Collections.Concurrent.BlockingCollection`1.TakeFromAny(System.Collections.Concurrent.BlockingCollection{`0}[],`0@)",
@@ -5722,7 +5838,6 @@
     "M:System.Collections.Generic.List`1.ForEach(System.Action{`0})",
     "M:System.Collections.Generic.List`1.GetEnumerator",
     "M:System.Collections.Generic.List`1.GetRange(System.Int32,System.Int32)",
-    "M:System.Collections.Generic.List`1.IndexOf(`0)",
     "M:System.Collections.Generic.List`1.IndexOf(`0,System.Int32)",
     "M:System.Collections.Generic.List`1.IndexOf(`0,System.Int32,System.Int32)",
     "M:System.Collections.Generic.List`1.Insert(System.Int32,`0)",
@@ -5730,7 +5845,6 @@
     "M:System.Collections.Generic.List`1.LastIndexOf(`0)",
     "M:System.Collections.Generic.List`1.LastIndexOf(`0,System.Int32)",
     "M:System.Collections.Generic.List`1.LastIndexOf(`0,System.Int32,System.Int32)",
-    "M:System.Collections.Generic.List`1.Remove(`0)",
     "M:System.Collections.Generic.List`1.RemoveAll(System.Predicate{`0})",
     "M:System.Collections.Generic.List`1.RemoveRange(System.Int32,System.Int32)",
     "M:System.Collections.Generic.List`1.Reverse",
@@ -5920,7 +6034,6 @@
     "M:System.Collections.Immutable.ImmutableArray`1.RemoveRange(`0[],System.Collections.Generic.IEqualityComparer{`0})",
     "M:System.Collections.Immutable.ImmutableArray`1.Replace(`0,`0)",
     "M:System.Collections.Immutable.ImmutableArray`1.Replace(`0,`0,System.Collections.Generic.IEqualityComparer{`0})",
-    "M:System.Collections.Immutable.ImmutableArray`1.SetItem(System.Int32,`0)",
     "M:System.Collections.Immutable.ImmutableArray`1.Slice(System.Int32,System.Int32)",
     "M:System.Collections.Immutable.ImmutableArray`1.Sort",
     "M:System.Collections.Immutable.ImmutableArray`1.Sort(System.Collections.Generic.IComparer{`0})",
@@ -6824,7 +6937,6 @@
     "M:System.String.GetHashCode(System.StringComparison)",
     "M:System.String.GetPinnableReference",
     "M:System.String.GetTypeCode",
-    "M:System.String.IndexOf(System.Char,System.Int32)",
     "M:System.String.IndexOf(System.Char,System.Int32,System.Int32)",
     "M:System.String.IndexOf(System.String)",
     "M:System.String.IndexOf(System.String,System.Int32)",
@@ -6898,7 +7010,6 @@
     "M:System.String.ToUpper",
     "M:System.String.ToUpper(System.Globalization.CultureInfo)",
     "M:System.String.ToUpperInvariant",
-    "M:System.String.Trim",
     "M:System.String.Trim(System.Char)",
     "M:System.String.Trim(System.Char[])",
     "M:System.String.TrimEnd",

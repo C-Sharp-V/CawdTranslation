@@ -24,6 +24,18 @@ trait t_ea6d3ad5882a4b9b extends object
         Value[index]
     }
 
+    // IndexOf(System.Char,System.Int32): ArgumentOutOfRangeException, for a start index out of range, is a precondition. The first ordinal position from the
+    // start index, or -1.
+    function m_d6d73dd477dba6be(value: char16, startIndex: int32): int32
+        requires 0 <= startIndex as int <= |Value|
+    {
+        OrdinalIndexOf(Value, [value], startIndex as int) as int32
+    }
+
+    // Trim: the string without its leading and trailing white space, as char.IsWhiteSpace classifies it.
+    function {:axiom} m_aaa5478b266f283f(): t_ea6d3ad5882a4b9b
+        ensures m_aaa5478b266f283f().Value == TrimWhiteSpace(Value)
+
     // Substring(System.Int32): ArgumentOutOfRangeException is a precondition.
     function {:axiom} m_25421f295a961fa6(startIndex: int32): t_ea6d3ad5882a4b9b
         requires 0 <= startIndex as int <= |Value|
@@ -232,6 +244,37 @@ function OrdinalReplaceChar(s: seq<char16>, c: char16, r: char16): seq<char16>
     decreases |s|
 {
     if |s| == 0 then [] else [if s[0] == c then r else s[0]] + OrdinalReplaceChar(s[1..], c, r)
+}
+
+// Whether c is white space, as char.IsWhiteSpace classifies it: the code units of the Unicode categories SpaceSeparator, LineSeparator and
+// ParagraphSeparator, and U+0009 to U+000D, U+0085 and U+00A0.
+predicate IsWhiteSpaceCharacter(c: char16)
+{
+    (0x09 <= c <= 0x0D) || c == 0x20 || c == 0x85 || c == 0xA0 || c == 0x1680 || (0x2000 <= c <= 0x200A) || c == 0x2028 || c == 0x2029 || c == 0x202F ||
+    c == 0x205F || c == 0x3000
+}
+
+// The code units of s without its leading white space.
+function TrimStartWhiteSpace(s: seq<char16>): seq<char16>
+    ensures |TrimStartWhiteSpace(s)| <= |s|
+    decreases |s|
+{
+    if |s| > 0 && IsWhiteSpaceCharacter(s[0]) then TrimStartWhiteSpace(s[1..]) else s
+}
+
+// The code units of s without its trailing white space.
+function TrimEndWhiteSpace(s: seq<char16>): seq<char16>
+    ensures |TrimEndWhiteSpace(s)| <= |s|
+    decreases |s|
+{
+    if |s| > 0 && IsWhiteSpaceCharacter(s[|s| - 1]) then TrimEndWhiteSpace(s[..|s| - 1]) else s
+}
+
+// The code units of s without its leading and trailing white space, as String.Trim removes them.
+function TrimWhiteSpace(s: seq<char16>): seq<char16>
+    ensures |TrimWhiteSpace(s)| <= |s|
+{
+    TrimEndWhiteSpace(TrimStartWhiteSpace(s))
 }
 
 // The characters of a string that can be null, with those of an empty string for null.

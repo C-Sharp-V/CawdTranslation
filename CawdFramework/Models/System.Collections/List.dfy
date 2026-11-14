@@ -45,6 +45,18 @@ trait t_e1144ecedee9ca69<T> extends object, i_21d5deb6da6174ae<T>
         modifies (iset o: object {:nowarn} | true)
         ensures Elements() == old(Elements())
 
+    // IndexOf(`0): the equality of the elements, EqualityComparer<T>.Default, is not known to Dafny, so the result is only an index of the list, or -1.
+    method m_fdb181ca923150f6(item: T) returns (result: int32)
+        modifies (iset o: object {:nowarn} | true)
+        ensures Elements() == old(Elements())
+        ensures -1 <= result as int < |Elements()|
+
+    // Remove(`0): removes the first element equal to the item, for an equality that is not known to Dafny, so the removed index is not known.
+    method m_a0e61044cdf27576(item: T) returns (result: bool)
+        modifies (iset o: object {:nowarn} | true)
+        ensures result ==> exists i :: 0 <= i < |old(Elements())| && Elements() == old(Elements())[..i] + old(Elements())[i + 1..]
+        ensures !result ==> Elements() == old(Elements())
+
     // RemoveAt(System.Int32).
     method m_e9556fa17c7b979d(index: int32)
         requires 0 <= index as int < |Elements()|
@@ -87,6 +99,16 @@ class c_e1144ecedee9ca69<T> extends t_e1144ecedee9ca69<T>
     method {:axiom} m_1a7a0df50e033b17(item: T) returns (result: bool)
         modifies (iset o: object {:nowarn} | true)
         ensures Elements() == old(Elements())
+
+    method {:axiom} m_fdb181ca923150f6(item: T) returns (result: int32)
+        modifies (iset o: object {:nowarn} | true)
+        ensures Elements() == old(Elements())
+        ensures -1 <= result as int < |Elements()|
+
+    method {:axiom} m_a0e61044cdf27576(item: T) returns (result: bool)
+        modifies (iset o: object {:nowarn} | true)
+        ensures result ==> exists i :: 0 <= i < |old(Elements())| && Elements() == old(Elements())[..i] + old(Elements())[i + 1..]
+        ensures !result ==> Elements() == old(Elements())
 
     method {:axiom} m_e9556fa17c7b979d(index: int32)
         requires 0 <= index as int < |Elements()|

@@ -35,6 +35,15 @@ datatype x_8c38be41520c07df<T> = y_8c38be41520c07df | ImmutableArrayOf(Items: se
     {
         Elements()[index]
     }
+
+    // SetItem(System.Int32,`0): an array with the item at the index. ArgumentOutOfRangeException is a precondition.
+    function m_bcb549d61a330ebb(index: int32, item: T): x_8c38be41520c07df<T>
+        requires ImmutableArrayOf?
+        requires 0 <= index as int < |Elements()|
+        ensures m_bcb549d61a330ebb(index, item).ImmutableArrayOf?
+    {
+        ImmutableArrayOf(Elements()[index := item])
+    }
 }
 
 // System.Collections.Immutable.ImmutableArray<T>.Builder: a collection, created by ImmutableArray.CreateBuilder<T>.

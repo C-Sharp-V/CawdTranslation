@@ -15,6 +15,25 @@ newtype uint32 = x: int | 0 <= x < 0x1_0000_0000
 newtype int64 = x: int | -0x8000_0000_0000_0000 <= x < 0x8000_0000_0000_0000
 newtype uint64 = x: int | 0 <= x < 0x1_0000_0000_0000_0000
 newtype char16 = x: int | 0 <= x < 0x1_0000
+{
+    // IsAsciiDigit(System.Char): '0' to '9'.
+    static function m_c318324ad41bca13(c: char16): bool
+    {
+        0x30 <= c <= 0x39
+    }
+
+    // IsAsciiLetterOrDigit(System.Char): '0' to '9', 'A' to 'Z' and 'a' to 'z'.
+    static function m_0b8177e9d346146a(c: char16): bool
+    {
+        (0x30 <= c <= 0x39) || (0x41 <= c <= 0x5A) || (0x61 <= c <= 0x7A)
+    }
+
+    // IsWhiteSpace(System.Char) (see IsWhiteSpaceCharacter in the model of String).
+    static function m_dfd45c3053b1d64e(c: char16): bool
+    {
+        IsWhiteSpaceCharacter(c)
+    }
+}
 
 function ToBits_int8(x: int8): bv8 { (if x < 0 then x as int + 0x100 else x as int) as bv8 }
 

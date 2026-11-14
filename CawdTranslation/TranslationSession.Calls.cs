@@ -309,9 +309,17 @@ internal sealed partial class TranslationSession
             _ => Counterpart.Of(syntax),
         };
 
-    // <<#type>><<classTypeArguments>>., with the trait of a class, the datatype of a structure, or an interface.
+    // <<#type>><<classTypeArguments>>., with the trait of a class, the datatype of a structure, an interface, or the fixed name of an integer type or of char.
     private void WriteStaticPrefix(DafnyWriter writer, INamedTypeSymbol type, Counterpart counterpart, Location location)
     {
+        // The static members of an integer type or of char are declared in its newtype, which has a fixed name.
+        if (SpecialTypeNameTable.TryGetValue(type.SpecialType, out string? SpecialName))
+        {
+            writer.Write(SpecialName, counterpart);
+            writer.Write(".", counterpart);
+            return;
+        }
+
         IdentifierKind Kind = type.TypeKind == TypeKind.Struct ? IdentifierKind.Datatype
             : type.TypeKind == TypeKind.Interface ? IdentifierKind.Interface
             : IdentifierKind.Trait;
