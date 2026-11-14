@@ -101,6 +101,69 @@ internal class MiscellaneousEndToEndTest
         AssertVerifies(Source, "Lists");
     }
 
+    [Test]
+    public void TestDerivedCollectionsAndAdd()
+    {
+        const string Source = """
+            #nullable enable
+            namespace Sample;
+
+            using System;
+            using System.Collections.Generic;
+            using System.Collections.Immutable;
+            using System.Linq;
+
+            public sealed class TypeDictionary() : Dictionary<string, List<string>>(StringComparer.Ordinal)
+            {
+            }
+
+            public sealed class NameList : List<string>
+            {
+            }
+
+            public static class Tables
+            {
+                // The case of AdptCore: a foreach statement over a class derived from Dictionary, with a deconstruction.
+                /// <nothrow/>
+                public static int CountTypes(TypeDictionary table)
+                {
+                    int Count = 0;
+
+                    foreach ((string NamespaceName, List<string> TypeNameList) in table)
+                        if (Count < 1000 && NamespaceName.Length > 0)
+                            Count++;
+
+                    return Count;
+                }
+
+                // A class derived from a framework collection is also a source of LINQ calls and spread elements.
+                /// <nothrow/>
+                public static bool HasEmpty(NameList names)
+                    => names.Any(p => p.Length == 0);
+
+                /// <nothrow/>
+                public static string[] Copy(NameList names)
+                    => [.. names];
+
+                // The case of AdptCore: Add on an immutable array.
+                /// <nothrow/>
+                public static ImmutableArray<string> Put(ImmutableArray<string> items, string item)
+                    => items.IsDefault ? [item] : items.Add(item);
+
+                /// <nothrow/>
+                /// <postcondition condition="result"/>
+                public static bool Added()
+                {
+                    ImmutableArray<int> Values = [1, 2];
+                    ImmutableArray<int> Updated = Values.Add(3);
+                    return Updated.Length == 3 && Updated[2] == 3 && Values.Length == 2;
+                }
+            }
+            """;
+
+        AssertVerifies(Source, "Tables");
+    }
+
     private static void AssertVerifies(string source, string assemblyName)
     {
         ImmutableArray<SyntaxTree> Trees = [CSharpSyntaxTree.ParseText(source)];

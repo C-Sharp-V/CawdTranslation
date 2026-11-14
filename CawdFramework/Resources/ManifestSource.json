@@ -378,6 +378,7 @@
     { "Id": "M:System.Collections.Immutable.ImmutableArray`1.get_Item(System.Int32)", "ReadsNoState": true },
     { "Id": "M:System.Collections.Immutable.ImmutableArray`1.get_Length", "ReadsNoState": true },
     { "Id": "M:System.Collections.Immutable.ImmutableArray`1.SetItem(System.Int32,`0)", "ReadsNoState": true },
+    { "Id": "M:System.Collections.Immutable.ImmutableArray`1.Add(`0)", "ReadsNoState": true },
     { "Id": "M:System.Int32.ToString(System.IFormatProvider)", "ReadsNoState": true },
     { "Id": "M:System.String.Concat(System.String,System.String)", "ReadsNoState": true },
     { "Id": "M:System.String.get_Chars(System.Int32)", "ReadsNoState": true },

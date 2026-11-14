@@ -1902,7 +1902,7 @@ var (<<name1>>, ..., <<nameN>>) = <<value>>;
 
 In the second form, each target is a declaration `<<type>> <<name>>`, an existing local variable, or a discard `_`. A target can itself be a nested deconstruction, such as `var (a, (b, c)) = t;`.
 
-*value* must have a tuple type, or the type of a record or a readonly record structure with positional parameters (see the [Records](#records) and [Readonly Structures](#readonly-structures) sections). Other types, whose deconstruction calls a `Deconstruct` method, are not supported.
+*value* must have a tuple type, the type of a record or a readonly record structure with positional parameters (see the [Records](#records) and [Readonly Structures](#readonly-structures) sections), or `KeyValuePair<TKey, TValue>`, whose elements are `Key` and `Value`. Other types, whose deconstruction calls a `Deconstruct` method, are not supported.
 
 Translation result:
 
@@ -1913,7 +1913,7 @@ var <<temporary>>: <<type>> := <<value>>;
 <<assignmentN>>
 ```
 
-Here *temporary* is a temporary variable (see the [Temporary Variables](#temporary-variables) section), and *type* is the type of *value*. Each *assignment* is `var <<#name>>: <<elementType>> := <<element>>;` for a declaration, `<<#name>> := <<element>>;` for an existing variable, and nothing for a discard. For a tuple, *element* is `<<temporary>>.<<i - 1>>`. For a record or a readonly record structure, *element* is a read of the corresponding positional property of `<<temporary>>`, including a property that the record declares (see the [Redeclared Positional Properties](#redeclared-positional-properties) section), as specified in the [Property Access](#property-access) section. A nested deconstruction is translated in the same way, with *element* as its value.
+Here *temporary* is a temporary variable (see the [Temporary Variables](#temporary-variables) section), and *type* is the type of *value*. Each *assignment* is `var <<#name>>: <<elementType>> := <<element>>;` for a declaration, `<<#name>> := <<element>>;` for an existing variable, and nothing for a discard. For a tuple, *element* is `<<temporary>>.<<i - 1>>`. For a `KeyValuePair<TKey, TValue>`, *element* is the call of the framework function `get_Key` or `get_Value`, `<<temporary>>.<<#name>>()`. For a record or a readonly record structure, *element* is a read of the corresponding positional property of `<<temporary>>`, including a property that the record declares (see the [Redeclared Positional Properties](#redeclared-positional-properties) section), as specified in the [Property Access](#property-access) section. A nested deconstruction is translated in the same way, with *element* as its value.
 
 A `foreach` statement can deconstruct its elements, as in `foreach (var (key, value) in pairs)`: the iteration variable is then a temporary variable, deconstructed at the beginning of each iteration (see the [Foreach Statement](#foreach-statement) section).
 
@@ -2539,7 +2539,7 @@ foreach (<<type>> <<name>> in <<collection>>) <<body>>
 
 The type of *collection*, as given by the semantic model, must be one of the following, which have a known number of elements:
 + A single-dimensional array type (see the [Arrays](#arrays) section).
-+ A class or a readonly structure declared in the [CAWD framework](#cawd-framework), such as `string`, `List<T>` or `ImmutableArray<T>`, that the framework manifest lists as a collection. The framework declares in the trait of the class, or in the datatype of the structure, a function with the fixed name `Elements`, with no parameter, which returns the elements of the collection, in the order of enumeration, as a `seq` of the element type.
++ A class or a readonly structure declared in the [CAWD framework](#cawd-framework), such as `string`, `List<T>` or `ImmutableArray<T>`, that the framework manifest lists as a collection. The framework declares in the trait of the class, or in the datatype of the structure, a function with the fixed name `Elements`, with no parameter, which returns the elements of the collection, in the order of enumeration, as a `seq` of the element type. A class of the compilation that derives, at any depth, from such a class, such as a class derived from `Dictionary<TKey, TValue>`, is a framework collection too: its trait extends the trait of its framework base (see the [Class](#class) section), whose `Elements` function it inherits.
 
 *collection* can also be a LINQ chain, which is translated as a collection that is not an array, with its sequence in place of `<<collection>>.Elements()` (see the [LINQ](#linq) section).
 

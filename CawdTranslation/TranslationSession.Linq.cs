@@ -165,8 +165,16 @@ internal sealed partial class TranslationSession
         return false;
     }
 
+    // A collection of the framework, or a class that derives from one, at any depth, whose trait extends the trait of its framework base, so that it has the
+    // Elements function of the base.
     private bool IsFrameworkCollection(ITypeSymbol type)
-        => type is INamedTypeSymbol Named && framework.TryGetType(Named.OriginalDefinition, out ManifestType? DeclaredType) && DeclaredType.IsCollection;
+    {
+        for (INamedTypeSymbol? Current = type as INamedTypeSymbol; Current is not null; Current = Current.BaseType)
+            if (framework.TryGetType(Current.OriginalDefinition, out ManifestType? DeclaredType) && DeclaredType.IsCollection)
+                return true;
+
+        return false;
+    }
 
     // The sequence of the source of a LINQ call, translated once, since it is written several times.
     private DafnyWriter TranslateLinqSource(IInvocationOperation invocation)

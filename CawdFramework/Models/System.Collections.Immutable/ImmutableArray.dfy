@@ -44,6 +44,13 @@ datatype x_8c38be41520c07df<T> = y_8c38be41520c07df | ImmutableArrayOf(Items: se
     {
         ImmutableArrayOf(Elements()[index := item])
     }
+
+    // Add(`0): an array with the item after the elements. As for Concat, a result too long for an array is an exit with an exception in C#, so the bound
+    // on its length is an axiom.
+    function {:axiom} m_173b62318bdbb4ec(item: T): x_8c38be41520c07df<T>
+        requires ImmutableArrayOf?
+        ensures m_173b62318bdbb4ec(item).ImmutableArrayOf?
+        ensures m_173b62318bdbb4ec(item).Elements() == Elements() + [item]
 }
 
 // System.Collections.Immutable.ImmutableArray<T>.Builder: a collection, created by ImmutableArray.CreateBuilder<T>.

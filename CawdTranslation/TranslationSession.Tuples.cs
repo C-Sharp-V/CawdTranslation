@@ -2,6 +2,7 @@ namespace CSharpV.Cawd.Translation;
 
 using System;
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.Globalization;
 using System.Linq;
 using Microsoft.CodeAnalysis;
@@ -14,6 +15,9 @@ using Microsoft.CodeAnalysis.Operations;
 internal sealed partial class TranslationSession
 {
     private const string ItemPrefix = "Item";
+    private const string KeyValuePairName = "System.Collections.Generic.KeyValuePair`2";
+
+    private static readonly ImmutableArray<string> KeyValuePairPropertyNameList = ["Key", "Value"];
 
     // (<<element1>>, ..., <<elementN>>)
     private void WriteTupleLiteral(DafnyWriter writer, ITupleOperation tuple)
@@ -234,6 +238,25 @@ internal sealed partial class TranslationSession
                 Element.Append(value);
                 Element.WriteText($".{i.ToString(CultureInfo.InvariantCulture)}", TargetsCounterpart);
                 ElementList.Add((Element, Tuple.TupleElements[i].Type));
+            }
+
+            return ElementList;
+        }
+
+        // KeyValuePair<TKey, TValue>.Deconstruct gives Key and Value, which are framework functions.
+        if (type is INamedTypeSymbol Pair && AttributeRules.GetFullName(Pair.OriginalDefinition) == KeyValuePairName)
+        {
+            foreach (string PropertyName in KeyValuePairPropertyNameList)
+            {
+                IPropertySymbol Property = Pair.GetMembers(PropertyName).OfType<IPropertySymbol>().First();
+                IMethodSymbol Getter = Property.GetMethod ?? throw new InvalidOperationException($"The property {Property.Name} has no get accessor.");
+                DafnyWriter Element = new();
+
+                Element.Append(value);
+                Element.Write(".", TargetsCounterpart);
+                Element.Write(GetFrameworkMemberName(Getter), TargetsCounterpart);
+                Element.WriteText("()", TargetsCounterpart);
+                ElementList.Add((Element, Property.Type));
             }
 
             return ElementList;

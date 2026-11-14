@@ -4054,6 +4054,11 @@
       "HasBody": true
     },
     {
+      "Id": "M:System.Collections.Immutable.ImmutableArray`1.Add(`0)",
+      "ReadsNoState": true,
+      "HasBody": false
+    },
+    {
       "Id": "M:System.Collections.Immutable.ImmutableArray`1.Builder.get_Count",
       "ReadsNoState": false,
       "HasBody": true
@@ -5926,7 +5931,6 @@
     "M:System.Collections.Immutable.ImmutableArray.ToImmutableArray``1(System.Collections.Generic.IEnumerable{``0})",
     "M:System.Collections.Immutable.ImmutableArray.ToImmutableArray``1(System.ReadOnlySpan{``0})",
     "M:System.Collections.Immutable.ImmutableArray.ToImmutableArray``1(System.Span{``0})",
-    "M:System.Collections.Immutable.ImmutableArray`1.Add(`0)",
     "M:System.Collections.Immutable.ImmutableArray`1.AddRange(System.Collections.Generic.IEnumerable{`0})",
     "M:System.Collections.Immutable.ImmutableArray`1.AddRange(System.Collections.Immutable.ImmutableArray{`0})",
     "M:System.Collections.Immutable.ImmutableArray`1.AddRange(System.Collections.Immutable.ImmutableArray{`0},System.Int32)",
