@@ -63,6 +63,18 @@ internal class LinqTest
     }
 
     [Test]
+    public void TestAggregateQueries()
+    {
+        const string Body = "int u = a.Sum(); int u2 = a.Sum(x => x * 2); long u3 = a.Select(x => (long)x).Sum(); int m = a.MaxBy(x => -x);";
+
+        Assert.That(TranslateRun(Body), Is.EqualTo(Lines(
+            "var {u}: int32 := LinqSumInt32({a}[..]);",
+            "var {u2}: int32 := LinqSumInt32(LinqSelect({a}[..], (({1/x}: int32) => ({1/x} * 2))));",
+            "var {u3}: int64 := LinqSumInt64(LinqSelect({a}[..], (({2/x}: int32) => ({2/x} as int64))));",
+            "var {m}: int32 := LinqMaxByInt32({a}[..], (({3/x}: int32) => -{3/x}));")));
+    }
+
+    [Test]
     public void TestForeachOverChain()
     {
         const string Body = "foreach (int e in a.Where(x => x > k)) { }";
@@ -95,7 +107,9 @@ internal class LinqTest
     [TestCase("System.Func<int[], bool> h = t => t.Any();", UnsupportedCode.LambdaWithState, "The lambda t => t.Any() contains t.Any(), which reads mutable state, has an effect, or is not supported in a lambda.")]
     [TestCase("System.Func<string, bool> h = t => t.ToArray().Length > 0;", UnsupportedCode.LambdaWithState, "The lambda t => t.ToArray().Length > 0 contains t.ToArray(), which reads mutable state, has an effect, or is not supported in a lambda.")]
     [TestCase("_ = a.Where(x => x > 0);", UnsupportedCode.UnsupportedLinqCall, "The LINQ chain a.Where(x => x > 0) is not consumed in the expression where it is written.")]
-    [TestCase("int m = a.Sum();", UnsupportedCode.UnsupportedLinqCall, "The LINQ method Sum is not supported.")]
+    [TestCase("int m = a.Max();", UnsupportedCode.UnsupportedLinqCall, "The LINQ method Max is not supported.")]
+    [TestCase("double m = a.Select(x => (double)x).Sum();", UnsupportedCode.UnsupportedLinqCall, "The overload of the LINQ method Sum in a.Select(x => (double)x).Sum() is not supported.")]
+    [TestCase("int m = a.MaxBy(x => (short)x);", UnsupportedCode.UnsupportedLinqCall, "The overload of the LINQ method MaxBy in a.MaxBy(x => (short)x) is not supported.")]
     [TestCase("bool b = System.Linq.Enumerable.Any(a);", UnsupportedCode.UnsupportedLinqCall, "The LINQ call System.Linq.Enumerable.Any(a) is not written in its reduced form.")]
     [TestCase("int[] r = a.Select((x, i) => x + i).ToArray();", UnsupportedCode.UnsupportedLinqCall, "The overload of the LINQ method Select in a.Select((x, i) => x + i) is not supported.")]
     [TestCase("bool b = a.Take(1..2).Any();", UnsupportedCode.UnsupportedLinqCall, "The overload of the LINQ method Take in a.Take(1..2) is not supported.")]
@@ -132,7 +146,7 @@ internal class LinqTest
                 Result = Result.Replace($"{{{Number}/{Parameter}}}", Names.Get(IdentifierKind.Parameter, $"{RunId}/{Number}/{Parameter}"), StringComparison.Ordinal);
         }
 
-        foreach (string Local in new[] { "b", "b2", "b3", "n", "n2", "f", "f2", "f3", "f4", "c", "e", "d", "r", "r2", "r3", "sb", "h", "lb", "fs" })
+        foreach (string Local in new[] { "b", "b2", "b3", "n", "n2", "f", "f2", "f3", "f4", "c", "e", "d", "r", "r2", "r3", "sb", "h", "lb", "fs", "u", "u2", "u3", "m" })
             Result = Result.Replace($"{{{Local}}}", Names.Get(IdentifierKind.Variable, $"{RunId}/{Local}"), StringComparison.Ordinal);
 
         return Result;

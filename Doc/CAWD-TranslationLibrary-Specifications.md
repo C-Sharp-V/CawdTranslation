@@ -3299,7 +3299,7 @@ Translation result:
 
 *receiver* and `<<#name>>` are translated as in the [Call](#call) section, and *index* as an argument.
 
-The following is informative. For a `string`, Dafny checks the precondition of `get_Chars`, and reports an error if it cannot prove that *index* is in range.
+The following is informative. For a `string`, Dafny checks the precondition of `get_Chars`, and reports an error if it cannot prove that *index* is in range. For a `Dictionary<TKey, TValue>`, Dafny checks the precondition of `get_Item`, and reports an error if it cannot prove that the dictionary contains the key, for which C# throws `KeyNotFoundException`.
 
 Counterparts (see the [Token Mapping](#token-mapping) section): `.` and `<<#name>>` have `[` as their counterpart, `(` has `[` and `)` has `]`.
 
@@ -3803,8 +3803,13 @@ A query is a call of one of the following methods on a source, translated to an 
 | `FirstOrDefault()` | `(if \|<<s>>\| > 0 then <<s>>[0] else <<default>>)` |
 | `FirstOrDefault(<<p>>)` | `(if \|LinqWhere(<<s>>, <<p>>)\| > 0 then LinqWhere(<<s>>, <<p>>)[0] else <<default>>)` |
 | `SequenceEqual(<<t>>)` | `(\|<<s>>\| == \|<<t>>\| && forall i_<<m>> {:nowarn} \| 0 <= i_<<m>> < \|<<s>>\| :: eq(<<s>>[i_<<m>>], <<t>>[i_<<m>>]))` |
+| `Sum()` | `LinqSum<<suffix>>(<<s>>)` |
+| `Sum(<<f>>)` | `LinqSum<<suffix>>(LinqSelect(<<s>>, <<f>>))` |
+| `MaxBy(<<f>>)` | `LinqMaxBy<<suffix>>(<<s>>, <<f>>)`, or `(if \|<<s>>\| > 0 then LinqMaxBy<<suffix>>(<<s>>, <<f>>) else <<default>>)` for an element type that can be `null` |
 
 *default* is the default value of the element type (see the [Fields](#fields) section), which must have one: for a type that cannot be `null`, the result of `FirstOrDefault` has the type that can be `null`, as given by the semantic model, and *default* is `null`. The overloads that take an `IEqualityComparer<T>` or a default value are not supported, except when the comparer is an optional parameter whose argument is omitted, or `null`, which selects the default comparer, as for `ImmutableArrayExtensions.SequenceEqual`.
+
+`Sum` is supported for elements of type `int` or `long`, and `MaxBy` for keys of type `int` or `long`, compared as `Comparer<TKey>.Default` does, and *suffix* is `Int32` or `Int64`, the type of the elements of `Sum` or of the keys of `MaxBy`. The other overloads, such as `Sum` on `double` or on `int?`, and `MaxBy` with a comparer, are not supported. For `MaxBy`, *default* is `null`: on an empty source, C# returns `null` when the element type can be `null`, a reference type or a nullable value type, and throws `InvalidOperationException` otherwise, which is the precondition of `LinqMaxBy<<suffix>>` that the sequence is not empty. An element type that is a type parameter not known to be a reference type or a value type is not supported.
 
 A materialization is a call of `ToArray()`, `ToList()` or `ToImmutableArray()` on a source, translated as the collection expression `[..<<source>>]` of the result type, as specified in the [Spread Elements](#spread-elements) section. Other materializations, such as `ToDictionary` or `ToHashSet`, are not supported.
 
@@ -3819,12 +3824,15 @@ The translation relies on the following functions of the framework, whose names 
 + `LinqClamp(n: int32, length: int): int`, which returns `0` if *n* is negative, *length* if *n* is greater than *length*, and *n* otherwise, as `Skip` and `Take` handle a count out of range.
 + `LinqSelect<T, R>(s: seq<T>, f: T -> R): seq<R>`, which returns the results of *f* on the elements of *s*, in order. Its postconditions state that its length is that of *s*, and that each of its elements is the result of *f* on the element of *s* at the same index.
 + `LinqReverse<T>(s: seq<T>): seq<T>`, which returns the elements of *s* in reverse order. Its postconditions state that its length is that of *s*, and that its element at index *i* is the element of *s* at index `|s| - 1 - i`.
++ `LinqSumInt32(s: seq<int32>): int32` and `LinqSumInt64(s: seq<int64>): int64`, which return the sum of the elements of *s*. Their precondition states that the sum of the positive elements and the sum of the negative elements are in the range of the result type: C# throws `OverflowException` when a partial sum overflows, and .NET can add the elements of an array or a list in several lanes, in an order that is not specified, so that the sums of the elements of each sign bound every partial sum.
++ `LinqMaxByInt32<T>(s: seq<T>, k: T -> int32): T` and `LinqMaxByInt64<T>(s: seq<T>, k: T -> int64): T`, which return the first element of *s* with the largest key, as .NET does. Their precondition states that *s* is not empty, and their postconditions that the result is an element of *s* whose key is at least that of each element of *s*.
 
 `Select` and `Reverse` are translated to functions rather than to sequence constructors such as `seq(|<<s>>|, i => <<f>>(<<s>>[i]))`, since *s* would then be read in a lambda, and Dafny requires a `reads` clause for a lambda that reads the elements of an array, as in `<<array>>[..]`, while a translated `Func` lambda that contains a chain must read no mutable state.
 
 The following is informative:
 + `First()` and `First(<<p>>)` throw `InvalidOperationException` in C# when no element matches. In the translation, Dafny reports an error if it cannot prove that the sequence is not empty, as for an index out of range.
 + `Count()` and `Count(<<p>>)` convert the length to `int32`. Dafny reports an error if it cannot prove that the length is in the range of `int32`, which holds for arrays and framework collections, but not necessarily for a chain built with `Append` or `Concat`, where C# throws `OverflowException`.
++ The functions of `Sum` and `MaxBy` are recursive, with a fuel that lets Dafny evaluate them on the elements of a short collection, such as a collection expression. On a longer sequence, or one whose elements are not known, the precondition of `Sum` usually needs an induction, which the translated code cannot state: Dafny then reports that it cannot prove the precondition.
 + In C#, a chain consumed by `foreach` is evaluated as the loop runs, so that a change to the source in the body can be visible in later iterations. The translation evaluates it once, before the loop, as for the elements of a framework collection (see the [Foreach Statement](#foreach-statement) section). For an array source, the translation therefore doesn't see a change to a later element made in the body, which C# would see.
 + Since the lambdas given to LINQ calls that are not stateful are total functions without effects, the number of times C# calls them, and their order, cannot be observed, and translating a chain to a sequence gives the same elements.
 
@@ -3836,7 +3844,7 @@ A lambda given as an argument to a LINQ call is stateful if it doesn't satisfy t
 
 A stateful LINQ call must satisfy the following, otherwise it is not supported (`UnsupportedLinqCall`):
 + Its chain is a sequence of `Where` and `Select` calls, in any order and in any number, on a source that is an array or a framework collection.
-+ It is a query among `Any`, `All`, `Count`, `Contains` and `FirstOrDefault`, a materialization, or the source of a spread element. A stateful chain that is the collection of a `foreach` statement, or the source of `First` or `SequenceEqual`, is not supported.
++ It is a query among `Any`, `All`, `Count`, `Contains`, `FirstOrDefault`, `Sum` and `MaxBy`, a materialization, or the source of a spread element. A stateful chain that is the collection of a `foreach` statement, or the source of `First` or `SequenceEqual`, is not supported.
 + Each stateful lambda has an expression body, or a block that contains only a `return` statement with a value, as a lambda that is not stateful.
 + It is not written in the condition of a `while`, `do` or `for` statement, whose hoisted statements are written twice (see the [Loop Conditions](#loop-conditions) section).
 
@@ -3876,9 +3884,14 @@ The query, with *result* declared in *resultDeclaration*:
 | `Contains(<<x>>)` | `var <<value>>: <<elementType>> := <<x>>; var <<result>>: bool := false;` | `if eq(<<element>>, <<value>>) { <<result>> := true; break; }` | |
 | `FirstOrDefault()` | `var <<result>>: <<type>> := <<default>>;` | `<<result>> := <<element>>; break;` | |
 | `FirstOrDefault(<<p>>)` | `var <<result>>: <<type>> := <<default>>;` | `if <<p>> { <<result>> := <<element>>; break; }` | |
+| `Sum()` | `var <<result>>: seq<<<sumType>>> := [];` | `<<result>> := <<result>> + [<<element>>];` | |
+| `Sum(<<f>>)` | `var <<result>>: seq<<<sumType>>> := [];` | `<<result>> := <<result>> + [<<f>>];` | |
+| `MaxBy(<<f>>)` | `var <<result>>: seq<<<elementType>>> := [];` | `<<result>> := <<result>> + [<<element>>];` | |
 | A materialization, or a spread element | `var <<result>>: seq<<<elementType>>> := [];` | `<<result>> := <<result>> + [<<element>>];` | `invariant \|<<result>>\| <= <<index>>` |
 
 *value* is a temporary variable, since C# evaluates *x* once, before the elements. *type*, *default* and *eq* are those of the queries above. For a materialization or a spread element, *result* is the sequence of the chain, used as specified in the [Spread Elements](#spread-elements) section.
+
+`Sum` and `MaxBy` collect the values in *result*, and the value of the LINQ call is the translation of the query above with *result* as its sequence, `LinqSum<<suffix>>(<<result>>)` or the translation of `MaxBy`. *sumType* is `int32` or `int64`, the result type of `Sum`, and the selector of `Sum` is applied to the element as the lambda of `Select`. The key of `MaxBy` is applied after the loop, as a function: a key that is stateful is not supported (`UnsupportedLinqCall`). Since the loop has no invariant on the collected values, Dafny usually cannot prove the precondition of `Sum` after the loop.
 
 The following is informative:
 + C# evaluates a chain lazily: for `s.Where(p).Any(q)`, it calls *p* on the first element, then *q* on it if *p* is true, and so on, until *q* is true. The loop calls the lambdas in the same order and the same number of times, so that their effects are those of C#.
@@ -4095,7 +4108,7 @@ A hole of an interpolated string must have the type `string`, without alignment 
 
 ### More LINQ Methods
 
-`OrderBy`, `ThenBy`, `GroupBy`, `SelectMany`, `Aggregate` and `Sum` are not supported (see the [LINQ](#linq) section).
+`OrderBy`, `ThenBy`, `GroupBy`, `SelectMany`, `Aggregate`, `Min`, `Max`, `MinBy`, and `Sum` and `MaxBy` on types other than `int` and `long`, are not supported (see the [LINQ](#linq) section).
 
 ### Precise Frames and Mutable Invariants
 
@@ -4106,7 +4119,7 @@ Invariants that read only state that never changes after construction don't have
 2. Ownership: an invariant that reads the state of another object, such as the number of elements of a `List<T>` field, holds only if no other code modifies that object. Dafny represents this with dynamic frames, a ghost set of the objects that an instance owns, and C# gives no ownership information: it needs annotations or a convention, such as owning the objects referenced by `private readonly` fields.
 3. The invariant protocol: a `Valid()` predicate that reads the owned objects, required and ensured by the public members of the class, and ensured by its constructors, with rules for re-entrancy, inheritance, and public mutable fields, which an invariant must not read.
 
-An invariant over immutable state is then a particular case, which owns no object. Each needs a function of the framework with a specification of its own: the sort of `OrderBy` and `ThenBy` is stable and uses a comparer, `GroupBy` gives groups in the order of their first element, `SelectMany` concatenates sequences, and `Sum` throws `OverflowException` on overflow in C#, which Dafny would report as an overflow.
+An invariant over immutable state is then a particular case, which owns no object. Each needs a function of the framework with a specification of its own: the sort of `OrderBy` and `ThenBy` is stable and uses a comparer, `GroupBy` gives groups in the order of their first element, `SelectMany` concatenates sequences, and `Min` and `Max` throw on an empty sequence of a value type, as `MaxBy` does.
 
 ## Features Left Out
 

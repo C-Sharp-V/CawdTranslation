@@ -22,7 +22,7 @@ internal sealed partial class TranslationSession
     private const string QuantifierAttribute = "{:nowarn}";
 
     private static readonly ImmutableArray<string> ChainNames = ["Select", "Where", "Append", "Concat", "Skip", "Take", "Reverse"];
-    private static readonly ImmutableArray<string> QueryNames = ["Any", "All", "Count", "Contains", "First", "FirstOrDefault", "SequenceEqual"];
+    private static readonly ImmutableArray<string> QueryNames = ["Any", "All", "Count", "Contains", "First", "FirstOrDefault", "SequenceEqual", "Sum", "MaxBy"];
     private static readonly ImmutableArray<string> MaterializationNames = ["ToArray", "ToList", ToImmutableArrayName];
 
     private static bool IsLinqMethod(IMethodSymbol method)
@@ -100,9 +100,15 @@ internal sealed partial class TranslationSession
             "Skip" or "Take" => ParameterList.Length == 2 && ParameterList[1].Type.SpecialType == SpecialType.System_Int32,
             "Any" or "Count" or "First" or "FirstOrDefault" => ParameterList.Length == 1 || HasFunction,
             "SequenceEqual" => ParameterList.Length == 2 || (ParameterList.Length == 3 && IsDefaultComparer(GetLinqArgument(invocation, 2))),
+            "Sum" => (ParameterList.Length == 1 || HasFunction) && GetLinqIntegerSuffix(invocation.TargetMethod.ReturnType) is not null,
+            "MaxBy" => HasFunction && GetLinqIntegerSuffix(invocation.TargetMethod.TypeArguments[1]) is not null,
             _ => ParameterList.Length == 1,
         };
     }
+
+    // The suffix of the framework functions of Sum and MaxBy for the type of the elements or of the keys, Int32 or Int64, or null for another type.
+    private static string? GetLinqIntegerSuffix(ITypeSymbol type)
+        => type.SpecialType == SpecialType.System_Int32 ? "Int32" : type.SpecialType == SpecialType.System_Int64 ? "Int64" : null;
 
     // An omitted optional comparer, or null, selects the default comparer.
     private static bool IsDefaultComparer(IOperation? comparer)
@@ -235,11 +241,25 @@ internal sealed partial class TranslationSession
         DafnyWriter Source = TranslateLinqSource(query);
         bool HasArgument = GetLinqArgument(query, 1) is not null;
         DafnyWriter Argument = query.TargetMethod.Name == "SequenceEqual" ? TranslateLinqSequence(query, GetRequiredLinqArgument(query, 1)) : HasArgument ? TranslateLinqArgument(query, 1) : new();
-        ITypeSymbol ElementType = query.TargetMethod.TypeArguments.FirstOrDefault() ?? throw new InvalidOperationException($"The LINQ call {query.Syntax} has no element type.");
         Location QueryLocation = query.Syntax.GetLocation();
 
         switch (query.TargetMethod.Name, HasArgument)
         {
+            case ("Sum", false):
+                WriteLinqSum(writer, query, Source, NameCounterpart);
+                break;
+            case ("Sum", true):
+                {
+                    DafnyWriter Selected = new();
+
+                    WriteParts(Selected, NameCounterpart, "LinqSelect(", Source, ", ", Argument, ")");
+                    WriteLinqSum(writer, query, Selected, NameCounterpart);
+                    break;
+                }
+
+            case ("MaxBy", true):
+                WriteLinqMaxBy(writer, query, Source, Argument, NameCounterpart);
+                break;
             case ("Any", false):
                 WriteParts(writer, NameCounterpart, "(|", Source, "| > 0)");
                 break;
@@ -263,7 +283,7 @@ internal sealed partial class TranslationSession
                     string Bound = CreateBoundVariable();
 
                     WriteParts(writer, NameCounterpart, $"(exists {Bound} {QuantifierAttribute} | 0 <= {Bound} < |", Source, "| :: ");
-                    WriteEquality(writer, ElementType, p => WriteParts(p, NameCounterpart, Source, $"[{Bound}]"), p => p.Append(Argument), NameCounterpart, QueryLocation);
+                    WriteEquality(writer, GetLinqElementType(query), p => WriteParts(p, NameCounterpart, Source, $"[{Bound}]"), p => p.Append(Argument), NameCounterpart, QueryLocation);
                     writer.Write(")", NameCounterpart);
                     break;
                 }
@@ -294,11 +314,39 @@ internal sealed partial class TranslationSession
                     string Bound = CreateBoundVariable();
 
                     WriteParts(writer, NameCounterpart, "(|", Source, "| == |", Argument, $"| && forall {Bound} {QuantifierAttribute} | 0 <= {Bound} < |", Source, "| :: ");
-                    WriteEquality(writer, ElementType, p => WriteParts(p, NameCounterpart, Source, $"[{Bound}]"), p => WriteParts(p, NameCounterpart, Argument, $"[{Bound}]"), NameCounterpart, QueryLocation);
+                    WriteEquality(writer, GetLinqElementType(query), p => WriteParts(p, NameCounterpart, Source, $"[{Bound}]"), p => WriteParts(p, NameCounterpart, Argument, $"[{Bound}]"), NameCounterpart, QueryLocation);
                     writer.Write(")", NameCounterpart);
                     break;
                 }
         }
+    }
+
+    private static ITypeSymbol GetLinqElementType(IInvocationOperation query)
+        => query.TargetMethod.TypeArguments.FirstOrDefault() ?? throw new InvalidOperationException($"The LINQ call {query.Syntax} has no element type.");
+
+    // LinqSum<<suffix>>(<<sequence>>), whose precondition states that no partial sum overflows.
+    private static void WriteLinqSum(DafnyWriter writer, IInvocationOperation query, DafnyWriter sequence, Counterpart counterpart)
+        => WriteParts(writer, counterpart, $"LinqSum{GetLinqIntegerSuffix(query.TargetMethod.ReturnType)}(", sequence, ")");
+
+    // LinqMaxBy<<suffix>>(<<sequence>>, <<key>>), whose precondition states that the sequence is not empty, for an element type that is a value type, since
+    // MaxBy throws on an empty source. For an element type that can be null, MaxBy returns null on an empty source.
+    private void WriteLinqMaxBy(DafnyWriter writer, IInvocationOperation query, DafnyWriter sequence, DafnyWriter key, Counterpart counterpart)
+    {
+        ITypeSymbol ElementType = GetLinqElementType(query);
+        string Function = $"LinqMaxBy{GetLinqIntegerSuffix(query.TargetMethod.TypeArguments[1])}(";
+
+        if (ElementType.IsValueType && ElementType.OriginalDefinition.SpecialType != SpecialType.System_Nullable_T)
+        {
+            WriteParts(writer, counterpart, Function, sequence, ", ", key, ")");
+            return;
+        }
+
+        if (!ElementType.IsReferenceType && !ElementType.IsValueType)
+            throw UnsupportedException.Create(UnsupportedCode.UnsupportedLinqCall, $"The element type {ElementType.ToDisplayString()} of {query.Syntax} is not known to be a value type or a reference type.", query.Syntax.GetLocation());
+
+        WriteParts(writer, counterpart, "(if |", sequence, "| > 0 then ", Function, sequence, ", ", key, ") else ");
+        WriteDefaultValue(writer, query.Type, query);
+        writer.Write(")", counterpart);
     }
 
     // Writes text and translated fragments in order, the text with the given counterpart.

@@ -352,6 +352,7 @@
     { "Id": "M:System.Collections.Frozen.FrozenSet`1.get_Count", "ReadsNoState": false },
     { "Id": "M:System.Collections.Generic.Dictionary`2.ContainsKey(`0)", "ReadsNoState": false },
     { "Id": "M:System.Collections.Generic.Dictionary`2.get_Count", "ReadsNoState": false },
+    { "Id": "M:System.Collections.Generic.Dictionary`2.get_Item(`0)", "ReadsNoState": false },
     { "Id": "M:System.Collections.Generic.HashSet`1.get_Count", "ReadsNoState": false },
     { "Id": "M:System.Collections.Generic.HashSet`1.Contains(`0)", "ReadsNoState": false },
     { "Id": "M:System.Collections.Generic.SortedSet`1.Contains(`0)", "ReadsNoState": false },

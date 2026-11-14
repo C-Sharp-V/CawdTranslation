@@ -1172,6 +1172,103 @@ internal class EndToEndTest
     }
 
     [Test]
+    public void TestDictionaryIndexer()
+    {
+        const string Source = """
+            #nullable enable
+            namespace Sample;
+
+            using System.Collections.Generic;
+
+            public sealed class Entry
+            {
+                public int Count { get; init; }
+            }
+
+            public sealed class EntryTable : Dictionary<string, Entry>
+            {
+            }
+
+            public class Tables
+            {
+                public EntryTable EntryTable { get; } = new();
+
+                // The cases of AdptCore: a write, and a read of a key known to be in the dictionary.
+                /// <nothrow/>
+                public void Store(string name, int count)
+                    => EntryTable[name] = new Entry { Count = count };
+
+                /// <nothrow/>
+                public Entry Find(string name)
+                    => EntryTable.ContainsKey(name) ? EntryTable[name] : new Entry();
+
+                // The value read is the value written.
+                /// <nothrow/>
+                /// <postcondition condition="result == count"/>
+                public static int StoreAndRead(Dictionary<string, int> table, string name, int count)
+                {
+                    table[name] = count;
+                    return table[name];
+                }
+
+                // The value of a key is kept by the methods that don't change it.
+                /// <nothrow/>
+                /// <postcondition condition="result"/>
+                public static bool Kept(Dictionary<string, int> table, string name, string other)
+                {
+                    table[name] = 1;
+
+                    if (!table.TryAdd(other, 2))
+                        return true;
+
+                    bool IsFound = table.TryGetValue(name, out int Value);
+                    return IsFound && Value == 1 && table[name] == 1 && table[other] == 2;
+                }
+
+                // KeyNotFoundException is a precondition.
+                /// <nothrow/>
+                /// <precondition condition="table.ContainsKey(name)" cref="System.Collections.Generic.KeyNotFoundException"/>
+                public static int Read(Dictionary<string, int> table, string name)
+                    => table[name];
+            }
+            """;
+
+        ImmutableArray<SyntaxTree> Trees = [CSharpSyntaxTree.ParseText(Source)];
+
+        AssertVerifies(EndToEnd.CreateNetCompilation("Tables", Trees), Trees);
+    }
+
+    [Test]
+    public void TestDictionaryReadWithoutKey()
+    {
+        const string Source = """
+            #nullable enable
+            namespace Sample;
+
+            using System.Collections.Generic;
+
+            public static class Prices
+            {
+                // Nothing tells that the key is in the dictionary.
+                /// <nothrow/>
+                public static int Get(Dictionary<string, int> prices, string name)
+                    => prices[name];
+            }
+            """;
+
+        ImmutableArray<SyntaxTree> Trees = [CSharpSyntaxTree.ParseText(Source)];
+        TranslationResult Result = EndToEnd.Translate(EndToEnd.CreateNetCompilation("Prices", Trees), Trees);
+
+        Assert.That(Result.Status, Is.EqualTo(TranslationStatus.Success), $"{Result.UnsupportedFeature.Message} {Result.UnsupportedFeature.Location.GetLineSpan()}");
+
+        int ExitCode = EndToEnd.Verify(Result, out string Output);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(ExitCode, Is.Not.Zero);
+        Assert.That(Output, Does.Contain("function precondition could not be proved"));
+    }
+
+    [Test]
     public void TestElementReadWithoutFunction()
     {
         const string Source = """
@@ -1183,7 +1280,7 @@ internal class EndToEndTest
             public static class Tables
             {
                 /// <nothrow/>
-                public static void Increment(Dictionary<string, int> prices)
+                public static void Increment(SortedDictionary<string, int> prices)
                 {
                     prices["a"] += 1;
                 }
@@ -1193,7 +1290,7 @@ internal class EndToEndTest
         ImmutableArray<SyntaxTree> Trees = [CSharpSyntaxTree.ParseText(Source)];
         TranslationResult Result = EndToEnd.Translate(EndToEnd.CreateNetCompilation("Tables", Trees), Trees);
 
-        Assert.That(Result.UnsupportedFeature.Message, Is.EqualTo("CAWD5014: The element of System.Collections.Generic.Dictionary<string, int> is read, but its get accessor is not a framework function."));
+        Assert.That(Result.UnsupportedFeature.Message, Is.EqualTo("CAWD5014: The element of System.Collections.Generic.SortedDictionary<string, int> is read, but its get accessor is not a framework function."));
     }
 
     [Test]

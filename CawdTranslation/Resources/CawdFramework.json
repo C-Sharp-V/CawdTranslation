@@ -3863,6 +3863,11 @@
       "HasBody": true
     },
     {
+      "Id": "M:System.Collections.Generic.Dictionary`2.get_Item(`0)",
+      "ReadsNoState": false,
+      "HasBody": false
+    },
+    {
       "Id": "M:System.Collections.Generic.HashSet`1.Contains(`0)",
       "ReadsNoState": false,
       "HasBody": false
@@ -5235,7 +5240,9 @@
         "ensures |Elements()| == |old(Elements())| + 1",
         "ensures y_67719fdb14743c46(p_9ec7284fe333f054, p_e8ffa08e99caf1ce) in Elements()",
         "ensures m_2994eed38e6c9de4(p_9ec7284fe333f054)",
-        "ensures forall k: g_b515c2be3ade8d85 :: old(allocated(k)) ==> (old(m_2994eed38e6c9de4(k)) ==> m_2994eed38e6c9de4(k))"
+        "ensures forall k: g_b515c2be3ade8d85 :: old(allocated(k)) ==> (old(m_2994eed38e6c9de4(k)) ==> m_2994eed38e6c9de4(k))",
+        "ensures m_1b5e29f59eacf3d3(p_9ec7284fe333f054) == p_e8ffa08e99caf1ce",
+        "ensures forall k: g_b515c2be3ade8d85 :: old(allocated(k)) ==> (old(m_2994eed38e6c9de4(k)) ==> m_1b5e29f59eacf3d3(k) == old(m_1b5e29f59eacf3d3(k)))"
       ]
     },
     {
@@ -5259,7 +5266,8 @@
         "ensures result ==> |Elements()| == |old(Elements())| - 1",
         "ensures !result ==> Elements() == old(Elements())",
         "ensures forall k: g_b515c2be3ade8d85 :: old(allocated(k)) ==> (m_2994eed38e6c9de4(k) ==> old(m_2994eed38e6c9de4(k)))",
-        "ensures !result ==> forall k: g_b515c2be3ade8d85 :: old(allocated(k)) ==> (m_2994eed38e6c9de4(k) == old(m_2994eed38e6c9de4(k)))"
+        "ensures !result ==> forall k: g_b515c2be3ade8d85 :: old(allocated(k)) ==> (m_2994eed38e6c9de4(k) == old(m_2994eed38e6c9de4(k)))",
+        "ensures forall k: g_b515c2be3ade8d85 :: old(allocated(k)) ==> (m_2994eed38e6c9de4(k) ==> m_1b5e29f59eacf3d3(k) == old(m_1b5e29f59eacf3d3(k)))"
       ]
     },
     {
@@ -5270,7 +5278,9 @@
         "ensures result ==> |Elements()| == |old(Elements())| + 1 && y_67719fdb14743c46(p_b9e8bd8dc8273a87, p_783e9fafd594a9d3) in Elements()",
         "ensures !result ==> Elements() == old(Elements())",
         "ensures forall k: g_b515c2be3ade8d85 :: old(allocated(k)) ==> (old(m_2994eed38e6c9de4(k)) ==> m_2994eed38e6c9de4(k))",
-        "ensures !result ==> forall k: g_b515c2be3ade8d85 :: old(allocated(k)) ==> (m_2994eed38e6c9de4(k) == old(m_2994eed38e6c9de4(k)))"
+        "ensures !result ==> forall k: g_b515c2be3ade8d85 :: old(allocated(k)) ==> (m_2994eed38e6c9de4(k) == old(m_2994eed38e6c9de4(k)))",
+        "ensures result ==> m_1b5e29f59eacf3d3(p_b9e8bd8dc8273a87) == p_783e9fafd594a9d3",
+        "ensures forall k: g_b515c2be3ade8d85 :: old(allocated(k)) ==> (old(m_2994eed38e6c9de4(k)) ==> m_1b5e29f59eacf3d3(k) == old(m_1b5e29f59eacf3d3(k)))"
       ]
     },
     {
@@ -5278,21 +5288,31 @@
       "Clauses": [
         "ensures result == m_2994eed38e6c9de4(p_810b369503739228)",
         "ensures Elements() == old(Elements())",
-        "ensures forall k: g_b515c2be3ade8d85 :: old(allocated(k)) ==> (m_2994eed38e6c9de4(k) == old(m_2994eed38e6c9de4(k)))"
+        "ensures forall k: g_b515c2be3ade8d85 :: old(allocated(k)) ==> (m_2994eed38e6c9de4(k) == old(m_2994eed38e6c9de4(k)))",
+        "ensures result ==> p_6e078422ea687fdf == m_1b5e29f59eacf3d3(p_810b369503739228)",
+        "ensures forall k: g_b515c2be3ade8d85 :: old(allocated(k)) ==> (m_2994eed38e6c9de4(k) ==> m_1b5e29f59eacf3d3(k) == old(m_1b5e29f59eacf3d3(k)))"
+      ]
+    },
+    {
+      "Id": "M:System.Collections.Generic.Dictionary`2.get_Item(`0)",
+      "Clauses": [
+        "requires m_2994eed38e6c9de4(p_d0a6bdd59c1cc821)"
       ]
     },
     {
       "Id": "M:System.Collections.Generic.Dictionary`2.get_Keys",
       "Clauses": [
         "ensures Elements() == old(Elements())",
-        "ensures forall k: g_b515c2be3ade8d85 :: old(allocated(k)) ==> (m_2994eed38e6c9de4(k) == old(m_2994eed38e6c9de4(k)))"
+        "ensures forall k: g_b515c2be3ade8d85 :: old(allocated(k)) ==> (m_2994eed38e6c9de4(k) == old(m_2994eed38e6c9de4(k)))",
+        "ensures forall k: g_b515c2be3ade8d85 :: old(allocated(k)) ==> (m_2994eed38e6c9de4(k) ==> m_1b5e29f59eacf3d3(k) == old(m_1b5e29f59eacf3d3(k)))"
       ]
     },
     {
       "Id": "M:System.Collections.Generic.Dictionary`2.get_Values",
       "Clauses": [
         "ensures Elements() == old(Elements())",
-        "ensures forall k: g_b515c2be3ade8d85 :: old(allocated(k)) ==> (m_2994eed38e6c9de4(k) == old(m_2994eed38e6c9de4(k)))"
+        "ensures forall k: g_b515c2be3ade8d85 :: old(allocated(k)) ==> (m_2994eed38e6c9de4(k) == old(m_2994eed38e6c9de4(k)))",
+        "ensures forall k: g_b515c2be3ade8d85 :: old(allocated(k)) ==> (m_2994eed38e6c9de4(k) ==> m_1b5e29f59eacf3d3(k) == old(m_1b5e29f59eacf3d3(k)))"
       ]
     },
     {
@@ -5301,7 +5321,9 @@
         "ensures m_2994eed38e6c9de4(p_9cc9ee338ff4dcdb)",
         "ensures |Elements()| == |old(Elements())| + (if old(m_2994eed38e6c9de4(p_9cc9ee338ff4dcdb)) then 0 else 1)",
         "ensures !old(m_2994eed38e6c9de4(p_9cc9ee338ff4dcdb)) ==> y_67719fdb14743c46(p_9cc9ee338ff4dcdb, p_05c73cea395c714c) in Elements()",
-        "ensures forall k: g_b515c2be3ade8d85 :: old(allocated(k)) ==> (old(m_2994eed38e6c9de4(k)) ==> m_2994eed38e6c9de4(k))"
+        "ensures forall k: g_b515c2be3ade8d85 :: old(allocated(k)) ==> (old(m_2994eed38e6c9de4(k)) ==> m_2994eed38e6c9de4(k))",
+        "ensures m_1b5e29f59eacf3d3(p_9cc9ee338ff4dcdb) == p_05c73cea395c714c",
+        "ensures !old(m_2994eed38e6c9de4(p_9cc9ee338ff4dcdb)) ==> forall k: g_b515c2be3ade8d85 :: old(allocated(k)) ==> (old(m_2994eed38e6c9de4(k)) ==> m_1b5e29f59eacf3d3(k) == old(m_1b5e29f59eacf3d3(k)))"
       ]
     },
     {

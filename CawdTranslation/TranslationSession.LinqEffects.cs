@@ -13,7 +13,7 @@ using Microsoft.CodeAnalysis.Operations;
 /// </summary>
 internal sealed partial class TranslationSession
 {
-    private static readonly string[] StatefulQueryNames = ["Any", "All", "Count", "Contains", "FirstOrDefault"];
+    private static readonly string[] StatefulQueryNames = ["Any", "All", "Count", "Contains", "FirstOrDefault", "Sum", "MaxBy"];
 
     private int PureLambdaDepth;
 
@@ -64,6 +64,8 @@ internal sealed partial class TranslationSession
         if (IsQuery && !StatefulQueryNames.Contains(call.TargetMethod.Name))
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedLinqCall, $"The LINQ query {call.TargetMethod.Name} in {call.Syntax} is not supported with a lambda that reads mutable state or has effects.", call.Syntax.GetLocation());
 
+        CheckMaxByKey(call, IsQuery);
+
         DafnyWriter SourceSequence = new();
 
         if (!TryWriteSequence(SourceSequence, Source, Counterpart.Of(Source.Syntax)))
@@ -83,9 +85,48 @@ internal sealed partial class TranslationSession
         WriteTemporary(Context, Index, p => p.Write("int", NameCounterpart), Text("0", NameCounterpart), NameCounterpart);
         WriteStatefulLoop(Context, call, IsQuery, StageList, FunctionTable, Contained, Sequence, Index, Result, ElementType, NameCounterpart);
 
+        return WriteStatefulValue(call, IsQuery, FunctionTable, Result, NameCounterpart);
+    }
+
+    // The key of MaxBy is applied to the collected elements as a function, after the loop, so it must not be stateful.
+    private void CheckMaxByKey(IInvocationOperation call, bool isQuery)
+    {
+        if (isQuery &&
+            call.TargetMethod.Name == "MaxBy" &&
+            StripImplicitConversion(GetRequiredLinqArgument(call, 1)) is IDelegateCreationOperation { Target: IAnonymousFunctionOperation Key } &&
+            IsStatefulLambda(Key))
+        {
+            throw UnsupportedException.Create(UnsupportedCode.UnsupportedLinqCall, $"The key {Key.Syntax} of {call.Syntax} reads mutable state or has effects.", Key.Syntax.GetLocation());
+        }
+    }
+
+    // The value of a stateful LINQ call: the result, converted for Count, or the function of Sum or MaxBy applied to the collected elements.
+    private DafnyWriter WriteStatefulValue(IInvocationOperation call, bool isQuery, Dictionary<IOperation, string> functionTable, string result, Counterpart counterpart)
+    {
         DafnyWriter Value = new();
 
-        Value.WriteText(IsQuery && call.TargetMethod.Name == "Count" ? $"({Result} as int32)" : Result, NameCounterpart);
+        switch (isQuery ? call.TargetMethod.Name : null)
+        {
+            case "Count":
+                Value.WriteText($"({result} as int32)", counterpart);
+                break;
+            case "Sum":
+                WriteLinqSum(Value, call, Text(result, counterpart), counterpart);
+                break;
+            case "MaxBy":
+                {
+                    IOperation Key = GetRequiredLinqArgument(call, 1);
+                    DafnyWriter KeyValue = functionTable.TryGetValue(Key, out string? Function) ? Text(Function, counterpart) : TranslateLinqArgument(call, 1);
+
+                    WriteLinqMaxBy(Value, call, Text(result, counterpart), KeyValue, counterpart);
+                    break;
+                }
+
+            default:
+                Value.WriteText(result, counterpart);
+                break;
+        }
+
         return Value;
     }
 
@@ -179,6 +220,12 @@ internal sealed partial class TranslationSession
                 break;
             case "FirstOrDefault":
                 WriteType(writer, call.Type ?? throw new InvalidOperationException($"The LINQ call {call.Syntax} has no type."), counterpart, Location.None);
+                break;
+            case "Sum":
+                WriteSequenceType(writer, call.TargetMethod.ReturnType, counterpart, Location.None);
+                break;
+            case "MaxBy":
+                WriteSequenceType(writer, call.TargetMethod.TypeArguments[0], counterpart, Location.None);
                 break;
             default:
                 WriteSequenceType(writer, call.TargetMethod.TypeArguments[^1], counterpart, Location.None);
@@ -321,6 +368,19 @@ internal sealed partial class TranslationSession
         }
 
         string Name = call.TargetMethod.Name;
+
+        // Sum and MaxBy collect the values, to which their function is applied after the loop.
+        if (Name is "Sum" or "MaxBy")
+        {
+            DafnyWriter Collected = Name == "Sum" && HasArgument ? ApplyLinqFunction(context, call, functionTable, element) : Text(element, counterpart);
+
+            Main.WriteText($"{result} := {result} + [", counterpart);
+            Main.Append(Collected);
+            Main.WriteText("];", counterpart);
+            Main.WriteLine();
+            return;
+        }
+
         string Step = Name switch
         {
             "Any" or "Contains" => $"{result} := true;",

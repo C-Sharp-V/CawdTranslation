@@ -72,6 +72,50 @@ internal class LinqEffectsTest
             "}")));
     }
 
+    [Test]
+    public void TestStatefulAggregates()
+    {
+        string Big = Names.Get(IdentifierKind.Method, "Big(System.Int32)");
+        string A = Names.Get(IdentifierKind.Parameter, $"{RunId}/a");
+        string X1 = Names.Get(IdentifierKind.Parameter, $"{RunId}/1/x");
+        string X2 = Names.Get(IdentifierKind.Parameter, $"{RunId}/2/x");
+        string X3 = Names.Get(IdentifierKind.Parameter, $"{RunId}/3/x");
+        string T = Names.Get(IdentifierKind.Variable, $"{RunId}/t");
+        string M = Names.Get(IdentifierKind.Variable, $"{RunId}/m");
+
+        Assert.That(TranslateRun("int t = a.Sum(x => Big(x) ? 1 : 0); int m = a.Where(x => Big(x)).MaxBy(x => -x);"), Is.EqualTo(Lines(
+            $"var h_1: seq<int32> := {A}[..];",
+            "var h_2: seq<int32> := [];",
+            "var h_3: int := 0;",
+            "while h_3 < |h_1|",
+            "    invariant 0 <= h_3 <= |h_1|",
+            "{",
+            "    var h_4: int32 := h_1[h_3];",
+            "    h_3 := h_3 + 1;",
+            $"    var {X1}: int32 := h_4;",
+            $"    var h_5: bool := {Big}({X1});",
+            "    h_2 := h_2 + [(if h_5 then 1 else 0)];",
+            "}",
+            $"var {T}: int32 := LinqSumInt32(h_2);",
+            $"var h_6: seq<int32> := {A}[..];",
+            "var h_7: seq<int32> := [];",
+            "var h_8: int := 0;",
+            "while h_8 < |h_6|",
+            "    invariant 0 <= h_8 <= |h_6|",
+            "{",
+            "    var h_9: int32 := h_6[h_8];",
+            "    h_8 := h_8 + 1;",
+            $"    var {X2}: int32 := h_9;",
+            $"    var h_10: bool := {Big}({X2});",
+            "    if h_10",
+            "    {",
+            "        h_7 := h_7 + [h_9];",
+            "    }",
+            "}",
+            $"var {M}: int32 := LinqMaxByInt32(h_7, (({X3}: int32) => -{X3}));")));
+    }
+
+    [TestCase("int m = a.MaxBy(x => Big(x) ? 1 : 0);", UnsupportedCode.UnsupportedLinqCall, "The key x => Big(x) ? 1 : 0 of a.MaxBy(x => Big(x) ? 1 : 0) reads mutable state or has effects.")]
     [TestCase("int f = a.Where(x => Big(x)).First();", UnsupportedCode.UnsupportedLinqCall, "The LINQ query First in a.Where(x => Big(x)).First() is not supported with a lambda that reads mutable state or has effects.")]
     [TestCase("bool b = a.Where(x => Big(x)).Skip(1).Any();", UnsupportedCode.UnsupportedLinqCall, "The LINQ chain Skip in a.Where(x => Big(x)).Skip(1) is not supported with a lambda that reads mutable state or has effects.")]
     [TestCase("foreach (int v in a.Where(x => Big(x))) { }", UnsupportedCode.UnsupportedLinqCall, "The LINQ chain a.Where(x => Big(x)) has a lambda that reads mutable state or has effects, and is the collection of a foreach statement.")]
