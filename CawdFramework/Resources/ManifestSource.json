@@ -390,6 +390,7 @@
     { "Id": "M:System.String.EndsWith(System.Char)", "ReadsNoState": true },
     { "Id": "M:System.String.Contains(System.Char)", "ReadsNoState": true },
     { "Id": "M:System.String.IndexOf(System.Char)", "ReadsNoState": true },
+    { "Id": "M:System.String.Contains(System.Char,System.StringComparison)", "ReadsNoState": true },
     { "Id": "M:System.String.IndexOf(System.Char,System.StringComparison)", "ReadsNoState": true },
     { "Id": "M:System.String.Replace(System.String,System.String,System.StringComparison)", "ReadsNoState": true },
     { "Id": "M:System.String.Replace(System.String,System.String)", "ReadsNoState": true },

@@ -122,6 +122,46 @@ internal class StringComparisonEndToEndTest
     }
 
     [Test]
+    public void TestContainsChar()
+    {
+        const string Source = """
+            #nullable enable
+            namespace Sample;
+
+            using System;
+
+            public static class Names
+            {
+                // The case of AdptCore: Contains with a character and a StringComparison.
+                /// <nothrow/>
+                public static bool IsSimple(string name)
+                    => !name.Contains('#', StringComparison.Ordinal);
+
+                // The ordinal member is specified on the characters.
+                /// <nothrow/>
+                /// <postcondition condition="result"/>
+                public static bool Inside() => "T:A#1".Contains('#', StringComparison.Ordinal);
+
+                /// <nothrow/>
+                /// <postcondition condition="result"/>
+                public static bool NotInside() => !"T:A".Contains('#', StringComparison.Ordinal);
+
+                // An ordinal match is a match ignoring the case.
+                /// <nothrow/>
+                /// <postcondition condition="result"/>
+                public static bool IgnoreCase(string text)
+                    => !text.Contains('x', StringComparison.Ordinal) || text.Contains('x', StringComparison.OrdinalIgnoreCase);
+
+                /// <nothrow/>
+                public static bool Culture(string text)
+                    => text.Contains('x', StringComparison.InvariantCulture);
+            }
+            """;
+
+        AssertVerifies(Source, "Names");
+    }
+
+    [Test]
     public void TestCultureNotSpecified()
     {
         const string Source = """

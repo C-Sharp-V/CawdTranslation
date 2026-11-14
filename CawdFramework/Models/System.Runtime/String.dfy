@@ -136,6 +136,13 @@ trait t_ea6d3ad5882a4b9b extends object
         if comparisonType == 4 then OrdinalIndexOf(Value, [value], 0) as int32 else UnspecifiedPosition(Value, [value], comparisonType, 2)
     }
 
+    // Contains(System.Char,System.StringComparison): an ordinal match for Ordinal, and a result that is only partly specified otherwise.
+    function m_0b2f95f659013d71(value: char16, comparisonType: u_b07e4a7c58ca7624): bool
+        requires 0 <= comparisonType <= 5
+    {
+        if comparisonType == 4 then value in Value else UnspecifiedContains(Value, value, comparisonType)
+    }
+
     // Replace(System.String,System.String,System.StringComparison): ArgumentException, for an empty oldValue or a comparison that is not a member of the
     // enum, is a precondition. The result is specified for Ordinal. As for Concat, a result too long for a string is an exit with an exception in C#.
     function {:axiom} m_cebbde1db00efdef(oldValue: t_ea6d3ad5882a4b9b, newValue: t_ea6d3ad5882a4b9b?, comparisonType: u_b07e4a7c58ca7624): t_ea6d3ad5882a4b9b
@@ -205,6 +212,10 @@ function OrdinalLastIndexOf(s: seq<char16>, p: seq<char16>, end: nat): int
 function {:axiom} UnspecifiedPosition(s: seq<char16>, p: seq<char16>, comparisonType: u_b07e4a7c58ca7624, member: int): int32
     requires |s| < 0x8000_0000
     ensures -1 <= UnspecifiedPosition(s, p, comparisonType, member) as int <= |s|
+
+// Whether s contains c, for a comparison other than Ordinal: an ordinal match is also a match for OrdinalIgnoreCase.
+function {:axiom} UnspecifiedContains(s: seq<char16>, c: char16, comparisonType: u_b07e4a7c58ca7624): bool
+    ensures comparisonType == 5 && c in s ==> UnspecifiedContains(s, c, comparisonType)
 
 // The code units of s with each occurrence of p, not empty, replaced with r, from left to right.
 function OrdinalReplace(s: seq<char16>, p: seq<char16>, r: seq<char16>): seq<char16>

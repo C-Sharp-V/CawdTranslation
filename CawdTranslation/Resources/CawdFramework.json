@@ -4703,6 +4703,11 @@
       "HasBody": true
     },
     {
+      "Id": "M:System.String.Contains(System.Char,System.StringComparison)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
       "Id": "M:System.String.Contains(System.String,System.StringComparison)",
       "ReadsNoState": true,
       "HasBody": false
@@ -6747,7 +6752,6 @@
     "M:System.String.Concat(System.String,System.String,System.String,System.String)",
     "M:System.String.Concat(System.String[])",
     "M:System.String.Concat``1(System.Collections.Generic.IEnumerable{``0})",
-    "M:System.String.Contains(System.Char,System.StringComparison)",
     "M:System.String.Contains(System.String)",
     "M:System.String.Copy(System.String)",
     "M:System.String.CopyTo(System.Int32,System.Char[],System.Int32,System.Int32)",
