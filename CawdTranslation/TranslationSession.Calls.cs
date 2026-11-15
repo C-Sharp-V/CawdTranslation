@@ -91,6 +91,12 @@ internal sealed partial class TranslationSession
             return;
         }
 
+        if (IsFrozenCreation(invocation.TargetMethod))
+        {
+            WriteFrozenCreation(writer, invocation);
+            return;
+        }
+
         if (IsLinqMethod(invocation.TargetMethod))
         {
             WriteLinqCall(writer, invocation);

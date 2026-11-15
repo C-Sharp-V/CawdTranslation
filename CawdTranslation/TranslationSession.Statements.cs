@@ -161,6 +161,7 @@ internal sealed partial class TranslationSession
     private bool IsAlwaysHoisted(IOperation operation)
         => operation switch
         {
+            IInvocationOperation Frozen when IsFrozenCreation(Frozen.TargetMethod) => CanThrow(Frozen.TargetMethod),
             IInvocationOperation Invocation => !IsFrameworkFunction(Invocation.TargetMethod) && !IsFunctionInvoke(Invocation.TargetMethod) && !IsLinqMethod(Invocation.TargetMethod) && (HasReferenceArguments(Invocation) || CanThrow(ResolveCalled(Invocation))),
             IPropertyReferenceOperation { Property.GetMethod: IMethodSymbol Getter } Property => CanThrow(ResolveMember(Getter, Property.Syntax.GetLocation())),
             IObjectCreationOperation { Initializer: not null } => true,

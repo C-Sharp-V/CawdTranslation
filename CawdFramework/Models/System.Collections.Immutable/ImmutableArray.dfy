@@ -43,6 +43,12 @@ datatype x_8c38be41520c07df<T> = y_8c38be41520c07df | ImmutableArrayOf(Items: se
         x_3cfbd306079e2535<T>.FromElements(Elements())
     }
 
+    // Contains(`0): NullReferenceException, thrown for the default value, is a precondition. The elements are compared with EqualityComparer<T>.Default,
+    // which is not known to Dafny, so the result is only specified for an empty array.
+    function {:axiom} m_1a7a0df50e033b17(item: T): bool
+        requires ImmutableArrayOf?
+        ensures |Elements()| == 0 ==> !m_1a7a0df50e033b17(item)
+
     // get_IsEmpty: NullReferenceException, thrown for the default value, is a precondition.
     function m_73ef0feffe790246(): bool
         requires ImmutableArrayOf?

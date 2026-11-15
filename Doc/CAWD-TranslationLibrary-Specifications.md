@@ -3103,7 +3103,7 @@ The first pattern is an object initializer, and the second a collection initiali
 
 In an object initializer, each *member* is a field or a property of the created class, assigned in order. A nested initializer, as in `{ Address = { City = "Paris" } }`, and an index initializer, as in `{ ["key"] = 1 }`, are not supported.
 + A member that is a field that is not `readonly`, or a property with a `set` accessor, is assigned after the creation, with the statement `<<temporary>>.<<member>> = <<value>>;`, translated as specified in the [Expression Statement](#expression-statement) section.
-+ A member that is an auto-property with an `init` accessor, whose backing field is a `const` field (see the [Auto-Properties](#auto-properties) section), cannot be assigned after the creation in Dafny. Its value is given to an initializer constructor, as specified below. Its *value* must contain no call, since it is evaluated before the constructor runs, rather than after as in C#. A property with an `init` accessor that has a body is not supported, except a normalizing `init` accessor, whose property is an auto-property (see the [Properties](#properties) section).
++ A member that is an auto-property with an `init` accessor, whose backing field is a `const` field (see the [Auto-Properties](#auto-properties) section), cannot be assigned after the creation in Dafny. Its value is given to an initializer constructor, as specified below. Its *value* is evaluated before the constructor runs, rather than after as in C#. A *value* that contains a call is therefore supported only if the constructor has no effect that the call could observe: the class derives from `object`, the constructor is implicit, or its body only assigns fields and auto-properties of `this` with values that contain no call or creation and its constructor initializer contains none, no initializer of a field or an auto-property of the class contains a call or a creation, and no argument of the creation contains a call. All the *values* of the `init` members are then evaluated into temporary variables before the creation, in the order of the source, and passed to the initializer constructor in its order. A property with an `init` accessor that has a body is not supported, except a normalizing `init` accessor, whose property is an auto-property (see the [Properties](#properties) section).
 
 A member with the `required` modifier is a field or an auto-property of the class or of a base class. C# checks that each creation assigns it in its object initializer, unless the called constructor has the `System.Diagnostics.CodeAnalysis.SetsRequiredMembersAttribute` attribute. A `required` member whose type has no default value (see the [Fields](#fields) section), such as a reference type that cannot be `null`, is given to an initializer constructor as an `init` auto-property is, whether it has an `init` accessor, a `set` accessor, or is a field, and with the same rule on its value. It doesn't need to be assigned by the constructor chain, since every creation gives its value. A `required` member that is a property with accessors that have a body is not supported. A constructor with the `SetsRequiredMembers` attribute follows the usual rules, and must assign the member itself. The Dafny constructor of a C# constructor without this attribute is not written if the class has `required` members without default value, since no creation can use it.
 
@@ -3774,7 +3774,7 @@ Each type is translated as specified in the [Types](#types) section. A parameter
 
 A Dafny arrow type cannot be `null`. A `Func` type that can be `null` (see the [Types](#types) section) is therefore not supported, nor is a comparison of a `Func` value with `null` or with another `Func` value. A `Func` type cannot be the type argument of a type parameter with the `class` constraint, since an arrow type is not a reference type.
 
-The other delegate types, the closure types, such as `Action`, `Predicate<T>`, `Comparison<T>` and the delegate types declared in the compilation, are specified in the [Delegate Types](#delegate-types) section. Events are not supported. The conversion of a method group to a `Func` type, such as `Func<int, int> f = Math.Abs;`, is not supported, nor are conversions between `Func` types that rely on variance.
+The other delegate types, the closure types, such as `Action`, `Predicate<T>`, `Comparison<T>` and the delegate types declared in the compilation, are specified in the [Delegate Types](#delegate-types) section. Events are not supported. The conversion of a method group to a `Func` type, such as `Func<int, int> f = Math.Abs;`, is not supported, nor are conversions between `Func` types that rely on variance. The exception is the method group of a framework function that reads no mutable state and is not generic, such as `parameters.Contains` for an `ImmutableArray<string>` `parameters`, whose receiver, if any, a lambda can capture: it is translated as the equivalent lambda, `((i_<<m>>: <<type1>>, ...) => <<receiver>>.<<#name>>(i_<<m>>, ...))`, where the types are those of the parameters of the `Func` type and `i_<<m>>` are bound variables, as those of the LINQ queries (see the [LINQ](#linq) section).
 
 The tokens of a translated function type have the C# type as their counterpart.
 
@@ -3974,6 +3974,26 @@ The following is informative:
 + Since the lambdas given to LINQ calls that are not stateful are total functions without effects, the number of times C# calls them, and their order, cannot be observed, and translating a chain to a sequence gives the same elements.
 
 Counterparts (see the [Token Mapping](#token-mapping) section): the tokens of the translation of a LINQ call, outside the translated source and arguments, have the name of the method as their counterpart. For a source, `[..]` and `.Elements()` have the source as their counterpart.
+
+##### Frozen Collections
+
+The extension methods `ToFrozenDictionary` of `System.Collections.Frozen.FrozenDictionary`, with a key selector and with or without an element selector, and `ToFrozenSet` of `System.Collections.Frozen.FrozenSet`, called on a source of a LINQ call (see the [LINQ](#linq) section), are translated as creations, although their parameter of type `IEnumerable<T>` is not supported otherwise:
+
+```text
+<<source>>.ToFrozenDictionary(<<keySelector>>, <<elementSelector>>, <<comparer>>)
+<<source>>.ToFrozenSet(<<comparer>>)
+```
+
+Translation results, hoisted as any creation:
+
+```text
+FrozenDictionaryOf(LinqSelect(<<s>>, <<keySelector>>), LinqSelect(<<s>>, <<elementSelector>>))
+FrozenSetOf(<<s>>)
+```
+
+*s* is the sequence of *source*, and *keySelector* and *elementSelector* are translated as the function of a chain. Without an element selector, the values are the elements of *s*. `FrozenDictionaryOf` and `FrozenSetOf` are methods of the [CAWD framework](#cawd-framework) that create the collection. *comparer* must be omitted, `null`, or a static property of `StringComparer`, such as `StringComparer.Ordinal`: the comparer of a frozen collection is not known to Dafny, and it is not translated. `ToFrozenDictionary` throws `ArgumentException` when the comparer finds two equal keys, which a precondition cannot exclude: unlike the `ArgumentException` of other methods (see the [Throwing Methods](#throwing-methods) section), it is an exception exit, and `FrozenDictionaryOf` returns an `Outcome`. `ToFrozenSet` cannot throw. The overload of `ToFrozenDictionary` that takes a sequence of `KeyValuePair<TKey, TValue>` without selectors is not supported.
+
+The tokens added have the name of the method as their counterpart.
 
 ##### LINQ Calls With Effects
 
@@ -4322,7 +4342,7 @@ A code marked *Obsolete* is no longer used: the feature is supported since the v
 | 2015 | `UnsupportedParameterModifier` | A parameter modifier that is not supported, such as `scoped` on a parameter that is not a span, `params` on a type that is not an array or `ReadOnlySpan<T>`, an `out` or `ref` parameter of a constructor, or a modifier on a primary constructor or lambda parameter | [Parameters](#parameters), [Primary Constructors](#primary-constructors), [Lambda Expression](#lambda-expression) |
 | 2016 | `ParameterAssignment` | An assignment of a parameter that is neither `ref` nor `out` | [Parameters](#parameters) |
 | 2017 | `LocalFunctionCapture` | A local function that uses a variable it cannot capture, or assigns a captured variable | [Local Function Statement](#local-function-statement) |
-| 2018 | `MethodGroupConversion` | A method group converted to a `Func` type, or to a closure type when the method doesn't return the type that the delegate returns, has `out` or `ref` parameters or type parameters, or is a local function, an extension member or a method of a structure | [Local Function Statement](#local-function-statement), [Function Types](#function-types), [Method Groups](#method-groups) |
+| 2018 | `MethodGroupConversion` | A method group converted to a `Func` type, other than that of a framework function that reads no mutable state, or to a closure type when the method doesn't return the type that the delegate returns, has `out` or `ref` parameters or type parameters, or is a local function, an extension member or a method of a structure | [Local Function Statement](#local-function-statement), [Function Types](#function-types), [Method Groups](#method-groups) |
 | 2019 | `UserDefinedOperator` | A user-defined operator or conversion, declared or used, other than an operator of a framework type that the framework declares as a framework function | [Structure Equality](#structure-equality), [Class](#class), [Binary Operators](#binary-operators) |
 | 2020 | `EventDeclaration` | An event, declared or used | [Function Types](#function-types) |
 | 2021 | `Finalizer` | A finalizer | [Class](#class) |
@@ -4400,7 +4420,7 @@ A code marked *Obsolete* is no longer used: the feature is supported since the v
 | 5015 | `RangeOrIndexFromEnd` | A range or an index from the end on a type other than an array, a `string` or a `ReadOnlySpan<T>`, or a value of type `System.Index` or `System.Range` | [Ranges and Indices From the End](#ranges-and-indices-from-the-end) |
 | 5016 | `SpreadElement` | A spread element `..` whose source is not an array, a framework collection or a LINQ chain | [Spread Elements](#spread-elements), [Object and Collection Initializers](#object-and-collection-initializers) |
 | 5017 | `NestedInitializer` | A nested initializer or an index initializer | [Object and Collection Initializers](#object-and-collection-initializers) |
-| 5018 | `InitializerValueWithCall` | A call in the value of an `init` or `required` member in an object initializer | [Object and Collection Initializers](#object-and-collection-initializers) |
+| 5018 | `InitializerValueWithCall` | A call in the value of an `init` or `required` member in an object initializer, when the constructor can have an effect, or an argument of the creation contains a call | [Object and Collection Initializers](#object-and-collection-initializers) |
 | 5019 | `UnsupportedCollectionExpression` | A collection expression whose type is not an array or a class with `Add` | [Object and Collection Initializers](#object-and-collection-initializers) |
 | 5020 | `ThrowExpressionPosition` | A throw expression in a lambda, a `switch` expression arm that cannot be hoisted, or a contract | [Throw Expression](#throw-expression) |
 | 5021 | `LambdaWithState` | A lambda that reads mutable state, calls a method, creates an object, assigns, or captures a variable that is assigned, other than a lambda converted to a closure type or given to a LINQ call | [Lambda Expression](#lambda-expression) |

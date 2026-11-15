@@ -142,12 +142,31 @@ internal sealed partial class TranslationSession
             return;
         }
 
-        foreach (ISimpleAssignmentOperation Assignment in InitList.Where(p => NeedsHoisting(p.Value)))
-            throw UnsupportedException.Create(UnsupportedCode.InitializerValueWithCall, $"The value of the member {GetMember(Assignment).Name} in the initializer of {creation.Syntax} contains a call.", Assignment.Syntax.GetLocation());
+        bool IsHoistingInitValues = InitList.Any(p => NeedsHoisting(p.Value));
+
+        if (IsHoistingInitValues && (creation.Arguments.Any(p => NeedsHoisting(p.Value)) || !IsEffectFreeConstructor(type, constructor)))
+        {
+            foreach (ISimpleAssignmentOperation Assignment in InitList.Where(p => NeedsHoisting(p.Value)))
+                throw UnsupportedException.Create(UnsupportedCode.InitializerValueWithCall, $"The value of the member {GetMember(Assignment).Name} in the initializer of {creation.Syntax} contains a call.", Assignment.Syntax.GetLocation());
+        }
 
         List<ISymbol> InitMembers = OrderMembers(type, InitList.Select(GetMember));
         List<IOperation> InitValues = [.. InitMembers.Select(p => InitList.First(q => GetMember(q).OriginalDefinition.Equals(p, SymbolEqualityComparer.Default)).Value)];
+        List<string>? InitNames = null;
         DafnyWriter Creation = new();
+
+        // The values are evaluated before the creation, in the order of the source, rather than after the constructor as in C#, which is equivalent since the
+        // constructor has no effect that they could observe. They are then passed in the order of the members of the constructor.
+        if (IsHoistingInitValues)
+        {
+            Dictionary<ISymbol, string> TemporaryTable = new(SymbolEqualityComparer.Default);
+
+            foreach (ISimpleAssignmentOperation Assignment in InitList)
+                TemporaryTable[GetMember(Assignment).OriginalDefinition] = WriteInitValueTemporary(Context, Assignment);
+
+            InitNames = [.. InitMembers.Select(p => TemporaryTable[p])];
+            InitValues = [];
+        }
 
         RequireType(type);
         Creation.Write("new", CreationCounterpart);
@@ -156,7 +175,7 @@ internal sealed partial class TranslationSession
         WriteTypeArguments(Creation, type, TypeCounterpart, CreationLocation);
         Creation.Write(".", TypeCounterpart);
         Creation.Write(GetName(IdentifierKind.Constructor, GetConstructorId(constructor.OriginalDefinition, InitMembers), type.Name, CreationLocation), TypeCounterpart);
-        WriteArguments(Creation, creation.Arguments, TypeCounterpart, InitValues);
+        WriteArguments(Creation, creation.Arguments, TypeCounterpart, InitValues, InitNames);
 
         DafnyWriter Temporary = WriteValueTemporary(Context, Creation, type, CreationCounterpart, CreationLocation);
 
@@ -170,6 +189,48 @@ internal sealed partial class TranslationSession
 
         writer.Append(Temporary);
     }
+
+    // var <<temporary>>: <<type>> := <<value>>;, for the value of an init member evaluated before the creation, and the name of the temporary variable.
+    private string WriteInitValueTemporary(BodyContext context, ISimpleAssignmentOperation assignment)
+    {
+        Counterpart ValueCounterpart = Counterpart.Of(assignment.Value.Syntax);
+        Location ValueLocation = assignment.Value.Syntax.GetLocation();
+        ITypeSymbol Type = assignment.Target.Type ?? throw new InvalidOperationException($"The member of {assignment.Syntax} has no type.");
+        DafnyWriter Value = new();
+
+        WriteValue(Value, assignment.Value);
+
+        string Name = context.CreateTemporary();
+
+        WriteTemporary(context, Name, p => WriteType(p, Type, ValueCounterpart, ValueLocation), Value, ValueCounterpart);
+        return Name;
+    }
+
+    // A constructor whose call has no effect that a call in the value of an init member could observe: the constructor of a class that derives from object,
+    // implicit or without call or creation in its body and in its constructor initializer, of a class without call or creation in the initializers of its
+    // fields and auto-properties.
+    private bool IsEffectFreeConstructor(INamedTypeSymbol type, IMethodSymbol constructor)
+        => type.BaseType?.SpecialType == SpecialType.System_Object &&
+           !GetInstanceFields(type.OriginalDefinition).Any(p => p.Initializer is EqualsValueClauseSyntax Initializer && SyntaxNeedsHoisting(Initializer.Value)) &&
+           (constructor.IsImplicitlyDeclared || constructor.DeclaringSyntaxReferences.All(p => p.GetSyntax() is not ConstructorDeclarationSyntax Declaration || IsEffectFreeDeclaration(Declaration)));
+
+    // A constructor declaration whose body only assigns members of this, with values without call or creation, and whose constructor initializer has no call or
+    // creation. Another statement, such as the increment of a static property, could have an effect without a call.
+    private bool IsEffectFreeDeclaration(ConstructorDeclarationSyntax declaration)
+        => (declaration.Body is null || declaration.Body.Statements.All(p => p is ExpressionStatementSyntax Statement && IsOwnMemberAssignment(Statement.Expression))) &&
+           (declaration.ExpressionBody is null || IsOwnMemberAssignment(declaration.ExpressionBody.Expression)) &&
+           (declaration.Initializer is null || !SyntaxNeedsHoisting(declaration.Initializer));
+
+    // An assignment of a field or an auto-property of this, whose value has no call or creation. The set accessor of another property can have an effect.
+    private bool IsOwnMemberAssignment(ExpressionSyntax expression)
+        => GetSemanticModel(expression.SyntaxTree).GetOperation(expression) is ISimpleAssignmentOperation { Target: IMemberReferenceOperation { Instance: IInstanceReferenceOperation } Target } Assignment &&
+           (Target is IFieldReferenceOperation ||
+            (Target is IPropertyReferenceOperation Property && Property.Property.DeclaringSyntaxReferences.All(p => p.GetSyntax() is PropertyDeclarationSyntax Declaration && IsAutoProperty(Declaration)))) &&
+           !NeedsHoisting(Assignment.Value);
+
+    // Whether the operations of a node contain a hoisted part.
+    private bool SyntaxNeedsHoisting(SyntaxNode node)
+        => GetSemanticModel(node.SyntaxTree).GetOperation(node) is not IOperation Operation || NeedsHoisting(Operation);
 
     // The assigned member, with the symbol of its source if it is a member of another compilation of the list.
     private ISymbol GetMember(ISimpleAssignmentOperation assignment)

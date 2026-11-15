@@ -347,6 +347,152 @@ internal class ScanMembersEndToEndTest
     }
 
     [Test]
+    public void TestArrayTrueForAllAndCompareOrdinal()
+    {
+        const string Source = """
+            #nullable enable
+            namespace Sample;
+
+            using System;
+
+            public static class Checks
+            {
+                // The case of DataModelExtensions: Array.TrueForAll with a lambda and with a method group.
+                /// <nothrow/>
+                public static bool AreLowerBounds(string[] bounds)
+                    => Array.TrueForAll(bounds, p => string.Equals(p, "0", StringComparison.Ordinal));
+
+                /// <nothrow/>
+                public static bool IsName(string text)
+                    => text.Length > 0;
+
+                /// <nothrow/>
+                public static bool AreNames(string[] names)
+                    => Array.TrueForAll(names, IsName);
+
+                /// <nothrow/>
+                /// <postcondition condition="result"/>
+                public static bool Empty()
+                {
+                    string[] NoName = [];
+                    return Array.TrueForAll(NoName, IsName);
+                }
+
+                // The case of AdptCore: CompareOrdinal as the last criterion of a comparison.
+                /// <nothrow/>
+                public static int Compare(string x, string y)
+                    => string.CompareOrdinal(y, x);
+
+                /// <nothrow/>
+                /// <postcondition condition="result"/>
+                public static bool Ordinals()
+                    => string.CompareOrdinal("a", "b") < 0 && string.CompareOrdinal("b", "a") > 0 && string.CompareOrdinal("ab", "ab") == 0 &&
+                       string.CompareOrdinal("a", "ab") < 0 && string.CompareOrdinal(null, "a") < 0 && string.CompareOrdinal(null, null) == 0;
+            }
+            """;
+
+        AssertVerifies(Source, "Checks");
+    }
+
+    [Test]
+    public void TestContainsInLambdasAndInitValues()
+    {
+        const string Source = """
+            #nullable enable
+            namespace Sample;
+
+            using System;
+            using System.Collections.Frozen;
+            using System.Collections.Immutable;
+            using System.Linq;
+
+            public sealed class Documentation
+            {
+                public ImmutableArray<string> Preconditions { get; init; } = [];
+
+                public bool IsDeclaredNotToThrow { get; init; }
+            }
+
+            public static class Patterns
+            {
+                // The cases of AdptCore: Contains of an immutable array and of a frozen set in lambdas, and a method group.
+                /// <nothrow/>
+                /// <precondition condition="!parameters.IsDefault" cref="System.ArgumentException"/>
+                public static Func<string, bool> GetPredicate(ImmutableArray<string> parameters, bool isInherited)
+                    => isInherited ? p => parameters.Contains(p) || p.Length == 0 : parameters.Contains;
+
+                /// <nothrow/>
+                public static bool HasLangword(string[] words, FrozenSet<string> langwordSet)
+                    => words.Any(p => langwordSet.Contains(p));
+
+                // The case of AdptCore: a call in the value of an init member.
+                /// <nothrow/>
+                public static ImmutableArray<string> Generate(string text)
+                    => [text];
+
+                /// <nothrow/>
+                public static Documentation Merge(string text, bool isDeclaredNotToThrow)
+                    => new()
+                    {
+                        Preconditions = Generate(text),
+                        IsDeclaredNotToThrow = isDeclaredNotToThrow,
+                    };
+            }
+            """;
+
+        AssertVerifies(Source, "Patterns");
+    }
+
+    [Test]
+    public void TestFrozenCollections()
+    {
+        const string Source = """
+            #nullable enable
+            namespace Sample;
+
+            using System;
+            using System.Collections.Frozen;
+            using System.Collections.Generic;
+
+            // The case of AdptCore: a class whose property is initialized with the empty frozen dictionary, a framework function, so that its constructor has
+            // no effect, and the value of the init member, a creation that can throw, is evaluated before the creation.
+            public sealed class PatternList
+            {
+                private PatternList()
+                {
+                }
+
+                internal FrozenDictionary<string, string> ConditionTable { get; private init; } = FrozenDictionary<string, string>.Empty;
+
+                public static PatternList Create(Dictionary<string, (int FirstIndex, string Condition)> entryTable)
+                    => new() { ConditionTable = entryTable.ToFrozenDictionary(p => p.Key, p => p.Value.Condition, StringComparer.Ordinal) };
+            }
+
+            public static class Tables
+            {
+                // The case of AdptCore: ToFrozenDictionary with a key selector, an element selector and a comparer, which throws for two equal keys.
+                public static FrozenDictionary<string, string> Freeze(Dictionary<string, (int FirstIndex, string Condition)> table)
+                    => table.ToFrozenDictionary(p => p.Key, p => p.Value.Condition, StringComparer.Ordinal);
+
+                // ToFrozenSet doesn't throw: the comparer keeps one of the elements it finds equal.
+                /// <nothrow/>
+                public static FrozenSet<string> Words()
+                    => new[] { "true", "false", "null" }.ToFrozenSet(StringComparer.Ordinal);
+
+                /// <nothrow/>
+                /// <postcondition condition="result"/>
+                public static bool Single()
+                {
+                    FrozenSet<string> Set = new[] { "true" }.ToFrozenSet();
+                    return Set.Count == 1;
+                }
+            }
+            """;
+
+        AssertVerifies(Source, "Tables");
+    }
+
+    [Test]
     public void TestOtherComparerInRecordEquality()
     {
         const string Source = """

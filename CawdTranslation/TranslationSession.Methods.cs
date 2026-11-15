@@ -37,6 +37,10 @@ internal sealed partial class TranslationSession
         if (Method.MethodKind == MethodKind.DelegateInvoke && IsClosureType(Method.ContainingType))
             return Remember(Method, false);
 
+        // ToFrozenDictionary throws for two equal keys, which a precondition cannot exclude, since the comparer is not known to Dafny.
+        if (IsFrozenCreation(Method))
+            return Remember(Method, Method.Name == ToFrozenDictionaryName);
+
         // A method of another compilation of the list is decided by its source, and a method declared in the framework by its contract.
         if (!IsOwnSource(Method))
         {

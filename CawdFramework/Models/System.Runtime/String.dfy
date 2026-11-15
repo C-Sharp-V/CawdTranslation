@@ -103,6 +103,15 @@ trait t_ea6d3ad5882a4b9b extends object
         reads value
         ensures m_f7f98eb983272537(separator, value).Value == JoinCharacters(separator, value[..])
 
+    // CompareOrdinal(System.String,System.String): only the sign of the result is specified. The code units are compared in order, a null string is less
+    // than any other string, and two null strings are equal.
+    static function {:axiom} m_2253f859cdc6f258(strA: t_ea6d3ad5882a4b9b?, strB: t_ea6d3ad5882a4b9b?): int32
+        ensures strA == null && strB == null ==> m_2253f859cdc6f258(strA, strB) == 0
+        ensures strA == null && strB != null ==> m_2253f859cdc6f258(strA, strB) < 0
+        ensures strA != null && strB == null ==> m_2253f859cdc6f258(strA, strB) > 0
+        ensures strA != null && strB != null ==> (m_2253f859cdc6f258(strA, strB) == 0 <==> strA.Value == strB.Value)
+        ensures strA != null && strB != null ==> (m_2253f859cdc6f258(strA, strB) < 0 <==> OrdinalLess(strA.Value, strB.Value))
+
     // IsNullOrEmpty(System.String).
     static function m_ec945b784c7284f3(value: t_ea6d3ad5882a4b9b?): bool
     {
@@ -428,6 +437,13 @@ function {:fuel 5} DecimalText(n: nat): seq<char16>
 function {:axiom} IntegerText(n: int): t_ea6d3ad5882a4b9b
     ensures n >= 0 ==> IntegerText(n).Value == DecimalText(n)
     ensures n < 0 ==> OrdinalEndsWith(IntegerText(n).Value, DecimalText(-n))
+
+// Whether s is before t in the order of their code units: a prefix is before a longer sequence.
+predicate {:fuel 5} OrdinalLess(s: seq<char16>, t: seq<char16>)
+    decreases |s|
+{
+    if |s| == 0 then |t| > 0 else |t| > 0 && (s[0] < t[0] || (s[0] == t[0] && OrdinalLess(s[1..], t[1..])))
+}
 
 // The characters of a string that can be null, with those of an empty string for null.
 function StringCharacters(s: t_ea6d3ad5882a4b9b?): seq<char16>

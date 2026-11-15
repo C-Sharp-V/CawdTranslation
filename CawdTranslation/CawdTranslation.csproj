@@ -8,15 +8,15 @@
 
         <AssemblyName>CSharpV.Cawd.Translation</AssemblyName>
         <RootNamespace>CSharpV.Cawd.Translation</RootNamespace>
-        <Version>1.2.25</Version>
+        <Version>1.2.27</Version>
         <Authors>David Le Bansais</Authors>
         <Company>C-Sharp-V</Company>
         <Product />
         <Title>C#V Translation for Contract Analysis With Dafny</Title>
         <Description>The translation library used in C#V to create Dafny code from C#.</Description>
         <Copyright>Copyright © 2026 David Le Bansais</Copyright>
-        <AssemblyVersion>1.2.25.32</AssemblyVersion>
-        <FileVersion>1.2.25.32</FileVersion>
+        <AssemblyVersion>1.2.27.34</AssemblyVersion>
+        <FileVersion>1.2.27.34</FileVersion>
         <RepositoryUrl>https://github.com/C-Sharp-V/CawdTranslation</RepositoryUrl>
         <SuppressTfmSupportBuildWarnings>true</SuppressTfmSupportBuildWarnings>
 

@@ -1,6 +1,7 @@
 namespace CSharpV.Cawd.Translation;
 
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -30,8 +31,14 @@ internal sealed partial class TranslationSession
 
         Location CreationLocation = creation.Syntax.GetLocation();
 
+        if (creation.Target is IMethodReferenceOperation Reference && IsFunctionMethodGroup(creation, Reference))
+        {
+            WriteMethodGroupLambda(writer, creation, Reference);
+            return;
+        }
+
         if (creation.Target is IMethodReferenceOperation)
-            throw UnsupportedException.Create(UnsupportedCode.MethodGroupConversion, $"The method {creation.Target.Syntax} is converted to {creation.Type?.ToDisplayString()}: only lambdas are converted to delegates.", CreationLocation);
+            throw UnsupportedException.Create(UnsupportedCode.MethodGroupConversion, $"The method {creation.Target.Syntax} is converted to {creation.Type?.ToDisplayString()}: only lambdas, and the method groups of framework functions that read no mutable state, are converted to delegates.", CreationLocation);
 
         if (creation.Target is not IAnonymousFunctionOperation { Syntax: LambdaExpressionSyntax } Lambda)
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedDelegateType, $"The conversion of {creation.Target.Syntax} to {creation.Type?.ToDisplayString()} is not supported: only lambdas are converted to delegates.", CreationLocation);
@@ -40,6 +47,44 @@ internal sealed partial class TranslationSession
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedDelegateType, $"The lambda {Lambda.Syntax} is converted to {creation.Type?.ToDisplayString()}, which is not a Func type.", CreationLocation);
 
         WriteLambda(writer, Lambda, (LambdaExpressionSyntax)Lambda.Syntax);
+    }
+
+    // The method group of a framework function that reads no mutable state, not generic, converted to a Func type, whose receiver can be captured by a lambda:
+    // it is equivalent to the lambda that calls the function with the parameters of the Func type.
+    private bool IsFunctionMethodGroup(IDelegateCreationOperation creation, IMethodReferenceOperation reference)
+        => IsFuncType(creation.Type) &&
+           !reference.Method.IsGenericMethod &&
+           IsStateFreeCall(reference.Method) &&
+           (reference.Instance is null || FindStatefulPart(reference.Instance, GetSemanticModel(creation.Syntax.SyntaxTree).GetEnclosingSymbol(creation.Syntax.SpanStart)) is null);
+
+    // ((i_1: <<type1>>, ..., i_N: <<typeN>>) => <<receiver>>.<<#name>>(i_1, ..., i_N)), where the types are those of the parameters of the Func type.
+    private void WriteMethodGroupLambda(DafnyWriter writer, IDelegateCreationOperation creation, IMethodReferenceOperation reference)
+    {
+        Counterpart GroupCounterpart = Counterpart.Of(reference.Syntax);
+        Location GroupLocation = reference.Syntax.GetLocation();
+        IMethodSymbol Invoke = (creation.Type as INamedTypeSymbol)?.DelegateInvokeMethod ?? throw new InvalidOperationException($"The type {creation.Type} has no Invoke method.");
+        List<string> NameList = [.. Invoke.Parameters.Select(_ => CreateBoundVariable())];
+
+        writer.WriteText("((", GroupCounterpart);
+
+        for (int i = 0; i < NameList.Count; i++)
+        {
+            if (i > 0)
+                writer.WriteText(", ", GroupCounterpart);
+
+            writer.WriteText($"{NameList[i]}: ", GroupCounterpart);
+            WriteType(writer, Invoke.Parameters[i].Type, GroupCounterpart, GroupLocation);
+        }
+
+        writer.WriteText(") => ", GroupCounterpart);
+
+        if (reference.Instance is null)
+            WriteStaticPrefix(writer, reference.Method.ContainingType, GroupCounterpart, GroupLocation);
+        else
+            WriteReceiver(writer, reference.Instance, reference.Method.ContainingType, GroupCounterpart, out _);
+
+        writer.Write(GetFrameworkMemberName(reference.Method), GroupCounterpart);
+        writer.WriteText($"({string.Join(", ", NameList)}))", GroupCounterpart);
     }
 
     // ((<<#parameter1>>: <<type1>>, ..., <<#parameterN>>: <<typeN>>) => <<expression>>)
