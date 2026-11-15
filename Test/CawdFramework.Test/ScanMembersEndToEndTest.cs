@@ -308,6 +308,74 @@ internal class ScanMembersEndToEndTest
         AssertVerifies(Source, "Joins");
     }
 
+    [Test]
+    public void TestOrdinalComparerInRecordEquality()
+    {
+        const string Source = """
+            #nullable enable
+            namespace Sample;
+
+            using System;
+            using System.Collections.Immutable;
+            using System.Linq;
+
+            // The case of DataModelExtensions: SequenceEqual with StringComparer.Ordinal in the Equals method of a record.
+            public record Segment(string Identifier, ImmutableArray<string> TypeArguments)
+            {
+                /// <nothrow/>
+                public virtual bool Equals(Segment? other)
+                    => other is not null &&
+                       string.Equals(Identifier, other.Identifier, StringComparison.Ordinal) &&
+                       !TypeArguments.IsDefault && !other.TypeArguments.IsDefault &&
+                       TypeArguments.SequenceEqual(other.TypeArguments, StringComparer.Ordinal);
+
+                /// <nothrow/>
+                public override int GetHashCode()
+                    => Identifier.Length;
+            }
+
+            public static class Segments
+            {
+                // The equality operator calls the Equals method, whose translation is the equality function of the record.
+                /// <nothrow/>
+                public static bool Same(Segment first, Segment second)
+                    => first == second;
+            }
+            """;
+
+        AssertVerifies(Source, "Segments");
+    }
+
+    [Test]
+    public void TestOtherComparerInRecordEquality()
+    {
+        const string Source = """
+            #nullable enable
+            namespace Sample;
+
+            using System;
+            using System.Collections.Immutable;
+            using System.Linq;
+
+            // OrdinalIgnoreCase doesn't compare strings as their == operator.
+            public record Segment(ImmutableArray<string> TypeArguments)
+            {
+                /// <nothrow/>
+                public virtual bool Equals(Segment? other)
+                    => other is not null && !TypeArguments.IsDefault && !other.TypeArguments.IsDefault && TypeArguments.SequenceEqual(other.TypeArguments, StringComparer.OrdinalIgnoreCase);
+
+                /// <nothrow/>
+                public override int GetHashCode()
+                    => 0;
+            }
+            """;
+
+        ImmutableArray<SyntaxTree> Trees = [CSharpSyntaxTree.ParseText(Source)];
+        TranslationResult Result = EndToEnd.Translate(EndToEnd.CreateNetCompilation("Segments", Trees), Trees);
+
+        Assert.That(Result.UnsupportedFeature.Message, Does.StartWith("CAWD1018: The Equals method of Sample.Segment contains StringComparer.OrdinalIgnoreCase"));
+    }
+
     private static void AssertVerifies(string source, string assemblyName)
     {
         ImmutableArray<SyntaxTree> Trees = [CSharpSyntaxTree.ParseText(source)];

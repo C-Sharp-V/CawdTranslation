@@ -178,7 +178,7 @@ internal sealed partial class TranslationSession
                 return operation;
         }
 
-        foreach (IOperation Child in operation.ChildOperations)
+        foreach (IOperation Child in operation.ChildOperations.Where(p => !IsIgnoredComparerArgument(p)))
         {
             if (FindStatefulPart(Child, member) is IOperation Part)
                 return Part;

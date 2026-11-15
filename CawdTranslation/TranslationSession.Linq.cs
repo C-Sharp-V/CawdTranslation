@@ -111,9 +111,21 @@ internal sealed partial class TranslationSession
     private static string? GetLinqIntegerSuffix(ITypeSymbol type)
         => type.SpecialType == SpecialType.System_Int32 ? "Int32" : type.SpecialType == SpecialType.System_Int64 ? "Int64" : null;
 
-    // An omitted optional comparer, or null, selects the default comparer.
+    // An omitted optional comparer, or null, selects the default comparer. StringComparer.Ordinal compares strings as their == operator, which is ordinal, so it
+    // is the default comparer of a query on strings.
     private static bool IsDefaultComparer(IOperation? comparer)
-        => comparer is null || (comparer.ConstantValue.HasValue && comparer.ConstantValue.Value is null);
+        => comparer is null || (comparer.ConstantValue.HasValue && comparer.ConstantValue.Value is null) || IsOrdinalStringComparer(comparer);
+
+    // StringComparer.Ordinal, converted to IEqualityComparer<string?>.
+    private static bool IsOrdinalStringComparer(IOperation comparer)
+        => (comparer is IConversionOperation { IsImplicit: true } Conversion ? Conversion.Operand : comparer) is IPropertyReferenceOperation { Property: { IsStatic: true, Name: "Ordinal", ContainingType: { Name: "StringComparer", ContainingNamespace: { Name: "System", ContainingNamespace.IsGlobalNamespace: true } } } };
+
+    // The comparer argument of a LINQ query that selects the default comparer, which the translation doesn't write, and which therefore reads no state.
+    private static bool IsIgnoredComparerArgument(IOperation operation)
+        => operation is IArgumentOperation { Parent: IInvocationOperation Invocation, Parameter.Ordinal: > 0 } Argument &&
+           IsLinqMethod(Invocation.TargetMethod) &&
+           Argument.Parameter.Type is INamedTypeSymbol { Name: "IEqualityComparer" } &&
+           IsOrdinalStringComparer(Argument.Value);
 
     // The value of the argument of a parameter, by its ordinal in the method that is not reduced, where the source is the parameter 0, or null if it is omitted.
     private static IOperation? GetLinqArgument(IInvocationOperation invocation, int ordinal)
