@@ -117,10 +117,10 @@ internal sealed partial class TranslationSession
         writer.WriteText($" else {None})", Question);
     }
 
-    // The access is hoisted if it contains a hoisted part, or a nested null-conditional operator whose receiver is evaluated into a temporary variable, which
-    // must be evaluated only when the receiver of this operator is not null.
+    // The access is hoisted if it contains a hoisted part or a hoisted read, or a nested null-conditional operator whose receiver is evaluated into a temporary
+    // variable, which must be evaluated only when the receiver of this operator is not null.
     private bool NeedsConditionalHoisting(IConditionalAccessOperation access)
-        => NeedsHoisting(access.WhenNotNull) ||
+        => IsHoistedOperand(access.WhenNotNull) ||
            access.WhenNotNull.DescendantsAndSelf().OfType<IConditionalAccessOperation>().Any(p => p.Operation is not (ILocalReferenceOperation or IParameterReferenceOperation) && !p.Operation.ConstantValue.HasValue);
 
     // The access applied to the receiver, converted to the nullable value type of the expression if needed.
@@ -385,9 +385,9 @@ internal sealed partial class TranslationSession
             }
 
             // Each hole that is not supported is reported, and the holes are still written.
-            if (Part is not IInterpolationOperation { Alignment: null, FormatString: null } Hole || Hole.Expression.Type?.SpecialType != SpecialType.System_String)
+            if (Part is not IInterpolationOperation { Alignment: null, FormatString: null } Hole || Hole.Expression.Type is not ITypeSymbol HoleType || !IsSupportedHoleType(HoleType))
             {
-                WriteSibling(ref IsAbandoned, () => throw UnsupportedException.Create(UnsupportedCode.InterpolatedString, $"The hole {Part.Syntax} of an interpolated string is not a string, or has an alignment or a format.", Part.Syntax.GetLocation()));
+                WriteSibling(ref IsAbandoned, () => throw UnsupportedException.Create(UnsupportedCode.InterpolatedString, $"The hole {Part.Syntax} of an interpolated string is not a string, a char or an integer, or has an alignment or a format.", Part.Syntax.GetLocation()));
                 continue;
             }
 
@@ -396,7 +396,7 @@ internal sealed partial class TranslationSession
 
             Text = string.Empty;
             TextOperation = null;
-            PartList.Add(p => WriteSibling(ref IsAbandoned, () => WriteValue(p, Hole.Expression)));
+            PartList.Add(p => WriteSibling(ref IsAbandoned, () => WriteHole(p, Hole.Expression, HoleType)));
         }
 
         // The supported holes are still written, for their own unsupported features, but the concatenation lacks the unsupported holes.
@@ -416,6 +416,35 @@ internal sealed partial class TranslationSession
 
         WriteConcatenation(writer, StringType, PartList, PartList.Count, DollarCounterpart, StringLocation);
         ThrowIfAbandoned(IsAbandoned);
+    }
+
+    // A hole of type string, char, or an integer type other than nint and nuint.
+    private static bool IsSupportedHoleType(ITypeSymbol type)
+        => type.SpecialType is SpecialType.System_String or SpecialType.System_Char || (IsIntegerType(type) && type.SpecialType is not (SpecialType.System_IntPtr or SpecialType.System_UIntPtr));
+
+    // <<hole>> for a string, StringLiteral([<<hole>>]) for a char, which is formatted as itself whatever the culture, and IntegerText(<<hole>> as int) for an
+    // integer, whose text depends on the current culture for a negative value.
+    private void WriteHole(DafnyWriter writer, IOperation expression, ITypeSymbol type)
+    {
+        Counterpart HoleCounterpart = Counterpart.Of(expression.Syntax);
+
+        if (type.SpecialType == SpecialType.System_String)
+        {
+            WriteValue(writer, expression);
+            return;
+        }
+
+        if (type.SpecialType == SpecialType.System_Char)
+        {
+            writer.WriteText($"{StringLiteralName}([", HoleCounterpart);
+            WriteValue(writer, expression);
+            writer.WriteText("])", HoleCounterpart);
+            return;
+        }
+
+        writer.WriteText($"{IntegerTextName}(", HoleCounterpart);
+        WriteValue(writer, expression);
+        writer.WriteText(" as int)", HoleCounterpart);
     }
 
     private static Action<DafnyWriter> WriteTextPart(string text, Counterpart counterpart)

@@ -57,6 +57,19 @@ trait t_e1144ecedee9ca69<T> extends object, i_21d5deb6da6174ae<T>
         ensures result ==> exists i :: 0 <= i < |old(Elements())| && Elements() == old(Elements())[..i] + old(Elements())[i + 1..]
         ensures !result ==> Elements() == old(Elements())
 
+    // FindIndex(System.Predicate{`0}): Invoke is a method, so the elements that match cannot be stated; the result is only an index of the list, or -1. The
+    // predicate is assumed not to change the list, which .NET doesn't detect.
+    method m_4903c717dd63a046(matchPredicate: t_0e807f29ee2bfd35<T>) returns (result: int32)
+        modifies (iset o: object {:nowarn} | true)
+        ensures Elements() == old(Elements())
+        ensures -1 <= result as int < |Elements()|
+
+    // TrueForAll(System.Predicate{`0}): true for an empty list. The predicate is assumed not to change the list, as for FindIndex.
+    method m_5af5a1d222a17dd5(matchPredicate: t_0e807f29ee2bfd35<T>) returns (result: bool)
+        modifies (iset o: object {:nowarn} | true)
+        ensures Elements() == old(Elements())
+        ensures |Elements()| == 0 ==> result
+
     // Sort(System.Comparison{`0}): the elements are reordered. Invoke is a method, so the order for the comparison cannot be stated, and .NET throws
     // ArgumentException for a comparison that is not consistent, which is assumed not to happen.
     method m_91063752623980e4(comparison: t_93d5b3d46ff65ac7<T>)
@@ -116,6 +129,16 @@ class c_e1144ecedee9ca69<T> extends t_e1144ecedee9ca69<T>
         modifies (iset o: object {:nowarn} | true)
         ensures result ==> exists i :: 0 <= i < |old(Elements())| && Elements() == old(Elements())[..i] + old(Elements())[i + 1..]
         ensures !result ==> Elements() == old(Elements())
+
+    method {:axiom} m_4903c717dd63a046(matchPredicate: t_0e807f29ee2bfd35<T>) returns (result: int32)
+        modifies (iset o: object {:nowarn} | true)
+        ensures Elements() == old(Elements())
+        ensures -1 <= result as int < |Elements()|
+
+    method {:axiom} m_5af5a1d222a17dd5(matchPredicate: t_0e807f29ee2bfd35<T>) returns (result: bool)
+        modifies (iset o: object {:nowarn} | true)
+        ensures Elements() == old(Elements())
+        ensures |Elements()| == 0 ==> result
 
     method {:axiom} m_91063752623980e4(comparison: t_93d5b3d46ff65ac7<T>)
         modifies (iset o: object {:nowarn} | true)

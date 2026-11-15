@@ -109,7 +109,7 @@ class c_9019d2c5d6990e80<TKey, TValue> extends t_9019d2c5d6990e80<TKey, TValue>
         ensures forall k: TKey :: !m_2994eed38e6c9de4(k)
 
     // #ctor(System.Collections.Generic.IEqualityComparer{`0}).
-    constructor {:axiom} n_e9788a61edc29539(comparer: i_18ece496a0fa9a15?<TKey>)
+    constructor {:axiom} n_e9788a61edc29539(comparer: object?)
         ensures Elements() == []
         ensures forall k: TKey :: !m_2994eed38e6c9de4(k)
 

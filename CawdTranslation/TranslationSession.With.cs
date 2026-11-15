@@ -12,6 +12,8 @@ using Microsoft.CodeAnalysis.Operations;
 /// </summary>
 internal sealed partial class TranslationSession
 {
+    private const string RecordCloneName = "<Clone>$";
+
     private void WriteWith(DafnyWriter writer, IWithOperation with)
     {
         Counterpart WithCounterpart = with.Syntax is WithExpressionSyntax Syntax ? Counterpart.Of(Syntax.WithKeyword) : Counterpart.Of(with.Syntax);
@@ -21,6 +23,12 @@ internal sealed partial class TranslationSession
 
         if (AssignmentList.Count != with.Initializer.Initializers.Length || AssignmentList.Any(p => p.Target is not IMemberReferenceOperation { Member: IFieldSymbol or IPropertySymbol }))
             throw UnsupportedException.Create(UnsupportedCode.NestedInitializer, $"The with expression {with.Syntax} has a member that is not a field or a property.", WithLocation);
+
+        if (Type.DeclaringSyntaxReferences.IsEmpty && Type is { IsRecord: true, TypeKind: TypeKind.Class } && IsExternalType(Type.OriginalDefinition))
+        {
+            WriteExternalWith(writer, with, Type, AssignmentList, WithCounterpart, WithLocation);
+            return;
+        }
 
         if (Type.DeclaringSyntaxReferences.IsEmpty)
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedExpression, $"The with expression {with.Syntax} applies to {Type.ToDisplayString()}, which has no source.", WithLocation);
@@ -84,6 +92,52 @@ internal sealed partial class TranslationSession
         Creation.Write(")", WithCounterpart);
         WriteCreationResult(writer, with, Creation, Type);
     }
+
+    // var <<copy>>: <<type>> := <<receiver>>.<<#clone>>(); followed by <<copy>>.<<#init>>(<<value>>); for each member, as C# executes a with expression on
+    // an external record, whose fields are not declared: the clone method, then the init accessor of each member, in the order of the source.
+    private void WriteExternalWith(DafnyWriter writer, IWithOperation with, INamedTypeSymbol type, List<ISimpleAssignmentOperation> assignmentList, Counterpart counterpart, Location location)
+    {
+        BodyContext Context = GetCurrentBody(with);
+        IMethodSymbol Clone = type.OriginalDefinition.GetMembers(RecordCloneName).OfType<IMethodSymbol>().FirstOrDefault(IsRecordClone) ?? throw CreateUndeclaredCloneException(with, type, location);
+
+        if (!IsDeclaredExternalMethod(Clone) || !SymbolEqualityComparer.Default.Equals(Clone.ReturnType.OriginalDefinition, type.OriginalDefinition))
+            throw CreateUndeclaredCloneException(with, type, location);
+
+        INamedTypeSymbol CopyType = (INamedTypeSymbol)type.WithNullableAnnotation(NullableAnnotation.NotAnnotated);
+        DafnyWriter Receiver = new();
+
+        RequireType(type);
+        WriteValue(Receiver, with.Operand);
+        Receiver = WriteValueTemporary(Context, Receiver, CopyType, Counterpart.Of(with.Operand.Syntax), location);
+
+        DafnyWriter Copy = new();
+
+        Copy.Append(Receiver);
+        Copy.Write(".", counterpart);
+        Copy.Write(GetFrameworkMemberName(Clone), counterpart);
+        Copy.WriteText("()", counterpart);
+        Copy = WriteValueTemporary(Context, Copy, CopyType, counterpart, location);
+
+        foreach (ISimpleAssignmentOperation Assignment in assignmentList)
+        {
+            if (((IMemberReferenceOperation)Assignment.Target).Member is not IPropertySymbol { SetMethod: IMethodSymbol Setter } Property || !IsDeclaredExternalMethod(Setter))
+                throw UnsupportedException.Create(UnsupportedCode.NestedInitializer, $"The member {((IMemberReferenceOperation)Assignment.Target).Member.Name} of the with expression {with.Syntax} is not a property of {type.ToDisplayString()} with a declared accessor.", Assignment.Syntax.GetLocation());
+
+            DafnyWriter Prefix = new();
+            DafnyWriter Value = new();
+
+            WriteValue(Value, Assignment.Value);
+
+            Prefix.Append(Copy);
+            Prefix.Write(".", counterpart);
+            WriteStore(Context, variable: null, Prefix, Property, Value, Counterpart.Of(Assignment.Syntax), counterpart);
+        }
+
+        writer.Append(Copy);
+    }
+
+    private static UnsupportedException CreateUndeclaredCloneException(IWithOperation with, INamedTypeSymbol type, Location location)
+        => UnsupportedException.Create(UnsupportedCode.UnsupportedExpression, $"The with expression {with.Syntax} applies to {type.ToDisplayString()}, whose clone method is not declared.", location);
 
     // <<value>>.(<<#field1>> := <<value1>>, ..., <<#fieldK>> := <<valueK>>)
     private void WriteStructureWith(DafnyWriter writer, IWithOperation with, INamedTypeSymbol type, List<ISimpleAssignmentOperation> assignmentList, Counterpart counterpart)

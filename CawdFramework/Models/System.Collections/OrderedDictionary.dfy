@@ -255,11 +255,11 @@ class c_8c131a953861a700<TKey, TValue> extends t_8c131a953861a700<TKey, TValue>
         modifies (iset o: object {:nowarn} | true)
 
     // #ctor(System.Collections.Generic.IDictionary{`0,`1},System.Collections.Generic.IEqualityComparer{`0}).
-    constructor {:axiom} n_bdb826ea12a68593(dictionary: i_295483a888f21450<TKey, TValue>, comparer: i_18ece496a0fa9a15?<TKey>)
+    constructor {:axiom} n_bdb826ea12a68593(dictionary: i_295483a888f21450<TKey, TValue>, comparer: object?)
         modifies (iset o: object {:nowarn} | true)
 
     // #ctor(System.Collections.Generic.IEqualityComparer{`0}).
-    constructor {:axiom} n_cddaab66767934f1(comparer: i_18ece496a0fa9a15?<TKey>)
+    constructor {:axiom} n_cddaab66767934f1(comparer: object?)
         modifies (iset o: object {:nowarn} | true)
         ensures Elements() == []
         ensures forall k: TKey :: !m_2994eed38e6c9de4(k)
@@ -272,7 +272,7 @@ class c_8c131a953861a700<TKey, TValue> extends t_8c131a953861a700<TKey, TValue>
         ensures forall k: TKey :: !m_2994eed38e6c9de4(k)
 
     // #ctor(System.Int32,System.Collections.Generic.IEqualityComparer{`0}).
-    constructor {:axiom} n_b365eaef1456c728(capacity: int32, comparer: i_18ece496a0fa9a15?<TKey>)
+    constructor {:axiom} n_b365eaef1456c728(capacity: int32, comparer: object?)
         requires 0 <= capacity
         modifies (iset o: object {:nowarn} | true)
         ensures Elements() == []

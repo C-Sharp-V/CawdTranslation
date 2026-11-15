@@ -58,7 +58,7 @@ trait t_b062f304002a1635<T> extends object, i_21d5deb6da6174ae<T>
         modifies (iset o: object {:nowarn} | true)
 
     // IndexOf(`0,System.Int32,System.Int32,System.Collections.Generic.IEqualityComparer{`0}).
-    method m_69096cbb99fdc593(item: T, index: int32, count: int32, equalityComparer: i_18ece496a0fa9a15?<T>) returns (result: int32)
+    method m_69096cbb99fdc593(item: T, index: int32, count: int32, equalityComparer: object?) returns (result: int32)
         modifies (iset o: object {:nowarn} | true)
 
     // Insert(System.Int32,`0).
@@ -70,7 +70,7 @@ trait t_b062f304002a1635<T> extends object, i_21d5deb6da6174ae<T>
         modifies (iset o: object {:nowarn} | true)
 
     // LastIndexOf(`0,System.Int32,System.Int32,System.Collections.Generic.IEqualityComparer{`0}).
-    method m_66d4d2817f2dc178(item: T, index: int32, count: int32, equalityComparer: i_18ece496a0fa9a15?<T>) returns (result: int32)
+    method m_66d4d2817f2dc178(item: T, index: int32, count: int32, equalityComparer: object?) returns (result: int32)
         modifies (iset o: object {:nowarn} | true)
 
     // Remove(`0).
@@ -78,7 +78,7 @@ trait t_b062f304002a1635<T> extends object, i_21d5deb6da6174ae<T>
         modifies (iset o: object {:nowarn} | true)
 
     // Remove(`0,System.Collections.Generic.IEqualityComparer{`0}).
-    method m_4cb2243fa76b8e00(value: T, equalityComparer: i_18ece496a0fa9a15?<T>) returns (result: t_b062f304002a1635<T>)
+    method m_4cb2243fa76b8e00(value: T, equalityComparer: object?) returns (result: t_b062f304002a1635<T>)
         modifies (iset o: object {:nowarn} | true)
 
     // RemoveAt(System.Int32).
@@ -94,7 +94,7 @@ trait t_b062f304002a1635<T> extends object, i_21d5deb6da6174ae<T>
         modifies (iset o: object {:nowarn} | true)
 
     // Replace(`0,`0,System.Collections.Generic.IEqualityComparer{`0}).
-    method m_affbf8d5b1f86a53(oldValue: T, newValue: T, equalityComparer: i_18ece496a0fa9a15?<T>) returns (result: t_b062f304002a1635<T>)
+    method m_affbf8d5b1f86a53(oldValue: T, newValue: T, equalityComparer: object?) returns (result: t_b062f304002a1635<T>)
         modifies (iset o: object {:nowarn} | true)
 
     // Reverse.
@@ -167,7 +167,7 @@ class c_b062f304002a1635<T> extends t_b062f304002a1635<T>
     method {:axiom} m_fdb181ca923150f6(value: T) returns (result: int32)
         modifies (iset o: object {:nowarn} | true)
 
-    method {:axiom} m_69096cbb99fdc593(item: T, index: int32, count: int32, equalityComparer: i_18ece496a0fa9a15?<T>) returns (result: int32)
+    method {:axiom} m_69096cbb99fdc593(item: T, index: int32, count: int32, equalityComparer: object?) returns (result: int32)
         modifies (iset o: object {:nowarn} | true)
 
     method {:axiom} m_88474373f26e0a93(index: int32, item: T) returns (result: t_b062f304002a1635<T>)
@@ -176,13 +176,13 @@ class c_b062f304002a1635<T> extends t_b062f304002a1635<T>
     method {:axiom} m_ef952f551695f649(index: int32) returns (result: T)
         modifies (iset o: object {:nowarn} | true)
 
-    method {:axiom} m_66d4d2817f2dc178(item: T, index: int32, count: int32, equalityComparer: i_18ece496a0fa9a15?<T>) returns (result: int32)
+    method {:axiom} m_66d4d2817f2dc178(item: T, index: int32, count: int32, equalityComparer: object?) returns (result: int32)
         modifies (iset o: object {:nowarn} | true)
 
     method {:axiom} m_a0e61044cdf27576(value: T) returns (result: t_b062f304002a1635<T>)
         modifies (iset o: object {:nowarn} | true)
 
-    method {:axiom} m_4cb2243fa76b8e00(value: T, equalityComparer: i_18ece496a0fa9a15?<T>) returns (result: t_b062f304002a1635<T>)
+    method {:axiom} m_4cb2243fa76b8e00(value: T, equalityComparer: object?) returns (result: t_b062f304002a1635<T>)
         modifies (iset o: object {:nowarn} | true)
 
     method {:axiom} m_e9556fa17c7b979d(index: int32) returns (result: t_b062f304002a1635<T>)
@@ -194,7 +194,7 @@ class c_b062f304002a1635<T> extends t_b062f304002a1635<T>
     method {:axiom} m_b6c7173f5aeef636(oldValue: T, newValue: T) returns (result: t_b062f304002a1635<T>)
         modifies (iset o: object {:nowarn} | true)
 
-    method {:axiom} m_affbf8d5b1f86a53(oldValue: T, newValue: T, equalityComparer: i_18ece496a0fa9a15?<T>) returns (result: t_b062f304002a1635<T>)
+    method {:axiom} m_affbf8d5b1f86a53(oldValue: T, newValue: T, equalityComparer: object?) returns (result: t_b062f304002a1635<T>)
         modifies (iset o: object {:nowarn} | true)
 
     method {:axiom} m_fae1c6f105d6fca1() returns (result: t_b062f304002a1635<T>)
@@ -282,7 +282,7 @@ trait t_e7fe21dca88ee868<T> extends object, i_21d5deb6da6174ae<T>
         modifies (iset o: object {:nowarn} | true)
 
     // IndexOf(`0,System.Int32,System.Int32,System.Collections.Generic.IEqualityComparer{`0}).
-    method m_69096cbb99fdc593(item: T, index: int32, count: int32, equalityComparer: i_18ece496a0fa9a15?<T>) returns (result: int32)
+    method m_69096cbb99fdc593(item: T, index: int32, count: int32, equalityComparer: object?) returns (result: int32)
         modifies (iset o: object {:nowarn} | true)
 
     // Insert(System.Int32,`0).
@@ -306,7 +306,7 @@ trait t_e7fe21dca88ee868<T> extends object, i_21d5deb6da6174ae<T>
         modifies (iset o: object {:nowarn} | true)
 
     // LastIndexOf(`0,System.Int32,System.Int32,System.Collections.Generic.IEqualityComparer{`0}).
-    method m_66d4d2817f2dc178(item: T, startIndex: int32, count: int32, equalityComparer: i_18ece496a0fa9a15?<T>) returns (result: int32)
+    method m_66d4d2817f2dc178(item: T, startIndex: int32, count: int32, equalityComparer: object?) returns (result: int32)
         modifies (iset o: object {:nowarn} | true)
 
     // Remove(`0).
@@ -314,7 +314,7 @@ trait t_e7fe21dca88ee868<T> extends object, i_21d5deb6da6174ae<T>
         modifies (iset o: object {:nowarn} | true)
 
     // Remove(`0,System.Collections.Generic.IEqualityComparer{`0}).
-    method m_4cb2243fa76b8e00(item: T, equalityComparer: i_18ece496a0fa9a15?<T>) returns (result: bool)
+    method m_4cb2243fa76b8e00(item: T, equalityComparer: object?) returns (result: bool)
         modifies (iset o: object {:nowarn} | true)
 
     // RemoveAt(System.Int32).
@@ -330,7 +330,7 @@ trait t_e7fe21dca88ee868<T> extends object, i_21d5deb6da6174ae<T>
         modifies (iset o: object {:nowarn} | true)
 
     // Replace(`0,`0,System.Collections.Generic.IEqualityComparer{`0}).
-    method m_affbf8d5b1f86a53(oldValue: T, newValue: T, equalityComparer: i_18ece496a0fa9a15?<T>)
+    method m_affbf8d5b1f86a53(oldValue: T, newValue: T, equalityComparer: object?)
         modifies (iset o: object {:nowarn} | true)
 
     // Reverse.
@@ -405,7 +405,7 @@ class c_e7fe21dca88ee868<T> extends t_e7fe21dca88ee868<T>
     method {:axiom} m_d4ab03e32a2ceb0b(item: T, index: int32, count: int32) returns (result: int32)
         modifies (iset o: object {:nowarn} | true)
 
-    method {:axiom} m_69096cbb99fdc593(item: T, index: int32, count: int32, equalityComparer: i_18ece496a0fa9a15?<T>) returns (result: int32)
+    method {:axiom} m_69096cbb99fdc593(item: T, index: int32, count: int32, equalityComparer: object?) returns (result: int32)
         modifies (iset o: object {:nowarn} | true)
 
     method {:axiom} m_88474373f26e0a93(index: int32, item: T)
@@ -423,13 +423,13 @@ class c_e7fe21dca88ee868<T> extends t_e7fe21dca88ee868<T>
     method {:axiom} m_a478f69e937a56a0(item: T, startIndex: int32, count: int32) returns (result: int32)
         modifies (iset o: object {:nowarn} | true)
 
-    method {:axiom} m_66d4d2817f2dc178(item: T, startIndex: int32, count: int32, equalityComparer: i_18ece496a0fa9a15?<T>) returns (result: int32)
+    method {:axiom} m_66d4d2817f2dc178(item: T, startIndex: int32, count: int32, equalityComparer: object?) returns (result: int32)
         modifies (iset o: object {:nowarn} | true)
 
     method {:axiom} m_a0e61044cdf27576(item: T) returns (result: bool)
         modifies (iset o: object {:nowarn} | true)
 
-    method {:axiom} m_4cb2243fa76b8e00(item: T, equalityComparer: i_18ece496a0fa9a15?<T>) returns (result: bool)
+    method {:axiom} m_4cb2243fa76b8e00(item: T, equalityComparer: object?) returns (result: bool)
         modifies (iset o: object {:nowarn} | true)
 
     method {:axiom} m_e9556fa17c7b979d(index: int32)
@@ -441,7 +441,7 @@ class c_e7fe21dca88ee868<T> extends t_e7fe21dca88ee868<T>
     method {:axiom} m_b6c7173f5aeef636(oldValue: T, newValue: T)
         modifies (iset o: object {:nowarn} | true)
 
-    method {:axiom} m_affbf8d5b1f86a53(oldValue: T, newValue: T, equalityComparer: i_18ece496a0fa9a15?<T>)
+    method {:axiom} m_affbf8d5b1f86a53(oldValue: T, newValue: T, equalityComparer: object?)
         modifies (iset o: object {:nowarn} | true)
 
     method {:axiom} m_fae1c6f105d6fca1()

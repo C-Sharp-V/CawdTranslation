@@ -55,6 +55,12 @@ class c_730546d67c4bd7c3<T> extends t_730546d67c4bd7c3<T>
         ensures Elements() == []
         ensures forall x: T :: !m_1a7a0df50e033b17(x)
 
+    // #ctor(System.Collections.Generic.IEqualityComparer{`0}): the comparer is not known to Dafny, as for the default comparer, and its parameter has the type
+    // object? (see the Comparer Parameters section of the framework specification).
+    constructor {:axiom} n_1b68da29a5379f90(comparer: object?)
+        ensures Elements() == []
+        ensures forall x: T :: !m_1a7a0df50e033b17(x)
+
     function {:axiom} Elements(): BoundedSeq<T>
         reads this
 

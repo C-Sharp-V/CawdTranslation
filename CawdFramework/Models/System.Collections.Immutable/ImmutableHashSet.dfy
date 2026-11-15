@@ -32,7 +32,7 @@ trait t_981dda0086ba7c88<T> extends object, i_28c15bcdd6c0baaf<T>
         modifies (iset o: object {:nowarn} | true)
 
     // WithComparer(System.Collections.Generic.IEqualityComparer{`0}).
-    method m_af76657fa5005227(equalityComparer: i_18ece496a0fa9a15?<T>) returns (result: t_981dda0086ba7c88<T>)
+    method m_af76657fa5005227(equalityComparer: object?) returns (result: t_981dda0086ba7c88<T>)
         modifies (iset o: object {:nowarn} | true)
 
     // get_Count.
@@ -76,7 +76,7 @@ class c_981dda0086ba7c88<T> extends t_981dda0086ba7c88<T>
     method {:axiom} m_a1a4bf3a582fb5b3(equalValue: T) returns (result: bool, actualValue: T)
         modifies (iset o: object {:nowarn} | true)
 
-    method {:axiom} m_af76657fa5005227(equalityComparer: i_18ece496a0fa9a15?<T>) returns (result: t_981dda0086ba7c88<T>)
+    method {:axiom} m_af76657fa5005227(equalityComparer: object?) returns (result: t_981dda0086ba7c88<T>)
         modifies (iset o: object {:nowarn} | true)
 
     method {:axiom} m_73ef0feffe790246() returns (result: bool)
@@ -131,7 +131,7 @@ trait t_72aef6e404d40ddd<T> extends object, i_47b64351a3ef8fb7<T>
         modifies (iset o: object {:nowarn} | true)
 
     // set_KeyComparer(System.Collections.Generic.IEqualityComparer{`0}).
-    method m_5a9e91ad6e79d658(value: i_18ece496a0fa9a15<T>)
+    method m_5a9e91ad6e79d658(value: object)
         modifies (iset o: object {:nowarn} | true)
 }
 
@@ -163,6 +163,6 @@ class c_72aef6e404d40ddd<T> extends t_72aef6e404d40ddd<T>
     method {:axiom} m_2021f16385a82aa3() returns (result: i_18ece496a0fa9a15<T>)
         modifies (iset o: object {:nowarn} | true)
 
-    method {:axiom} m_5a9e91ad6e79d658(value: i_18ece496a0fa9a15<T>)
+    method {:axiom} m_5a9e91ad6e79d658(value: object)
         modifies (iset o: object {:nowarn} | true)
 }

@@ -16,7 +16,7 @@ trait i_9886caf5c2ca69e1<T> extends object, i_21d5deb6da6174ae<T>
         ensures result.Elements() == [] && Elements() == old(Elements())
 
     // IndexOf(`0,System.Int32,System.Int32,System.Collections.Generic.IEqualityComparer{`0}).
-    method m_69096cbb99fdc593(item: T, index: int32, count: int32, equalityComparer: i_18ece496a0fa9a15?<T>) returns (result: int32)
+    method m_69096cbb99fdc593(item: T, index: int32, count: int32, equalityComparer: object?) returns (result: int32)
         modifies (iset o: object {:nowarn} | true)
 
     // Insert(System.Int32,`0).
@@ -24,11 +24,11 @@ trait i_9886caf5c2ca69e1<T> extends object, i_21d5deb6da6174ae<T>
         modifies (iset o: object {:nowarn} | true)
 
     // LastIndexOf(`0,System.Int32,System.Int32,System.Collections.Generic.IEqualityComparer{`0}).
-    method m_66d4d2817f2dc178(item: T, index: int32, count: int32, equalityComparer: i_18ece496a0fa9a15?<T>) returns (result: int32)
+    method m_66d4d2817f2dc178(item: T, index: int32, count: int32, equalityComparer: object?) returns (result: int32)
         modifies (iset o: object {:nowarn} | true)
 
     // Remove(`0,System.Collections.Generic.IEqualityComparer{`0}).
-    method m_4cb2243fa76b8e00(value: T, equalityComparer: i_18ece496a0fa9a15?<T>) returns (result: i_9886caf5c2ca69e1<T>)
+    method m_4cb2243fa76b8e00(value: T, equalityComparer: object?) returns (result: i_9886caf5c2ca69e1<T>)
         modifies (iset o: object {:nowarn} | true)
 
     // RemoveAt(System.Int32).
@@ -40,7 +40,7 @@ trait i_9886caf5c2ca69e1<T> extends object, i_21d5deb6da6174ae<T>
         modifies (iset o: object {:nowarn} | true)
 
     // Replace(`0,`0,System.Collections.Generic.IEqualityComparer{`0}).
-    method m_affbf8d5b1f86a53(oldValue: T, newValue: T, equalityComparer: i_18ece496a0fa9a15?<T>) returns (result: i_9886caf5c2ca69e1<T>)
+    method m_affbf8d5b1f86a53(oldValue: T, newValue: T, equalityComparer: object?) returns (result: i_9886caf5c2ca69e1<T>)
         modifies (iset o: object {:nowarn} | true)
 
     // SetItem(System.Int32,`0).

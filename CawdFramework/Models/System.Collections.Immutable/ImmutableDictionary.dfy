@@ -49,11 +49,11 @@ trait t_9519567c52a1e9fd<TKey, TValue> extends object, i_eba4d1fc94287c79<TKey, 
         modifies (iset o: object {:nowarn} | true)
 
     // WithComparers(System.Collections.Generic.IEqualityComparer{`0}).
-    method m_9c93e72f574b0998(keyComparer: i_18ece496a0fa9a15?<TKey>) returns (result: t_9519567c52a1e9fd<TKey, TValue>)
+    method m_9c93e72f574b0998(keyComparer: object?) returns (result: t_9519567c52a1e9fd<TKey, TValue>)
         modifies (iset o: object {:nowarn} | true)
 
     // WithComparers(System.Collections.Generic.IEqualityComparer{`0},System.Collections.Generic.IEqualityComparer{`1}).
-    method m_24de84e87c066f99(keyComparer: i_18ece496a0fa9a15?<TKey>, valueComparer: i_18ece496a0fa9a15?<TValue>) returns (result: t_9519567c52a1e9fd<TKey, TValue>)
+    method m_24de84e87c066f99(keyComparer: object?, valueComparer: object?) returns (result: t_9519567c52a1e9fd<TKey, TValue>)
         modifies (iset o: object {:nowarn} | true)
 
     // get_Count.
@@ -114,10 +114,10 @@ class c_9519567c52a1e9fd<TKey, TValue> extends t_9519567c52a1e9fd<TKey, TValue>
     method {:axiom} m_c2178017b15c3aaa(key: TKey) returns (result: bool, value: TValue)
         modifies (iset o: object {:nowarn} | true)
 
-    method {:axiom} m_9c93e72f574b0998(keyComparer: i_18ece496a0fa9a15?<TKey>) returns (result: t_9519567c52a1e9fd<TKey, TValue>)
+    method {:axiom} m_9c93e72f574b0998(keyComparer: object?) returns (result: t_9519567c52a1e9fd<TKey, TValue>)
         modifies (iset o: object {:nowarn} | true)
 
-    method {:axiom} m_24de84e87c066f99(keyComparer: i_18ece496a0fa9a15?<TKey>, valueComparer: i_18ece496a0fa9a15?<TValue>) returns (result: t_9519567c52a1e9fd<TKey, TValue>)
+    method {:axiom} m_24de84e87c066f99(keyComparer: object?, valueComparer: object?) returns (result: t_9519567c52a1e9fd<TKey, TValue>)
         modifies (iset o: object {:nowarn} | true)
 
     method {:axiom} m_73ef0feffe790246() returns (result: bool)
@@ -206,11 +206,11 @@ trait t_19781738d6c8c40c<TKey, TValue> extends object, i_eba4d1fc94287c79<TKey, 
         modifies (iset o: object {:nowarn} | true)
 
     // set_KeyComparer(System.Collections.Generic.IEqualityComparer{`0}).
-    method m_5a9e91ad6e79d658(value: i_18ece496a0fa9a15<TKey>)
+    method m_5a9e91ad6e79d658(value: object)
         modifies (iset o: object {:nowarn} | true)
 
     // set_ValueComparer(System.Collections.Generic.IEqualityComparer{`1}).
-    method m_18aa7de89625456b(value: i_18ece496a0fa9a15<TValue>)
+    method m_18aa7de89625456b(value: object)
         modifies (iset o: object {:nowarn} | true)
 }
 
@@ -266,9 +266,9 @@ class c_19781738d6c8c40c<TKey, TValue> extends t_19781738d6c8c40c<TKey, TValue>
     method {:axiom} m_814b57b5d2d866de(key: TKey, value: TValue)
         modifies (iset o: object {:nowarn} | true)
 
-    method {:axiom} m_5a9e91ad6e79d658(value: i_18ece496a0fa9a15<TKey>)
+    method {:axiom} m_5a9e91ad6e79d658(value: object)
         modifies (iset o: object {:nowarn} | true)
 
-    method {:axiom} m_18aa7de89625456b(value: i_18ece496a0fa9a15<TValue>)
+    method {:axiom} m_18aa7de89625456b(value: object)
         modifies (iset o: object {:nowarn} | true)
 }

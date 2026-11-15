@@ -15,14 +15,30 @@ internal class OperatorFunctionTest
     [Test]
     public void TestFrameworkOperators()
     {
-        const string Body = "bool lt = v1 < v2; bool lt2 = Get() > 0 && v1 < v2; System.Func<System.Version, bool> fv = w => w < v1;";
+        const string Body = "bool lt = v1 < v2; bool lt2 = Get() > 0 == v1 < v2; System.Func<System.Version, bool> fv = w => w < v1;";
 
         Assert.That(TranslateRun(Body), Is.EqualTo(Lines(
             "var {lt}: bool := {Version}.{LessThan}({v1}, {v2});",
             "var h_1: int32 := {Get}();",
             "var h_2: bool := {Version}.{LessThan}({v1}, {v2});",
-            "var {lt2}: bool := ((h_1 > 0) && h_2);",
+            "var {lt2}: bool := ((h_1 > 0) == h_2);",
             "var {fv}: {Version} -> bool := (({w}: {Version}) => {Version}.{LessThan}({w}, {v1}));")));
+    }
+
+    [Test]
+    public void TestOperatorReadInConditionalOperand()
+    {
+        const string Body = "bool lt2 = Get() > 0 && v1 < v2;";
+
+        Assert.That(TranslateRun(Body), Is.EqualTo(Lines(
+            "var h_1: int32 := {Get}();",
+            "var h_2: bool := (h_1 > 0);",
+            "if h_2",
+            "{",
+            "    var h_3: bool := {Version}.{LessThan}({v1}, {v2});",
+            "    h_2 := h_3;",
+            "}",
+            "var {lt2}: bool := h_2;")));
     }
 
     [Test]

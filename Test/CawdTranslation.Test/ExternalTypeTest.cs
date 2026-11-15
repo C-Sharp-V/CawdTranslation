@@ -209,10 +209,17 @@ internal class ExternalTypeTest
     [Test]
     public void TestRecord()
     {
-        TranslationResult Result = Translate("Info i = new Info(1); return i.A;");
+        TranslationResult Result = Translate("Info i = new Info(1); Info j = i with { A = 2 }; return j.A;");
         string Class = Names.Get(IdentifierKind.Class, "T:Fake0123456789.Info");
+        string User = Result.DafnyFiles.Single(p => p.Name == $"{Names.Get(IdentifierKind.Class, "T:App.User")}.dfy").Content;
 
-        Assert.That(Result.DafnyFiles.Single(p => p.Name == $"{Class}.dfy").Content, Does.Not.Contain(Names.Get(IdentifierKind.Method, "<Clone>$")), "A method that cannot be referenced by name is not declared.");
+        string Info = Names.Get(IdentifierKind.Trait, "T:Fake0123456789.Info");
+        string Clone = Names.Get(IdentifierKind.Method, "{Clone}$");
+        string InitA = Names.Get(IdentifierKind.Method, "set_A(System.Int32)");
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Result.DafnyFiles.Single(p => p.Name == $"{Class}.dfy").Content, Does.Contain($"    method {{:axiom}} {Clone}() returns (result: {Info})\n"), "The clone method of an external record is declared.");
+        Assert.That(User, Does.Contain($"var h_2: {Info} := h_1.{Clone}();\n        h_2.{InitA}(2);\n"), "A with expression is the clone method, then the init accessor of each member.");
     }
 
     [Test]

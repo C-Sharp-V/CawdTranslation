@@ -367,6 +367,17 @@ internal sealed partial class TranslationSession
                 writer.Write(")", InstanceCounterpart);
                 writer.Write(".", counterpart);
                 break;
+
+            // A constant of an integer type or of char is a number, which Dafny would read with the following dot as a decimal number, and whose type is
+            // inferred: (<<constant>> as <<type>>). is written instead.
+            case IOperation { ConstantValue.HasValue: true, Type.SpecialType: not SpecialType.System_Boolean and SpecialType ConstantType } when SpecialTypeNameTable.TryGetValue(ConstantType, out string? ConstantTypeName):
+                Counterpart ConstantCounterpart = Counterpart.Of(instance.Syntax);
+
+                writer.Write("(", ConstantCounterpart);
+                WriteValue(writer, instance);
+                writer.WriteText($" as {ConstantTypeName})", ConstantCounterpart);
+                writer.Write(".", counterpart);
+                break;
             default:
                 WriteValue(writer, instance);
                 writer.Write(".", counterpart);
@@ -493,6 +504,13 @@ internal sealed partial class TranslationSession
         RequireType(Type);
 
         string ConstructorName = GetName(IdentifierKind.Constructor, Identifiers.GetMemberId(Constructor.OriginalDefinition), Type.Name, CreationLocation);
+
+        if (IsFrameworkFunction(Constructor))
+        {
+            WriteRead(writer, creation, p => WriteFunctionCreation(p, creation, Type, ConstructorName, TypeCounterpart, CreationLocation));
+            return;
+        }
+
         DafnyWriter Creation = new();
 
         if (Type.TypeKind == TypeKind.Struct)
@@ -523,6 +541,15 @@ internal sealed partial class TranslationSession
             writer.Append(Creation);
         else
             writer.Append(WriteValueTemporary(Context, Creation, Type, Counterpart.Of(creation.Syntax), CreationLocation));
+    }
+
+    // <<#type>>.<<#constructor>>(<<arguments>>): a constructor that the framework declares as a framework function, such as that of a string, which has no
+    // identity that the translated code can observe, is a static function of the trait of the type.
+    private void WriteFunctionCreation(DafnyWriter writer, IObjectCreationOperation creation, INamedTypeSymbol type, string constructorName, Counterpart typeCounterpart, Location location)
+    {
+        WriteStaticPrefix(writer, type, typeCounterpart, location);
+        writer.Write(constructorName, typeCounterpart);
+        WriteArguments(writer, creation.Arguments, typeCounterpart);
     }
 
     // A read of a pure getter or a framework function is a function call, translated in place. Another read is a call of the get accessor.

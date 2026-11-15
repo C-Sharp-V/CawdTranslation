@@ -10,6 +10,28 @@ newtype int32 = x: int | -0x8000_0000 <= x < 0x8000_0000
 {
     // ToString(System.IFormatProvider), a framework function that reads no mutable state.
     function {:axiom} m_70b38580c3a59ad3(provider: i_225e07c33dd09926?): t_ea6d3ad5882a4b9b
+
+    // CompareTo(System.Int32): only the sign of the result is specified, as .NET documents it.
+    function {:axiom} m_e374a84fa280a653(value: int32): int32
+        ensures this < value ==> m_e374a84fa280a653(value) < 0
+        ensures this == value ==> m_e374a84fa280a653(value) == 0
+        ensures this > value ==> m_e374a84fa280a653(value) > 0
+
+    // TryParse(System.String,System.Globalization.NumberStyles,System.IFormatProvider,System.Int32@): the out parameter is a return value of the method.
+    // ArgumentException, for a style that is not valid for an integer, is a precondition. The result is specified for NumberStyles.None, which accepts only
+    // ASCII digits, whatever the culture of the provider.
+    static method {:axiom} m_6a60beeeef38a800(s: t_ea6d3ad5882a4b9b?, style: u_9aef535b115ecba8, provider: i_225e07c33dd09926?) returns (result: bool, value: int32)
+        requires IsIntegerNumberStyle(style)
+        ensures !result ==> value == 0
+        ensures style == 0 ==> result == IsDecimalInt32(StringCharacters(s))
+        ensures style == 0 && result ==> value as int == DecimalValue(DecimalDigits(StringCharacters(s)))
+
+    // TryParse(System.ReadOnlySpan{System.Char},System.Globalization.NumberStyles,System.IFormatProvider,System.Int32@), as for a string.
+    static method {:axiom} m_8db9ab6ad41cfb43(s: e_3cfbd306079e2535<char16>, style: u_9aef535b115ecba8, provider: i_225e07c33dd09926?) returns (result: bool, value: int32)
+        requires IsIntegerNumberStyle(style)
+        ensures !result ==> value == 0
+        ensures style == 0 ==> result == IsDecimalInt32(s.Elements())
+        ensures style == 0 && result ==> value as int == DecimalValue(DecimalDigits(s.Elements()))
 }
 newtype uint32 = x: int | 0 <= x < 0x1_0000_0000
 newtype int64 = x: int | -0x8000_0000_0000_0000 <= x < 0x8000_0000_0000_0000
@@ -32,6 +54,12 @@ newtype char16 = x: int | 0 <= x < 0x1_0000
     static function m_dfd45c3053b1d64e(c: char16): bool
     {
         IsWhiteSpaceCharacter(c)
+    }
+
+    // GetUnicodeCategory(System.Char): the category of an ASCII character, and a member of the enum, not specified, for another code unit.
+    static function m_ca76801aa647e3cb(c: char16): u_f0100106b5744417
+    {
+        if c < 0x80 then AsciiUnicodeCategory(c) else UnspecifiedUnicodeCategory(c)
     }
 }
 

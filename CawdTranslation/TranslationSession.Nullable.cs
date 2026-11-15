@@ -152,7 +152,7 @@ internal sealed partial class TranslationSession
         if (!IsNullableResult)
             Taken.WriteText(".Value", counterpart);
 
-        if (NeedsHoisting(coalesce.WhenNull))
+        if (IsHoistedOperand(coalesce.WhenNull))
         {
             BodyContext Context = GetCurrentBody(coalesce);
             DafnyWriter Main = Context.Writer;

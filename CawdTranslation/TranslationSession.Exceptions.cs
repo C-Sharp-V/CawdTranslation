@@ -366,7 +366,7 @@ internal sealed partial class TranslationSession
         DafnyWriter Left = new();
         WriteValue(Left, coalesce.Value);
 
-        if (NeedsHoisting(coalesce.WhenNull))
+        if (IsHoistedOperand(coalesce.WhenNull))
         {
             BodyContext Context = GetCurrentBody(coalesce);
             DafnyWriter Main = Context.Writer;

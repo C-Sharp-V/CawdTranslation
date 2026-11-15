@@ -7,7 +7,32 @@ trait t_9f99d7bcaae6ab00 extends object
         x_3cfbd306079e2535<char16>.FromString(text)
     }
 
-    // ContainsAnyExcept``1(System.ReadOnlySpan{``0},``0): whether an element is not equal to the value. The elements are compared with the equality of Dafny,
+    // AsSpan(System.String,System.Int32): the span over the characters of the string from the start index. ArgumentOutOfRangeException, for a start index
+    // out of range, is a precondition; a null string has only the start index 0.
+    static function m_3fc3dc93a4605e99(text: t_ea6d3ad5882a4b9b?, start: int32): e_3cfbd306079e2535<char16>
+        requires 0 <= start as int <= |StringCharacters(text)|
+    {
+        if text == null then y_3cfbd306079e2535 else SpanOverSequence(text.Value[start..])
+    }
+
+    // AsSpan(System.String,System.Int32,System.Int32): the span over length characters of the string from the start index. ArgumentOutOfRangeException,
+    // for a range out of the string, is a precondition; a null string has only the empty range at 0.
+    static function m_4d0c53c68962d20f(text: t_ea6d3ad5882a4b9b?, start: int32, length: int32): e_3cfbd306079e2535<char16>
+        requires 0 <= start && 0 <= length && start as int + length as int <= |StringCharacters(text)|
+    {
+        if text == null then y_3cfbd306079e2535 else SpanOverSequence(text.Value[start..start as int + length as int])
+    }
+
+    // StartsWith(System.ReadOnlySpan{System.Char},System.ReadOnlySpan{System.Char},System.StringComparison), as String.StartsWith with a comparison:
+    // ArgumentException, for a comparison that is not a member of the enum, is a precondition. The result is specified for Ordinal, and an ordinal match is
+    // also a match for OrdinalIgnoreCase.
+    static function {:axiom} m_7030a1e2bcd19de8(span: e_3cfbd306079e2535<char16>, value: e_3cfbd306079e2535<char16>, comparisonType: u_b07e4a7c58ca7624): bool
+        requires 0 <= comparisonType <= 5
+        reads span.Objects(), value.Objects()
+        ensures comparisonType == 4 ==> (m_7030a1e2bcd19de8(span, value, comparisonType) <==> OrdinalStartsWith(span.Elements(), value.Elements()))
+        ensures comparisonType == 5 && OrdinalStartsWith(span.Elements(), value.Elements()) ==> m_7030a1e2bcd19de8(span, value, comparisonType)
+
+    // ContainsAnyExcept``1(System.ReadOnlySpan{``0},``0):whether an element is not equal to the value. The elements are compared with the equality of Dafny,
     // which is that of .NET for the types that the translated code uses here, such as char. The definition is recursive, so that Dafny can evaluate it on
     // the characters of literals.
     static function m_69f3eef14d05477f<T(==)>(span: e_3cfbd306079e2535<T>, value: T): bool

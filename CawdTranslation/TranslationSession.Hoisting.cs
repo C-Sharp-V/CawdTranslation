@@ -20,7 +20,8 @@ internal sealed partial class TranslationSession
         => operation.DescendantsAndSelf().Any(p => IsHoistedCall(p) || p is IThrowOperation or ISwitchExpressionOperation ||
                                                    (p is IIsPatternOperation IsPattern && HasPatternVariables(IsPattern.Pattern)));
 
-    // A call or a creation that is hoisted, unless it is in a direct position: not a call of a framework function, nor a read of a pure getter.
+    // A call or a creation that is hoisted, unless it is in a direct position: not a call of a framework function or a creation whose constructor is one, nor
+    // a read of a pure getter.
     private bool IsHoistedCall(IOperation operation)
         => operation switch
         {
@@ -29,13 +30,28 @@ internal sealed partial class TranslationSession
                 : !IsTaskMember(Invocation.TargetMethod) && !IsFrameworkFunction(Invocation.TargetMethod) && !IsFunctionInvoke(Invocation.TargetMethod) && !IsHasFlag(Invocation.TargetMethod) && !IsEnumIsDefined(Invocation.TargetMethod) && !IsNullableMember(Invocation.TargetMethod) && !IsRecordEqualsCall(Invocation.TargetMethod),
             IAwaitOperation Await => IsHoistedAwait(Await),
             IDelegateCreationOperation Creation => IsClosureType(Creation.Type),
-            IObjectCreationOperation or IArrayCreationOperation => true,
+            IObjectCreationOperation Creation => Creation.Constructor is not IMethodSymbol Constructor || !IsFrameworkFunction(Constructor),
+            IArrayCreationOperation => true,
             ICollectionExpressionOperation Collection => Collection.Type?.TypeKind != TypeKind.Struct,
             IWithOperation With => With.Type?.TypeKind != TypeKind.Struct || HasBypassedPreconditions(With),
             IArrayElementReferenceOperation Element => Element.Indices[0] is IRangeOperation,
             IPropertyReferenceOperation { Property.GetMethod: IMethodSymbol Getter } Property => !IsTaskMember(Property.Property) && !IsArrayMember(Property.Property) && !IsNullableMember(Property.Property) && !Property.Property.IsIndexer && !IsPureGetterRead(Getter) && !IsAssignmentTarget(Property),
             _ => false,
         };
+
+    // Whether an operand that is evaluated only under a condition, the right operand of &&, || or ??, a branch of ?: or the access of ?., is hoisted with its
+    // condition, in an if statement. It is when it contains a hoisted part, or a read that is hoisted because the expression contains a hoisted call: a read
+    // written before the statement would be evaluated even when the condition excludes it, such as text[0] in text.Length > 0 && text[0] != '0' && Call().
+    private bool IsHoistedOperand(IOperation operand)
+        => NeedsHoisting(operand) || (CurrentBody is { IsHoistingReads: true } && operand.DescendantsAndSelf().Any(IsHoistedRead));
+
+    // An operation that WriteRead can hoist. Some of them, such as a read of a constant field, are never hoisted, which only gives an if statement where it is
+    // not needed.
+    private bool IsHoistedRead(IOperation operation)
+        => operation is IInvocationOperation or IObjectCreationOperation or IPropertyReferenceOperation or IFieldReferenceOperation or IArrayElementReferenceOperation or
+                        IImplicitIndexerReferenceOperation or IBinaryOperation { OperatorMethod: not null } or IUnaryOperation { OperatorMethod: not null } or
+                        IConversionOperation { OperatorMethod: not null } ||
+           (operation is ILocalReferenceOperation Local && IsBoxed(Local.Local));
 
     private static bool IsAssignmentTarget(IOperation operation)
         => operation.Parent is IAssignmentOperation Assignment && Assignment.Target == operation;

@@ -32,6 +32,41 @@ trait t_ea6d3ad5882a4b9b extends object
         OrdinalIndexOf(Value, [value], startIndex as int) as int32
     }
 
+    // LastIndexOf(System.Char), which is ordinal: the last position of the character, or -1.
+    function m_7ca1b6789b5c2683(value: char16): int32
+    {
+        OrdinalLastIndexOf(Value, [value], |Value|) as int32
+    }
+
+    // IndexOfAny(System.Char[]), which is ordinal: the first position of one of the characters, or -1. ArgumentNullException, for a null array, cannot happen
+    // since the parameter is not nullable.
+    function m_2c7eacfef1cba8ff(anyOf: array<char16>): int32
+        reads anyOf
+    {
+        OrdinalIndexOfAny(Value, anyOf[..], 0) as int32
+    }
+
+    // Split(System.Char,System.StringSplitOptions), which is ordinal: a new array with the entries of the string. ArgumentException, for options that are
+    // not a combination of RemoveEmptyEntries (1) and TrimEntries (2), is a precondition.
+    method m_3435ea06e6787702(separator: char16, options: u_781c1044d440898e) returns (result: array<t_ea6d3ad5882a4b9b>)
+        requires 0 <= options <= 3
+        ensures fresh(result)
+        ensures result.Length == |SplitEntries(Value, separator, options)|
+        ensures forall i :: 0 <= i < result.Length ==> result[i].Value == SplitEntries(Value, separator, options)[i]
+
+    // Split(System.Char[]), which is ordinal: a new array with the pieces of the string between the separators, or between white space for a null or empty
+    // array, as char.IsWhiteSpace classifies it.
+    method m_8b2836e083e67f10(separator: array?<char16>) returns (result: array<t_ea6d3ad5882a4b9b>)
+        ensures fresh(result)
+        ensures result.Length == |SplitPiecesAny(Value, SeparatorCharacters(separator))|
+        ensures forall i :: 0 <= i < result.Length ==> result[i].Value == SplitPiecesAny(Value, SeparatorCharacters(separator))[i]
+
+    // #ctor(System.Char,System.Int32): the character repeated count times, a framework function since a string has no identity that the translated code can
+    // observe. ArgumentOutOfRangeException, for a negative count, is a precondition.
+    static function {:axiom} n_0f4e47e3dfaf10d9(c: char16, count: int32): t_ea6d3ad5882a4b9b
+        requires 0 <= count
+        ensures n_0f4e47e3dfaf10d9(c, count).Value == RepeatCharacter(c, count as nat)
+
     // Trim: the string without its leading and trailing white space, as char.IsWhiteSpace classifies it.
     function {:axiom} m_aaa5478b266f283f(): t_ea6d3ad5882a4b9b
         ensures m_aaa5478b266f283f().Value == TrimWhiteSpace(Value)
@@ -61,6 +96,12 @@ trait t_ea6d3ad5882a4b9b extends object
     // Concat(System.String,System.String): a null string is concatenated as an empty string.
     static function {:axiom} m_e898c0a0434a008e(str0: t_ea6d3ad5882a4b9b?, str1: t_ea6d3ad5882a4b9b?): t_ea6d3ad5882a4b9b
         ensures m_e898c0a0434a008e(str0, str1).Value == StringCharacters(str0) + StringCharacters(str1)
+
+    // Join(System.Char,System.String[]): the strings separated by the character, with a null string joined as an empty string. ArgumentNullException, for a
+    // null array, cannot happen since the parameter is not nullable. As for Concat, a result too long for a string is an exit with an exception in C#.
+    static function {:axiom} m_f7f98eb983272537(separator: char16, value: array<t_ea6d3ad5882a4b9b?>): t_ea6d3ad5882a4b9b
+        reads value
+        ensures m_f7f98eb983272537(separator, value).Value == JoinCharacters(separator, value[..])
 
     // IsNullOrEmpty(System.String).
     static function m_ec945b784c7284f3(value: t_ea6d3ad5882a4b9b?): bool
@@ -93,6 +134,15 @@ trait t_ea6d3ad5882a4b9b extends object
         requires 0 <= comparisonType <= 5
     {
         if comparisonType == 4 then OrdinalIndexOf(Value, value.Value, 0) as int32 else UnspecifiedPosition(Value, value.Value, comparisonType, 0)
+    }
+
+    // IndexOf(System.String,System.Int32,System.StringComparison): ArgumentOutOfRangeException, for a start index out of range, is a precondition. The first
+    // ordinal match from the start index for Ordinal, and a position in the string or -1 otherwise.
+    function m_d3693fedafe4104c(value: t_ea6d3ad5882a4b9b, startIndex: int32, comparisonType: u_b07e4a7c58ca7624): int32
+        requires 0 <= startIndex as int <= |Value|
+        requires 0 <= comparisonType <= 5
+    {
+        if comparisonType == 4 then OrdinalIndexOf(Value, value.Value, startIndex as int) as int32 else UnspecifiedPosition(Value, value.Value, comparisonType, 3)
     }
 
     // LastIndexOf(System.String,System.StringComparison): the last ordinal match of a value that is not empty for Ordinal, and a position in the string or -1
@@ -176,6 +226,9 @@ trait t_ea6d3ad5882a4b9b extends object
 // OrdinalIgnoreCase (5) (see the Enums section).
 newtype u_b07e4a7c58ca7624 = int32
 
+// System.StringSplitOptions, a flags enum: None (0), RemoveEmptyEntries (1) and TrimEntries (2).
+newtype u_781c1044d440898e = int32
+
 // Whether p is a prefix of s, comparing the UTF-16 code units. The definitions are recursive on the code units, rather than comparisons of slices or
 // quantifiers, so that Dafny can evaluate them on the characters of literals.
 predicate OrdinalStartsWith(s: seq<char16>, p: seq<char16>)
@@ -210,7 +263,7 @@ function OrdinalIndexOf(s: seq<char16>, p: seq<char16>, start: nat): int
 }
 
 // The last position before end where p, not empty, occurs in s, or -1.
-function OrdinalLastIndexOf(s: seq<char16>, p: seq<char16>, end: nat): int
+function {:fuel 5} OrdinalLastIndexOf(s: seq<char16>, p: seq<char16>, end: nat): int
     requires end <= |s|
     ensures -1 <= OrdinalLastIndexOf(s, p, end) < |s|
     decreases end
@@ -218,6 +271,90 @@ function OrdinalLastIndexOf(s: seq<char16>, p: seq<char16>, end: nat): int
     if end < |p| || |p| == 0 then -1
     else if OrdinalStartsWith(s[end - |p|..], p) then end - |p|
     else OrdinalLastIndexOf(s, p, end - 1)
+}
+
+// The first position from start of a code unit of s that is in any, or -1.
+function {:fuel 5} OrdinalIndexOfAny(s: seq<char16>, any: seq<char16>, start: nat): int
+    requires start <= |s|
+    ensures -1 <= OrdinalIndexOfAny(s, any, start) < |s|
+    decreases |s| - start
+{
+    if start == |s| then -1
+    else if IsAnyOf(s[start], any) then start
+    else OrdinalIndexOfAny(s, any, start + 1)
+}
+
+// Whether c is one of the code units of any, defined recursively so that Dafny can evaluate it on the elements of an array.
+predicate {:fuel 5} IsAnyOf(c: char16, any: seq<char16>)
+    decreases |any|
+{
+    |any| > 0 && (any[0] == c || IsAnyOf(c, any[1..]))
+}
+
+// The pieces of s between the occurrences of the separator c: one more than the number of occurrences.
+function {:fuel 5} SplitPieces(s: seq<char16>, c: char16): seq<seq<char16>>
+    ensures |SplitPieces(s, c)| > 0
+    decreases |s|
+{
+    if |s| == 0 then [[]]
+    else if s[0] == c then [[]] + SplitPieces(s[1..], c)
+    else var rest := SplitPieces(s[1..], c); [[s[0]] + rest[0]] + rest[1..]
+}
+
+// The pieces, without their leading and trailing white space if trim is true, and without the empty ones if removeEmpty is true.
+function {:fuel 5} SplitFilter(pieces: seq<seq<char16>>, removeEmpty: bool, trim: bool): seq<seq<char16>>
+    decreases |pieces|
+{
+    if |pieces| == 0 then []
+    else
+        var entry := if trim then TrimWhiteSpace(pieces[0]) else pieces[0];
+        (if removeEmpty && |entry| == 0 then [] else [entry]) + SplitFilter(pieces[1..], removeEmpty, trim)
+}
+
+// The entries of String.Split with a character separator and options, a combination of RemoveEmptyEntries (1) and TrimEntries (2).
+function SplitEntries(s: seq<char16>, c: char16, options: u_781c1044d440898e): seq<seq<char16>>
+    requires 0 <= options <= 3
+{
+    SplitFilter(SplitPieces(s, c), options == 1 || options == 3, options == 2 || options == 3)
+}
+
+// The separators of String.Split with an array: its characters, or none for a null array, which, as an empty array, splits at white space.
+function SeparatorCharacters(separator: array?<char16>): seq<char16>
+    reads separator
+{
+    if separator == null then [] else separator[..]
+}
+
+// Whether c separates the pieces of String.Split with an array of separators: one of them, or white space if there is none.
+predicate IsSplitSeparator(c: char16, separators: seq<char16>)
+{
+    if |separators| == 0 then IsWhiteSpaceCharacter(c) else IsAnyOf(c, separators)
+}
+
+// The pieces of s between the separators: one more than the number of separators in s.
+function {:fuel 5} SplitPiecesAny(s: seq<char16>, separators: seq<char16>): seq<seq<char16>>
+    ensures |SplitPiecesAny(s, separators)| > 0
+    decreases |s|
+{
+    if |s| == 0 then [[]]
+    else if IsSplitSeparator(s[0], separators) then [[]] + SplitPiecesAny(s[1..], separators)
+    else var rest := SplitPiecesAny(s[1..], separators); [[s[0]] + rest[0]] + rest[1..]
+}
+
+// The character c repeated count times.
+function {:fuel 5} RepeatCharacter(c: char16, count: nat): seq<char16>
+    ensures |RepeatCharacter(c, count)| == count
+{
+    if count == 0 then [] else [c] + RepeatCharacter(c, count - 1)
+}
+
+// The characters of the strings, separated by the character c, with a null string as an empty string.
+function {:fuel 5} JoinCharacters(c: char16, strings: seq<t_ea6d3ad5882a4b9b?>): seq<char16>
+    decreases |strings|
+{
+    if |strings| == 0 then []
+    else if |strings| == 1 then StringCharacters(strings[0])
+    else StringCharacters(strings[0]) + [c] + JoinCharacters(c, strings[1..])
 }
 
 // A position in s, or -1, for a comparison that is not specified: member tells IndexOf (0), LastIndexOf (1) and IndexOf with a character (2) apart.
@@ -255,7 +392,7 @@ predicate IsWhiteSpaceCharacter(c: char16)
 }
 
 // The code units of s without its leading white space.
-function TrimStartWhiteSpace(s: seq<char16>): seq<char16>
+function {:fuel 5} TrimStartWhiteSpace(s: seq<char16>): seq<char16>
     ensures |TrimStartWhiteSpace(s)| <= |s|
     decreases |s|
 {
@@ -263,7 +400,7 @@ function TrimStartWhiteSpace(s: seq<char16>): seq<char16>
 }
 
 // The code units of s without its trailing white space.
-function TrimEndWhiteSpace(s: seq<char16>): seq<char16>
+function {:fuel 5} TrimEndWhiteSpace(s: seq<char16>): seq<char16>
     ensures |TrimEndWhiteSpace(s)| <= |s|
     decreases |s|
 {
@@ -276,6 +413,21 @@ function TrimWhiteSpace(s: seq<char16>): seq<char16>
 {
     TrimEndWhiteSpace(TrimStartWhiteSpace(s))
 }
+
+// The ASCII digits of n, in base 10, without leading zeros.
+function {:fuel 5} DecimalText(n: nat): seq<char16>
+    ensures |DecimalText(n)| > 0
+{
+    if n < 10 then [(0x30 + n) as char16] else DecimalText(n / 10) + [(0x30 + n % 10) as char16]
+}
+
+// The text of an integer hole of an interpolated string (see the Interpolated Strings section of the translation library specification), formatted with
+// the current culture and the default format: the ASCII digits of a non-negative value, without group separators, whatever the culture, and, for a
+// negative value, the digits of its absolute value after the negative sign of the culture, which is not specified. As a function, it gives the same text
+// for the same value, even if the current culture changes between two evaluations.
+function {:axiom} IntegerText(n: int): t_ea6d3ad5882a4b9b
+    ensures n >= 0 ==> IntegerText(n).Value == DecimalText(n)
+    ensures n < 0 ==> OrdinalEndsWith(IntegerText(n).Value, DecimalText(-n))
 
 // The characters of a string that can be null, with those of an empty string for null.
 function StringCharacters(s: t_ea6d3ad5882a4b9b?): seq<char16>

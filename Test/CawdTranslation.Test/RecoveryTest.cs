@@ -279,9 +279,8 @@ internal class RecoveryTest
 
         Assert.That(GetMessages(Result), Is.EqualTo(new List<string>
         {
-            "CAWD5007: The hole {a} of an interpolated string is not a string, or has an alignment or a format.",
-            "CAWD5007: The hole {a,5} of an interpolated string is not a string, or has an alignment or a format.",
-            "CAWD5007: The hole {a:X} of an interpolated string is not a string, or has an alignment or a format.",
+            "CAWD5007: The hole {a,5} of an interpolated string is not a string, a char or an integer, or has an alignment or a format.",
+            "CAWD5007: The hole {a:X} of an interpolated string is not a string, a char or an integer, or has an alignment or a format.",
         }));
     }
 

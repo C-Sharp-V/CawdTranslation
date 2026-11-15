@@ -15,6 +15,8 @@ internal sealed partial class TranslationSession
 {
     private const string InequalityOperatorName = "op_Inequality";
     private const string ConcatName = "Concat";
+    private const string StringLiteralName = "StringLiteral";
+    private const string IntegerTextName = "IntegerText";
 
     private static readonly ImmutableDictionary<BinaryOperatorKind, string> ArithmeticOperatorTable = new Dictionary<BinaryOperatorKind, string>
     {
@@ -461,7 +463,7 @@ internal sealed partial class TranslationSession
         Location BinaryLocation = binary.Syntax.GetLocation();
         ITypeSymbol? Type = binary.LeftOperand.Type;
 
-        if ((binary.OperatorKind is BinaryOperatorKind.ConditionalAnd or BinaryOperatorKind.ConditionalOr || IsImplies(binary.OperatorKind)) && NeedsHoisting(binary.RightOperand))
+        if ((binary.OperatorKind is BinaryOperatorKind.ConditionalAnd or BinaryOperatorKind.ConditionalOr || IsImplies(binary.OperatorKind)) && IsHoistedOperand(binary.RightOperand))
         {
             WriteHoistedLogical(writer, binary);
             return;
@@ -707,7 +709,7 @@ internal sealed partial class TranslationSession
 
         Counterpart WholeCounterpart = Counterpart.Of(Syntax);
 
-        if (NeedsHoisting(conditional.WhenTrue) || NeedsHoisting(conditional.WhenFalse))
+        if (IsHoistedOperand(conditional.WhenTrue) || IsHoistedOperand(conditional.WhenFalse))
         {
             WriteHoistedConditional(writer, conditional, Syntax);
             return;

@@ -127,7 +127,7 @@ class c_0774679efa2710ee<TKey, TValue> extends t_0774679efa2710ee<TKey, TValue>
         ensures Elements() == []
 
     // #ctor(System.Collections.Generic.IEqualityComparer{`0}).
-    constructor {:axiom} n_7210a6523b1195df(comparer: i_18ece496a0fa9a15?<TKey>)
+    constructor {:axiom} n_7210a6523b1195df(comparer: object?)
         modifies (iset o: object {:nowarn} | true)
 
     // #ctor(System.Int32,System.Int32).
@@ -135,7 +135,7 @@ class c_0774679efa2710ee<TKey, TValue> extends t_0774679efa2710ee<TKey, TValue>
         modifies (iset o: object {:nowarn} | true)
 
     // #ctor(System.Int32,System.Int32,System.Collections.Generic.IEqualityComparer{`0}).
-    constructor {:axiom} n_fc20cdbed3a841a9(concurrencyLevel: int32, capacity: int32, comparer: i_18ece496a0fa9a15?<TKey>)
+    constructor {:axiom} n_fc20cdbed3a841a9(concurrencyLevel: int32, capacity: int32, comparer: object?)
         modifies (iset o: object {:nowarn} | true)
 
     method {:axiom} m_b80af02d163e3016(key: TKey, addValueFactory: TKey -> TValue, updateValueFactory: (TKey, TValue) -> TValue) returns (result: TValue)

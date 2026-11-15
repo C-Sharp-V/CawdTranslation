@@ -192,7 +192,7 @@ trait t_4b66e256f4f85f5b<TKey, TValue> extends object, i_eba4d1fc94287c79<TKey, 
         modifies (iset o: object {:nowarn} | true)
 
     // set_ValueComparer(System.Collections.Generic.IEqualityComparer{`1}).
-    method m_18aa7de89625456b(value: i_18ece496a0fa9a15<TValue>)
+    method m_18aa7de89625456b(value: object)
         modifies (iset o: object {:nowarn} | true)
 }
 
@@ -248,6 +248,6 @@ class c_4b66e256f4f85f5b<TKey, TValue> extends t_4b66e256f4f85f5b<TKey, TValue>
     method {:axiom} m_814b57b5d2d866de(key: TKey, value: TValue)
         modifies (iset o: object {:nowarn} | true)
 
-    method {:axiom} m_18aa7de89625456b(value: i_18ece496a0fa9a15<TValue>)
+    method {:axiom} m_18aa7de89625456b(value: object)
         modifies (iset o: object {:nowarn} | true)
 }

@@ -43,6 +43,13 @@ datatype x_8c38be41520c07df<T> = y_8c38be41520c07df | ImmutableArrayOf(Items: se
         x_3cfbd306079e2535<T>.FromElements(Elements())
     }
 
+    // get_IsEmpty: NullReferenceException, thrown for the default value, is a precondition.
+    function m_73ef0feffe790246(): bool
+        requires ImmutableArrayOf?
+    {
+        |Elements()| == 0
+    }
+
     // SetItem(System.Int32,`0): an array with the item at the index. ArgumentOutOfRangeException is a precondition.
     function m_bcb549d61a330ebb(index: int32, item: T): x_8c38be41520c07df<T>
         requires ImmutableArrayOf?
@@ -58,6 +65,23 @@ datatype x_8c38be41520c07df<T> = y_8c38be41520c07df | ImmutableArrayOf(Items: se
         requires ImmutableArrayOf?
         ensures m_173b62318bdbb4ec(item).ImmutableArrayOf?
         ensures m_173b62318bdbb4ec(item).Elements() == Elements() + [item]
+
+    // AddRange(System.Collections.Immutable.ImmutableArray{`0}): an array with the items after the elements. NullReferenceException, for a default value,
+    // is a precondition on both arrays. The bound on the length of the result is an axiom, as for Add.
+    function {:axiom} m_c5701afb1967ccd0(items: x_8c38be41520c07df<T>): x_8c38be41520c07df<T>
+        requires ImmutableArrayOf?
+        requires items.ImmutableArrayOf?
+        ensures m_c5701afb1967ccd0(items).ImmutableArrayOf?
+        ensures m_c5701afb1967ccd0(items).Elements() == Elements() + items.Elements()
+
+    // RemoveAt(System.Int32): an array without the element at the index. ArgumentOutOfRangeException is a precondition.
+    function m_e9556fa17c7b979d(index: int32): x_8c38be41520c07df<T>
+        requires ImmutableArrayOf?
+        requires 0 <= index as int < |Elements()|
+        ensures m_e9556fa17c7b979d(index).ImmutableArrayOf?
+    {
+        ImmutableArrayOf(Elements()[..index] + Elements()[index + 1..])
+    }
 }
 
 // System.Collections.Immutable.ImmutableArray<T>.Builder: a collection, created by ImmutableArray.CreateBuilder<T>.

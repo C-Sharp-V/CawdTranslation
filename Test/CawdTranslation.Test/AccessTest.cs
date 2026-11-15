@@ -84,6 +84,17 @@ internal class AccessTest
     }
 
     [Test]
+    public void TestCharacterAndIntegerHoles()
+    {
+        const string Body = "char c = '#'; string u = $\"{s}{c}{k}\"; string u1 = $\"{k}\";";
+
+        Assert.That(TranslateRun(Body), Is.EqualTo(Lines(
+            "var {c}: char16 := 35;",
+            "var {u}: {String} := {String}.{Concat}({String}.{Concat}({s}, StringLiteral([{c}])), IntegerText({k} as int));",
+            "var {u1}: {String} := {String}.{Concat}(StringLiteral([]), IntegerText({k} as int));")));
+    }
+
+    [Test]
     public void TestRecursivePatternsAndWith()
     {
         const string Body = "bool p = o is { L: > 1, Next: null } q; bool p2 = pt is (1, var py); bool p3 = s is { Length: > 2 }; Point pt2 = pt with { Y = 3 }; Size sz2 = sz with { W = 2 };";
@@ -144,8 +155,8 @@ internal class AccessTest
             "var {sz3}: {Size} := {sz}.({W} := 2, {H} := 3);")));
     }
 
-    [TestCase("string u = $\"{k}\";", UnsupportedCode.InterpolatedString, "The hole {k} of an interpolated string is not a string, or has an alignment or a format.")]
-    [TestCase("string u = $\"{s,5}\";", UnsupportedCode.InterpolatedString, "The hole {s,5} of an interpolated string is not a string, or has an alignment or a format.")]
+    [TestCase("string u = $\"{o}\";", UnsupportedCode.InterpolatedString, "The hole {o} of an interpolated string is not a string, a char or an integer, or has an alignment or a format.")]
+    [TestCase("string u = $\"{s,5}\";", UnsupportedCode.InterpolatedString, "The hole {s,5} of an interpolated string is not a string, a char or an integer, or has an alignment or a format.")]
     [TestCase("System.FormattableString u = $\"a{s}\";", UnsupportedCode.InterpolatedString, "The interpolated string $\"a{s}\" is converted to System.FormattableString.")]
     [TestCase("int x = list[^1];", UnsupportedCode.RangeOrIndexFromEnd, "The index or the range of list[^1] is applied to a type other than an array, a string or a span.")]
     [TestCase("System.Index i = ^1;", UnsupportedCode.RangeOrIndexFromEnd, "The index or the range ^1 is a value of type System.Index or System.Range.")]
