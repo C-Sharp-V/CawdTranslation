@@ -279,6 +279,35 @@ internal class ScanMembersEndToEndTest
         AssertVerifies(Source, "Revealed");
     }
 
+    [Test]
+    public void TestWidenedArrayArgument()
+    {
+        const string Source = """
+            #nullable enable
+            namespace Sample;
+
+            using System;
+
+            public static class Joins
+            {
+                // The case of DataModelExtensions: a string[] passed to the string?[] parameter of string.Join, a framework function.
+                /// <nothrow/>
+                public static string ToQualifiedName(params ReadOnlySpan<string> parts)
+                    => string.Join('.', parts.ToArray());
+
+                /// <nothrow/>
+                /// <postcondition condition="result"/>
+                public static bool Joined()
+                {
+                    string[] Parts = ["a", "b"];
+                    return string.Join('.', Parts) == "a.b" && Parts[0] == "a";
+                }
+            }
+            """;
+
+        AssertVerifies(Source, "Joins");
+    }
+
     private static void AssertVerifies(string source, string assemblyName)
     {
         ImmutableArray<SyntaxTree> Trees = [CSharpSyntaxTree.ParseText(source)];

@@ -375,6 +375,9 @@ internal sealed partial class TranslationSession
     {
         Location ValueLocation = operation.Syntax.GetLocation();
 
+        if (IsWidenedArrayArgument(operation, out _))
+            return;
+
         if (operation.Type is ITypeSymbol Source && !IsTaskType(Source) && GetTargetType(operation) is ITypeSymbol Destination && Source.Equals(Destination, SymbolEqualityComparer.Default) && HasDifferentNestedAnnotations(Source, Destination, ValueLocation))
             throw UnsupportedException.Create(UnsupportedCode.NullableAnnotationConversion, $"The value {operation.Syntax} is converted from {Source.ToDisplayString()} to {Destination.ToDisplayString()}, which differ in the nullable annotations of their type arguments or elements.", ValueLocation);
     }

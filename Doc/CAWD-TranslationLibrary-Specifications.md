@@ -1706,6 +1706,15 @@ The only supported conversions to or from an array type are the identity convers
 + Array covariance, such as the conversion of `string[]` to `object[]`. Dafny arrays are invariant, and C# checks the stores of a covariant array at runtime.
 + A conversion between array types whose element types differ only in their nullable annotations, at any depth, such as from `Foo[]` to `Foo?[]`, for the reason given for type arguments in the [Types](#types) section.
 
+The exception is an argument of a framework function (see the [Framework Function Call](#framework-function-call) section) whose type is an array of a reference type that cannot be `null`, passed to a parameter whose type is an array of the same type that can be, without `ref`, `out` or `in`, such as a `string[]` passed to the `string?[]` parameter of `string.Join(char, string?[])`. A framework function cannot modify the array, so it cannot store `null` in it, and the conversion is safe. The array is copied, since Dafny arrays are invariant:
+
+```text
+var <<source>>: <<sourceType>> := <<argument>>;
+var <<copy>>: <<type>> := new <<elementType>>[<<source>>.Length](i requires 0 <= i < <<source>>.Length reads <<source>> => <<source>>[i]);
+```
+
+*source* and *copy* are temporary variables (see the [Call Hoisting](#call-hoisting) section), *sourceType* and *type* are the types of the argument and of the parameter, translated as specified in the [Types](#types) section, *elementType* is the element type of the parameter, and `<<copy>>` replaces the argument. Dafny knows that the copy has the elements of the array. The call can then not be used where hoisting is not possible, such as in a condition of a contract. The tokens added have the argument as their counterpart.
+
 #### Array Length
 
 The `Length` property of an array, of the form `<<array>>.Length`, is translated to:

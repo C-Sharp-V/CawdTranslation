@@ -3,6 +3,7 @@ namespace CSharpV.Cawd.Translation;
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -447,8 +448,57 @@ internal sealed partial class TranslationSession
 
         if (hoistedTable.TryGetValue(argument, out DafnyWriter? Hoisted))
             writer.Append(Hoisted);
+        else if (IsWidenedArrayArgument(argument.Value, out IArrayTypeSymbol? Destination))
+            WriteWidenedArrayArgument(writer, argument, Destination);
         else
             WriteValue(writer, argument.Value);
+    }
+
+    // An array whose elements are not nullable passed to a parameter of a framework function whose elements are, such as a string[] to the string?[] of
+    // string.Join: the function cannot store a null in the array, so the conversion is safe, but Dafny arrays are invariant, and the array is copied.
+    private bool IsWidenedArrayArgument(IOperation value, [NotNullWhen(true)] out IArrayTypeSymbol? destination)
+    {
+        destination = null;
+
+        if (value.Parent is not IArgumentOperation { Parameter: { RefKind: RefKind.None, Type: IArrayTypeSymbol ParameterType, ContainingSymbol: IMethodSymbol Method } } ||
+            value.Type is not IArrayTypeSymbol { ElementType: { IsReferenceType: true, NullableAnnotation: not NullableAnnotation.Annotated } SourceElement } ||
+            ParameterType.ElementType is not { NullableAnnotation: NullableAnnotation.Annotated } DestinationElement ||
+            !SourceElement.WithNullableAnnotation(NullableAnnotation.Annotated).Equals(DestinationElement, SymbolEqualityComparer.IncludeNullability) ||
+            !IsFrameworkFunction(Method))
+        {
+            return false;
+        }
+
+        destination = ParameterType;
+        return true;
+    }
+
+    // var <<source>>: <<sourceType>> := <<array>>; var <<copy>>: <<type>> := new <<elementType>>[<<source>>.Length](i requires 0 <= i < <<source>>.Length
+    // reads <<source>> => <<source>>[i]);, and <<copy>> as the argument.
+    private void WriteWidenedArrayArgument(DafnyWriter writer, IArgumentOperation argument, IArrayTypeSymbol destination)
+    {
+        BodyContext Context = GetCurrentBody(argument);
+        Counterpart ValueCounterpart = Counterpart.Of(argument.Value.Syntax);
+        Location ValueLocation = argument.Value.Syntax.GetLocation();
+        DafnyWriter Value = new();
+
+        WriteValue(Value, argument.Value);
+
+        DafnyWriter Source = WriteValueTemporary(Context, Value, argument.Value.Type ?? destination, ValueCounterpart, ValueLocation);
+        DafnyWriter Copy = new();
+
+        Copy.WriteText("new ", ValueCounterpart);
+        WriteType(Copy, destination.ElementType, ValueCounterpart, ValueLocation);
+        Copy.WriteText("[", ValueCounterpart);
+        Copy.Append(Source);
+        Copy.WriteText(".Length](i requires 0 <= i < ", ValueCounterpart);
+        Copy.Append(Source);
+        Copy.WriteText(".Length reads ", ValueCounterpart);
+        Copy.Append(Source);
+        Copy.WriteText(" => ", ValueCounterpart);
+        Copy.Append(Source);
+        Copy.WriteText("[i])", ValueCounterpart);
+        writer.Append(WriteValueTemporary(Context, Copy, destination, ValueCounterpart, ValueLocation));
     }
 
     private Dictionary<IArgumentOperation, DafnyWriter> HoistArgumentsOutOfOrder(ImmutableArray<IArgumentOperation> arguments)
