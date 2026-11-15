@@ -308,7 +308,7 @@ internal sealed partial class TranslationSession
         if (conversion.Operand is IInterpolatedStringOperation && Destination?.SpecialType != SpecialType.System_String)
             throw UnsupportedException.Create(UnsupportedCode.InterpolatedString, $"The interpolated string {conversion.Operand.Syntax} is converted to {Destination?.ToDisplayString()}.", ConversionLocation);
 
-        if (Conversion.IsIdentity || (Source is not null && Source.Equals(Destination, SymbolEqualityComparer.Default)))
+        if (Conversion.IsIdentity || (Source is not null && Destination is not null && IsSameIgnoringTupleNames(Source, Destination)))
         {
             if (Source is not null && Destination is not null && HasDifferentNestedAnnotations(Source, Destination, ConversionLocation))
                 throw UnsupportedException.Create(UnsupportedCode.NullableAnnotationConversion, $"The value {conversion.Operand.Syntax} is converted from {Source.ToDisplayString()} to {Destination.ToDisplayString()}, which differ in the nullable annotations of their type arguments or elements.", ConversionLocation);
@@ -352,6 +352,23 @@ internal sealed partial class TranslationSession
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedExpression, $"The conversion of {conversion.Operand.Syntax} from {Source?.ToDisplayString()} to {Destination?.ToDisplayString()} is not supported.", ConversionLocation);
         }
     }
+
+    // Whether two types are the same, except for the names of the elements of their tuple types, at any depth, which Dafny tuples don't have: a tuple
+    // literal conversion such as that of (string.Empty, 0), whose first element is named Empty, to (string Name, int Count) only changes the names.
+    private static bool IsSameIgnoringTupleNames(ITypeSymbol source, ITypeSymbol destination)
+        => source.Equals(destination, SymbolEqualityComparer.Default) ||
+           (source, destination) switch
+           {
+               (INamedTypeSymbol { IsTupleType: true } SourceTuple, INamedTypeSymbol { IsTupleType: true } DestinationTuple)
+                   => SourceTuple.TupleElements.Length == DestinationTuple.TupleElements.Length &&
+                      SourceTuple.TupleElements.Zip(DestinationTuple.TupleElements, (p, q) => IsSameIgnoringTupleNames(p.Type, q.Type)).All(p => p),
+               (INamedTypeSymbol { IsGenericType: true } SourceGeneric, INamedTypeSymbol { IsGenericType: true } DestinationGeneric)
+                   => SourceGeneric.OriginalDefinition.Equals(DestinationGeneric.OriginalDefinition, SymbolEqualityComparer.Default) &&
+                      SourceGeneric.TypeArguments.Zip(DestinationGeneric.TypeArguments, IsSameIgnoringTupleNames).All(p => p),
+               (IArrayTypeSymbol SourceArray, IArrayTypeSymbol DestinationArray)
+                   => SourceArray.Rank == DestinationArray.Rank && IsSameIgnoringTupleNames(SourceArray.ElementType, DestinationArray.ElementType),
+               _ => false,
+           };
 
     // Roslyn gives no conversion between types that differ only in nullable annotations: the value is compared with the type of where it is stored or passed.
     private void CheckImplicitAnnotationConversion(IOperation operation)

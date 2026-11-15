@@ -86,6 +86,18 @@ internal class NullableTupleTest
     }
 
     [Test]
+    public void TestTupleNames()
+    {
+        const string Body = "(int Count, string Name) t2 = (a, string.Empty); (int First, (int Second, string Third) Rest) t3 = (a, (1, string.Empty)); (string Name, int[] Values) t4 = (string.Empty, []);";
+
+        Assert.That(TranslateRun(Body), Is.EqualTo(Lines(
+            "var {t2}: (int32, {String}) := ({a}, StringLiteral([]));",
+            "var {t3}: (int32, (int32, {String})) := ({a}, (1, StringLiteral([])));",
+            "var h_1: array<int32> := new int32[0];",
+            "var {t4}: ({String}, array<int32>) := (StringLiteral([]), h_1);")));
+    }
+
+    [Test]
     public void TestSwitchExpressions()
     {
         const string Body = "int s1 = a switch { 1 => 10, > 5 => 20, _ => 0 }; int s2 = n switch { int q when q > 0 => q, null => 0 };";
@@ -149,7 +161,7 @@ internal class NullableTupleTest
         foreach (KeyValuePair<string, string> Entry in NameTable)
             Result = Result.Replace(Entry.Key, Entry.Value, StringComparison.Ordinal);
 
-        foreach (string Local in new[] { "x", "y", "b1", "b2", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "o", "t", "u0", "u", "v", "w", "z", "px", "py", "ne", "q1", "q2", "s1", "s2", "q" })
+        foreach (string Local in new[] { "x", "y", "b1", "b2", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "o", "t", "u0", "u", "v", "w", "z", "px", "py", "ne", "q1", "q2", "s1", "s2", "q", "t2", "t3", "t4" })
             Result = Result.Replace($"{{{Local}}}", Names.Get(IdentifierKind.Variable, $"{RunId}/{Local}"), StringComparison.Ordinal);
 
         return Result;
