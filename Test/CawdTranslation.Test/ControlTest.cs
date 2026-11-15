@@ -198,6 +198,23 @@ internal class ControlTest
     }
 
     [Test]
+    public void TestDelegateGuards()
+    {
+        const string Body = """
+            System.Action<int>? act = null;
+            System.Func<int, int> f = x => x;
+            System.ArgumentNullException.ThrowIfNull(act);
+            System.ArgumentNullException.ThrowIfNull(f);
+            """;
+
+        string Translated = TranslateRun(Body);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Translated, Does.Contain($"assert ({Local("act")} != null);"), "A closure type is a trait, as a class.");
+        Assert.That(Translated, Does.Not.Contain($"{Local("f")} != null"), "A Func value is never null.");
+    }
+
+    [Test]
     public void TestEmptySwitch()
         => Assert.That(TranslateRun("switch (a) { }"), Is.EqualTo(Lines($"var h_1: int32 := {Parameter("a")};", "label sw_1:", "{", "}")));
 

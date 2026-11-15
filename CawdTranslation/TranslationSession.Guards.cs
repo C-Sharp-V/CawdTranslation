@@ -173,16 +173,17 @@ internal sealed partial class TranslationSession
         }
     }
 
-    // assert x != null;, or assert x.HasValue?; for a nullable value type. The translation is empty if x cannot be null.
+    // assert x != null;, or assert x.HasValue?; for a nullable value type. The translation is empty if x cannot be null. A closure type is a trait, as a class,
+    // and a Func value is a function value, which is never null.
     private bool WriteNullGuard(BodyContext context, IOperation x, Counterpart counterpart, Location location)
     {
         ITypeSymbol? Type = x.Type;
         bool IsNullableValue = Type?.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T;
 
-        if (Type is null || !(IsNullableValue || Type.TypeKind is TypeKind.Class or TypeKind.Interface or TypeKind.Array))
+        if (Type is null || !(IsNullableValue || IsClosureType(Type) || IsFuncType(Type) || Type.TypeKind is TypeKind.Class or TypeKind.Interface or TypeKind.Array))
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedArgumentGuard, $"The argument {x.Syntax} of ThrowIfNull has a type that is not supported.", location);
 
-        if (!IsNullableValue && !CanBeNull(Type))
+        if (IsFuncType(Type) || (!IsNullableValue && !CanBeNull(Type)))
             return false;
 
         DafnyWriter Value = TranslateValue(context, x);
