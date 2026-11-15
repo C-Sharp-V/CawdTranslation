@@ -113,7 +113,7 @@ internal class OperatorTest
                      .Replace("{Shape}", Names.Get(IdentifierKind.Trait, "T:My.Shape"), StringComparison.Ordinal)
                      .Replace("{count}", Names.Get(IdentifierKind.Field, "F:My.Shape.count"), StringComparison.Ordinal);
 
-        Assert.That(Translate(Source).DafnyFiles[0].Content, Does.Contain($"result := {Expected};"));
+        Assert.That(Translate(Source).DafnyFiles[0].Content, Does.Contain($"    {{\n        {Expected}\n    }}"), "Generic is a pure method, translated to a function.");
     }
 
     [Test]
@@ -147,9 +147,9 @@ internal class OperatorTest
         string Content = Result.DafnyFiles.First(p => p.Content.Contains(Q, StringComparison.Ordinal)).Content;
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(Content, Does.Contain($"result := {Tag}.{Equality}({SameA}, {SameB});"));
-        Assert.That(Content, Does.Contain($"result := !{Tag}.{Equality}({DifferentA}, {DifferentB});"));
-        Assert.That(Content, Does.Contain($"result := {Q};"));
+        Assert.That(Content, Does.Contain($"    {{\n        {Tag}.{Equality}({SameA}, {SameB})\n    }}"), "A pure method is a function whose body is its expression.");
+        Assert.That(Content, Does.Contain($"    {{\n        !{Tag}.{Equality}({DifferentA}, {DifferentB})\n    }}"));
+        Assert.That(Content, Does.Contain($"    {{\n        {Q}\n    }}"));
     }
 
     [Test]
@@ -186,6 +186,18 @@ internal class OperatorTest
 
         string Content = Result.DafnyFiles.First(p => p.Name.StartsWith("c_", StringComparison.Ordinal)).Content;
         string Run = Names.Get(IdentifierKind.Method, RunId[(RunId.IndexOf(".Run(", StringComparison.Ordinal) + 1)..]);
+
+        // Run is a pure method, translated to a function whose body is the expression, unless the expression has a hoisted part.
+        int Function = Content.IndexOf($"function {Run}(", StringComparison.Ordinal);
+
+        if (Function >= 0)
+        {
+            const string BodyStart = "    {\n        ";
+            int Expression = Content.IndexOf(BodyStart, Function, StringComparison.Ordinal) + BodyStart.Length;
+
+            return Content[Expression..Content.IndexOf('\n', Expression)];
+        }
+
         int Start = Content.IndexOf("result := ", Content.IndexOf($"method {Run}(", StringComparison.Ordinal), StringComparison.Ordinal) + "result := ".Length;
 
         return Content[Start..Content.IndexOf(";\n", Start, StringComparison.Ordinal)];

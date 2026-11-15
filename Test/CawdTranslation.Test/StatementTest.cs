@@ -168,7 +168,8 @@ internal class StatementTest
                 public class Shape
                 {
                     private int count;
-                    public int Twice(int x) => x * 2;
+                    /// <nothrow/>
+                    public virtual int Twice(int x) => x * 2;
                     public void Set(int x) => count = x;
                     public int Fail(int x) => throw new System.ArgumentException();
                 }
@@ -244,9 +245,9 @@ internal class StatementTest
         string Content = string.Join("\n", Result.DafnyFiles.Select(p => p.Content));
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(Content, Does.Contain($"result := ({X} as {Shape}).{Count};"));
+        Assert.That(Content, Does.Contain($"    {{\n        ({X} as {Shape}).{Count}\n    }}"), "Read is a pure method, translated to a function.");
         Assert.That(Content, Does.Contain($"this.{Count} := 1;\n        {Other}.{Count} := {Count};"));
-        Assert.That(Content, Does.Contain($"result := this.{Count};"));
+        Assert.That(Content, Does.Contain($"    {{\n        this.{Count}\n    }}"), "Base is a pure method, and base.count is this.count.");
     }
 
     [TestCase("a = 1;", UnsupportedCode.ParameterAssignment, "The parameter a is assigned.")]
@@ -347,7 +348,7 @@ internal class StatementTest
                     public int Value { get; set; }
 
                     /// <nothrow/>
-                    public int Get() => 0;
+                    public int Get() { ; return 0; }
 
                     public {{returnType}} Run(int a, uint b)
                     {

@@ -149,7 +149,7 @@ internal class OperatorFunctionTest
                 public class Shape
                 {
                     /// <nothrow/>
-                    public int Get() => 1;
+                    public int Get() { ; return 1; }
 
                     /// <nothrow/>
                     public void Run(System.Version v1, System.Version v2, int? x, int? y, E? f, E? f2, (int, long) t1, (long, int) t2, (int, int?) t5, (int, int) t4, G? g, D d)

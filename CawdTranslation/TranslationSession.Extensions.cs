@@ -95,6 +95,15 @@ internal sealed partial class TranslationSession
 
         WithExtensionImplementation(Implementation, () =>
         {
+            // A pure method is a static function, whose expression is its body.
+            if (IsPureMethod(method))
+            {
+                WriteExtensionHeader(writer, method, Implementation, "function", NameCounterpart, isThrowing: false);
+                WriteFunctionTail(writer, method, IsStateFreePureMethod(method), NameCounterpart);
+                WritePureMethodBody(writer, method, NameCounterpart);
+                return;
+            }
+
             WriteExtensionHeader(writer, method, Implementation, "method", NameCounterpart, IsThrowing);
             WriteBody(writer, method, syntax.Body, syntax.Body?.Statements ?? [], syntax.ExpressionBody, NameCounterpart, IsThrowing);
         });
@@ -119,16 +128,7 @@ internal sealed partial class TranslationSession
                 if (IsPureEligible(Getter))
                 {
                     WriteExtensionHeader(writer, Getter, Implementation, "function", NameCounterpart, isThrowing: false);
-
-                    if (!IsStateFreeGetter(Getter))
-                    {
-                        writer.Indent();
-                        writer.WriteText("reads *", NameCounterpart);
-                        writer.WriteLine();
-                        writer.Unindent();
-                    }
-
-                    WriteEnsuresClauses(writer, Getter, isThrowing: false, isFunction: true);
+                    WriteFunctionTail(writer, Getter, IsStateFreeGetter(Getter), NameCounterpart);
                     WritePureGetterBody(writer, property, Getter, NameCounterpart);
                     return;
                 }
@@ -226,6 +226,12 @@ internal sealed partial class TranslationSession
 
         WriteExtensionAccessorName(Call, invocation.TargetMethod, GetCallNameCounterpart(invocation.Syntax), CallLocation);
         WriteArguments(Call, invocation.Arguments, GetCallNameCounterpart(invocation.Syntax), leadingValue: invocation.Instance);
+
+        if (IsPureMethod(invocation.TargetMethod))
+        {
+            WriteRead(writer, invocation, p => p.Append(Call));
+            return;
+        }
 
         if (ReferenceArguments.Count > 0)
             WriteReferenceCallResult(writer, invocation, invocation.TargetMethod.OriginalDefinition, Call, ReferenceArguments);

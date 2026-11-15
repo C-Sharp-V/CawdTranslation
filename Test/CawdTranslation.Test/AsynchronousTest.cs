@@ -167,7 +167,7 @@ internal class AsynchronousTest
                     public Task<int> ConstantAsync() => Task.FromResult(3);
 
                     /// <nothrow/>
-                    public int Count() => 1;
+                    public int Count() { ; return 1; }
 
                     public async Task<int> Run()
                     {

@@ -58,7 +58,7 @@ internal class ExtensionTest
         string Content = TranslateFile("My.User", "My.BoxExtensions");
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(Content, Does.Contain(Expand($"    static method {{Check}}({{CheckBox}}: {{Box}}, {{x}}: int32) returns (result: bool)\n{Frame}    {{\n        result := ({{CheckBox}}.{{V}} > {{x}});\n        return;\n    }}\n")), "An instance extension method has the receiver as its first parameter.");
+        Assert.That(Content, Does.Contain(Expand("    static function {Check}({CheckBox}: {Box}, {x}: int32): bool\n        reads *\n    {\n        ({CheckBox}.{V} > {x})\n    }\n")), "An instance extension method has the receiver as its first parameter, and a pure method is a static function.");
         Assert.That(Content, Does.Contain(Expand("    static function {IsPositive}({PositiveBox}: {Box}): bool\n        reads *\n    {\n        ({PositiveBox}.{V} > 0)\n    }\n")), "A pure getter is a static function.");
         Assert.That(Content, Does.Contain(Expand($"    static method {{SetDoubled}}({{SetBox}}: {{Box}}, {{value}}: int32)\n{Frame}    {{\n        {{SetBox}}.{{V}} := {{value}};\n    }}\n")), "A set accessor is a static method.");
         Assert.That(Content, Does.Contain(Expand($"    static method {{Make}}() returns (result: {{Box}})\n{Frame}")), "A static extension method has no receiver.");
@@ -143,7 +143,7 @@ internal class ExtensionTest
         string BoxParameter = Names.Get(IdentifierKind.Parameter, $"{RunId}/b");
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(Extensions, Does.Contain($"    static method {Pick}<{T}, {U}>({Items}: array<{T}>, {UValue}: {U}, {D}: {T}) returns (result: {T})\n"), "The type parameters of the block come before those of the member.");
+        Assert.That(Extensions, Does.Contain($"    static function {Pick}<{T}, {U}>({Items}: array<{T}>, {UValue}: {U}, {D}: {T}): {T}\n    {{\n        {D}\n    }}\n"), "The type parameters of the block come before those of the member, and a pure method that reads no mutable state has no reads clause.");
         Assert.That(User, Does.Contain($"        var {F}: int32 := {Trait}.{Pick}<int32, bool>({A}, true, 3);\n"), "A call passes the type arguments of the block and of the member.");
         Assert.That(User, Does.Contain($"        var h_1: int32 := {Trait}.{Take}({BoxParameter});\n        {X} := h_1;\n"), "An out argument is a return value of the implementation method.");
     }

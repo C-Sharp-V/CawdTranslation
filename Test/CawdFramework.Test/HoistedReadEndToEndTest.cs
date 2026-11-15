@@ -26,13 +26,20 @@ internal class HoistedReadEndToEndTest
 
             public static class Reads
             {
+                // Make and Text have a body with several statements, so they are not pure methods, and their calls are hoisted.
                 /// <nothrow/>
                 public static int Make()
-                    => 1;
+                {
+                    int Value = 1;
+                    return Value;
+                }
 
                 /// <nothrow/>
                 public static string Text()
-                    => "x";
+                {
+                    string Value = "x";
+                    return Value;
+                }
 
                 // The read of Size is evaluated only when the node is not null.
                 /// <nothrow/>

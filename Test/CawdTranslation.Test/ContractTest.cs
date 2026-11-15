@@ -68,7 +68,7 @@ internal class ContractTest
         string Content = Translate(CreateCompilation(Members)).DafnyFiles[0].Content;
         string Items = Names.Get(IdentifierKind.Parameter, "M:My.Account.First(System.Int32[])/items");
 
-        Assert.That(Content, Does.Contain($"requires (ArrayLength({Items}) > 0)\n        modifies (iset o: object {{:nowarn}} | true)\n        ensures (result == {Items}[0])\n"));
+        Assert.That(Content, Does.Contain($"requires (ArrayLength({Items}) > 0)\n        reads *\n        ensures (result == {Items}[0])\n"), "First is a pure method, translated to a function with the clauses of its contract.");
     }
 
     [Test]
@@ -100,7 +100,7 @@ internal class ContractTest
         string Content = Translate(CreateCompilation(Extra)).DafnyFiles[0].Content;
         string Items = Names.Get(IdentifierKind.Parameter, $"{PickId}/items");
 
-        Assert.That(Content, Does.Contain($"        requires (ArrayLength({Items}) > 0)\n        modifies (iset o: object {{:nowarn}} | true)\n        ensures (result == {Items}[0])\n"), "The tags written as elements apply, and the type parameters of the synthetic method are those of the method.");
+        Assert.That(Content, Does.Contain($"        requires (ArrayLength({Items}) > 0)\n        reads *\n        ensures (result == {Items}[0])\n"), "The tags written as elements apply, and the type parameters of the synthetic method are those of the method.");
     }
 
     [Test]
@@ -240,7 +240,7 @@ internal class ContractTest
         Assert.That(Content, Does.Contain($"        requires ({RiskyN} > 0)\n        modifies (iset o: object {{:nowarn}} | true)\n        ensures result.Normal? ==> ((result.value.0 == result.value.1))\n"), "In a method that can throw, a ref parameter is a position of the normal result.");
     }
 
-    [TestCase("/// <postcondition condition=\"Make() &gt; 0\"/>\n/// <nothrow/>\npublic void Bad() { }\n/// <nothrow/>\npublic int Make() => 1;", "CAWD6002: The condition Make() > 0 of My.Account.Bad() contains a call, a creation or a pattern variable.")]
+    [TestCase("/// <postcondition condition=\"Make() &gt; 0\"/>\n/// <nothrow/>\npublic void Bad() { }\n/// <nothrow/>\npublic int Make() { ; return 1; }", "CAWD6002: The condition Make() > 0 of My.Account.Bad() calls My.Account.Make(), which is not a pure method: its body is not an expression or a single return statement.")]
     [TestCase("/// <precondition condition=\"Balance &gt;\" cref=\"System.ArgumentException\"/>\n/// <nothrow/>\npublic void Bad() { }", "CAWD6001: The condition Balance > of the precondition tag of My.Account.Bad() is not valid.")]
     [TestCase("/// <postcondition condition=\"result &gt; 0\"/>\n/// <nothrow/>\npublic void Bad() { }", "CAWD6001: The condition result > 0 of the postcondition tag of My.Account.Bad() is not valid.")]
     [TestCase("/// <postcondition condition=\"Balance == old Balance + 1\"/>\n/// <nothrow/>\npublic void Bad() { Balance++; }", "CAWD6001: The condition Balance == old Balance + 1 of the postcondition tag of My.Account.Bad() is not valid.")]
@@ -374,7 +374,7 @@ internal class ContractTest
                     public int Limit { get; set; }
 
                     /// <nothrow/>
-                    public static int Make(int x) => x;
+                    public static int Make(int x) { ; return x; }
                 }
 
                 public record Person(int Id)

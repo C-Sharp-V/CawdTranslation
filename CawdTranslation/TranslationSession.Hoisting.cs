@@ -17,17 +17,27 @@ internal sealed partial class TranslationSession
     /// <param name="operation">The operation of the expression.</param>
     /// <returns><see langword="true"/> if a part of the expression is hoisted; otherwise, <see langword="false"/>.</returns>
     public bool NeedsHoisting(IOperation operation)
-        => operation.DescendantsAndSelf().Any(p => IsHoistedCall(p) || p is IThrowOperation or ISwitchExpressionOperation ||
-                                                   (p is IIsPatternOperation IsPattern && HasPatternVariables(IsPattern.Pattern)));
+        => FindHoistedPart(operation, isEffectChecked: false) is not null;
 
-    // A call or a creation that is hoisted, unless it is in a direct position: not a call of a framework function or a creation whose constructor is one, nor
-    // a read of a pure getter.
+    // The first part of an expression that is hoisted, or, if isEffectChecked is true, that a function cannot contain either: an assignment, an increment, a
+    // decrement, or a LINQ call with a lambda that reads mutable state or has an effect, which is a loop in a body.
+    private IOperation? FindHoistedPart(IOperation operation, bool isEffectChecked)
+        => operation.DescendantsAndSelf().FirstOrDefault(p => IsHoistedCall(p) || p is IThrowOperation or ISwitchExpressionOperation ||
+                                                              (p is IIsPatternOperation IsPattern && HasPatternVariables(IsPattern.Pattern)) ||
+                                                              (isEffectChecked && IsFunctionExcludedPart(p)));
+
+    private bool IsFunctionExcludedPart(IOperation operation)
+        => operation is IAssignmentOperation or IIncrementOrDecrementOperation ||
+           (operation is IInvocationOperation Linq && IsLinqMethod(Linq.TargetMethod) && GetLinqLambdas(Linq).Any(IsStatefulLambda));
+
+    // A call or a creation that is hoisted, unless it is in a direct position: not a call of a framework function or of a pure method, or a creation whose
+    // constructor is a framework function, nor a read of a pure getter.
     private bool IsHoistedCall(IOperation operation)
         => operation switch
         {
             IInvocationOperation Invocation => IsLinqMethod(Invocation.TargetMethod)
                 ? (IsLinqMaterialization(Invocation) && Invocation.Type?.TypeKind != TypeKind.Struct) || IsStatefulLinqCall(Invocation)
-                : !IsTaskMember(Invocation.TargetMethod) && !IsFrameworkFunction(Invocation.TargetMethod) && !IsFunctionInvoke(Invocation.TargetMethod) && !IsHasFlag(Invocation.TargetMethod) && !IsEnumIsDefined(Invocation.TargetMethod) && !IsNullableMember(Invocation.TargetMethod) && !IsRecordEqualsCall(Invocation.TargetMethod),
+                : !IsTaskMember(Invocation.TargetMethod) && !IsFrameworkFunction(Invocation.TargetMethod) && !IsFunctionInvoke(Invocation.TargetMethod) && !IsHasFlag(Invocation.TargetMethod) && !IsEnumIsDefined(Invocation.TargetMethod) && !IsNullableMember(Invocation.TargetMethod) && !IsRecordEqualsCall(Invocation.TargetMethod) && !IsPureMethod(Invocation.TargetMethod),
             IAwaitOperation Await => IsHoistedAwait(Await),
             IDelegateCreationOperation Creation => IsClosureType(Creation.Type),
             IObjectCreationOperation Creation => Creation.Constructor is not IMethodSymbol Constructor || !IsFrameworkFunction(Constructor),

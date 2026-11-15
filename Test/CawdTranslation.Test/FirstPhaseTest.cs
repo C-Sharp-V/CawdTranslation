@@ -28,7 +28,7 @@ internal class FirstPhaseTest
                 public Derived(int x) : base(b: x, a: Compute()) { }
                 public Derived() : base(1, 2, 3, 4) { }
                 /// <nothrow/>
-                public static int Compute() => 1;
+                public static int Compute() { ; return 1; }
             }
             public class Holder
             {

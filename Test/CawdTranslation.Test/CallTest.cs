@@ -180,7 +180,7 @@ internal class CallTest
                 public class Shape
                 {
                     /// <nothrow/>
-                    public int Get() => 1;
+                    public int Get() { ; return 1; }
                     /// <nothrow/>
                     public int Run<T>(T x) where T : Shape => x.Get();
                 }
@@ -197,7 +197,7 @@ internal class CallTest
     [Test]
     public void TestGetOnlyPropertyAssignedAfterFirstPhase()
     {
-        const string Source = "namespace My { public class Shape { public int Fixed { get; } /// <nothrow/>\n public int Get() => 1; public Shape() { Fixed = Get(); } } }";
+        const string Source = "namespace My { public class Shape { public int Fixed { get; } /// <nothrow/>\n public int Get() { ; return 1; } public Shape() { Fixed = Get(); } } }";
 
         Assert.That(Translate(Source).UnsupportedFeature.Message, Is.EqualTo($"{Unsupported.GetIdentifier(UnsupportedCode.ReadonlyFieldAssignment)}: The property Fixed is assigned outside the first phase of a constructor."));
     }
@@ -349,9 +349,9 @@ internal class CallTest
                     /// <nothrow/>
                     public static int Level { get; set; }
                     /// <nothrow/>
-                    public static int Twice(int x) => x;
+                    public static int Twice(int x) { ; return x; }
                     /// <nothrow/>
-                    public static int Ext(this Shape s, int k) => k;
+                    public static int Ext(this Shape s, int k) { ; return k; }
                 }
                 public class Shape
                 {
@@ -360,13 +360,13 @@ internal class CallTest
                     public int Size { get; set; }
 
                     /// <nothrow/>
-                    public int Get() => 1;
+                    public int Get() { ; return 1; }
                     /// <nothrow/>
-                    public Shape Next() => this;
+                    public Shape Next() { ; return this; }
                     /// <nothrow/>
                     public void Paint() { }
                     /// <nothrow/>
-                    public T Id<T>(T x) => x;
+                    public T Id<T>(T x) { ; return x; }
                     public virtual int Risky() => 0;
                     public virtual void Stop() { }
                     /// <nothrow/>

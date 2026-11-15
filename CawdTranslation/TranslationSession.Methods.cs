@@ -64,7 +64,8 @@ internal sealed partial class TranslationSession
         if (IsUnverifiedMember(Method))
             return Remember(Method, SymbolEqualityComparer.Default.Equals(Root, Method) ? !HasNoThrowTag(Method) : CanThrow(Root));
 
-        if (HasNoThrowTag(Root))
+        // A pure method is a function, which cannot throw.
+        if (HasNoThrowTag(Root) || IsPureMethod(Method))
             return Remember(Method, false);
 
         if (Root.IsAbstract || Root.ContainingType.TypeKind == TypeKind.Interface || Root.IsVirtual)
@@ -200,6 +201,13 @@ internal sealed partial class TranslationSession
         Counterpart NameCounterpart = Counterpart.Of(syntax.Identifier);
         Location NameLocation = syntax.Identifier.GetLocation();
         string Name = GetName(IdentifierKind.Method, Identifiers.GetSignature(GetRootMethod(method)), method.Name, NameLocation);
+
+        if (IsPureMethod(method))
+        {
+            WritePureMethod(writer, method, syntax, Name, NameCounterpart);
+            return;
+        }
+
         bool IsThrowing = CanThrow(method);
 
         if (method.IsAbstract)

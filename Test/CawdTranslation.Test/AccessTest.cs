@@ -245,7 +245,7 @@ internal class AccessTest
                     public int L;
                     public Shape? Next;
                     /// <nothrow/>
-                    public int Get() => 1;
+                    public int Get() { ; return 1; }
                     /// <nothrow/>
                     public void Do() { }
 

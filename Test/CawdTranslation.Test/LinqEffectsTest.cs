@@ -182,7 +182,7 @@ internal class LinqEffectsTest
                 public class Shape
                 {
                     /// <nothrow/>
-                    public bool Big(int value) => value > 10;
+                    public bool Big(int value) { ; return value > 10; }
 
                     /// <nothrow/>
                     public void Run(int[] a, int k, System.Collections.Generic.List<int> list)

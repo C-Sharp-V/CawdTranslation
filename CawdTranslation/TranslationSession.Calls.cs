@@ -142,7 +142,7 @@ internal sealed partial class TranslationSession
 
         IMethodSymbol Method = ResolveMember(invocation.TargetMethod, CallLocation);
 
-        if (IsFrameworkFunction(invocation.TargetMethod))
+        if (IsFrameworkFunction(invocation.TargetMethod) || IsPureMethod(Method))
         {
             WriteRead(writer, invocation, p => WriteCall(p, invocation.Instance, invocation.TargetMethod, invocation.Arguments, invocation.Syntax));
             return;

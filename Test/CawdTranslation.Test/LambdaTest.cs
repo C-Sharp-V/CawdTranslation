@@ -98,7 +98,7 @@ internal class LambdaTest
 
     [TestCase("System.Func<int, int> u = x => x + L;", UnsupportedCode.LambdaWithState, "The lambda x => x + L contains L, which reads mutable state, has an effect, or is not supported in a lambda.")]
     [TestCase("System.Func<int, int> u = x => P;", UnsupportedCode.LambdaWithState, "The lambda x => P contains P, which reads mutable state, has an effect, or is not supported in a lambda.")]
-    [TestCase("System.Func<int, int> u = x => Get();", UnsupportedCode.LambdaWithState, "The lambda x => Get() contains Get(), which reads mutable state, has an effect, or is not supported in a lambda.")]
+    [TestCase("System.Func<int, int> u = x => Get();", UnsupportedCode.LambdaWithState, "The lambda x => Get() calls My.Shape.Get(), which is not a state-free pure method: its body is not an expression or a single return statement.")]
     [TestCase("System.Func<int, int> lst = i => list[i];", UnsupportedCode.LambdaWithState, "The lambda i => list[i] contains list[i], which reads mutable state, has an effect, or is not supported in a lambda.")]
     [TestCase("int m = 1; m = 2; System.Func<int> fm = () => m;", UnsupportedCode.LambdaWithState, "The lambda () => m captures the variable m, which is not initialized in its declaration, or is assigned.")]
     [TestCase("int m = 1; int n = 0; (m, n) = (2, 3); System.Func<int> fm = () => m;", UnsupportedCode.LambdaWithState, "The lambda () => m captures the variable m, which is not initialized in its declaration, or is assigned.")]
@@ -108,7 +108,7 @@ internal class LambdaTest
     [TestCase("System.Func<int, int> st = x => { int y = x; return y; };", UnsupportedCode.LambdaWithState, "The body of the lambda x => { int y = x; return y; } is not an expression or a block with only a return statement.")]
     [TestCase("System.Func<int, int, int> u = (_, _) => 1;", UnsupportedCode.UnsupportedParameterModifier, "The parameter _ of a lambda has a modifier or a default value, or is a discard.")]
     [TestCase("System.Predicate<int> test = x => true;", UnsupportedCode.UnsupportedDelegateType, "The delegate type System.Predicate<int> is not supported: only Func types, and the delegate types declared in the framework or in the compilation are.")]
-    [TestCase("System.Func<int> mg = Get;", UnsupportedCode.MethodGroupConversion, "The method Get is converted to System.Func<int>: only lambdas, and the method groups of framework functions that read no mutable state, are converted to delegates.")]
+    [TestCase("System.Func<int> mg = Get;", UnsupportedCode.MethodGroupConversion, "The method Get is converted to System.Func<int>: only lambdas, and the method groups of framework functions and pure methods that read no mutable state, are converted to delegates.")]
     [TestCase("System.Func<int, int> am = delegate (int x) { return x; };", UnsupportedCode.UnsupportedDelegateType, "The conversion of delegate (int x) { return x; } to System.Func<int, int> is not supported: only lambdas are converted to delegates.")]
     [TestCase("bool same = g == g;", UnsupportedCode.FunctionComparison, "The operator of g == g compares a Func value.")]
     [TestCase("bool same = g != null;", UnsupportedCode.FunctionComparison, "The operator of g != null compares a Func value.")]
@@ -187,7 +187,7 @@ internal class LambdaTest
                     /// <nothrow/>
                     public void Change(ref int v) { }
                     /// <nothrow/>
-                    public int Get() => 1;
+                    public int Get() { ; return 1; }
 
                     /// <nothrow/>
                     public void Run(int[] a, string s, int k, Point pt, System.Func<int, int> g, System.Collections.Generic.List<int> list)

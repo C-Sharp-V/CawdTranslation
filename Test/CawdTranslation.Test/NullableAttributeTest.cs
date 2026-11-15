@@ -65,13 +65,13 @@ internal class NullableAttributeTest
     [TestCase("Check", "        requires {b}.HasValue?\n        modifies (iset o: object {:nowarn} | true)\n        ensures {a} != null\n    {")]
     [TestCase("TryGet", "        modifies (iset o: object {:nowarn} | true)\n        ensures result == true ==> {value} != null\n    {")]
     [TestCase("Ignored", "        modifies (iset o: object {:nowarn} | true)\n    {")]
-    [TestCase("Make", "        modifies (iset o: object {:nowarn} | true)\n        ensures result != null\n    {")]
-    [TestCase("Echo", "        modifies (iset o: object {:nowarn} | true)\n        ensures {s} != null ==> result != null\n    {")]
+    [TestCase("Make", "?)\n        ensures result != null\n    {")]
+    [TestCase("Echo", "?)\n        ensures {s} != null ==> result != null\n    {")]
     [TestCase("Copy", "        modifies (iset o: object {:nowarn} | true)\n        ensures {s} != null ==> {t} != null\n    {")]
     [TestCase("CopyFrom", "        modifies (iset o: object {:nowarn} | true)\n        ensures {t} != null\n    {")]
     [TestCase("Init", "        modifies (iset o: object {:nowarn} | true)\n        ensures this.{Name} != null && this.{Count}.HasValue?\n    {")]
     [TestCase("Setup", "        modifies (iset o: object {:nowarn} | true)\n        ensures {Global} != null\n    {")]
-    [TestCase("IsReady", "        modifies (iset o: object {:nowarn} | true)\n        ensures result == true ==> (this.{Label}() != null && {Shared} != null)\n    {")]
+    [TestCase("IsReady", "        reads *\n        ensures result == true ==> (this.{Label}() != null && {Shared} != null)\n    {")]
     [TestCase("Fail", "        modifies (iset o: object {:nowarn} | true)\n        ensures result.Normal? ==> (false)\n    {")]
     [TestCase("Require", "        modifies (iset o: object {:nowarn} | true)\n        ensures {ok}\n        ensures !{bad}\n    {")]
     [TestCase("Risky", "        modifies (iset o: object {:nowarn} | true)\n        ensures result.Normal? ==> ({a} != null)\n    {")]
@@ -91,8 +91,10 @@ internal class NullableAttributeTest
         foreach (IParameterSymbol Parameter in Method.Parameters)
             Expected = Expected.Replace($"{{{Parameter.Name}}}", Names.Get(IdentifierKind.Parameter, $"{Id}/{Parameter.Name}"), StringComparison.Ordinal);
 
-        string Header = $"method {Names.Get(IdentifierKind.Method, Id[(Id.IndexOf("Box.", StringComparison.Ordinal) + 4)..])}(";
-        int Start = Content.IndexOf(Header, StringComparison.Ordinal);
+        // Make, Echo and IsReady are pure methods, translated to functions.
+        string Name = $" {Names.Get(IdentifierKind.Method, Id[(Id.IndexOf("Box.", StringComparison.Ordinal) + 4)..])}(";
+        int MethodStart = Content.IndexOf($"method{Name}", StringComparison.Ordinal);
+        int Start = MethodStart >= 0 ? MethodStart : Content.IndexOf($"function{Name}", StringComparison.Ordinal);
         int End = Content.IndexOf("\n    {", Start, StringComparison.Ordinal) + "\n    {".Length;
 
         Assert.That(Content[Start..End], Does.EndWith(Expected));

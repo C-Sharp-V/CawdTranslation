@@ -29,7 +29,7 @@ internal class PatternTest
     [TestCase("t is null", "{String}.{Equality}({t}, null)")]
     [TestCase("count is > 0", "({count} > 0)")]
     public void TestPatternConditions(string expression, string expected)
-        => Assert.That(TranslateRun($"return {expression};"), Is.EqualTo(Lines($"result := {Expand(expected)};", "return;")));
+        => Assert.That(TranslateRun($"; return {expression};"), Is.EqualTo(Lines($"result := {Expand(expected)};", "return;")), "The empty statement keeps Run from being a pure method.");
 
     [Test]
     public void TestPatternVariables()

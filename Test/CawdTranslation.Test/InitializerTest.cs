@@ -88,7 +88,7 @@ internal class InitializerTest
     [Test]
     public void TestHoistedInitValues()
     {
-        const string Declarations = "public class Shape { public int Size { get; init; } public int Area { get; init; } /// <nothrow/>\n public static int Get() => 1; /// <nothrow/>\n public static Shape Make() => new Shape { Area = Get(), Size = Get() }; }";
+        const string Declarations = "public class Shape { public int Size { get; init; } public int Area { get; init; } /// <nothrow/>\n public static int Get() { ; return 1; } /// <nothrow/>\n public static Shape Make() => new Shape { Area = Get(), Size = Get() }; }";
 
         string Content = Translate($"namespace My {{ {Declarations} }}", "My.Shape").DafnyFiles.Single().Content;
         string Shape = Names.Get(IdentifierKind.Class, "T:My.Shape");
@@ -100,8 +100,8 @@ internal class InitializerTest
     }
 
     [TestCase("public class Inner { public int X { get; set; } } public class Shape { public Inner Inner { get; } = new Inner(); /// <nothrow/>\n public static Shape Make() => new Shape { Inner = { X = 1 } }; }", UnsupportedCode.NestedInitializer, "The initializer Inner = { X = 1 } is a nested initializer or an index initializer.")]
-    [TestCase("public class Shape { public Shape() { Touch(); } public int Size { get; init; } /// <nothrow/>\n public static void Touch() { } /// <nothrow/>\n public static int Get() => 1; /// <nothrow/>\n public static Shape Make() => new Shape { Size = Get() }; }", UnsupportedCode.InitializerValueWithCall, "The value of the member Size in the initializer of new Shape { Size = Get() } contains a call.")]
-    [TestCase("public class Shape { public static int Count { get; set; } public Shape() { Count++; } public int Size { get; init; } /// <nothrow/>\n public static int Get() => 1; /// <nothrow/>\n public static Shape Make() => new Shape { Size = Get() }; }", UnsupportedCode.InitializerValueWithCall, "The value of the member Size in the initializer of new Shape { Size = Get() } contains a call.")]
+    [TestCase("public class Shape { public Shape() { Touch(); } public int Size { get; init; } /// <nothrow/>\n public static void Touch() { } /// <nothrow/>\n public static int Get() { ; return 1; } /// <nothrow/>\n public static Shape Make() => new Shape { Size = Get() }; }", UnsupportedCode.InitializerValueWithCall, "The value of the member Size in the initializer of new Shape { Size = Get() } contains a call.")]
+    [TestCase("public class Shape { public static int Count { get; set; } public Shape() { Count++; } public int Size { get; init; } /// <nothrow/>\n public static int Get() { ; return 1; } /// <nothrow/>\n public static Shape Make() => new Shape { Size = Get() }; }", UnsupportedCode.InitializerValueWithCall, "The value of the member Size in the initializer of new Shape { Size = Get() } contains a call.")]
     public void TestUnsupportedInitializers(string declarations, UnsupportedCode code, string detail)
         => Assert.That(Translate($"namespace My {{ {declarations} }}", "My.Shape").UnsupportedFeature.Message, Is.EqualTo($"{Unsupported.GetIdentifier(code)}: {detail}"));
 

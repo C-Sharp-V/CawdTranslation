@@ -155,7 +155,7 @@ internal class ReferencedCompilationTest
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Result.Status, Is.EqualTo(TranslationStatus.Success), Result.UnsupportedFeature.Message);
-        Assert.That(Result.DafnyFiles.Single(p => p.Name == $"{Names.Get(IdentifierKind.Class, "T:Lib.Contract")}.dfy").Content, Does.Contain($"method {Scale}(").And.Contain("requires ("), "The record is translated from the symbols of its own compilation.");
+        Assert.That(Result.DafnyFiles.Single(p => p.Name == $"{Names.Get(IdentifierKind.Class, "T:Lib.Contract")}.dfy").Content, Does.Contain($"function {Scale}(").And.Contain("requires ("), "The record is translated from the symbols of its own compilation, where Scale is a pure method.");
         Assert.That(GetUserContent(Result), Does.Contain($".{Scale}(1)"));
     }
 

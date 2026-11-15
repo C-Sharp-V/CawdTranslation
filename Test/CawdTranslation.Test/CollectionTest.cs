@@ -219,9 +219,9 @@ internal class CollectionTest
                 public class Shape
                 {
                     /// <nothrow/>
-                    public int Get() => 1;
+                    public int Get() { ; return 1; }
                     /// <nothrow/>
-                    public int Sum(params int[] values) => 0;
+                    public int Sum(params int[] values) { ; return 0; }
 
                     /// <nothrow/>
                     public void Run(int[] a, int[] s2, int k, ImmutableArray<int> im)

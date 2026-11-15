@@ -239,11 +239,17 @@ internal sealed partial class TranslationSession
             return;
         }
 
+        WriteFunctionBody(writer, Expression, nameCounterpart);
+    }
+
+    // { <<expression>> }, the body of a function.
+    private void WriteFunctionBody(DafnyWriter writer, IOperation expression, Counterpart nameCounterpart)
+    {
         FunctionBoundCount = 0;
         writer.Write("{", nameCounterpart);
         writer.WriteLine();
         writer.Indent();
-        WriteValue(writer, Expression);
+        WriteValue(writer, expression);
         writer.WriteLine();
         writer.Unindent();
         writer.Write("}", nameCounterpart);
@@ -305,16 +311,7 @@ internal sealed partial class TranslationSession
         WriteFunctionResultType(writer, type, typeSyntax is null ? NameCounterpart : Counterpart.Of(typeSyntax), identifier.GetLocation(), getter, NameCounterpart);
         writer.WriteLine();
         WriteRequiresClauses(writer, getter);
-
-        if (!isStateFree)
-        {
-            writer.Indent();
-            writer.WriteText("reads *", NameCounterpart);
-            writer.WriteLine();
-            writer.Unindent();
-        }
-
-        WriteEnsuresClauses(writer, getter, isThrowing: false, isFunction: true);
+        WriteFunctionTail(writer, getter, isStateFree, NameCounterpart);
     }
 
     // <<type>>, or (result: <<type>>) if the getter has postconditions, which name the result.

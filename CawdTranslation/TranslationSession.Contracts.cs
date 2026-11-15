@@ -211,8 +211,8 @@ internal sealed partial class TranslationSession
         IOperation Operation = condition.Operation;
         IMethodSymbol Member = condition.Condition.Member;
 
-        if (NeedsHoisting(Operation))
-            throw UnsupportedException.Create(UnsupportedCode.ConditionNeedsHoisting, $"The condition {condition.Condition.Text} of {Member.ToDisplayString()} contains a call, a creation or a pattern variable.", condition.Condition.Attribute.GetLocation());
+        if (FindHoistedPart(Operation, isEffectChecked: false) is IOperation Part)
+            throw UnsupportedException.Create(UnsupportedCode.ConditionNeedsHoisting, $"The condition {condition.Condition.Text} of {Member.ToDisplayString()} {GetHoistedConditionText(Part)}.", condition.Condition.Attribute.GetLocation());
 
         IMethodSymbol Synthetic = condition.Synthetic;
         BodyContext? PreviousBody = CurrentBody;

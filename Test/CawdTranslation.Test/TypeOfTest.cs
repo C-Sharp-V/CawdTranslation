@@ -74,6 +74,18 @@ internal class TypeOfTest
 
         string Content = Result.DafnyFiles.First(p => p.Name.StartsWith("c_", StringComparison.Ordinal)).Content;
         string Run = Names.Get(IdentifierKind.Method, RunId[(RunId.IndexOf(".Run(", StringComparison.Ordinal) + 1)..]);
+
+        // Run is a pure method, translated to a function whose body is the expression, unless the expression has a hoisted part.
+        int Function = Content.IndexOf($"function {Run}(", StringComparison.Ordinal);
+
+        if (Function >= 0)
+        {
+            const string BodyStart = "    {\n        ";
+            int Expression = Content.IndexOf(BodyStart, Function, StringComparison.Ordinal) + BodyStart.Length;
+
+            return Content[Expression..Content.IndexOf('\n', Expression)];
+        }
+
         int Start = Content.IndexOf("result := ", Content.IndexOf($"method {Run}(", StringComparison.Ordinal), StringComparison.Ordinal) + "result := ".Length;
 
         return Content[Start..Content.IndexOf(";\n", Start, StringComparison.Ordinal)];

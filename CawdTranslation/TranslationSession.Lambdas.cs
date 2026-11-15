@@ -38,7 +38,7 @@ internal sealed partial class TranslationSession
         }
 
         if (creation.Target is IMethodReferenceOperation)
-            throw UnsupportedException.Create(UnsupportedCode.MethodGroupConversion, $"The method {creation.Target.Syntax} is converted to {creation.Type?.ToDisplayString()}: only lambdas, and the method groups of framework functions that read no mutable state, are converted to delegates.", CreationLocation);
+            throw UnsupportedException.Create(UnsupportedCode.MethodGroupConversion, $"The method {creation.Target.Syntax} is converted to {creation.Type?.ToDisplayString()}: only lambdas, and the method groups of framework functions and pure methods that read no mutable state, are converted to delegates.", CreationLocation);
 
         if (creation.Target is not IAnonymousFunctionOperation { Syntax: LambdaExpressionSyntax } Lambda)
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedDelegateType, $"The conversion of {creation.Target.Syntax} to {creation.Type?.ToDisplayString()} is not supported: only lambdas are converted to delegates.", CreationLocation);
@@ -185,6 +185,9 @@ internal sealed partial class TranslationSession
         if (Part is ILocalReferenceOperation Local)
             throw UnsupportedException.Create(UnsupportedCode.LambdaWithState, $"The lambda {lambda.Syntax} captures the variable {Local.Local.Name}, which is not initialized in its declaration, or is assigned.", Part.Syntax.GetLocation());
 
+        if (GetImpureCallMessage(Part, isStateFreeRequired: true) is string Message)
+            throw UnsupportedException.Create(UnsupportedCode.LambdaWithState, $"The lambda {lambda.Syntax} {Message}.", Part.Syntax.GetLocation());
+
         throw UnsupportedException.Create(UnsupportedCode.LambdaWithState, $"The lambda {lambda.Syntax} contains {Part.Syntax}, which reads mutable state, has an effect, or is not supported in a lambda.", Part.Syntax.GetLocation());
     }
 
@@ -252,7 +255,7 @@ internal sealed partial class TranslationSession
 
     // A framework function that reads no mutable state, a bitwise test of a flag, or a member of a nullable value type.
     private bool IsStateFreeCall(IMethodSymbol method)
-        => IsHasFlag(method) || IsEnumIsDefined(method) || IsNullableMember(method) || (IsFrameworkFunction(method) && framework.IsFunction(method.OriginalDefinition, out bool ReadsNoState) && ReadsNoState);
+        => IsHasFlag(method) || IsEnumIsDefined(method) || IsNullableMember(method) || (IsFrameworkFunction(method) && framework.IsFunction(method.OriginalDefinition, out bool ReadsNoState) && ReadsNoState) || IsStateFreePureMethod(method);
 
     /// <summary>
     /// Gets whether a get accessor is a state-free pure getter: its own root method, neither virtual, an override nor abstract, and either the get accessor of an
