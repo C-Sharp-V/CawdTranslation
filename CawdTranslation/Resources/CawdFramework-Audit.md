@@ -1,7 +1,7 @@
 # CAWD Framework Audit
 
 Reference pack: 10.0.14
-Contract catalog: 4.0.0
+Contract catalog: 4.0.1
 Audited types: 3492
 Accepted types: 599
 Flagged types: 0
