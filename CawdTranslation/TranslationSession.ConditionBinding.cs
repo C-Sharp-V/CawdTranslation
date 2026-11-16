@@ -393,4 +393,17 @@ internal sealed partial class TranslationSession
            DocumentationCommentId.GetFirstSymbolForDeclarationId(Identifiers.GetTypeId(type.OriginalDefinition), Original) is INamedTypeSymbol OriginalType
             ? OriginalType
             : type;
+
+    /// <summary>
+    /// Gets the method of the compilation of a symbol from the compilation where a condition is bound: the method with the same documentation comment ID in the
+    /// compilation whose tree the copy replaces.
+    /// </summary>
+    /// <param name="method">The method.</param>
+    /// <returns>The method of the original compilation, or the method itself.</returns>
+    private IMethodSymbol ToOriginalMethod(IMethodSymbol method)
+        => ConditionCompilationTable.TryGetValue(method.ContainingAssembly, out Compilation? Original) &&
+           method.OriginalDefinition.GetDocumentationCommentId() is string Id &&
+           DocumentationCommentId.GetFirstSymbolForDeclarationId(Id, Original) is IMethodSymbol OriginalMethod
+            ? OriginalMethod
+            : method;
 }

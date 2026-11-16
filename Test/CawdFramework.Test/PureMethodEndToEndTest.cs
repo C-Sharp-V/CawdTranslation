@@ -48,6 +48,25 @@ internal class PureMethodEndToEndTest
                     => remaining == 0 || (IsPart(identifier[identifier.Length - remaining]) && AreParts(remaining - 1, identifier));
             }
 
+            public static class Limits
+            {
+                /// <summary>Gets the limit, which can change.</summary>
+                public static int Max { get; internal set; } = 64;
+
+                /// <nothrow/>
+                public static bool IsWithin(int n) => n >= 0 && n <= Max;
+
+                // The expression reads no mutable state, but the precondition does: the function has the reads * clause, which its requires clause needs.
+                /// <precondition condition="Limits.IsWithin(n)" cref="System.ArgumentOutOfRangeException"/>
+                /// <nothrow/>
+                public static int Previous(int n) => n - 1;
+
+                // The postcondition reads only the return value and the parameter, so the function stays state-free.
+                /// <postcondition condition="result == n"/>
+                /// <nothrow/>
+                public static int Same(int n) => n;
+            }
+
             public sealed class Namer
             {
                 private readonly string prefix = "n";

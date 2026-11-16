@@ -118,7 +118,9 @@ internal sealed partial class TranslationSession
 
         try
         {
-            Reason = FindStatefulPart(Expression, member: null) is IOperation Part ? $"it reads mutable state in {Part.Syntax}" : null;
+            Reason = FindStatefulPart(Expression, member: null) is IOperation Part ? $"it reads mutable state in {Part.Syntax}"
+                   : FindStatefulContractPart(method) is IOperation ContractPart ? $"its contract reads mutable state in {ContractPart.Syntax}"
+                   : null;
         }
         finally
         {
@@ -131,6 +133,21 @@ internal sealed partial class TranslationSession
             _ = StateFreeMethodSet.Add(method);
 
         return Reason;
+    }
+
+    // The first part of a condition of the contract of a method that reads mutable state, or null if none does. A function without the reads * clause cannot
+    // read mutable state in its requires and ensures clauses either. The return value of a postcondition is a local variable of the synthetic method that never
+    // changes, and is allowed as a parameter is. A method called in a condition is a symbol of the compilation where the condition is bound, and its own
+    // conditions are bound in the original compilation.
+    private IOperation? FindStatefulContractPart(IMethodSymbol method)
+    {
+        foreach (BoundCondition Condition in GetBoundConditions(ToOriginalMethod(method)))
+        {
+            if (FindStatefulPart(Condition.Operation, Condition.Synthetic) is IOperation Part)
+                return Part;
+        }
+
+        return null;
     }
 
     // The message of a condition or a lambda that calls a method of the compilation that is not a pure method, or not a state-free one, or null for another part.

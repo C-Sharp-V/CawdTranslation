@@ -168,9 +168,95 @@ internal class PureMethodTest
         Assert.That(Translate(Source, "My.Shape").UnsupportedFeature.Message, Is.EqualTo("CAWD5021: The lambda x => x + Current() calls My.Shape.Current(), which is not a state-free pure method: it reads mutable state in count."));
     }
 
-    private static string TranslateFile(string typeName)
+    [Test]
+    public void TestStatefulContract()
     {
-        TranslationResult Result = Translate(Source, typeName);
+        const string Source = """
+            namespace My
+            {
+                public class Shape
+                {
+                    private int count;
+
+                    /// <nothrow/>
+                    public int Current() => count;
+
+                    /// <precondition condition="Current() &gt; 0" cref="System.ArgumentException"/>
+                    /// <nothrow/>
+                    public int Next(int n) => n + 1;
+
+                    /// <postcondition condition="result == n || Current() &gt; 0"/>
+                    /// <nothrow/>
+                    public int Same(int n) => n;
+
+                    /// <postcondition condition="result == n"/>
+                    /// <nothrow/>
+                    public int Copy(int n) => n;
+
+                    /// <postcondition condition="result == 0 || Current() &gt; 0"/>
+                    public int Zero => 0;
+                }
+            }
+            """;
+
+        string Content = TranslateFile(Source, "My.Shape");
+        string Next = Names.Get(IdentifierKind.Method, "Next(System.Int32)");
+        string Same = Names.Get(IdentifierKind.Method, "Same(System.Int32)");
+        string Copy = Names.Get(IdentifierKind.Method, "Copy(System.Int32)");
+        string Zero = Names.Get(IdentifierKind.Method, "get_Zero");
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(GetDeclaration(Content, $"function {Next}("), Does.Contain("reads *"), "A pure method whose precondition reads mutable state has the reads * clause.");
+        Assert.That(GetDeclaration(Content, $"function {Same}("), Does.Contain("reads *"), "A pure method whose postcondition reads mutable state has the reads * clause.");
+        Assert.That(GetDeclaration(Content, $"function {Copy}("), Does.Not.Contain("reads *"), "The return value of a postcondition reads no mutable state.");
+        Assert.That(GetDeclaration(Content, $"function {Zero}("), Does.Contain("reads *"), "A pure getter whose postcondition reads mutable state has the reads * clause.");
+    }
+
+    [Test]
+    public void TestStatefulContractInLambda()
+    {
+        const string Source = """
+            namespace My
+            {
+                public class Shape
+                {
+                    private int count;
+
+                    /// <nothrow/>
+                    public int Current() => count;
+
+                    /// <precondition condition="Current() &gt; 0" cref="System.ArgumentException"/>
+                    /// <nothrow/>
+                    public int Next(int n) => n + 1;
+
+                    /// <nothrow/>
+                    public void Run()
+                    {
+                        System.Func<int, int> f = x => Next(x);
+                    }
+                }
+            }
+            """;
+
+        Assert.That(Translate(Source, "My.Shape").UnsupportedFeature.Message, Is.EqualTo("CAWD5021: The lambda x => Next(x) calls My.Shape.Next(int), which is not a state-free pure method: its contract reads mutable state in Current()."));
+    }
+
+    // The declaration of a function, from its header to the start of its body.
+    private static string GetDeclaration(string content, string header)
+    {
+        int Start = content.IndexOf(header, StringComparison.Ordinal);
+
+        Assert.That(Start, Is.Not.Negative, $"No declaration {header}");
+
+        return content[Start..content.IndexOf('{', Start)];
+    }
+
+    private static string TranslateFile(string typeName)
+        => TranslateFile(Source, typeName);
+
+    private static string TranslateFile(string source, string typeName)
+    {
+        TranslationResult Result = Translate(source, typeName);
 
         Assert.That(Result.Status, Is.EqualTo(TranslationStatus.Success), Result.UnsupportedFeature.Message);
 

@@ -260,7 +260,7 @@ internal sealed partial class TranslationSession
     /// <summary>
     /// Gets whether a get accessor is a state-free pure getter: its own root method, neither virtual, an override nor abstract, and either the get accessor of an
     /// auto-property, or of the property of a positional parameter of a record, that has no set accessor other than an init accessor, or a getter whose expression
-    /// reads no mutable state. A getter whose expression reads itself, directly or indirectly, is not state-free. The get accessor of a framework type is
+    /// and contract conditions read no mutable state. A getter whose expression reads itself, directly or indirectly, is not state-free. The get accessor of a framework type is
     /// state-free if it is a framework function that reads no mutable state.
     /// </summary>
     /// <param name="getter">The get accessor.</param>
@@ -285,7 +285,7 @@ internal sealed partial class TranslationSession
 
         try
         {
-            return FindStatefulPart(Expression, member: null) is null;
+            return FindStatefulPart(Expression, member: null) is null && FindStatefulContractPart(Resolved) is null;
         }
         finally
         {
