@@ -206,7 +206,10 @@ internal sealed partial class TranslationSession
         IPropertySymbol Property = property.Property;
         DafnyWriter Prefix = new();
 
-        if (Property.SetMethod is null || Property.SetMethod.IsInitOnly)
+        // The indexer of a writable span has no set accessor: it returns a reference to the element, which is written with SetItem.
+        bool IsSpanElement = IsWritableSpanElement(Property);
+
+        if (!IsSpanElement && (Property.SetMethod is null || Property.SetMethod.IsInitOnly))
             throw UnsupportedException.Create(UnsupportedCode.ReadonlyFieldAssignment, $"The property {Property.Name} is assigned outside the first phase of a constructor.", TargetLocation);
 
         if (IsExtensionMember(Property))
@@ -215,7 +218,8 @@ internal sealed partial class TranslationSession
         if (Property.IsIndexer && property.Arguments.Length != 1)
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedElementAccess, $"The element access {property.Syntax} is not supported.", TargetLocation);
 
-        CheckExternalReceiver(property.Instance?.Type, Property.SetMethod, TargetLocation);
+        if (Property.SetMethod is IMethodSymbol Setter)
+            CheckExternalReceiver(property.Instance?.Type, Setter, TargetLocation);
 
         if (Property.IsStatic)
         {
@@ -314,8 +318,20 @@ internal sealed partial class TranslationSession
             return;
         }
 
-        IMethodSymbol Setter = ResolveMember(property?.SetMethod ?? throw new InvalidOperationException("The property has no set accessor."), Location.None);
         DafnyWriter Call = new();
+
+        // <<span>>.SetItem(<<index>>, <<value>>), the write through the reference that the indexer of a writable span returns.
+        if (property is not null && IsWritableSpanElement(property))
+        {
+            Call.Append(prefix);
+            Call.Write(SetItemName, operatorCounterpart);
+            WriteAccessorArguments(Call, prefix, value, operatorCounterpart);
+            Writer.Append(Call);
+            EndStatement(Writer, semicolon);
+            return;
+        }
+
+        IMethodSymbol Setter = ResolveMember(property?.SetMethod ?? throw new InvalidOperationException("The property has no set accessor."), Location.None);
 
         Call.Append(prefix);
         Call.Write(GetAccessorName(Setter, prefix, Location.None), operatorCounterpart);

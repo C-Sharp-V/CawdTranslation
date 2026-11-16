@@ -1664,7 +1664,7 @@ A type is translated as follows. Other types are not supported.
 | `char` | `char16` |
 | `string` | As a class (see the [Strings](#strings) section) |
 | A single-dimensional array, `<<elementType>>[]` | `array<<<elementType>>>`, or `array?<<<elementType>>>` if the type can be `null` (see the [Arrays](#arrays) section) |
-| `System.ReadOnlySpan<<<elementType>>>` | The subset type of the span datatype, with the `e_` prefix, followed by `<<<elementType>>>` (see the [Spans](#spans) section) |
+| `System.ReadOnlySpan<<<elementType>>>` or `System.Span<<<elementType>>>` | The subset type of the span datatype, with the `e_` prefix, followed by `<<<elementType>>>` (see the [Spans](#spans) section) |
 | `System.Collections.Generic.IEnumerable<<<elementType>>>`, as the type of a sequence parameter | `BoundedSeq<<<elementType>>>` (see the [Sequence Parameters](#sequence-parameters) section) |
 | `System.Func<<<parameterTypes>>, <<resultType>>>` | A total arrow type (see the [Lambda Expression](#lambda-expression) section) |
 | A closure type, a delegate type other than a `Func` type, such as `System.Action<<<typeArguments>>>` | The trait of the delegate type, as a class (see the [Delegate Types](#delegate-types) section) |
@@ -1878,7 +1878,7 @@ Counterparts (see the [Token Mapping](#token-mapping) section): the tokens added
 
 ### Spans
 
-`System.ReadOnlySpan<T>` is a `ref struct`: a view over memory that something else owns, an array, the characters of a string, the elements of an `ImmutableArray<T>`, or a buffer that the compiler creates for a collection expression or for the arguments of a `params` parameter. It is the only ref struct that is supported. `System.Span<T>`, which can write to the memory it views, the other ref structs of .NET, such as `Utf8JsonReader`, and the ref structs of the compilation are not supported (`UnsupportedSymbolKind`).
+`System.ReadOnlySpan<T>` is a `ref struct`: a view over memory that something else owns, an array, the characters of a string, the elements of an `ImmutableArray<T>`, or a buffer that the compiler creates for a collection expression or for the arguments of a `params` parameter. `System.Span<T>` is a `ref struct` that can also write to the memory it views, which is an array, or a buffer that `stackalloc` or a collection expression creates. They are the only ref structs that are supported. The other ref structs of .NET, such as `Utf8JsonReader`, and the ref structs of the compilation are not supported (`UnsupportedSymbolKind`).
 
 The language rules of ref structs make a span a value: it cannot be a field of a class or of a structure that is not a ref struct, an element of an array, a type argument, a variable captured by a lambda or a local function, or a variable of an `async` method used across an `await`. It is only a local variable, a parameter or a return value. A span therefore needs no object identity, and is translated to a Dafny datatype. The memory it views can change, however, when it is an array that the code modifies through another reference, as in `ReadOnlySpan<int> s = a; a[0] = 5;`, after which `s[0]` is `5`. The translation represents this aliasing: a span over an array reads its elements from the array, and Dafny knows that a write to the array changes them.
 
@@ -1901,12 +1901,28 @@ Here `<<#name>>` is the hash of ``T:System.ReadOnlySpan`1`` with the `x_` prefix
 
 `ReadOnlySpan<T>` is translated to `e_<<#hash>><<<elementType>>>`, where *elementType* is `T` translated as specified in the [Types](#types) section, wherever the C# type appears, as for a structure with invariants. Every value of the type is therefore valid, and the framework functions of the span, which require `Valid()`, can be called on it. Static functions are called on the datatype, `<<#name>><<<elementType>>>`.
 
-A span is a framework collection (see the [Foreach Statement](#foreach-statement) section), whose `Elements` function reads `Objects()`, so that its result changes when the array changes. The manifest lists it as a collection whose `Elements` function reads mutable state: a lambda cannot read the elements of a span, as it cannot read the elements of an array (see the [Lambda Expression](#lambda-expression) section).
+The framework declares `Span<T>` in a Dafny model in the same way, as a readonly structure with invariants, whose memory is always an array:
+
+```text
+datatype <<#writableName>><T> = <<#writableDefault>> | WritableSpan(Array: array<T>, Start: int, Count: int)
+{
+    predicate Valid() { ... }
+    function Objects(): set<object> { ... }
+    ...
+}
+
+type e_<<#writableHash>><T> = x: <<#writableName>><T> | x.Valid() witness <<#writableDefault>>
+```
+
+Here `<<#writableName>>`, `<<#writableDefault>>` and `e_<<#writableHash>>` are the hash of ``T:System.Span`1`` with the `x_`, `y_` and `e_` prefixes. The constructor `WritableSpan` has a fixed name, different from `SpanOverArray` since both datatypes are in the same Dafny module, and the same fields: the span has the `Count` elements of `Array` from the index `Start`. `Valid()` and `Objects()` are as for `ReadOnlySpan<T>`. `Span<T>` is translated to `e_<<#writableHash>><<<elementType>>>`, as `ReadOnlySpan<T>` is.
+
+A span of either type is a framework collection (see the [Foreach Statement](#foreach-statement) section), whose `Elements` function reads `Objects()`, so that its result changes when the array changes. The manifest lists it as a collection whose `Elements` function reads mutable state: a lambda cannot read the elements of a span, as it cannot read the elements of an array (see the [Lambda Expression](#lambda-expression) section).
 
 The following is informative:
 + The datatype holds the array, not a copy of its elements. After a call, which can modify any object (see the [Frame](#frame) section), Dafny knows nothing of the elements of a span over an array, as for the array itself, but it still knows its length, and it still knows the elements of a span over a sequence, which never change.
 + A span over a sequence, the representation of the spans created from strings, from `ImmutableArray<T>` values, from collection expressions and from the arguments of `params` parameters, is exact: C# cannot modify the memory that these spans view, except through unsafe code, which is not supported.
-+ The prototype that validated this representation, with Dafny 4.11, is described in C-Sharp-V/CawdTranslation#42. Dafny doesn't allow a `newtype` based on a datatype, so the validity is stated with a subset type, as for the invariants of a structure.
++ The prototype that validated this representation, with Dafny 4.11, is described in C-Sharp-V/CawdTranslation#42. Dafny doesn't allow a `newtype` based on a datatype, so the validity is stated with a subset type, as for the invariants of a structure. The representation of `Span<T>` was validated in the same way for C-Sharp-V/CawdTranslation#44, including writes through a span and through a slice of it, seen through the array and through a `ReadOnlySpan<T>` converted from the span.
++ A `Span<T>` has no representation over a sequence: C# creates it only over memory that can be written, and a buffer of `stackalloc` or of a collection expression is translated as a new array.
 
 #### Span Creation
 
@@ -1921,13 +1937,20 @@ A span is created by one of the following. The translation result is an expressi
   <<#name>><char16>.FromString(<<string>>)
   ```
 
-+ A call of an `AsSpan` method that the framework declares as a framework function, such as `MemoryExtensions.AsSpan(System.String)`, ``MemoryExtensions.AsSpan``1(``0[])`` and `ImmutableArray<T>.AsSpan()`, translated as any framework function call (see the [Framework Function Call](#framework-function-call) section).
++ A call of an `AsSpan` method that the framework declares as a framework function, such as `MemoryExtensions.AsSpan(System.String)` and `ImmutableArray<T>.AsSpan()`, translated as any framework function call (see the [Framework Function Call](#framework-function-call) section).
 + A collection expression whose type is `ReadOnlySpan<T>`, such as `ReadOnlySpan<int> s = [1, 2, 3];`, translated as for a readonly structure that is a collection, with the static function `FromElements` (see the [Spread Elements](#spread-elements) section). Its result is a span over a sequence.
 + The arguments of a `params ReadOnlySpan<T>` parameter given separately, as in `M(1, 2, 3)`, translated in the same way, since C# gives them as a collection expression: `<<#name>><<<elementType>>>.FromElements([<<argument1>>] + ... + [<<argumentN>>])`, or `<<#name>><<<elementType>>>.FromElements([])` when there is none. An array or a span passed directly is an ordinary argument, converted as specified above if it is an array.
 + The default value, `default` or `new ReadOnlySpan<T>()`, translated to `<<#default>>`.
 + A slice, `Slice(start)`, `Slice(start, length)` or a range (see the [Ranges and Indices From the End](#ranges-and-indices-from-the-end) section), which gives a span over the same memory.
 
-Other creations are not supported: the constructors of `ReadOnlySpan<T>` that take an array and a range or a reference, `stackalloc`, which creates a `Span<T>` over memory of the stack, and the conversion of a `Span<T>` (`UnsupportedSymbolKind`). A conversion between spans of different element types, such as the covariant conversion from `ReadOnlySpan<string>` to `ReadOnlySpan<object>` that C# 14 allows, is not supported (`VarianceConversion`).
+A `Span<T>` is created in the same way, by an implicit span conversion from an array `T[]`, translated to `<<#writableName>><<<elementType>>>.FromArray(<<array>>)`, by a call of an `AsSpan` method that the framework declares as a framework function, such as ``MemoryExtensions.AsSpan``1(``0[],System.Int32,System.Int32)``, by its default value, `default` or `new Span<T>()`, translated to `<<#writableDefault>>`, or by a slice or a range. The implicit span conversion from `Span<T>` to `ReadOnlySpan<T>`, which C# applies without a user-defined operator, is translated to `<<span>>.AsReadOnly()`, a framework function with a fixed name that gives a span over the same array, or the default value for the default value. These are expressions, translated in place.
+
+The following create a `Span<T>` over a new buffer, translated as the creation of an array (see the [Array Creation](#array-creation) section), with the implicit span conversion from the array. As any creation, they are hoisted, and cannot be used in a condition (see the [Call Hoisting](#call-hoisting) section):
++ `stackalloc <<elementType>>[<<length>>]`, whose elements are the default value of the element type, as `new <<elementType>>[<<length>>]`.
++ `stackalloc <<elementType>>[] { <<element1>>, ..., <<elementN>> }`, `stackalloc[] { ... }` and `stackalloc <<elementType>>[<<length>>] { ... }`, as the array creations with the same elements.
++ A collection expression whose type is `Span<T>`, such as `Span<int> s = [1, 2, 3];`, as a collection expression of type `T[]` (see the [Spread Elements](#spread-elements) section).
+
+Other creations are not supported: the constructors of `ReadOnlySpan<T>` and `Span<T>` that take an array and a range or a reference, the arguments of a `params Span<T>` parameter (`UnsupportedParameterModifier`), and `stackalloc` converted to a pointer, which is unsafe code. A conversion between spans of different element types, such as the covariant conversion from `ReadOnlySpan<string>` to `ReadOnlySpan<object>` that C# 14 allows, is not supported (`VarianceConversion`).
 
 #### Span Members
 
@@ -1937,13 +1960,17 @@ The members of `ReadOnlySpan<T>` that can be used are those that the framework d
 + `Slice` reads no mutable state, and arguments out of range, for which C# throws `ArgumentOutOfRangeException`, are preconditions.
 + `ToArray` is a method that creates an array with the elements of the span, translated as a creation (see the [Calls and Creations](#calls-and-creations) section).
 
+`Span<T>` has the same framework functions and the same method, with the same rules, and the following:
++ The indexer of `Span<T>` returns a `ref` value: an element access is read as for `ReadOnlySpan<T>`, and it can also be the target of an assignment, a compound assignment, an increment or a decrement, which writes the array. The write is translated to a call of the method `SetItem`, with a fixed name, as a statement: `<<span>>.SetItem(<<index>>, <<value>>);`, where *value* is the assigned value, or the result of the operation on the element read with `get_Item` for a compound assignment, an increment or a decrement. Its precondition is that the index is in the span, for which C# throws `IndexOutOfRangeException`, and its postconditions state that the element of the array at `Start + <<index>>` is *value*, and that the other elements of the array don't change. Code that takes the reference, as in `ref int r = ref s[0];`, is not supported.
++ `AsReadOnly` reads no mutable state.
+
 The extension methods of `MemoryExtensions` that take a `ReadOnlySpan<T>` as their first parameter, such as `ContainsAnyExcept` and `SequenceEqual`, can be called if the framework declares them, as static methods or framework functions of `MemoryExtensions`. Methods of other types that take or return a span, such as `string.Join(System.String,System.ReadOnlySpan{System.String})`, are declared by the framework as its other members, and so are the members of external types that use spans (see the [External Types](#external-types) section).
 
-The equality operators `==` and `!=` of `ReadOnlySpan<T>` compare the memory that the spans view, not their elements, and the representation of a span over a sequence doesn't keep that memory. They are not supported (`UserDefinedOperator`). `GetEnumerator`, `GetPinnableReference`, `CopyTo`, `TryCopyTo`, `ToString` and `Equals` are not supported either, unless the framework declares them.
+The equality operators `==` and `!=` of `ReadOnlySpan<T>` and `Span<T>` compare the memory that the spans view, not their elements, and the representation of a span over a sequence doesn't keep that memory. They are not supported (`UnsupportedOperator`). `GetEnumerator`, `GetPinnableReference`, `CopyTo`, `TryCopyTo`, `ToString` and `Equals` are not supported either, unless the framework declares them.
 
 #### Spans in Parameters and Variables
 
-A parameter, a local variable or a return value of type `ReadOnlySpan<T>` is translated as any value of a structure with invariants. A `params ReadOnlySpan<T>` parameter is translated as a parameter of that type (see the [Parameters](#parameters) section). The `scoped` modifier of a parameter or a local variable of a span type is ignored: it only restricts where C# lets the span escape, which the translation doesn't need to represent.
+A parameter, a local variable or a return value of type `ReadOnlySpan<T>` or `Span<T>` is translated as any value of a structure with invariants. A `params ReadOnlySpan<T>` parameter is translated as a parameter of that type (see the [Parameters](#parameters) section). The `scoped` modifier of a parameter or a local variable of a span type is ignored: it only restricts where C# lets the span escape, which the translation doesn't need to represent.
 
 A `foreach` statement over a span reads each element when the loop reaches it, as for an array, so that a change of the array in *body* is visible (see the [Foreach Statement](#foreach-statement) section).
 
@@ -2697,7 +2724,7 @@ foreach (<<type>> <<name>> in <<collection>>) <<body>>
 
 The type of *collection*, as given by the semantic model, must be one of the following, which have a known number of elements:
 + A single-dimensional array type (see the [Arrays](#arrays) section).
-+ `ReadOnlySpan<T>` (see the [Spans](#spans) section).
++ `ReadOnlySpan<T>` and `Span<T>` (see the [Spans](#spans) section).
 + A class or a readonly structure declared in the [CAWD framework](#cawd-framework), such as `string`, `List<T>` or `ImmutableArray<T>`, that the framework manifest lists as a collection. The framework declares in the trait of the class, or in the datatype of the structure, a function with the fixed name `Elements`, with no parameter, which returns the elements of the collection, in the order of enumeration, as a `seq` of the element type. A class of the compilation that derives, at any depth, from such a class, such as a class derived from `Dictionary<TKey, TValue>`, is a framework collection too: its trait extends the trait of its framework base (see the [Class](#class) section), whose `Elements` function it inherits.
 
 *collection* can also be a LINQ chain or a sequence parameter (see the [Sequence Parameters](#sequence-parameters) section), which is translated as a collection that is not an array, with its sequence in place of `<<collection>>.Elements()` (see the [LINQ](#linq) section).
@@ -3375,7 +3402,7 @@ The type of each expression must be supported, as specified in the [Types](#type
 + A conversion from a class or interface to one of its bases, directly or indirectly, that it follows, except from `string` (see the [Strings](#strings) section).
 + A conversion from a type parameter to one of its bounds (see the [Type Parameters](#type-parameters) section).
 + A conversion of `null` to a class, interface or array type.
-+ An implicit span conversion, from an array or a `string` to `ReadOnlySpan<T>`, translated as specified in the [Span Creation](#span-creation) section. Unlike the others, it adds a call of a framework function.
++ An implicit span conversion, from an array or a `string` to `ReadOnlySpan<T>`, from an array to `Span<T>`, or from `Span<T>` to `ReadOnlySpan<T>`, translated as specified in the [Span Creation](#span-creation) section. Unlike the others, it adds a call of a framework function.
 
 A class or interface follows a base if the computation of root methods follows the base from it (see the [Identifiers](#identifiers) section): the Dafny type of the class or interface then extends that of the base. A type declared in the framework only extends the bases that the framework manifest declares for it, directly or through the declared types, so a value of such a type, or of a class of the compilation that derives from it, doesn't convert to a .NET base that the manifest doesn't declare, such as an external base class (see the [External Types](#external-types) section). The same rule applies wherever the translation relies on the conversion of a type to one of its bases: the `as` operator and the type patterns, in both directions, since Dafny rejects a type test or a cast between types that don't extend one another (see the [As Operator](#as-operator) and [Patterns](#patterns) sections), the iteration variable of a `foreach` statement (see the [Foreach Statement](#foreach-statement) section), and the elements of a spread element (see the [Spread Elements](#spread-elements) section). A conversion that relies on a base that is not followed is not supported (`SymbolWithoutSource`).
 
@@ -3493,7 +3520,7 @@ Counterparts (see the [Token Mapping](#token-mapping) section): `.` and `<<#name
 
 *receiver* must be an array, a `string` or a span. An index from the end, `^<<k>>`, and a range, `<<start>>..<<end>>`, are supported only when written directly in the brackets: a variable or an expression of type `System.Index` or `System.Range` is not supported. *start* and *end* can each be omitted, and each can be an index from the end. *k*, *start* and *end* are expressions of type `int`.
 
-If *receiver* is used more than once in the translation result, and is not a local variable, a parameter or a constant, it is first evaluated into a temporary variable (see the [Temporary Variables](#temporary-variables) section), which then replaces it, so that it is evaluated once, before *k*, *start* and *end*, as in C#.
+If *receiver* is used more than once in the translation result, and is not a local variable, a parameter or a constant, it is first evaluated into a temporary variable (see the [Temporary Variables](#temporary-variables) section), which then replaces it, so that it is evaluated once, before *k*, *start* and *end*, as in C#. In a lambda, a condition of a contract or the expression of a pure method or a pure getter, nothing is hoisted: *receiver* is written each time, which is equivalent, since it is then an expression without effect.
 
 *length* stands for `ArrayLength(<<receiver>>)` for an array (see the [Array Length](#array-length) section), and for the call of the framework function `get_Length` for a string or a span. An index from the end `^<<k>>` is translated to `(<<length>> - <<k>>)`, as an index, as *start* or as *end*. An omitted *start* is `0`, and an omitted *end* is *length*.
 
@@ -3788,7 +3815,7 @@ The lambda must be converted to a `System.Func` type, as given by the semantic m
 + The operators of the [Unary Operators](#unary-operators), [Binary Operators](#binary-operators), [Bitwise and Shift Operators](#bitwise-and-shift-operators), [Conditional Operator](#conditional-operator) and [Null-Coalescing Operator](#null-coalescing-operator) sections, and the conversions of the [Expressions](#expressions) and [Cast Expression](#cast-expression) sections, except `==` and `!=` on records and structures whose equality function is not state-free (see the [Record Equality](#record-equality) section).
 + Calls of framework functions that the framework manifest lists as reading no mutable state, such as most members of `System.String`, and `ArrayLength`.
 + `typeof` expressions (see the [Typeof Expression](#typeof-expression) section).
-+ Indices from the end and ranges on a `string`, such as `s[^1]` or `s[..n]`, which are calls of the framework functions `get_Length`, `get_Chars(System.Int32)` and `Substring` (see the [Ranges and Indices From the End](#ranges-and-indices-from-the-end) section), when these functions read no mutable state. Indices from the end and ranges on an array read its elements, and a range creates an array: they are not supported.
++ Indices from the end and ranges on a `string`, such as `s[^1]` or `s[..n]`, which are calls of the framework functions `get_Length`, `get_Chars(System.Int32)` and `Substring` (see the [Ranges and Indices From the End](#ranges-and-indices-from-the-end) section), when these functions read no mutable state. Ranges on a span, such as `s[1..]`, which are calls of the framework functions `get_Length` and `Slice`, which read no mutable state, are supported too, while indices from the end on a span read its elements. Indices from the end and ranges on an array read its elements, and a range creates an array: they are not supported.
 + Reads of properties whose `get` accessor is a state-free pure getter (see the [Pure Getters](#pure-getters) section), such as a get-only or `init` auto-property of a record, or an external getter of an auto-property that reads no mutable state (see the [External Types](#external-types) section).
 + Calls of state-free pure methods (see the [Pure Methods](#pure-methods) section), whose receiver and arguments satisfy these rules.
 + LINQ chains and queries (see the [LINQ](#linq) section), whose arguments satisfy these rules, on a source whose sequence reads no mutable state: a framework collection whose `Elements` function the framework manifest lists as reading no mutable state, such as an immutable collection, a sequence parameter (see the [Sequence Parameters](#sequence-parameters) section), or a chain on such a source. The sequence of an array reads its elements, which can change.
@@ -4326,7 +4353,6 @@ Events, the variance of the type parameters of a delegate type, and the delegate
 The framework declares a first wave of .NET types (see the Requirements of the Translation Library section of the [CAWD Framework specification](CAWD-Framework-Specifications.md)). The following types are used by the C#V projects, and are not declared yet, which leaves them as external types if the contract catalog knows their assembly, with the limited support of an external type, or unsupported for the ref structs (see the [External Types](#external-types) section):
 + `System.Xml.Linq.XElement` and `XAttribute`, whose members often return `IEnumerable<T>` values (see the [Iterators and Lazy Sequences](#iterators-and-lazy-sequences) section).
 + `System.IO.Stream`, `File` and `Path`, and `System.Text.Json.Utf8JsonReader`, for input and output.
-+ `System.Span<T>`, which is a `ref struct` type that can write to the memory it views, and `stackalloc`. `System.ReadOnlySpan<T>` is supported (see the [Spans](#spans) section).
 
 ### More Interpolation Holes
 
@@ -4368,7 +4394,7 @@ A code marked *Obsolete* is no longer used: the feature is supported since the v
 | Value | Name | Feature | Section |
 | ----- | ---- | ------- | ------- |
 | 0 | `None` | No unsupported feature: the empty value of `Unsupported` | [Unsupported Class](#unsupported-class) |
-| 1001 | `UnsupportedSymbolKind` | A listed symbol, or a dependency, that is not a class, a record, an interface, an enum, a readonly structure or a delegate type, such as a method, or a ref struct other than `ReadOnlySpan<T>` | [Translate](#translate-method) |
+| 1001 | `UnsupportedSymbolKind` | A listed symbol, or a dependency, that is not a class, a record, an interface, an enum, a readonly structure or a delegate type, such as a method, or a ref struct other than `ReadOnlySpan<T>` and `Span<T>` | [Translate](#translate-method) |
 | 1002 | `SymbolWithoutSource` | A symbol with no source that is not in a compilation of the list, not declared in the CAWD framework, and not an external type or a declared member of one, such as a type of an assembly that the contract catalog doesn't know, or a .NET type that the framework doesn't declare, a generated member that is not declared, or a generated field, constructor, operator or event of a type written by hand | [Referenced Assemblies](#referenced-assemblies), [Translate](#translate-method), [Translation To Dafny](#translation-to-dafny), [Generated Code](#generated-code) |
 | 1003 | `UnsupportedModifier` | A modifier that is not listed as supported or ignored | All sections with *modifiers* |
 | 1004 | `UnsupportedAttribute` | An attribute that the Attributes section doesn't list as ignored | [Attributes](#attributes) |
@@ -4485,7 +4511,7 @@ A code marked *Obsolete* is no longer used: the feature is supported since the v
 | 5012 | `NullComparison` | A comparison with `null` of a value whose type cannot be `null` | [Binary Operators](#binary-operators) |
 | 5013 | `TypeParameterEquality` | `==` or `!=` on a type parameter without the `class` constraint, or with an operand of another type | [Binary Operators](#binary-operators) |
 | 5014 | `UnsupportedElementAccess` | An element access other than on an array or through a framework function | [Element Access](#element-access) |
-| 5015 | `RangeOrIndexFromEnd` | A range or an index from the end on a type other than an array, a `string` or a `ReadOnlySpan<T>`, or a value of type `System.Index` or `System.Range` | [Ranges and Indices From the End](#ranges-and-indices-from-the-end) |
+| 5015 | `RangeOrIndexFromEnd` | A range or an index from the end on a type other than an array, a `string` or a span, or a value of type `System.Index` or `System.Range` | [Ranges and Indices From the End](#ranges-and-indices-from-the-end) |
 | 5016 | `SpreadElement` | A spread element `..` whose source is not an array, a framework collection or a LINQ chain | [Spread Elements](#spread-elements), [Object and Collection Initializers](#object-and-collection-initializers) |
 | 5017 | `NestedInitializer` | A nested initializer or an index initializer | [Object and Collection Initializers](#object-and-collection-initializers) |
 | 5018 | `InitializerValueWithCall` | A call in the value of an `init` or `required` member in an object initializer, when the constructor can have an effect, or an argument of the creation contains a call | [Object and Collection Initializers](#object-and-collection-initializers) |

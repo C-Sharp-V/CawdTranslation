@@ -203,6 +203,9 @@ internal sealed partial class TranslationSession
             case IAwaitOperation Await:
                 WriteAwait(writer, Await);
                 break;
+            case IOperation StackAlloc when IsStackAlloc(StackAlloc):
+                WriteStackAlloc(writer, StackAlloc);
+                break;
             default:
                 throw UnsupportedException.Create(UnsupportedCode.UnsupportedExpression, $"The expression {operation.Syntax} is not supported.", operation.Syntax.GetLocation());
         }

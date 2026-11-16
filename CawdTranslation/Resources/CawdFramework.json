@@ -3297,6 +3297,17 @@
       "HasDefault": false
     },
     {
+      "Id": "T:System.Span`1",
+      "Assembly": "System.Runtime",
+      "BaseClass": null,
+      "Interfaces": [],
+      "IsCollection": true,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": true
+    },
+    {
       "Id": "T:System.StackOverflowException",
       "Assembly": "System.Runtime",
       "BaseClass": "System.SystemException",
@@ -4756,6 +4767,21 @@
       "HasBody": true
     },
     {
+      "Id": "M:System.MemoryExtensions.AsSpan``1(``0[])",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.MemoryExtensions.AsSpan``1(``0[],System.Int32)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.MemoryExtensions.AsSpan``1(``0[],System.Int32,System.Int32)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
       "Id": "M:System.MemoryExtensions.ContainsAnyExceptInRange``1(System.ReadOnlySpan{``0},``0,``0)",
       "ReadsNoState": false,
       "HasBody": false
@@ -4937,6 +4963,31 @@
     },
     {
       "Id": "M:System.ReadOnlySpan`1.get_Length",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Span`1.Slice(System.Int32)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Span`1.Slice(System.Int32,System.Int32)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Span`1.get_IsEmpty",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Span`1.get_Item(System.Int32)",
+      "ReadsNoState": false,
+      "HasBody": true
+    },
+    {
+      "Id": "M:System.Span`1.get_Length",
       "ReadsNoState": true,
       "HasBody": true
     },
@@ -6277,9 +6328,7 @@
     "M:System.Collections.Immutable.IImmutableSet`1.SymmetricExcept(System.Collections.Generic.IEnumerable{`0})",
     "M:System.Collections.Immutable.IImmutableSet`1.Union(System.Collections.Generic.IEnumerable{`0})",
     "M:System.Collections.Immutable.ImmutableArray.CreateRange``1(System.Collections.Generic.IEnumerable{``0})",
-    "M:System.Collections.Immutable.ImmutableArray.Create``1(System.Span{``0})",
     "M:System.Collections.Immutable.ImmutableArray.ToImmutableArray``1(System.Collections.Generic.IEnumerable{``0})",
-    "M:System.Collections.Immutable.ImmutableArray.ToImmutableArray``1(System.Span{``0})",
     "M:System.Collections.Immutable.ImmutableArray`1.AddRange(System.Collections.Generic.IEnumerable{`0})",
     "M:System.Collections.Immutable.ImmutableArray`1.AddRange(System.Collections.Immutable.ImmutableArray{`0},System.Int32)",
     "M:System.Collections.Immutable.ImmutableArray`1.AddRange(System.ReadOnlySpan{`0})",
@@ -6803,17 +6852,12 @@
     "M:System.IO.Stream.BeginWrite(System.Byte[],System.Int32,System.Int32,System.AsyncCallback,System.Object)",
     "M:System.IO.Stream.EndRead(System.IAsyncResult)",
     "M:System.IO.Stream.EndWrite(System.IAsyncResult)",
-    "M:System.IO.Stream.Read(System.Span{System.Byte})",
     "M:System.IO.Stream.ReadAsync(System.Memory{System.Byte},System.Threading.CancellationToken)",
-    "M:System.IO.Stream.ReadAtLeast(System.Span{System.Byte},System.Int32,System.Boolean)",
     "M:System.IO.Stream.ReadAtLeastAsync(System.Memory{System.Byte},System.Int32,System.Boolean,System.Threading.CancellationToken)",
-    "M:System.IO.Stream.ReadExactly(System.Span{System.Byte})",
     "M:System.IO.Stream.ReadExactlyAsync(System.Memory{System.Byte},System.Threading.CancellationToken)",
     "M:System.IO.Stream.Seek(System.Int64,System.IO.SeekOrigin)",
     "M:System.IO.Stream.WriteAsync(System.ReadOnlyMemory{System.Byte},System.Threading.CancellationToken)",
-    "M:System.IO.TextReader.Read(System.Span{System.Char})",
     "M:System.IO.TextReader.ReadAsync(System.Memory{System.Char},System.Threading.CancellationToken)",
-    "M:System.IO.TextReader.ReadBlock(System.Span{System.Char})",
     "M:System.IO.TextReader.ReadBlockAsync(System.Memory{System.Char},System.Threading.CancellationToken)",
     "M:System.IO.TextWriter.Write(System.Decimal)",
     "M:System.IO.TextWriter.Write(System.Double)",
@@ -7013,10 +7057,7 @@
     "M:System.MemoryExtensions.AsSpan``1(System.ArraySegment{``0},System.Int32)",
     "M:System.MemoryExtensions.AsSpan``1(System.ArraySegment{``0},System.Int32,System.Int32)",
     "M:System.MemoryExtensions.AsSpan``1(System.ArraySegment{``0},System.Range)",
-    "M:System.MemoryExtensions.AsSpan``1(``0[])",
     "M:System.MemoryExtensions.AsSpan``1(``0[],System.Index)",
-    "M:System.MemoryExtensions.AsSpan``1(``0[],System.Int32)",
-    "M:System.MemoryExtensions.AsSpan``1(``0[],System.Int32,System.Int32)",
     "M:System.MemoryExtensions.AsSpan``1(``0[],System.Range)",
     "M:System.MemoryExtensions.BinarySearch``1(System.ReadOnlySpan{``0},System.IComparable{``0})",
     "M:System.MemoryExtensions.BinarySearch``1(System.Span{``0},System.IComparable{``0})",
@@ -7478,6 +7519,25 @@
     "M:System.Security.SecurityException.set_FailedAssemblyInfo(System.Reflection.AssemblyName)",
     "M:System.Security.SecurityException.set_Method(System.Reflection.MethodInfo)",
     "M:System.Security.SecurityException.set_PermitOnlySetInstance(System.Object)",
+    "M:System.Span`1.#ctor(System.Void*,System.Int32)",
+    "M:System.Span`1.#ctor(`0@)",
+    "M:System.Span`1.#ctor(`0[])",
+    "M:System.Span`1.#ctor(`0[],System.Int32,System.Int32)",
+    "M:System.Span`1.Clear",
+    "M:System.Span`1.CopyTo(System.Span{`0})",
+    "M:System.Span`1.Equals(System.Object)",
+    "M:System.Span`1.Fill(`0)",
+    "M:System.Span`1.GetEnumerator",
+    "M:System.Span`1.GetHashCode",
+    "M:System.Span`1.GetPinnableReference",
+    "M:System.Span`1.ToString",
+    "M:System.Span`1.TryCopyTo(System.Span{`0})",
+    "M:System.Span`1.get_Empty",
+    "M:System.Span`1.op_Equality(System.Span{`0},System.Span{`0})",
+    "M:System.Span`1.op_Implicit(System.ArraySegment{`0})~System.Span{`0}",
+    "M:System.Span`1.op_Implicit(System.Span{`0})~System.ReadOnlySpan{`0}",
+    "M:System.Span`1.op_Implicit(`0[])~System.Span{`0}",
+    "M:System.Span`1.op_Inequality(System.Span{`0},System.Span{`0})",
     "M:System.String.#ctor(System.Char*)",
     "M:System.String.#ctor(System.Char*,System.Int32,System.Int32)",
     "M:System.String.#ctor(System.Char[])",
@@ -7635,10 +7695,8 @@
     "M:System.Text.Encoding.Equals(System.Object)",
     "M:System.Text.Encoding.GetByteCount(System.Char*,System.Int32)",
     "M:System.Text.Encoding.GetBytes(System.Char*,System.Int32,System.Byte*,System.Int32)",
-    "M:System.Text.Encoding.GetBytes(System.ReadOnlySpan{System.Char},System.Span{System.Byte})",
     "M:System.Text.Encoding.GetCharCount(System.Byte*,System.Int32)",
     "M:System.Text.Encoding.GetChars(System.Byte*,System.Int32,System.Char*,System.Int32)",
-    "M:System.Text.Encoding.GetChars(System.ReadOnlySpan{System.Byte},System.Span{System.Char})",
     "M:System.Text.Encoding.GetDecoder",
     "M:System.Text.Encoding.GetEncoder",
     "M:System.Text.Encoding.GetEncoding(System.Int32,System.Text.EncoderFallback,System.Text.DecoderFallback)",
@@ -7647,8 +7705,6 @@
     "M:System.Text.Encoding.GetString(System.Byte*,System.Int32)",
     "M:System.Text.Encoding.IsAlwaysNormalized(System.Text.NormalizationForm)",
     "M:System.Text.Encoding.RegisterProvider(System.Text.EncodingProvider)",
-    "M:System.Text.Encoding.TryGetBytes(System.ReadOnlySpan{System.Char},System.Span{System.Byte},System.Int32@)",
-    "M:System.Text.Encoding.TryGetChars(System.ReadOnlySpan{System.Byte},System.Span{System.Char},System.Int32@)",
     "M:System.Text.Encoding.get_DecoderFallback",
     "M:System.Text.Encoding.get_EncoderFallback",
     "M:System.Text.Encoding.set_DecoderFallback(System.Text.DecoderFallback)",
@@ -7659,14 +7715,10 @@
     "M:System.Text.UTF8Encoding.Equals(System.Object)",
     "M:System.Text.UTF8Encoding.GetByteCount(System.Char*,System.Int32)",
     "M:System.Text.UTF8Encoding.GetBytes(System.Char*,System.Int32,System.Byte*,System.Int32)",
-    "M:System.Text.UTF8Encoding.GetBytes(System.ReadOnlySpan{System.Char},System.Span{System.Byte})",
     "M:System.Text.UTF8Encoding.GetCharCount(System.Byte*,System.Int32)",
     "M:System.Text.UTF8Encoding.GetChars(System.Byte*,System.Int32,System.Char*,System.Int32)",
-    "M:System.Text.UTF8Encoding.GetChars(System.ReadOnlySpan{System.Byte},System.Span{System.Char})",
     "M:System.Text.UTF8Encoding.GetDecoder",
     "M:System.Text.UTF8Encoding.GetEncoder",
-    "M:System.Text.UTF8Encoding.TryGetBytes(System.ReadOnlySpan{System.Char},System.Span{System.Byte},System.Int32@)",
-    "M:System.Text.UTF8Encoding.TryGetChars(System.ReadOnlySpan{System.Byte},System.Span{System.Char},System.Int32@)",
     "M:System.Threading.AbandonedMutexException.#ctor(System.Int32,System.Threading.WaitHandle)",
     "M:System.Threading.AbandonedMutexException.#ctor(System.String,System.Exception,System.Int32,System.Threading.WaitHandle)",
     "M:System.Threading.AbandonedMutexException.#ctor(System.String,System.Int32,System.Threading.WaitHandle)",

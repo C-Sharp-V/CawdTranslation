@@ -217,7 +217,7 @@ internal sealed partial class TranslationSession
             case IBinaryOperation Binary when IsStateFreeOperator(Binary):
             case IUnaryOperation Unary when IsStateFreeOperatorMethod(Unary.OperatorMethod):
             case IConversionOperation Conversion when IsStateFreeOperatorMethod(Conversion.OperatorMethod):
-            case IImplicitIndexerReferenceOperation Implicit when IsStateFreeStringRange(Implicit):
+            case IImplicitIndexerReferenceOperation Implicit when IsStateFreeRange(Implicit):
             case IRangeOperation:
             case IConversionOperation { Type.Name: nameof(Index), Type.ContainingNamespace.Name: nameof(System), Operand.Type.SpecialType: SpecialType.System_Int32 }:
             case IConditionalOperation or ICoalesceOperation or IArgumentOperation:
@@ -235,9 +235,10 @@ internal sealed partial class TranslationSession
         return null;
     }
 
-    // An index from the end or a range on a string, which calls the framework functions get_Length, and get_Chars or Substring.
-    private bool IsStateFreeStringRange(IImplicitIndexerReferenceOperation implicitIndexer)
-        => implicitIndexer.Instance.Type?.SpecialType == SpecialType.System_String &&
+    // An index from the end or a range on a string, which calls the framework functions get_Length, and get_Chars or Substring, or on a span, which calls
+    // get_Length, and get_Item or Slice. get_Item reads the elements of a span, so only a range on a span reads no mutable state.
+    private bool IsStateFreeRange(IImplicitIndexerReferenceOperation implicitIndexer)
+        => (implicitIndexer.Instance.Type?.SpecialType == SpecialType.System_String || IsSpan(implicitIndexer.Instance.Type)) &&
            implicitIndexer.LengthSymbol is IPropertySymbol Length &&
            IsStateFreeProperty(Length) &&
            implicitIndexer.IndexerSymbol switch

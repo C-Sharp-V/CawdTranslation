@@ -23,6 +23,28 @@ trait t_9f99d7bcaae6ab00 extends object
         if text == null then y_3cfbd306079e2535 else SpanOverSequence(text.Value[start..start as int + length as int])
     }
 
+    // AsSpan``1(``0[]): the span over the elements of the array, empty for a null array, as the implicit span conversion.
+    static function m_668616b3f06783de<T>(a: array?<T>): e_8065e2470db05b1c<T>
+    {
+        x_8065e2470db05b1c<T>.FromArray(a)
+    }
+
+    // AsSpan``1(``0[],System.Int32): the span over the elements of the array from the start index. ArgumentOutOfRangeException, for a start index out of
+    // range, is a precondition; a null array has only the start index 0. The span is a slice of the span over the array, whose length is known to be valid.
+    static function m_e3ebc037f58a92a1<T>(a: array?<T>, start: int32): e_8065e2470db05b1c<T>
+        requires 0 <= start as int <= (if a == null then 0 else a.Length)
+    {
+        x_8065e2470db05b1c<T>.FromArray(a).m_c4e3ac192c7b55bf(start)
+    }
+
+    // AsSpan``1(``0[],System.Int32,System.Int32): the span over length elements of the array from the start index. ArgumentOutOfRangeException, for a range
+    // out of the array, is a precondition; a null array has only the empty range at 0.
+    static function m_56d2b3c28702633c<T>(a: array?<T>, start: int32, length: int32): e_8065e2470db05b1c<T>
+        requires 0 <= start && 0 <= length && start as int + length as int <= (if a == null then 0 else a.Length)
+    {
+        x_8065e2470db05b1c<T>.FromArray(a).m_d9a1e5884cefaf93(start, length)
+    }
+
     // StartsWith(System.ReadOnlySpan{System.Char},System.ReadOnlySpan{System.Char},System.StringComparison), as String.StartsWith with a comparison:
     // ArgumentException, for a comparison that is not a member of the enum, is a precondition. The result is specified for Ordinal, and an ordinal match is
     // also a match for OrdinalIgnoreCase.

@@ -242,7 +242,7 @@ internal sealed partial class TranslationSession
 
         RequireType(type);
 
-        if (!isTrait && Kind is IdentifierKind.Trait or IdentifierKind.Datatype && (HasInvariants(type) || IsReadOnlySpan(type)))
+        if (!isTrait && Kind is IdentifierKind.Trait or IdentifierKind.Datatype && (HasInvariants(type) || IsSpan(type)))
         {
             IdentifierKind SubsetKind = Kind == IdentifierKind.Trait && CanBeNull(type) ? IdentifierKind.NullableInvariantSubset : IdentifierKind.InvariantSubset;
 

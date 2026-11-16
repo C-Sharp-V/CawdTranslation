@@ -37,6 +37,7 @@ internal static class TestFramework
     public const string TypeId = "T:System.Type";
     public const string ImmutableArrayId = "T:System.Collections.Immutable.ImmutableArray`1";
     public const string ReadOnlySpanId = "T:System.ReadOnlySpan`1";
+    public const string WritableSpanId = "T:System.Span`1";
     public const string VersionLessThanId = "M:System.Version.op_LessThan(System.Version,System.Version)";
     public const string SubstringId = "M:System.String.Substring(System.Int32)";
     public const string StringEqualityId = "M:System.String.op_Equality(System.String,System.String)";
@@ -79,10 +80,11 @@ internal static class TestFramework
                    CreateType(TypeId, RuntimeAssembly, ObjectReference),
                    CreateType(ImmutableArrayId, ImmutableAssembly, null) with { IsCollection = true, ElementsReadsNoState = true, HasDefault = true },
                    CreateType(ReadOnlySpanId, RuntimeAssembly, null) with { IsCollection = true, IsModeled = true, HasDefault = true },
+                   CreateType(WritableSpanId, RuntimeAssembly, null) with { IsCollection = true, IsModeled = true, HasDefault = true },
                    CreateType(ActionId, RuntimeAssembly, null) with { IsModeled = true },
                    CreateType(ActionOfTId, RuntimeAssembly, null) with { IsModeled = true },
                ],
-               [new(SubstringId, ReadsNoState: true, HasBody: true), new(ListGetItemId, ReadsNoState: false, HasBody: true), new(StringEqualityId, ReadsNoState: true, HasBody: true), new(StringInequalityId, ReadsNoState: true, HasBody: true), new(ConcatId, ReadsNoState: true, HasBody: true), new(StringLengthId, ReadsNoState: true, HasBody: true), new(IsNullOrWhiteSpaceId, ReadsNoState: true, HasBody: true), new(SubstringRangeId, ReadsNoState: true, HasBody: true), new(CharsId, ReadsNoState: true, HasBody: true), new(VersionLessThanId, ReadsNoState: true, HasBody: true), new("M:System.ReadOnlySpan`1.get_Length", ReadsNoState: true, HasBody: true), new("M:System.ReadOnlySpan`1.get_IsEmpty", ReadsNoState: true, HasBody: true), new("M:System.ReadOnlySpan`1.get_Item(System.Int32)", ReadsNoState: false, HasBody: true), new("M:System.ReadOnlySpan`1.Slice(System.Int32)", ReadsNoState: true, HasBody: true), new("M:System.ReadOnlySpan`1.Slice(System.Int32,System.Int32)", ReadsNoState: true, HasBody: true)],
+               [new(SubstringId, ReadsNoState: true, HasBody: true), new(ListGetItemId, ReadsNoState: false, HasBody: true), new(StringEqualityId, ReadsNoState: true, HasBody: true), new(StringInequalityId, ReadsNoState: true, HasBody: true), new(ConcatId, ReadsNoState: true, HasBody: true), new(StringLengthId, ReadsNoState: true, HasBody: true), new(IsNullOrWhiteSpaceId, ReadsNoState: true, HasBody: true), new(SubstringRangeId, ReadsNoState: true, HasBody: true), new(CharsId, ReadsNoState: true, HasBody: true), new(VersionLessThanId, ReadsNoState: true, HasBody: true), new("M:System.ReadOnlySpan`1.get_Length", ReadsNoState: true, HasBody: true), new("M:System.ReadOnlySpan`1.get_IsEmpty", ReadsNoState: true, HasBody: true), new("M:System.ReadOnlySpan`1.get_Item(System.Int32)", ReadsNoState: false, HasBody: true), new("M:System.ReadOnlySpan`1.Slice(System.Int32)", ReadsNoState: true, HasBody: true), new("M:System.ReadOnlySpan`1.Slice(System.Int32,System.Int32)", ReadsNoState: true, HasBody: true), new("M:System.Span`1.get_Length", ReadsNoState: true, HasBody: true), new("M:System.Span`1.get_IsEmpty", ReadsNoState: true, HasBody: true), new("M:System.Span`1.get_Item(System.Int32)", ReadsNoState: false, HasBody: true), new("M:System.Span`1.Slice(System.Int32)", ReadsNoState: true, HasBody: true), new("M:System.Span`1.Slice(System.Int32,System.Int32)", ReadsNoState: true, HasBody: true)],
                [new(ListAddId, [$"ensures Elements() == old(Elements()) + [{ListAddItem}]", $"ensures forall x: {ListElementType} :: x in old(Elements()) ==> x in Elements()"])],
                [ListGetCapacityId, ListInsertRangeId, .. UnsupportedMemberList]);
 

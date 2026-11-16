@@ -37,8 +37,8 @@ internal sealed partial class TranslationSession
         ITypeSymbol CollectionType = GetDeclaredType(Collection);
         ITypeSymbol ElementType = Info.ElementType ?? throw new InvalidOperationException($"The foreach statement {statement} has no element type.");
         bool IsArray = CollectionType is IArrayTypeSymbol { Rank: 1 };
-        bool IsSpan = IsReadOnlySpan(CollectionType);
-        bool IsIndexed = IsArray || IsSpan;
+        bool IsSpanCollection = IsSpan(CollectionType);
+        bool IsIndexed = IsArray || IsSpanCollection;
         bool IsChain = IsLinqChain(StripImplicitConversion(Collection)) || IsSequenceParameterReference(Collection);
         Location CollectionLocation = statement.Expression.GetLocation();
 
@@ -86,7 +86,7 @@ internal sealed partial class TranslationSession
         Writer.WriteText($"var {Index}: int := 0;", CollectionCounterpart);
         Writer.WriteLine();
         string Length = IsArray ? $"ArrayLength({Sequence}) as int"
-            : IsSpan ? $"{Sequence}.{GetIndexedFunctionName((INamedTypeSymbol)CollectionType, LengthGetterName, 0, CollectionLocation)}() as int"
+            : IsSpanCollection ? $"{Sequence}.{GetIndexedFunctionName((INamedTypeSymbol)CollectionType, LengthGetterName, 0, CollectionLocation)}() as int"
             : $"|{Sequence}|";
 
         Writer.WriteText($"while {Index} < {Length}", ForeachCounterpart);
@@ -95,7 +95,7 @@ internal sealed partial class TranslationSession
         {
             DafnyWriter Element = new();
 
-            Element.WriteText(IsSpan ? $"{Sequence}.{GetIndexedFunctionName((INamedTypeSymbol)CollectionType, ItemGetterName, 1, CollectionLocation)}({Index} as int32)" : $"{Sequence}[{Index}]", InCounterpart);
+            Element.WriteText(IsSpanCollection ? $"{Sequence}.{GetIndexedFunctionName((INamedTypeSymbol)CollectionType, ItemGetterName, 1, CollectionLocation)}({Index} as int32)" : $"{Sequence}[{Index}]", InCounterpart);
 
             if (Local is not null && statement is ForEachStatementSyntax Declared)
             {

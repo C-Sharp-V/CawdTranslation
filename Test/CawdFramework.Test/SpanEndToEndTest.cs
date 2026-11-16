@@ -103,6 +103,64 @@ internal class SpanEndToEndTest
         AssertVerifies(Source, "Spans");
     }
 
+    [Test]
+    public void TestWritableSpans()
+    {
+        const string Source = """
+            #nullable enable
+            namespace Sample;
+
+            using System;
+
+            public static class WritableSpans
+            {
+                // A write through a span is a write of the array, seen through the array and through a read-only span over it.
+                /// <nothrow/>
+                /// <precondition condition="values.Length == 3" cref="System.ArgumentException"/>
+                /// <postcondition condition="result == 14"/>
+                public static int Write(int[] values)
+                {
+                    Span<int> View = values;
+                    ReadOnlySpan<int> ReadOnly = View;
+                    View[1] = 7;
+                    return ReadOnly[1] + values[1];
+                }
+
+                // A slice views the same memory, and a compound assignment reads then writes the element.
+                /// <nothrow/>
+                /// <precondition condition="values.Length == 4 &amp;&amp; values[1] == 2" cref="System.ArgumentException"/>
+                /// <postcondition condition="result == 5"/>
+                public static int Slice(int[] values)
+                {
+                    Span<int> Tail = values.AsSpan(1, 2);
+                    Tail[0] += 3;
+                    return values[1];
+                }
+
+                // stackalloc and collection expressions create new arrays.
+                /// <nothrow/>
+                /// <postcondition condition="result == 7"/>
+                public static int Buffers()
+                {
+                    Span<int> Zeroes = stackalloc int[2];
+                    Span<int> Pair = stackalloc[] { 3, 4 };
+                    Span<int> List = [5, 6];
+                    return Pair[0] + List[0] - Zeroes.Length + 1;
+                }
+
+                // A range on a span reads no mutable state, and can be used in a lambda.
+                /// <nothrow/>
+                public static bool Tails(string text)
+                {
+                    Func<string, bool> HasTail = p => p.Length > 1 && p.AsSpan()[1..].Length > 0;
+                    return HasTail(text);
+                }
+            }
+            """;
+
+        AssertVerifies(Source, "WritableSpans");
+    }
+
     private static void AssertVerifies(string source, string assemblyName)
     {
         ImmutableArray<SyntaxTree> Trees = [CSharpSyntaxTree.ParseText(source)];

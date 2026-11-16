@@ -36,7 +36,7 @@ internal class RuntimeExternalTypeTest
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Result.UnsupportedFeatures.Select(p => p.Message), Is.Empty);
         Assert.That(Content, Does.Contain(Names.Get(IdentifierKind.Method, "Next(System.Int32)")));
-        Assert.That(Content, Does.Not.Contain(Names.Get(IdentifierKind.Method, "NextBytes(System.Span{System.Byte})")), "A member that uses a ref struct is not declared.");
+        Assert.That(Content, Does.Contain(Names.Get(IdentifierKind.Method, "NextBytes(System.Span{System.Byte})")), "A member that uses Span<T>, which the framework declares, is declared.");
         Assert.That(Result.DafnyFiles.Select(p => p.Name), Has.None.EqualTo($"{Names.Get(IdentifierKind.Class, "T:System.String")}.dfy"), "A type declared in the framework keeps its declaration.");
     }
 
@@ -58,8 +58,8 @@ internal class RuntimeExternalTypeTest
         Assert.That(Result.TrustedAssemblies, Is.Empty, "A built-in type is not an external type.");
     }
 
-    [TestCase("System.Span<int> s = new System.Span<int>(new int[1]); return 0;", "", "CAWD1001: The structure System.Span<int> is a ref struct.")]
-    [TestCase("return 0;", "System.Span<int> s", "CAWD1001: The structure System.Span<T> is a ref struct.")]
+    [TestCase("System.Runtime.CompilerServices.DefaultInterpolatedStringHandler h = new System.Runtime.CompilerServices.DefaultInterpolatedStringHandler(0, 0); return 0;", "", "CAWD1001: The structure System.Runtime.CompilerServices.DefaultInterpolatedStringHandler is a ref struct.")]
+    [TestCase("return 0;", "System.Runtime.CompilerServices.DefaultInterpolatedStringHandler h", "CAWD1014: The structure System.Runtime.CompilerServices.DefaultInterpolatedStringHandler is not readonly.")]
     public void TestRefStruct(string body, string parameters, string expected)
         => Assert.That(Translate(Sample.CreateNetCompilation(CreateSource(body, parameters))).UnsupportedFeature.Message, Is.EqualTo(expected));
 

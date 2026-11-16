@@ -162,7 +162,15 @@ internal sealed partial class TranslationSession
     private void WriteCollectionExpression(DafnyWriter writer, ICollectionExpressionOperation collection)
     {
         Counterpart OpenCounterpart = collection.Syntax is CollectionExpressionSyntax Syntax ? Counterpart.Of(Syntax.OpenBracketToken) : Counterpart.Of(collection.Syntax);
-        Location CollectionLocation = collection.Syntax.GetLocation();
+
+        // A writable span is created over a new array, which has the elements of the collection expression.
+        if (collection.Type is INamedTypeSymbol SpanType && IsWritableSpan(SpanType))
+        {
+            IArrayTypeSymbol ArrayType = GetSpanArrayType(collection, SpanType);
+
+            WriteSpanOverNewArray(writer, collection, SpanType, ArrayType, TranslateArrayOfCollection(collection, ArrayType, OpenCounterpart), OpenCounterpart);
+            return;
+        }
 
         if (collection.Type is not IArrayTypeSymbol { Rank: 1 } Type)
         {
@@ -170,13 +178,19 @@ internal sealed partial class TranslationSession
             return;
         }
 
+        WriteCreationResult(writer, collection, TranslateArrayOfCollection(collection, Type, OpenCounterpart), Type);
+    }
+
+    // The creation of an array with the elements of a collection expression: an array display, or, with spread elements, the array created from the sequence
+    // of its parts.
+    private DafnyWriter TranslateArrayOfCollection(ICollectionExpressionOperation collection, IArrayTypeSymbol type, Counterpart counterpart)
+    {
         DafnyWriter Creation = new();
 
         if (!collection.Elements.Any(p => p is ISpreadOperation))
         {
-            WriteArrayDisplay(Creation, Type, [.. collection.Elements], OpenCounterpart, CollectionLocation);
-            WriteCreationResult(writer, collection, Creation, Type);
-            return;
+            WriteArrayDisplay(Creation, type, [.. collection.Elements], counterpart, collection.Syntax.GetLocation());
+            return Creation;
         }
 
         DafnyWriter Sequence = new();
@@ -185,19 +199,22 @@ internal sealed partial class TranslationSession
         for (int i = 0; i < collection.Elements.Length; i++)
         {
             if (i > 0)
-                Sequence.WriteText(" + ", OpenCounterpart);
+                Sequence.WriteText(" + ", counterpart);
 
             IOperation Element = collection.Elements[i];
 
-            WriteSibling(ref IsAbandoned, () => WriteSequencePart(Sequence, Element, Type.ElementType, OpenCounterpart));
+            WriteSibling(ref IsAbandoned, () => WriteSequencePart(Sequence, Element, type.ElementType, counterpart));
         }
 
         ThrowIfAbandoned(IsAbandoned);
-        WriteArrayFromSequence(writer, collection, Type, Sequence, OpenCounterpart);
+        return TranslateArrayFromSequence(collection, type, Sequence, counterpart);
     }
 
     // var <<temporary>>: seq<<<elementType>>> := <<sequence>>; then the creation new <<elementType>>[|<<temporary>>|](i requires 0 <= i < |<<temporary>>| => <<temporary>>[i]).
     private void WriteArrayFromSequence(DafnyWriter writer, IOperation creation, IArrayTypeSymbol type, DafnyWriter sequence, Counterpart counterpart)
+        => WriteCreationResult(writer, creation, TranslateArrayFromSequence(creation, type, sequence, counterpart), type);
+
+    private DafnyWriter TranslateArrayFromSequence(IOperation creation, IArrayTypeSymbol type, DafnyWriter sequence, Counterpart counterpart)
     {
         BodyContext Context = GetCurrentBody(creation);
         Location CreationLocation = creation.Syntax.GetLocation();
@@ -209,7 +226,7 @@ internal sealed partial class TranslationSession
         Creation.WriteSpace();
         WriteType(Creation, type.ElementType, counterpart, CreationLocation);
         Creation.WriteText($"[|{Temporary}|](i requires 0 <= i < |{Temporary}| => {Temporary}[i])", counterpart);
-        WriteCreationResult(writer, creation, Creation, type);
+        return Creation;
     }
 
     private void WriteSequenceType(DafnyWriter writer, ITypeSymbol elementType, Counterpart counterpart, Location location)

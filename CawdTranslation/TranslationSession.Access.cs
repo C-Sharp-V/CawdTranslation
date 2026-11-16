@@ -195,7 +195,11 @@ internal sealed partial class TranslationSession
         DafnyWriter Value = new();
         WriteValue(Value, receiver);
 
-        return receiver is ILocalReferenceOperation or IParameterReferenceOperation || receiver.ConstantValue.HasValue
+        // In a lambda that computes a value, a condition or the expression of a function, nothing is hoisted: the receiver is an expression without effect, and
+        // writing it several times is equivalent to evaluating it once.
+        bool IsInExpression = CurrentBody is null || PureLambdaDepth > 0;
+
+        return IsInExpression || receiver is ILocalReferenceOperation or IParameterReferenceOperation || receiver.ConstantValue.HasValue
             ? Value
             : WriteValueTemporary(GetCurrentBody(receiver), Value, GetDeclaredType(receiver), Counterpart.Of(receiver.Syntax), location);
     }
@@ -316,12 +320,12 @@ internal sealed partial class TranslationSession
         ITypeSymbol Type = GetDeclaredType(indexer.Instance);
         Counterpart IndexCounterpart = Counterpart.Of(indexer.Argument.Syntax);
 
-        if (Type is not INamedTypeSymbol IndexedType || (IndexedType.SpecialType != SpecialType.System_String && !IsReadOnlySpan(IndexedType)))
+        if (Type is not INamedTypeSymbol IndexedType || (IndexedType.SpecialType != SpecialType.System_String && !IsSpan(IndexedType)))
             throw UnsupportedException.Create(UnsupportedCode.RangeOrIndexFromEnd, $"The index or the range of {indexer.Syntax} is applied to a type other than an array, a string or a span.", IndexerLocation);
 
-        bool IsSpan = IsReadOnlySpan(IndexedType);
-        string ElementName = IsSpan ? ItemGetterName : CharsName;
-        string RangeName = IsSpan ? SliceName : SubstringName;
+        bool IsSpanIndexed = IsSpan(IndexedType);
+        string ElementName = IsSpanIndexed ? ItemGetterName : CharsName;
+        string RangeName = IsSpanIndexed ? SliceName : SubstringName;
 
         DafnyWriter Receiver = TranslateIndexedReceiver(indexer.Instance, IndexerLocation);
 
