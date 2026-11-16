@@ -2045,6 +2045,63 @@ internal class DafnyVerifyTest
         AssertVerifies(Result, string.Empty);
     }
 
+    [Test]
+    public void TestExternalGetters()
+    {
+        const string FakeSource = """
+            #nullable enable
+            [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
+            namespace Fake0123456789
+            {
+                public class Contract
+                {
+                    public Contract(int size) { Size = size; }
+                    public int Size { get; init; }
+                    public int Computed => Size + 1;
+                    public int Counter { get; private set; }
+                    public static int Limit { get; } = 3;
+                    public void Bump() => Counter++;
+                }
+            }
+            """;
+        const string ApplicationSource = """
+            #nullable enable
+            using Fake0123456789;
+            namespace App
+            {
+                public static class User
+                {
+                    // The getter of an init auto-property reads no mutable state, and can be read in a lambda; the others are functions with reads *, which a
+                    // condition can call.
+                    /// <precondition condition="contract.Size > 0 &amp;&amp; contract.Computed > contract.Counter" cref="System.ArgumentException"/>
+                    /// <nothrow/>
+                    public static int Check(Contract contract)
+                    {
+                        System.Func<Contract, bool> f = p => p.Size > 1;
+                        bool b = contract.Counter > Contract.Limit;
+                        contract.Bump();
+                        return f(contract) && b ? 1 : contract.Size;
+                    }
+
+                    /// <nothrow/>
+                    public static int Caller()
+                    {
+                        Contract k = new Contract(1);
+                        return k.Size > 0 && k.Computed > k.Counter ? Check(k) : 0;
+                    }
+                }
+            }
+            """;
+
+        Compilation Fake = Sample.CreateCompilation("fake0123456789", FakeSource);
+        Compilation Application = Sample.CreateCompilation("Sample.Application", ApplicationSource).AddReferences(Sample.CreateImageReference(Fake));
+        ISymbol[] Symbols = [Application.GetTypeByMetadataName("App.User") ?? throw new AssertionException("No type App.User.")];
+        TranslationResult Result = new Translator(new TranslatorOptions(), TestFramework.CreateDescription()).Translate([Application], Symbols);
+
+        Assert.That(Result.Status, Is.EqualTo(TranslationStatus.Success), Result.UnsupportedFeature.Message);
+        AssertVerifies(Result, string.Empty);
+    }
+
     private static void AssertVerifies(TranslationResult result, string prelude)
     {
         string Directory = Path.Combine(Path.GetTempPath(), $"cawd-{Guid.NewGuid():N}");

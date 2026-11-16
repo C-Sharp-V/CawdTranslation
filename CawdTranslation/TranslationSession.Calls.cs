@@ -22,8 +22,9 @@ internal sealed partial class TranslationSession
     public bool IsFrameworkFunction(IMethodSymbol method)
         => method.DeclaringSyntaxReferences.IsEmpty && framework.IsFunction(method.OriginalDefinition, out _);
 
+    // A pure getter, or the getter of an external type, which is declared as a function: its read is a call translated in place.
     private bool IsPureGetterRead(IMethodSymbol getter)
-        => IsPureGetter(ResolveMember(getter, Location.None).OriginalDefinition);
+        => ResolveMember(getter, Location.None).OriginalDefinition is IMethodSymbol Resolved && (IsPureGetter(Resolved) || IsExternalGetter(Resolved));
 
     // The method of a call, resolved as specified in the Referenced Assemblies section, after the check of its receiver.
     private IMethodSymbol ResolveCalled(IInvocationOperation invocation)

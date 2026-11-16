@@ -196,6 +196,13 @@ internal sealed partial class TranslationSession
         if (method.MethodKind == MethodKind.ExplicitInterfaceImplementation)
             throw UnsupportedException.Create(UnsupportedCode.ExplicitInterfaceImplementation, $"The explicit interface implementation {method.ToDisplayString()} is not supported.", Location.None);
 
+        // A getter of an external type is assumed to have no effect, and is declared as a function.
+        if (IsExternalGetterAccessor(method))
+        {
+            WriteExternalGetterFunction(writer, method, signature, isRedeclaration);
+            return;
+        }
+
         INamedTypeSymbol Type = method.ContainingType;
         bool IsConstructor = method.MethodKind == MethodKind.Constructor;
         bool IsStructureConstructor = IsConstructor && Type.TypeKind == TypeKind.Struct;

@@ -270,7 +270,7 @@ internal sealed partial class TranslationSession
         IMethodSymbol Resolved = ResolveMember(getter, Location.None).OriginalDefinition;
 
         if (Resolved.DeclaringSyntaxReferences.IsEmpty)
-            return framework.IsFunction(Resolved, out bool ReadsNoState) && ReadsNoState;
+            return IsStateFreeExternalGetter(Resolved) || (framework.IsFunction(Resolved, out bool ReadsNoState) && ReadsNoState);
 
         bool IsOwnRoot = GetRootMethod(Resolved).Equals(Resolved, SymbolEqualityComparer.Default);
 

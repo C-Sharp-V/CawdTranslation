@@ -54,6 +54,16 @@ internal class ExternalTypeTest
 
             public record Info(int A);
 
+            public class Contract
+            {
+                public Contract(int size) { Size = size; }
+                public int Size { get; init; }
+                public int Computed => Size + 1;
+                public int Counter { get; private set; }
+                public static int Limit { get; } = 3;
+                public void Bump() => Counter++;
+            }
+
             public static class TargetExtensions
             {
                 extension(Target target)
@@ -126,15 +136,16 @@ internal class ExternalTypeTest
         string Value = Names.Get(IdentifierKind.Parameter, "M:Fake0123456789.Target.set_Value(System.Int32)/value");
         string MakeX = Names.Get(IdentifierKind.Parameter, "M:Fake0123456789.Target.Make(System.Int32)/x");
         const string Frame = "        modifies (iset o: object {:nowarn} | true)\n";
+        const string Reads = "        reads *\n";
         string Expected = $"trait {Trait} extends object\n{{\n" +
                           $"    static method {Make}({MakeX}: int32) returns (result: int32)\n{Frame}" +
                           $"    method {Run}()\n{Frame}" +
-                          $"    method {GetValue}() returns (result: int32)\n{Frame}" +
+                          $"    function {GetValue}(): int32\n{Reads}" +
                           $"    method {SetValue}({Value}: int32)\n{Frame}" +
                           $"}}\n\nclass {Class} extends {Trait}\n{{\n" +
                           $"    constructor {{:axiom}} {Constructor}({X}: int32)\n{Frame}" +
                           $"    method {{:axiom}} {Run}()\n{Frame}" +
-                          $"    method {{:axiom}} {GetValue}() returns (result: int32)\n{Frame}" +
+                          $"    function {{:axiom}} {GetValue}(): int32\n{Reads}" +
                           $"    method {{:axiom}} {SetValue}({Value}: int32)\n{Frame}" +
                           "}\n";
         DafnyFile File = Result.DafnyFiles.Single(p => p.Name == $"{Class}.dfy");
@@ -143,6 +154,41 @@ internal class ExternalTypeTest
         Assert.That(File.Content, Is.EqualTo(Expected), "A member whose declaration cannot be generated, and a protected member, are not declared.");
         Assert.That(File.TokenMap, Is.Empty, "The declaration of an external type has no counterpart.");
         Assert.That(Result.TrustedAssemblies.Select(p => (p.Name, p.Version, p.ContractVersion)), Is.EqualTo([(FakeAssemblyName, new Version(FakeVersion), new Version(FakeVersion))]));
+    }
+
+    [Test]
+    public void TestExternalGetters()
+    {
+        TranslationResult Result = Translate("Contract k = new Contract(1); System.Func<Contract, int> f = p => p.Size; return k.Size + k.Computed + k.Counter + Contract.Limit + f(k);");
+        string Class = Names.Get(IdentifierKind.Class, "T:Fake0123456789.Contract");
+        string GetSize = Names.Get(IdentifierKind.Method, "get_Size");
+        string GetComputed = Names.Get(IdentifierKind.Method, "get_Computed");
+        string GetCounter = Names.Get(IdentifierKind.Method, "get_Counter");
+        string GetLimit = Names.Get(IdentifierKind.Method, "get_Limit");
+        string Trait = Names.Get(IdentifierKind.Trait, "T:Fake0123456789.Contract");
+        string Content = Result.DafnyFiles.Single(p => p.Name == $"{Class}.dfy").Content;
+        string User = Result.DafnyFiles.Single(p => p.Name == $"{Names.Get(IdentifierKind.Class, "T:App.User")}.dfy").Content;
+        const string Reads = "        reads *\n";
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Result.Status, Is.EqualTo(TranslationStatus.Success), Result.UnsupportedFeature.Message);
+        Assert.That(Content, Does.Contain($"    function {GetSize}(): int32\n    method"), "The getter of an init auto-property reads no mutable state.");
+        Assert.That(Content, Does.Contain($"    function {{:axiom}} {GetSize}(): int32\n    method"), "The class redeclares the function without reads clause.");
+        Assert.That(Content, Does.Contain($"    function {GetComputed}(): int32\n{Reads}"), "A computed property may read mutable state.");
+        Assert.That(Content, Does.Contain($"    function {GetCounter}(): int32\n{Reads}"), "A property with a private set accessor looks get-only, and may read mutable state.");
+        Assert.That(Content, Does.Contain($"    static function {{:axiom}} {GetLimit}(): int32\n{Reads}"), "A get-only auto-property may read mutable state, and a static getter is a static function.");
+        Assert.That(User, Does.Contain($".{GetSize}() + ").And.Contain($".{GetComputed}()").And.Contain($"{Trait}.{GetLimit}()"), "The reads of the properties are calls of functions, translated in place.");
+        Assert.That(User, Does.Contain($": {Trait}) => {Names.Get(IdentifierKind.Parameter, "M:App.User.Use/1/p")}.{GetSize}())"), "A lambda reads the property of an init auto-property.");
+    }
+
+    [TestCase("p => p.Computed")]
+    [TestCase("p => p.Counter")]
+    public void TestStatefulExternalGetterInLambda(string lambda)
+    {
+        TranslationResult Result = Translate($"System.Func<Contract, int> f = {lambda}; return 0;");
+        string Read = lambda["p => ".Length..];
+
+        Assert.That(Result.UnsupportedFeature.Message, Is.EqualTo($"CAWD5021: The lambda {lambda} contains {Read}, which reads mutable state, has an effect, or is not supported in a lambda."));
     }
 
     [Test]
@@ -193,7 +239,7 @@ internal class ExternalTypeTest
         string MutableContent = Result.DafnyFiles.Single(p => p.Name == $"{Mutable}.dfy").Content;
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(PointContent, Is.EqualTo($"datatype {Point} = {PointConstructor}()\n{{\n    static method {Constructor}({X}: int32) returns (result: {Point})\n{Frame}    method {GetX}() returns (result: int32)\n{Frame}}}\n"), "A readonly structure is a datatype without fields.");
+        Assert.That(PointContent, Is.EqualTo($"datatype {Point} = {PointConstructor}()\n{{\n    static method {Constructor}({X}: int32) returns (result: {Point})\n{Frame}    function {{:axiom}} {GetX}(): int32\n        reads *\n}}\n"), "A readonly structure is a datatype without fields, whose getters are functions.");
         Assert.That(MutableContent, Does.Not.Contain(Get), "Only the static methods of a structure that is not readonly are declared.");
     }
 
