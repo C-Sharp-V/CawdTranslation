@@ -572,7 +572,7 @@ public enum UnsupportedCode
     NullCoalescingOperand = 5029,
 
     /// <summary>
-    /// Not supported: a LINQ method or overload that is not listed, a chain that is not consumed in the expression where it is written, or a source that is not an array, a framework collection or a chain.
+    /// Not supported: a LINQ method or overload that is not listed, a chain that is not consumed in the expression where it is written, a source that is not an array, a framework collection, a chain or a sequence parameter, a sequence parameter used other than as a source, or the argument of a sequence parameter that reads mutable state.
     /// </summary>
     UnsupportedLinqCall = 5030,
 

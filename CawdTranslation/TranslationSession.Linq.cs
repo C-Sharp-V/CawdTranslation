@@ -159,6 +159,12 @@ internal sealed partial class TranslationSession
             return true;
         }
 
+        if (Source is IParameterReferenceOperation Reference && IsSequenceParameter(Reference.Parameter))
+        {
+            WriteSequenceParameter(writer, Reference);
+            return true;
+        }
+
         ITypeSymbol Type = GetDeclaredType(Source);
 
         if (Type is IArrayTypeSymbol { Rank: 1 })

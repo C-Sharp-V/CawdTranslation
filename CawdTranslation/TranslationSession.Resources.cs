@@ -39,7 +39,7 @@ internal sealed partial class TranslationSession
         bool IsArray = CollectionType is IArrayTypeSymbol { Rank: 1 };
         bool IsSpan = IsReadOnlySpan(CollectionType);
         bool IsIndexed = IsArray || IsSpan;
-        bool IsChain = IsLinqChain(StripImplicitConversion(Collection));
+        bool IsChain = IsLinqChain(StripImplicitConversion(Collection)) || IsSequenceParameterReference(Collection);
         Location CollectionLocation = statement.Expression.GetLocation();
 
         if (!IsArray && !IsChain && !IsFrameworkCollection(CollectionType))

@@ -454,6 +454,8 @@ internal sealed partial class TranslationSession
 
         if (hoistedTable.TryGetValue(argument, out DafnyWriter? Hoisted))
             writer.Append(Hoisted);
+        else if (argument.Parameter is IParameterSymbol Parameter && IsSequenceParameter(Parameter.OriginalDefinition))
+            WriteSequenceArgument(writer, argument, Parameter);
         else if (IsWidenedArrayArgument(argument.Value, out IArrayTypeSymbol? Destination))
             WriteWidenedArrayArgument(writer, argument, Destination);
         else

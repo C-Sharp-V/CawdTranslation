@@ -309,6 +309,7 @@ internal sealed partial class TranslationSession
         IOperation Source = StripImplicitConversion(source);
 
         return IsLinqChain(Source) ||
+               IsSequenceParameterReference(Source) ||
                (GetDeclaredType(Source) is INamedTypeSymbol Named && framework.TryGetType(Named.OriginalDefinition, out ManifestType? DeclaredType) && DeclaredType.ElementsReadsNoState);
     }
 

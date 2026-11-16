@@ -80,6 +80,10 @@ internal sealed partial class TranslationSession
             case ILocalReferenceOperation Local:
                 writer.Write(GetLocalName(Local.Local), ValueCounterpart);
                 break;
+
+            // A sequence parameter is written as a source by TryWriteSequence, and has no other use.
+            case IParameterReferenceOperation Parameter when IsSequenceParameter(Parameter.Parameter):
+                throw CreateSequenceParameterUse(Parameter);
             case IParameterReferenceOperation Parameter when ParameterSubstitutionTable.TryGetValue(Parameter.Parameter, out DafnyWriter? Substitute):
                 writer.Append(Substitute);
                 break;

@@ -403,7 +403,14 @@ internal sealed partial class TranslationSession
         writer.Write(parameter.RefKind == RefKind.Ref ? GetIncomingName(parameter) : GetParameterName(parameter), NameCounterpart);
         writer.Write(":", NameCounterpart);
         writer.WriteSpace();
-        WriteType(writer, type, syntax?.Type is TypeSyntax Type ? Counterpart.Of(Type) : NameCounterpart, GetLocation(parameter));
+
+        Counterpart TypeCounterpart = syntax?.Type is TypeSyntax Type ? Counterpart.Of(Type) : NameCounterpart;
+
+        // A sequence parameter is the sequence of its argument, evaluated at the call.
+        if (IsSequenceParameter(parameter) && type is INamedTypeSymbol { TypeArguments: [ITypeSymbol ElementType] })
+            WriteSequenceParameterType(writer, ElementType, TypeCounterpart, GetLocation(parameter));
+        else
+            WriteType(writer, type, TypeCounterpart, GetLocation(parameter));
     }
 
     /// <summary>
