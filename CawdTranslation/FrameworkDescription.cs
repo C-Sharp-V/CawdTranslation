@@ -1,6 +1,7 @@
 namespace CSharpV.Cawd.Translation;
 
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
@@ -23,7 +24,9 @@ internal class FrameworkDescription(FrameworkManifest manifest)
     private readonly ImmutableDictionary<string, Version?> ContractVersionTable = manifest.Assemblies.ToImmutableDictionary(p => p.Name, p => p.ContractVersion, StringComparer.OrdinalIgnoreCase);
     private readonly ImmutableHashSet<string> RuntimeAssemblySet = manifest.RuntimeAssemblies.Concat(["netstandard", "mscorlib"]).ToImmutableHashSet(StringComparer.OrdinalIgnoreCase);
     private readonly ImmutableHashSet<string> ExcludedMethodSet = [.. manifest.ExcludedMethods];
-    private readonly Dictionary<string, ImmutableHashSet<string>> FollowedTypeTable = new(StringComparer.Ordinal);
+
+    // The followed types are computed when first needed. The table is concurrent, so that a translator can be shared between threads.
+    private readonly ConcurrentDictionary<string, ImmutableHashSet<string>> FollowedTypeTable = new(StringComparer.Ordinal);
 
     /// <summary>
     /// Gets the version of the contract catalog package used to build the framework.
@@ -207,10 +210,10 @@ internal class FrameworkDescription(FrameworkManifest manifest)
 
     // The followed types of a declared type are its declared base class and interfaces, and those of the declared types among them, transitively.
     private ImmutableHashSet<string> GetFollowedTypeSet(ManifestType declaredType)
-    {
-        if (FollowedTypeTable.TryGetValue(declaredType.Id, out ImmutableHashSet<string>? Cached))
-            return Cached;
+        => FollowedTypeTable.GetOrAdd(declaredType.Id, _ => ComputeFollowedTypeSet(declaredType));
 
+    private ImmutableHashSet<string> ComputeFollowedTypeSet(ManifestType declaredType)
+    {
         HashSet<string> FollowedSet = new(StringComparer.Ordinal);
         Queue<ManifestType> PendingQueue = new([declaredType]);
 
@@ -224,10 +227,7 @@ internal class FrameworkDescription(FrameworkManifest manifest)
                     PendingQueue.Enqueue(Followed);
         }
 
-        ImmutableHashSet<string> Result = [.. FollowedSet];
-        FollowedTypeTable.Add(declaredType.Id, Result);
-
-        return Result;
+        return [.. FollowedSet];
     }
 
     // The get accessor of an indexer is declared only if it is a framework function, and its set accessor only for a collection.

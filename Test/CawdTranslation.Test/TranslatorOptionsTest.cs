@@ -14,6 +14,7 @@ internal class TranslatorOptionsTest
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Options.DafnyVersion, Is.EqualTo("4.11.0"));
         Assert.That(Options.NativeIntegerSize, Is.EqualTo(NativeIntegerSize.Bits64));
+        Assert.That(Options.Heartbeat, Is.Null);
     }
 
     [Test]
@@ -21,11 +22,17 @@ internal class TranslatorOptionsTest
     {
         const string DafnyVersion = "4.11.0";
 
-        TranslatorOptions Options = new() { DafnyVersion = DafnyVersion, NativeIntegerSize = NativeIntegerSize.Bits32 };
+        Action<int> Heartbeat = Ignore;
+        TranslatorOptions Options = new() { DafnyVersion = DafnyVersion, NativeIntegerSize = NativeIntegerSize.Bits32, Heartbeat = Heartbeat };
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Options.DafnyVersion, Is.EqualTo(DafnyVersion));
         Assert.That(Options.NativeIntegerSize, Is.EqualTo(NativeIntegerSize.Bits32));
+        Assert.That(Options.Heartbeat, Is.SameAs(Heartbeat));
+
+        static void Ignore(int percentage)
+        {
+        }
     }
 
     [Test]

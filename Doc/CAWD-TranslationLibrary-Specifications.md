@@ -186,7 +186,7 @@ The following is informative:
 
 ### Versioning
 
-This is version 1.2 of the specification.
+This is version 1.3 of the specification.
 
 Future versions of the specification must update the version number as follows:
 + If features are added, only the minor version number is incremented.
@@ -220,6 +220,24 @@ Then the method creates an instance of the `Translator` class, initializes it wi
 This class is public and only contains properties. All properties are set when an instance is created, and cannot be modified later.
 + `DafnyVersion`: A string that represents the version of Dafny to translate to. If not set at creation, the default is `4.11.0`. Only this value is supported. Setting it to a different value throws `NotSupportedException`, an indication to the client that the translation they are trying to attempt is not supported.
 + `NativeIntegerSize`: the size of the `nint` and `nuint` types (see the [Types](#types) section), a value of the public `NativeIntegerSize` enum, which has two values: `Bits32` and `Bits64`. If not set at creation, the default is `Bits64`. Setting it to a value that is not defined in the enum throws `ArgumentOutOfRangeException`.
++ `Heartbeat`: an `Action<int>` callback that the [Translate](#translate-method) method calls from time to time, to signal that the translation is still running, or `null`. If not set at creation, the default is `null`, and no signal is given. The callback is described in the [Heartbeat](#heartbeat) section.
+
+#### Heartbeat
+
+The `Translate` method calls the `Heartbeat` callback of the options, if it is not `null`, on the thread that called `Translate`:
++ At the start of the translation, before the first symbol is translated.
++ At the start of the translation of each type, listed or dependency.
++ Before the translation of each member of a type.
++ At the end of the translation, after the last symbol and its dependencies are translated, and before the method returns.
+
+The argument of the callback is an estimate of the progress of the translation, as a percentage from 0 to 100. The total amount of work is not known in advance, since the dependencies of the translated symbols are discovered during the translation (see the [Translate](#translate-method) section). The estimate is therefore based on the types known so far, the listed types and the dependencies already discovered, each weighted by the length of its source, without the source of its nested types, which are translated as separate types. A type without source, such as an external type, weighs almost nothing. Within the type being translated, each member advances the estimate by the length of its source. The estimate guarantees the following, within one call of `Translate`:
++ It never decreases from one call to the next. Several consecutive calls can have the same value.
++ It is at most 99 in all calls but the last, since a dependency can still be discovered.
++ It is 100 in the last call, and only in that call.
+
+The exact values, and the number of calls, are not specified, and may change between versions of the library.
+
+The callback must return quickly, and must not throw, with one exception: it can throw `OperationCanceledException`, or a type derived from it, to cancel the translation, for example with `CancellationToken.ThrowIfCancellationRequested`. The translation doesn't catch the exceptions the callback throws, cancellation or not: the exception ends the translation, the `Translate` method releases the resources it holds, and the exception is thrown to its caller unchanged. No `TranslationResult` is returned, and no unsupported feature is reported for the code being translated when the exception was thrown.
 
 ## `TranslationResult` Class
 
@@ -332,6 +350,8 @@ Each code has a help page, named after its identifier, such as `CAWD4002.md`, in
 
 The `Translator` class provides two public methods: [Translate](#translate-method) and [OpenFrameworkLibrary](#openframeworklibrary-method).
 
+Unlike other classes (see the [Overall Specifications](#overall-specifications) section), `Translator` is thread safe: the `Translate` method of the same instance can be called concurrently from several threads, so that a client can create one translator and share it. Each call has its own state, and the state shared between calls, the options and the framework description, is either immutable or safe for concurrent access. Concurrent calls can be given the same compilations, which Roslyn allows to be read from several threads. If the options have a `Heartbeat` callback, concurrent calls call it concurrently, each from its own thread and with the progress of its own translation (see the [Heartbeat](#heartbeat) section).
+
 ### Constructor
 
 The (only) constructor is internal to make sure only the `TranslatorFactory` class can create instances of `Translator`.
@@ -397,6 +417,8 @@ The method returns a `TranslationResult` object filled with the result of the tr
 Symbols are translated in the order they are listed, and a dependency that is not listed is translated when it is first needed. Within a symbol, the order of translation is stable for a given version of the library, but may change between versions and is not necessarily the order of appearance in the C# code.
 
 Each symbol is translated at most once: a symbol that is listed several times, or that is a dependency of several symbols, appears only once in the Dafny code.
+
+During the translation, the method calls the `Heartbeat` callback of the options, if it is set, as specified in the [Heartbeat](#heartbeat) section.
 
 #### Error Recovery
 

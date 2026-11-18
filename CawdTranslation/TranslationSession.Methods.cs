@@ -568,6 +568,7 @@ internal sealed partial class TranslationSession
         Counterpart OpenCounterpart = body is not null ? Counterpart.Of(body.OpenBraceToken) : expressionBody is not null ? Counterpart.Of(expressionBody.ArrowToken) : nameCounterpart;
         Counterpart CloseCounterpart = body is not null ? Counterpart.Of(body.CloseBraceToken) : OpenCounterpart;
 
+        ReportProgress();
         writer.Write("{", OpenCounterpart);
         writer.WriteLine();
         writer.Indent();

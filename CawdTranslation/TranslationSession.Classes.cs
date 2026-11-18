@@ -114,6 +114,8 @@ internal sealed partial class TranslationSession
 
         foreach (MemberDeclarationSyntax Member in parts.SelectMany(p => p.Members))
         {
+            StartMemberProgress(Member);
+
             SemanticModel Model = GetSemanticModel(Member.SyntaxTree);
 
             if (Member is MethodDeclarationSyntax Method)

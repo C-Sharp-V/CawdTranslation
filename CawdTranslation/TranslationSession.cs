@@ -27,11 +27,19 @@ internal sealed partial class TranslationSession(TranslatorOptions options, Fram
     /// <returns>The result of the translation, with the unsupported features encountered if there are any.</returns>
     public TranslationResult Run(ReadOnlySpan<ISymbol> symbols)
     {
+        StartProgress(symbols);
+
         foreach (ISymbol Symbol in symbols)
         {
             _ = RecoverSymbol(Symbol, () => TranslateListed(Symbol));
             TranslateDependencies();
+
+            // A listed type that is not translated, such as an embedded type, is complete as well.
+            if (Symbol is INamedTypeSymbol Listed)
+                CompleteTypeProgress(Listed.OriginalDefinition);
         }
+
+        EndProgress();
 
         ImmutableArray<Unsupported> Features = GetUnsupportedFeatures();
         TranslationStatus Status = Features.IsEmpty ? TranslationStatus.Success : TranslationStatus.Unsupported;
@@ -56,9 +64,14 @@ internal sealed partial class TranslationSession(TranslatorOptions options, Fram
             return;
 
         if (DeferredDependencyList is List<INamedTypeSymbol> DeferredList)
+        {
             DeferredList.Add(Type.OriginalDefinition);
+        }
         else
+        {
+            CountType(Type.OriginalDefinition);
             DependencyQueue.Enqueue(Type.OriginalDefinition);
+        }
     }
 
     /// <summary>
@@ -152,6 +165,20 @@ internal sealed partial class TranslationSession(TranslatorOptions options, Fram
         if (!HandledSet.Add(type))
             return;
 
+        StartTypeProgress(type);
+
+        try
+        {
+            TranslateHandled(type);
+        }
+        finally
+        {
+            CompleteTypeProgress(type);
+        }
+    }
+
+    private void TranslateHandled(INamedTypeSymbol type)
+    {
         // A type with the source of another compilation of the list, seen through a compilation reference, is translated as the type of that compilation.
         if (!type.DeclaringSyntaxReferences.IsEmpty && !IsOwnSource(type) && TryResolveInCompilations(type, out INamedTypeSymbol? Own))
         {
