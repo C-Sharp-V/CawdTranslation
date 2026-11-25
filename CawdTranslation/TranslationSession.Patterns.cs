@@ -308,9 +308,15 @@ internal sealed partial class TranslationSession
         writer.WriteText("))", counterpart);
     }
 
-    // (<<value>> <<operator>> <<constant>>), for an integer type, char or an enum.
+    // (<<value>> <<operator>> <<constant>>), for an integer type, char or an enum, or the comparison function of the model for float and double.
     private void WriteRelationalCondition(DafnyWriter writer, ITypeSymbol inputType, DafnyWriter value, IRelationalPatternOperation relational, Counterpart counterpart)
     {
+        if (IsFloatType(inputType) && FloatComparisonTable.TryGetValue(relational.OperatorKind, out string? Function))
+        {
+            WriteFloatFunction(writer, relational, Function, p => p.Append(value), p => WriteValue(p, relational.Value));
+            return;
+        }
+
         if (!(IsIntegerType(inputType) || inputType.SpecialType == SpecialType.System_Char || inputType.TypeKind == TypeKind.Enum) || !ComparisonOperatorTable.TryGetValue(relational.OperatorKind, out string? Operator))
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedPattern, $"The pattern {relational.Syntax} is not supported.", relational.Syntax.GetLocation());
 

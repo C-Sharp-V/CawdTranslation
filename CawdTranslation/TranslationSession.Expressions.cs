@@ -106,11 +106,18 @@ internal sealed partial class TranslationSession
         if (!Constant.HasValue)
             return false;
 
-        writer.WriteText(FormatConstant(Constant.Value), counterpart);
+        // A constant converted to float or double, such as 1 in double d = 1;, has the value of the converted type.
+        ITypeSymbol? ConvertedType = model.GetTypeInfo(expression).ConvertedType;
+        object? Value = Constant.Value is not null and not string and not bool && ConvertedType?.SpecialType is SpecialType.System_Single or SpecialType.System_Double
+            ? (ConvertedType.SpecialType == SpecialType.System_Single ? Convert.ToSingle(Constant.Value, CultureInfo.InvariantCulture) : Convert.ToDouble(Constant.Value, CultureInfo.InvariantCulture))
+            : Constant.Value;
+
+        writer.WriteText(FormatConstant(Value), counterpart);
         return true;
     }
 
-    // A negative integer is enclosed in parentheses, a char is its UTF-16 code unit, and a string is the sequence of its code units.
+    // A negative integer is enclosed in parentheses, a char is its UTF-16 code unit, a string is the sequence of its code units, and a float or a double is a
+    // literal of the model.
     private static string FormatConstant(object? value)
         => value switch
         {
@@ -118,6 +125,8 @@ internal sealed partial class TranslationSession
             bool Boolean => Boolean ? "true" : "false",
             char Character => ((int)Character).ToString(CultureInfo.InvariantCulture),
             string Text => $"StringLiteral([{string.Join(", ", Text.Select(p => ((int)p).ToString(CultureInfo.InvariantCulture)))}])",
+            double Double => FormatFloat(Double, "64"),
+            float Single => FormatFloat(Single, "32"),
             IFormattable Number when Number.ToString(null, CultureInfo.InvariantCulture) is string Digits => Digits[0] == '-' ? $"({Digits})" : Digits,
             _ => throw new InvalidOperationException($"The constant {value} has a type that is not supported."),
         };

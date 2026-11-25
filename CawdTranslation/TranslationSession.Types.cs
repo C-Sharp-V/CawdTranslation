@@ -99,7 +99,10 @@ internal sealed partial class TranslationSession
     private bool TryGetSpecialTypeName(ITypeSymbol type, Location location, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? name)
     {
         if (type.SpecialType is SpecialType.System_Single or SpecialType.System_Double)
-            throw UnsupportedException.Create(UnsupportedCode.FloatingPoint, $"The floating point type {type.ToDisplayString()} is not supported.", location, type);
+        {
+            name = type.SpecialType == SpecialType.System_Single ? "float32" : "float64";
+            return true;
+        }
 
         if (type.SpecialType == SpecialType.System_Decimal)
             throw UnsupportedException.Create(UnsupportedCode.DecimalType, "The type decimal is not supported.", location, type);

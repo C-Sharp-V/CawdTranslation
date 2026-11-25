@@ -231,7 +231,8 @@ public enum UnsupportedCode
     UnsupportedType = 3001,
 
     /// <summary>
-    /// Not supported: <c>float</c> or <c>double</c>.
+    /// Not supported: an operation on <c>float</c> or <c>double</c> that the floating-point model doesn't support, such as <c>%</c>, or an operator on
+    /// <c>float?</c> or <c>double?</c>.
     /// </summary>
     FloatingPoint = 3002,
 

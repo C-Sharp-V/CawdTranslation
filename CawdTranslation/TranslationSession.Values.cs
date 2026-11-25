@@ -346,6 +346,10 @@ internal sealed partial class TranslationSession
         {
             WriteHasValue(writer, conversion.Operand, Counterpart.Of(conversion.Syntax));
         }
+        else if (Conversion.IsNumeric && Source is not null && Destination is not null && IsFloatType(Destination) && (IsNumericSource(Source) || IsFloatType(Source)))
+        {
+            WriteToFloat(writer, conversion.Operand, Source, Destination, Counterpart.Of(conversion.Operand.Syntax));
+        }
         else if (Conversion.IsNumeric && Source is not null && Destination is not null && IsNumericSource(Source) && IsIntegerType(Destination))
         {
             WriteNumericConversion(writer, p => WriteValue(p, conversion.Operand), Source, Destination, Counterpart.Of(conversion.Operand.Syntax));
@@ -463,6 +467,9 @@ internal sealed partial class TranslationSession
             return;
         }
 
+        if (TryWriteFloatUnary(writer, unary))
+            return;
+
         if (unary.OperatorKind == UnaryOperatorKind.BitwiseNegation)
         {
             WriteBitNot(writer, unary);
@@ -501,6 +508,9 @@ internal sealed partial class TranslationSession
             WriteLiftedBinary(writer, binary);
             return;
         }
+
+        if (TryWriteFloatBinary(writer, binary))
+            return;
 
         if (binary.OperatorKind is BinaryOperatorKind.Equals or BinaryOperatorKind.NotEquals)
         {

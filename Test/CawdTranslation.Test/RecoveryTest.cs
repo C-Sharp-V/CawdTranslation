@@ -43,7 +43,7 @@ internal class RecoveryTest
     public void TestLocalOfAbandonedStatement()
     {
         const string Body = """
-            float f = 1;
+            decimal f = 1;
             int b = a;
             switch (b) { case 1: goto case 2; case 2: break; }
             """;
@@ -52,7 +52,7 @@ internal class RecoveryTest
 
         Assert.That(GetMessages(Result), Is.EqualTo(new List<string>
         {
-            "CAWD3002: The floating point type float is not supported.",
+            "CAWD3003: The type decimal is not supported.",
             "CAWD4002: The statement goto case 2; is not supported.",
         }));
     }
@@ -61,10 +61,10 @@ internal class RecoveryTest
     public void TestUnsupportedTypeReportedOnce()
     {
         const string Body = """
-            float x = 1;
-            float y = 2;
-            double z = 3;
-            float w = 4;
+            decimal x = 1;
+            decimal y = 2;
+            object? z = null;
+            decimal w = 4;
             """;
 
         TranslationResult Result = TranslateBody(Body);
@@ -72,8 +72,8 @@ internal class RecoveryTest
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(GetMessages(Result), Is.EqualTo(new List<string>
         {
-            "CAWD3002: The floating point type float is not supported.",
-            "CAWD3002: The floating point type double is not supported.",
+            "CAWD3003: The type decimal is not supported.",
+            "CAWD3001: The type object is not supported.",
         }));
         Assert.That(GetLine(Result.UnsupportedFeatures[1]), Is.EqualTo(GetLine(Result.UnsupportedFeatures[0]) + 2), "Each type is reported at its first use.");
     }

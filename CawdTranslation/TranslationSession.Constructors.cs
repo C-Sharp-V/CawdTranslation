@@ -116,7 +116,7 @@ internal sealed partial class TranslationSession
     /// <param name="type">The type.</param>
     /// <returns><see langword="true"/> if the type has a default value; otherwise, <see langword="false"/>.</returns>
     public bool HasDefault(ITypeSymbol type)
-        => IsIntegerType(type) || type.SpecialType is SpecialType.System_Boolean or SpecialType.System_Char || type.TypeKind == TypeKind.Enum ||
+        => IsIntegerType(type) || IsFloatType(type) || type.SpecialType is SpecialType.System_Boolean or SpecialType.System_Char || type.TypeKind == TypeKind.Enum ||
            type.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T ||
            (type is INamedTypeSymbol { IsTupleType: true } Tuple && Tuple.TupleElements.All(p => HasDefault(p.Type))) ||
            (type.IsReferenceType && type.TypeKind != TypeKind.Delegate && type is not ITypeParameterSymbol && CanBeNull(type)) ||
@@ -131,6 +131,10 @@ internal sealed partial class TranslationSession
         else if (IsIntegerType(type) || type.SpecialType == SpecialType.System_Char || type.TypeKind == TypeKind.Enum)
         {
             writer.Write("0", counterpart);
+        }
+        else if (IsFloatType(type))
+        {
+            writer.WriteText(FormatFloat(0, GetFloatSize(type)), counterpart);
         }
         else if (type.SpecialType == SpecialType.System_Boolean)
         {

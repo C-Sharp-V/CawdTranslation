@@ -107,7 +107,7 @@ internal class StaticMemberTest
 
     [TestCase("public class Box<T> { static int count; }", "My.Box`1", UnsupportedCode.StaticFieldInGenericType, "The generic class My.Box<T> has static fields or static auto-properties.")]
     [TestCase("#nullable enable\npublic class Box { static string name; }", "My.Box", UnsupportedCode.StaticFieldWithoutInitializer, "The static field name has no default value and no initializer.")]
-    [TestCase("public class Box { const double Ratio = 0.5; }", "My.Box", UnsupportedCode.FloatingPoint, "The floating point type double is not supported.")]
+    [TestCase("public class Box { const decimal Ratio = 0.5m; }", "My.Box", UnsupportedCode.DecimalType, "The type decimal is not supported.")]
     public void TestUnsupported(string declarations, string typeName, UnsupportedCode code, string detail)
     {
         string Source = declarations.StartsWith('#') ? $"{declarations.Split('\n')[0]}\nnamespace My {{ {declarations.Split('\n')[1]} }}" : $"namespace My {{ {declarations} }}";

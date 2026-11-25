@@ -78,7 +78,7 @@ internal sealed partial class TranslationSession
     }
 
     private static bool IsSimpleEquality(INamedTypeSymbol type)
-        => IsIntegerType(type) || type.SpecialType is SpecialType.System_Boolean or SpecialType.System_Char || type.TypeKind == TypeKind.Enum;
+        => IsIntegerType(type) || IsFloatType(type) || type.SpecialType is SpecialType.System_Boolean or SpecialType.System_Char || type.TypeKind == TypeKind.Enum;
 
     // Classes, interfaces and arrays are compared by reference, unless an equality function compares them.
     private bool IsReferenceEquality(INamedTypeSymbol type)

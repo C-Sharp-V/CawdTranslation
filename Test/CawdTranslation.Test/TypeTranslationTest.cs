@@ -38,6 +38,8 @@ internal class TypeTranslationTest
     [TestCase(SpecialType.System_Char, "char16")]
     [TestCase(SpecialType.System_IntPtr, "int64")]
     [TestCase(SpecialType.System_UIntPtr, "uint64")]
+    [TestCase(SpecialType.System_Single, "float32")]
+    [TestCase(SpecialType.System_Double, "float64")]
     public void TestSpecialTypes(SpecialType specialType, string expected)
         => Assert.That(Translate(Compilation.GetSpecialType(specialType)), Is.EqualTo(expected));
 
@@ -133,8 +135,6 @@ internal class TypeTranslationTest
         INamedTypeSymbol NullableFunc = GetType("System.Func`1").Construct(Int32).WithNullableAnnotation(NullableAnnotation.Annotated) as INamedTypeSymbol ?? throw new AssertionException("Not a named type.");
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        AssertUnsupported(Compilation.GetSpecialType(SpecialType.System_Single), UnsupportedCode.FloatingPoint, "The floating point type float is not supported.");
-        AssertUnsupported(Compilation.GetSpecialType(SpecialType.System_Double), UnsupportedCode.FloatingPoint, "The floating point type double is not supported.");
         AssertUnsupported(Compilation.GetSpecialType(SpecialType.System_Decimal), UnsupportedCode.DecimalType, "The type decimal is not supported.");
         AssertUnsupported(Compilation.GetSpecialType(SpecialType.System_Object), UnsupportedCode.UnsupportedType, "The type object is not supported.");
         AssertUnsupported(Compilation.DynamicType, UnsupportedCode.UnsupportedType, "The type dynamic is not supported.");

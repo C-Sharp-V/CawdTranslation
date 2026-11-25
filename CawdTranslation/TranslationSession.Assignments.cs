@@ -364,8 +364,9 @@ internal sealed partial class TranslationSession
         ITypeSymbol OperatorType = IsShift ? GetShiftOperatorType(compound, TargetType) : OperandType;
         bool IsString = TargetType.SpecialType == SpecialType.System_String && compound.OperatorKind == BinaryOperatorKind.Add;
         bool IsEnum = TargetType.TypeKind == TypeKind.Enum;
+        bool IsFloat = IsFloatType(TargetType) && IsFloatType(OperandType);
         string? Operator = null;
-        bool IsSupported = IsString ||
+        bool IsSupported = IsString || IsFloat ||
                            (IsEnum && (compound.OperatorKind is BinaryOperatorKind.Add or BinaryOperatorKind.Subtract || (Function is not null && !IsShift))) ||
                            (!IsEnum && IsIntegerType(OperatorType) && (Function is not null || ArithmeticOperatorTable.TryGetValue(compound.OperatorKind, out Operator)));
 
@@ -385,6 +386,8 @@ internal sealed partial class TranslationSession
 
         if (IsString)
             WriteStringFunction(NewValue, (INamedTypeSymbol)TargetType, ConcatName, p => p.Append(Read), p => p.Append(Value), OperatorCounterpart, CompoundLocation, compound.Syntax.ToString());
+        else if (IsFloat)
+            WriteFloatCompound(NewValue, compound.OperatorKind, TargetType, compound, Read, p => p.Append(Value));
         else if (IsEnum)
             WriteEnumCompound(NewValue, compound, TargetType, Function, Read, Value, OperatorCounterpart);
         else
@@ -473,14 +476,25 @@ internal sealed partial class TranslationSession
         Counterpart OperatorCounterpart = GetOperatorCounterpart(increment);
         ITypeSymbol? Type = increment.Target.Type;
 
-        if (increment.OperatorMethod is not null || Type is null || !IsCastType(Type))
+        if (increment.OperatorMethod is not null || Type is null || !(IsCastType(Type) || IsFloatType(Type)))
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedOperator, $"The operator of {increment.Syntax} is not supported.", increment.Syntax.GetLocation());
 
         DafnyWriter? Variable = TranslateTarget(context, increment.Target, out DafnyWriter Prefix, out IPropertySymbol? Property);
+        DafnyWriter Read = ReadTarget(context, Variable, Prefix, Property, Counterpart.Of(increment.Target.Syntax), increment.Syntax.GetLocation());
         DafnyWriter NewValue = new();
+        BinaryOperatorKind Kind = increment.Kind == OperationKind.Increment ? BinaryOperatorKind.Add : BinaryOperatorKind.Subtract;
 
-        NewValue.Append(ReadTarget(context, Variable, Prefix, Property, Counterpart.Of(increment.Target.Syntax), increment.Syntax.GetLocation()));
-        NewValue.WriteText(increment.Kind == OperationKind.Increment ? " + 1" : " - 1", OperatorCounterpart);
+        // x++ on a float or a double is x + 1, computed by the function of the model.
+        if (IsFloatType(Type))
+        {
+            WriteFloatCompound(NewValue, Kind, Type, increment, Read, p => p.WriteText(FormatFloat(1, GetFloatSize(Type)), OperatorCounterpart));
+        }
+        else
+        {
+            NewValue.Append(Read);
+            NewValue.WriteText(increment.Kind == OperationKind.Increment ? " + 1" : " - 1", OperatorCounterpart);
+        }
+
         WriteStore(context, Variable, Prefix, Property, NewValue, OperatorCounterpart, semicolon);
     }
 

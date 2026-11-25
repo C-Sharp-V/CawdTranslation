@@ -1690,6 +1690,8 @@ A type is translated as follows. Other types are not supported.
 | `nint` | `int32` or `int64`, according to the `NativeIntegerSize` option (see the [TranslatorOptions Class](#translatoroptions-class)) |
 | `nuint` | `uint32` or `uint64`, according to the `NativeIntegerSize` option |
 | `char` | `char16` |
+| `float` | `float32` (see the [Floating Point](#floating-point) section) |
+| `double` | `float64` (see the [Floating Point](#floating-point) section) |
 | `string` | As a class (see the [Strings](#strings) section) |
 | A single-dimensional array, `<<elementType>>[]` | `array<<<elementType>>>`, or `array?<<<elementType>>>` if the type can be `null` (see the [Arrays](#arrays) section) |
 | `System.ReadOnlySpan<<<elementType>>>` or `System.Span<<<elementType>>>` | The subset type of the span datatype, with the `e_` prefix, followed by `<<<elementType>>>` (see the [Spans](#spans) section) |
@@ -3597,6 +3599,7 @@ The translation result is identical, with *expression* translated.
 | `!<<operand>>` | `bool` | `!<<operand>>` |
 | `-<<operand>>` | `int`, `long`, `nint` | `-<<operand>>` |
 | `+<<operand>>` | `int`, `uint`, `long`, `ulong`, `nint`, `nuint` | `<<operand>>` |
+| `-<<operand>>`, `+<<operand>>` | `float`, `double` | See the [Floating Point](#floating-point) section |
 
 The operand type is the type of the operand after the implicit conversions applied by C#: for example, `-b` with a `byte` `b` converts `b` to `int`, and `-u` with a `uint` `u` converts `u` to `long` (see the [Expressions](#expressions) section).
 
@@ -4277,7 +4280,7 @@ Translation result:
 (<<expression>> as <<type>>)
 ```
 
-*type* and the type of *expression* must each be an integer type, `char` or an enum. A cast from a nullable value type to its underlying type is translated as specified in the [Nullable Value Types](#nullable-value-types) section. Other casts are not supported. *type* is translated as specified in the [Types](#types) section. If both types have the same Dafny type, the translation result is *expression* alone.
+*type* and the type of *expression* must each be an integer type, `char` or an enum. A cast from or to `float` or `double` is translated as specified in the [Floating Point](#floating-point) section. A cast from a nullable value type to its underlying type is translated as specified in the [Nullable Value Types](#nullable-value-types) section. Other casts are not supported. *type* is translated as specified in the [Types](#types) section. If both types have the same Dafny type, the translation result is *expression* alone.
 
 The following is informative. Dafny checks that the converted value is in the range of *type*, and reports an error if it cannot prove it. In C#, a cast of a value out of range truncates it in an unchecked context, and throws `OverflowException` in a checked context. As for an overflow, the toolchain reports it in both contexts (see the [Types](#types) section), except in an `unchecked` expression, where the cast truncates as in C# (see the [Checked and Unchecked Expressions](#checked-and-unchecked-expressions) section). A cast of a constant, such as `unchecked((byte)300)`, is translated as a constant (see the [Constants](#constants) section), with the value computed by C#.
 
@@ -4341,15 +4344,67 @@ The following is informative:
 + The C# operators `==` and `!=` of `System.Type` are not framework functions, so two `Type` values are compared as references (see the [Binary Operators](#binary-operators) section), which is what these operators do in .NET for the types of the runtime.
 + The members of `System.Type` are those that the framework declares. `GetType()` is not supported, since it is not declared: it gives the type of the object at run time, which a translation of its static type cannot give.
 
+### Floating Point
+
+`float` and `double` are translated to the floating-point model of the framework, specified in the Floating Point section of the [CAWD Framework specification](CAWD-Framework-Specifications.md). A value is finite, an infinity or NaN, as a value of the datatype `FloatValue`, and the types `float32` and `float64` are subset types of it, restricted to the finite values that `float` and `double` represent. Negative zero is not represented: `-0.0` is `0.0`, and no supported operation shows the sign of a zero. The rounding of a finite result is opaque: Dafny knows only properties that are true of IEEE 754 rounding to nearest, ties to even, so that what it proves holds for the C# code. The verification is incomplete: some true properties cannot be proven, such as the exact value of a sum.
+
+The following is informative. The model assumes the behavior of .NET on x64 and ARM64: each operation is performed in the precision of its type, and the JIT compiler doesn't contract a multiplication and an addition into a fused multiply-add.
+
+#### Floating-Point Constants
+
+An expression of type `float` or `double` that has a constant value, as given by the semantic model, is translated to that value (see the [Constants](#constants) section), including a constant of another numeric type that C# converts implicitly, such as `1` in `double d = 1;`. NaN and the infinities give `FloatValue.NaN`, `FloatValue.PosInf` and `FloatValue.NegInf`. A finite value *v* gives `Literal64(<<v>>, <<m>>, <<k>>)`, or `Literal32` for `float`, where *v* is written as its exact decimal value, and *m* and *k* are the integers such that *v* = *m* · 2<sup>*k*</sup>, with *m* odd, or `Literal64(0.0, 0, 0)` for zero, including negative zero. For example, `0.1` gives `Literal64(0.1000000000000000055511151231257827021181583404541015625, 3602879701896397, -55)`. Dafny checks the precondition of the literal function, which states that *v* = *m* · 2<sup>*k*</sup> and that *m* and *k* are in the range of the type.
+
+C# computes constant expressions, such as `0.1 + 0.2`, with IEEE 754 arithmetic: the translation has the value of .NET at run time. `0.1 + 0.2 == 0.3` is the constant `false`.
+
+The default value of `float` and `double` is `Literal32(0.0, 0, 0)` and `Literal64(0.0, 0, 0)` (see the [Fields](#fields) section).
+
+#### Floating-Point Operators
+
+The operators on `float` and `double` are translated to the functions of the model, with the suffix `64` for `double` and `32` for `float`:
+
+| C# | Translation result |
+| -- | ------------------ |
+| `<<x>> + <<y>>`, `<<x>> - <<y>>`, `<<x>> * <<y>>` | `Add64(<<x>>, <<y>>)`, `Subtract64(<<x>>, <<y>>)`, `Multiply64(<<x>>, <<y>>)` |
+| `<<x>> / <<y>>` | `Divide64(<<x>>, <<y>>)`, whose precondition excludes a division by zero |
+| `-<<x>>` | `Negate64(<<x>>)` |
+| `+<<x>>` | `<<x>>` |
+| `<<x>> < <<y>>`, `<<x>> <= <<y>>`, `<<x>> > <<y>>`, `<<x>> >= <<y>>` | `FloatLess(<<x>>, <<y>>)`, `FloatLessOrEqual(<<x>>, <<y>>)`, `FloatGreater(<<x>>, <<y>>)`, `FloatGreaterOrEqual(<<x>>, <<y>>)` |
+| `<<x>> == <<y>>`, `<<x>> != <<y>>` | `FloatEqual(<<x>>, <<y>>)`, `FloatNotEqual(<<x>>, <<y>>)`, the IEEE 754 equality, for which NaN is not equal to itself |
+
+A finite sum, difference, product or quotient can overflow to an infinity: this is not a verification error. A division by zero is a verification error, as for integers: the model has no negative zero to give the sign of the infinity. The comparisons are false if an operand is NaN, except `!=`.
+
+The compound assignments `+=`, `-=`, `*=` and `/=`, and the increments and decrements, are translated with the same functions: `x += y` assigns `Add64(<<x>>, <<y>>)`, and `x++` assigns `Add64(<<x>>, Literal64(1.0, 1, 0))`.
+
+The `%` operator, and its compound assignment, are not supported (`FloatingPoint`). The operators on `float?` and `double?` are not supported (`FloatingPoint`).
+
+`Equals`, `EqualityComparer<T>.Default`, the equality of records and structures with a `float` or `double` member, and the constant patterns, such as `x is 0.5` or `x is double.NaN`, compare with Dafny's `==` on `FloatValue`, for which NaN is equal to itself, as `Equals` specifies. The relational patterns, such as `x is > 0.5`, use the comparison functions.
+
+#### Floating-Point Conversions
+
+| Conversion | Translation result |
+| ---------- | ------------------ |
+| An integer type or `char` to `double`, implicit or explicit | `IntegerToFloat64(<<x>> as int)`, exact up to 2<sup>53</sup> in absolute value, rounded otherwise |
+| An integer type or `char` to `float` | `IntegerToFloat32(<<x>> as int)`, exact up to 2<sup>24</sup> in absolute value |
+| `float` to `double` | `Float32ToFloat64(<<x>>)`, exact |
+| `double` to `float` | `Float64ToFloat32(<<x>>)`, rounded |
+| `float` or `double` to an integer type or `char` | `(FloatTruncate(<<x>>) as <<type>>)`: the value truncated toward zero. Dafny reports an error if it cannot prove that *x* is finite and that the truncated value is in the range of *type* |
+| The same, in an `unchecked` expression | `Saturate64_<<t>>(<<x>>)`, or `Saturate32_<<t>>` for a `float` operand, where *t* is the translated type: 0 for NaN, and the bounds of *t* for the infinities and the values out of its range, as .NET 9 and later |
+
+As for the integer conversions, a conversion out of range is a verification error in a checked or unchecked context, unless the cast is written in an `unchecked` expression (see the [Checked and Unchecked Expressions](#checked-and-unchecked-expressions) section). A cast between `float` or `double` and an enum is not supported (`UnsupportedCast`).
+
+#### Floating-Point Members
+
+The framework declares the following members as framework functions that read no mutable state: `IsNaN`, `IsFinite`, `IsInfinity`, `IsPositiveInfinity`, `IsNegativeInfinity`, `IsNormal`, `IsSubnormal`, `Equals` and `CompareTo` of `float` and `double`, and `Abs`, `Min`, `Max`, `Sign`, `Floor`, `Ceiling`, `Truncate` and `Round` of `System.Math`, for the overloads that take `float` or `double`, and of `System.MathF`. The static members of `float` and `double` are called on `FloatValue`, which declares them, and those of `Math` and `MathF` as for any static class of the framework. The precondition of `Sign` excludes NaN, for which .NET throws `ArithmeticException`.
+
+The other members of these types are not declared, and their use is not supported, as for any member that the framework doesn't declare. This excludes in particular `Math.Sqrt`, `Math.Pow`, `Math.Exp`, `Math.Log`, the trigonometric functions, whose results .NET doesn't round correctly or whose model is nonlinear, `double.IsNegative`, `Math.CopySign` and `BitConverter`, which show the sign of a zero, and `ToString`, `Parse` and the other formatting and parsing members.
+
 ## Future Features
 
 This section lists C# features that are not supported in this version of the specification, and that are planned to be supported when the conditions given for each are met. Until then, as for any unsupported feature, the translation of code that uses them fails with `TranslationStatus.Unsupported`.
 
-### Floating Point
+### Native Floating Point
 
-`float` and `double` are not supported. Dafny 4.11 has no floating-point type, and its `real` type represents exact mathematical reals: translating `float` or `double` to `real` would let Dafny prove properties that do not hold for the C# code, because of rounding, `NaN` and infinities.
-
-The `fp32` and `fp64` types, which represent IEEE 754 binary32 and binary64 numbers, are under development in Dafny. When a released version of Dafny includes them, a future version of this specification will translate `float` to `fp32` and `double` to `fp64`. .NET follows IEEE 754 on x64, so the translation can be close to direct, with these points to specify then: `==` and `!=` translated to the IEEE equality of these types (`fp64.Equal`), since Dafny's `==` on them has other rules; literals that cannot be represented exactly; conversions to and from integer types; and the `System.Math` methods that have an equivalent, such as `Math.Sqrt`.
+`float` and `double` are translated to a model of the framework, in which the rounding of a result is opaque (see the [Floating Point](#floating-point) section). The `fp32` and `fp64` types of Dafny, which represent IEEE 754 binary32 and binary64 numbers, are under development. When a released version of Dafny supports them soundly, the framework can define `float32` and `float64` with them and implement its functions with the native operations: the translation, which uses only the functions of the model, changes little, and the verification becomes complete for the supported operations.
 
 ### Arrays Filled With a Value
 
@@ -4480,7 +4535,7 @@ A code marked *Obsolete* is no longer used: the feature is supported since the v
 | Value | Name | Feature | Section |
 | ----- | ---- | ------- | ------- |
 | 3001 | `UnsupportedType` | A type that is not listed, such as `object` or `dynamic` | [Types](#types) |
-| 3002 | `FloatingPoint` | `float` or `double` | [Floating Point](#floating-point) |
+| 3002 | `FloatingPoint` | An operation on `float` or `double` that is not supported, such as `%`, or an operator on `float?` or `double?` | [Floating Point](#floating-point) |
 | 3003 | `DecimalType` | `decimal` | [Types](#types) |
 | 3004 | `PointerType` | A pointer or a function pointer | [Types](#types) |
 | 3005 | `NullableTypeParameter` | A type parameter with the `?` annotation | [Types](#types), [Nullable Value Types](#nullable-value-types) |

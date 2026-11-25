@@ -61,6 +61,9 @@ internal sealed partial class TranslationSession
             return;
         }
 
+        if (Source is not null && Destination is not null && TryWriteFloatCast(writer, conversion, Source, Destination))
+            return;
+
         if (Source is null || Destination is null || !IsCastType(Source) || !IsCastType(Destination))
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedCast, $"The cast {conversion.Syntax} is not between integer types, char and enums.", CastLocation);
 

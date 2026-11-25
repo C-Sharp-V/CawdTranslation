@@ -320,10 +320,10 @@ internal sealed partial class TranslationSession
     // <<#type>><<classTypeArguments>>., with the trait of a class, the datatype of a structure, an interface, or the fixed name of an integer type or of char.
     private void WriteStaticPrefix(DafnyWriter writer, INamedTypeSymbol type, Counterpart counterpart, Location location)
     {
-        // The static members of an integer type or of char are declared in its newtype, which has a fixed name.
-        if (SpecialTypeNameTable.TryGetValue(type.SpecialType, out string? SpecialName))
+        // The static members of an integer type or of char are declared in its newtype, which has a fixed name, and those of float and double in FloatValue.
+        if (SpecialTypeNameTable.TryGetValue(type.SpecialType, out string? SpecialName) || IsFloatType(type))
         {
-            writer.Write(SpecialName, counterpart);
+            writer.Write(SpecialName ?? FloatValueName, counterpart);
             writer.Write(".", counterpart);
             return;
         }

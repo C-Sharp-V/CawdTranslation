@@ -93,6 +93,9 @@ internal sealed partial class TranslationSession
         DafnyWriter Left = new();
         DafnyWriter Right = new();
 
+        if (IsFloatType(OperandType))
+            throw UnsupportedException.Create(UnsupportedCode.FloatingPoint, $"The operator of {binary.Syntax} on a nullable floating-point type is not supported.", BinaryLocation);
+
         if (OperandType.SpecialType == SpecialType.System_Boolean && binary.OperatorKind is BinaryOperatorKind.And or BinaryOperatorKind.Or)
             throw UnsupportedException.Create(UnsupportedCode.LiftedBooleanLogic, $"The operator of {binary.Syntax} on bool? is not supported.", BinaryLocation);
 

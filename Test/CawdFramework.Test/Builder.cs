@@ -15,7 +15,8 @@ internal static class Builder
 
     public static string ReferenceDirectory { get; } = Program.GetReferenceDirectory(ReferencePackVersion);
 
-    // The declarations with a fixed name that the generated declarations use: the integer types, and the outcome of a method that can throw.
+    // The declarations with a fixed name that the generated declarations use: the integer types, the floating-point types, without their constraints, and the
+    // outcome of a method that can throw.
     public static DafnyModel Prelude { get; } = new("Test/Prelude.dfy", $"""
         newtype int8 = x: int | -0x80 <= x < 0x80
         newtype uint8 = x: int | 0 <= x < 0x100
@@ -26,6 +27,9 @@ internal static class Builder
         newtype int64 = x: int | -0x8000_0000_0000_0000 <= x < 0x8000_0000_0000_0000
         newtype uint64 = x: int | 0 <= x < 0x1_0000_0000_0000_0000
         newtype char16 = x: int | 0 <= x < 0x1_0000
+        datatype FloatValue = Finite(v: real) | PosInf | NegInf | NaN
+        type float32 = FloatValue
+        type float64 = FloatValue
         datatype Nullable<T> = NoValue | HasValue(Value: T)
         datatype Outcome<T> = Normal(value: T) | Thrown(exception: {GetName(IdentifierKind.Trait, "T:System.Exception")})
         """);

@@ -26,7 +26,7 @@ internal class TypeOfTest
     [TestCase("typeof(Shape<nint>)", "TypeOfId(\"My.Shape{System.IntPtr}\")")]
     [TestCase("typeof(nint[])", "TypeOfId(\"System.IntPtr[]\")")]
     [TestCase("typeof(object)", "TypeOfId(\"System.Object\")")]
-    [TestCase("typeof(double)", "TypeOfId(\"System.Double\")")]
+    [TestCase("typeof(double)", "TypeOf<float64>()")]
     [TestCase("typeof(Shape<>)", "TypeOfId(\"My.Shape`1\")")]
     [TestCase("typeof(System.Random)", "TypeOfId(\"System.Random\")")]
     [TestCase("typeof(int) == typeof(T)", "(TypeOf<int32>() == TypeOf<{T}>())")]
