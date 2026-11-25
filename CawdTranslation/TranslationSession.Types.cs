@@ -12,6 +12,10 @@ internal sealed partial class TranslationSession
 {
     private const string FuncPrefix = "System.Func`";
 
+    // The datatype of the values of float and double, whose subset types are float32 and float64, and which declares the members of System.Single and
+    // System.Double (see the Floating Point section of the specification).
+    private const string FloatValueName = "FloatValue";
+
     private static readonly ImmutableDictionary<SpecialType, string> SpecialTypeNameTable = new Dictionary<SpecialType, string>
     {
         [SpecialType.System_Boolean] = "bool",

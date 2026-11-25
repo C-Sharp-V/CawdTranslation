@@ -46,6 +46,7 @@ internal sealed partial class FrameworkBuilder
     {
         using TranslationSession Session = new(new TranslatorOptions(), framework, []) { IsBuildingFramework = true };
         List<(string Path, string Content)> FileList = [];
+        List<INamedTypeSymbol> ModeledList = [.. typeList.Where(p => p.Declared.IsModeled).Select(p => p.Symbol)];
 
         foreach ((ManifestType Declared, INamedTypeSymbol Symbol) in typeList)
         {
@@ -54,7 +55,7 @@ internal sealed partial class FrameworkBuilder
                 ImmutableArray<string> TypeNames = Session.GetFrameworkTypeNames(Symbol);
                 ImmutableArray<IMethodSymbol> Members = Session.GetFrameworkMembers(Symbol);
 
-                CheckModelNames(Session, framework, Symbol, TypeNames, Members);
+                CheckModelNames(Session, framework, Symbol, TypeNames, [.. ModeledList.Where(p => Session.GetFrameworkTypeNames(p).Intersect(TypeNames, StringComparer.Ordinal).Any())]);
 
                 ImmutableHashSet<string> ModelNameSet = GetModelNames(TypeNames);
 
@@ -76,11 +77,27 @@ internal sealed partial class FrameworkBuilder
         return FileList;
     }
 
-    // Each method, function or constructor that a model declares for a modeled type has the name of a member of the type: a member that the framework declares,
-    // a framework function, an instance member of a declared base type, which the class of the type redeclares, a name that the translation library uses
-    // for collections, or a fixed name of the model of ReadOnlySpan<T> or Span<T>.
-    private void CheckModelNames(TranslationSession session, FrameworkDescription framework, INamedTypeSymbol type, ImmutableArray<string> typeNames, ImmutableArray<IMethodSymbol> members)
+    // Each method, function or constructor that a model declares for a modeled type has the name of a member of the type, or of another modeled type that
+    // shares one of its declarations, as float and double share FloatValue.
+    private void CheckModelNames(TranslationSession session, FrameworkDescription framework, INamedTypeSymbol type, ImmutableArray<string> typeNames, List<INamedTypeSymbol> sharingTypes)
     {
+        HashSet<string> AllowedSet = new(StringComparer.Ordinal);
+
+        foreach (INamedTypeSymbol SharingType in sharingTypes)
+            AllowedSet.UnionWith(GetAllowedNames(session, framework, SharingType));
+
+        foreach (DafnyModel Model in inputs.Models)
+            foreach (string Name in GetTypeBodies(Model.Content, typeNames).SelectMany(p => DeclarationNameRegex.Matches(p)).Select(p => p.Groups["Name"].Value))
+                if (!AllowedSet.Contains(Name))
+                    throw new BuilderException(BuilderExitCode.InvalidInput, $"'{Name}' in '{Model.Path}' is not the name of a member of '{GetId(type)}'");
+    }
+
+    // The names that a model can declare for a modeled type: a member that the framework declares, a framework function, an instance member of a declared
+    // base type, which the class of the type redeclares, a name that the translation library uses for collections, or a fixed name of the model of
+    // ReadOnlySpan<T> or Span<T>.
+    private static HashSet<string> GetAllowedNames(TranslationSession session, FrameworkDescription framework, INamedTypeSymbol type)
+    {
+        ImmutableArray<IMethodSymbol> Members = session.GetFrameworkMembers(type);
         IEnumerable<IMethodSymbol> Functions = type.GetMembers().OfType<IMethodSymbol>().Where(p => framework.IsFunction(p, out _));
         IEnumerable<IMethodSymbol> Inherited = TranslationSession.GetNetBases(type)
                                                                  .Where(p => framework.IsFollowed(type, p) && framework.TryGetType(p, out _))
@@ -88,7 +105,7 @@ internal sealed partial class FrameworkBuilder
                                                                  .Where(p => !p.IsStatic && p.MethodKind != MethodKind.Constructor);
         HashSet<string> AllowedSet = new(StringComparer.Ordinal) { ElementsName, FromElementsName };
 
-        AllowedSet.UnionWith(members.Concat(Functions).Concat(Inherited).Select(session.GetFrameworkMemberName));
+        AllowedSet.UnionWith(Members.Concat(Functions).Concat(Inherited).Select(session.GetFrameworkMemberName));
 
         if (GetId(type) == TranslationSession.ReadOnlySpanId)
             AllowedSet.UnionWith(TranslationSession.SpanModelNames);
@@ -96,10 +113,7 @@ internal sealed partial class FrameworkBuilder
         if (GetId(type) == TranslationSession.WritableSpanId)
             AllowedSet.UnionWith(TranslationSession.WritableSpanModelNames);
 
-        foreach (DafnyModel Model in inputs.Models)
-            foreach (string Name in GetTypeBodies(Model.Content, typeNames).SelectMany(p => DeclarationNameRegex.Matches(p)).Select(p => p.Groups["Name"].Value))
-                if (!AllowedSet.Contains(Name))
-                    throw new BuilderException(BuilderExitCode.InvalidInput, $"'{Name}' in '{Model.Path}' is not the name of a member of '{GetId(type)}'");
+        return AllowedSet;
     }
 
     // The names declared by the members of a modeled type: those in the bodies of its declarations in the Dafny models, such as its trait and its class. A

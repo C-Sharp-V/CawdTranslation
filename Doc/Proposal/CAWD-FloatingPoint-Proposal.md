@@ -40,7 +40,7 @@ The C# specification allows floating-point operations to be performed with a hig
 
 ### Types
 
-The framework declares a type for `double`, named `F64` in this document, and a type for `float`, `F32`. Their final names follow the rules of the [Identifiers](../CAWD-TranslationLibrary-Specifications.md#identifiers) section for names with a fixed Dafny name.
+The framework declares a type for `double`, named `float64` in Dafny and `F64` in this document, and a type for `float`, `float32` in Dafny and `F32` in this document. As `int32` or `char16`, these names are fixed Dafny names (see the [Identifiers](../CAWD-TranslationLibrary-Specifications.md#identifiers) section), and so are the names of the functions of this proposal, such as `Round64`, `Literal64` or `Saturate64_int32`.
 
 ```dafny
 datatype F64 = Finite(v: real) | PosInf | NegInf | NaN
@@ -72,6 +72,7 @@ The framework declares an opaque function `Round64(x: real): F64`, the IEEE 754 
 | R7 | Integral parts | If `IsRepresentable64(x)`, then *x*`.Floor` is representable, and so is −(−*x*)`.Floor`. |
 | R8 | Negation | If `IsRepresentable64(x)`, then `IsRepresentable64(-x)`. |
 | R9 | Float to double | If `IsRepresentable32(x)`, then `IsRepresentable64(x)`. |
+| R10 | Binary values | If \|*m*\| < 2<sup>53</sup> and −1074 ≤ *k* ≤ 971, then `IsRepresentable64(m · 2^k)`. These are the finite doubles. R3 follows from it, and is proven rather than trusted. |
 
 R8 is needed by the negation and by `Math.Abs`, whose results are built with `Finite` (see [Negation](#negation-and-absolute-value)): without it, Dafny could only derive the representability of `-x` from R4, R2 and the type of the result of `Round64`. R9 is needed by the exact conversion from `float` to `double` (see [Conversions](#conversions)).
 
@@ -79,7 +80,7 @@ The relative term of R6 is the unit roundoff of binary64. The absolute term, hal
 
 For `float`, `Round32` has the same properties, except R9, with *T*<sub>32</sub> = 2<sup>128</sup> − 2<sup>103</sup> (`float.MaxValue` is 2<sup>128</sup> − 2<sup>104</sup>), the integers up to 2<sup>24</sup> in R3, and the error bound \|*x*\| · 2<sup>−24</sup> + 2<sup>−150</sup> in R6.
 
-In the first version, R5 is not given to Dafny as a quantified property over two values, which could cause many instantiations. It is given at each rounding operator instead, for its operands, which are representable: if the exact result *s* of an operator, such as *x* + *y* for an addition, is finite once rounded, the postcondition of the operator states, for each operand *r* that is `Finite`, that *r* ≤ *s* implies *r* ≤ `result.v`, and that *s* ≤ *r* implies `result.v` ≤ *r*. Each of these statements follows from R5 and R2. The general form is added only if a test case needs it and the verification time allows it.
+In the first version, R5 is not given to Dafny as a quantified property over two values, which could cause many instantiations. It is declared as a lemma with the `{:axiom}` attribute and no trigger, `lemma {:axiom} Monotonic64(x: real, y: real)`, which Dafny uses only where it is called. Each rounding operator calls it in its body, for its operands, which are representable: if the exact result *s* of an operator, such as *x* + *y* for an addition, is finite once rounded, the postcondition of the operator states, for each operand *r* that is `Finite`, that *r* ≤ *s* implies *r* ≤ `result.v`, and that *s* ≤ *r* implies `result.v` ≤ *r*. Dafny proves these postconditions from the lemma and R2, so that the trusted part of the model is limited to properties R1 to R9 and the literal functions. The general form is added only if a test case needs it and the verification time allows it.
 
 The following is informative. These properties are enough for many useful proofs. For example, with `a >= 0` and `b >= 0`, the exact sum `a + b` is at least `a`, so by the postcondition of the addition, which follows from R5 and R2, the rounded sum is at least `a`, or is `PosInf` by R1. Dafny therefore proves `result >= a`. It cannot prove `result > a` with `b > 0`, which is false for `a = 1e16` and `b = 1`.
 
@@ -165,9 +166,11 @@ An expression of type `float` or `double` that has a constant value, as given by
 
 The value is translated as follows:
 + NaN and the infinities give `NaN`, `PosInf` and `NegInf`.
-+ A finite value gives its exact value, not its decimal text: `0.1` becomes `Literal64(3602879701896397.0 / 36028797018963968.0)`, whose denominator is 2<sup>55</sup>. The translation library computes the fraction from the bits of the value, as given by `BitConverter`, as a significand and a power of two, and writes the power of two in full. Negative zero gives `0.0`.
++ A finite value gives `Literal64(<<v>>, <<m>>, <<k>>)`, where *v* is its exact value, written in decimal, and *m* and *k* are the integers such that *v* = *m* · 2<sup>*k*</sup>, with *m* odd unless *v* is zero: `0.1` becomes `Literal64(0.1000000000000000055511151231257827021181583404541015625, 3602879701896397, -55)`. The exact value of a `double` always has a finite decimal expansion, since its denominator is a power of two. The translation library computes *m* and *k* from the bits of the value, as given by `BitConverter`. Negative zero gives `Literal64(0.0, 0, 0)`.
 
-Since `IsRepresentable64` is opaque, Dafny cannot prove that such a value is representable. The framework therefore declares the trusted function `Literal64(v: real): F64`, without body, whose postcondition is `Literal64(v) == Finite(v)`, and `Literal32` for `float`. The translation library calls them only with the exact value of an actual `double` or `float`. This is a trusted assumption, like the postcondition of `ArrayLength`.
+Since `IsRepresentable64` is opaque, Dafny cannot prove that such a value is representable from the value alone. `Literal64` is a function with a body, whose precondition requires \|*m*\| < 2<sup>53</sup>, −1074 ≤ *k* ≤ 971 and *v* = *m* · 2<sup>*k*</sup>: Dafny checks it on the literals, and the body applies property R10 to return `Finite(v)`. `Literal32` is the same for `float`, with \|*m*\| < 2<sup>24</sup> and −149 ≤ *k* ≤ 104. 2<sup>*k*</sup> is computed from two tables of literals, 2<sup>*i*</sup> for *i* < 64 and 2<sup>64*j*</sup> for *j* < 17, since Dafny doesn't evaluate a recursive function on literals deep enough. A wrong literal fails the verification, rather than making it unsound.
+
+The following is informative. A trusted function `Literal64(v: real)` whose postcondition is `Finite(v)` would be unsound: its axiom, that every real is representable, contradicts R1 and R2 for a value above the overflow threshold.
 
 The framework doesn't need to declare the constants of `double` and `float`, such as `MaxValue`, `Epsilon`, `NaN`, `PositiveInfinity` and `NegativeInfinity`: their uses are constant expressions.
 
@@ -189,6 +192,10 @@ C# throws `OverflowException` for an out-of-range conversion to an integer type 
 The usual arithmetic conversions of C#, such as `int` to `double` in `i * 0.5`, are the implicit conversions of this table.
 
 ### Supported Members
+
+`System.Double`, `System.Single`, `System.Math` and `System.MathF` are modeled types of the framework (see the Dafny Models section of the [framework specification](../CAWD-Framework-Specifications.md)): their models declare only the members listed below, and the builder adds their other public members to the excluded methods, so that a use of one of them is reported as for any other member that the framework doesn't declare. Without these models, the builder would generate a declaration without contract for each of these members, such as `Math.Sqrt`, once `double` can be translated.
+
+A public method of another declared type that uses `float` or `double`, such as a method with a `double` parameter, is generated as any other method of that type, without a contract: Dafny knows nothing of its result, which is sound.
 
 The framework declares the following members, as framework functions that read no mutable state and have no precondition, except `Math.Sign`, for `double` and for `float`. For `float`, both the `Math` overloads that take `float`, such as `Math.Abs(float)`, and the `MathF` methods are declared:
 + `double.IsNaN`, `double.IsFinite`, `double.IsInfinity`, `double.IsPositiveInfinity`, `double.IsNegativeInfinity`.
@@ -216,8 +223,8 @@ The translated code uses only the functions and types of the framework: the oper
 
 1. Declare `F64` and `F32`, the representability predicates, and `Round64` and `Round32` with properties R1 to R9. Write the justification of each property next to it.
 2. Declare the arithmetic operators, negation, the comparisons, the IEEE equality, the conversions, the `Saturate` functions and the literal functions `Literal64` and `Literal32`.
-3. Declare the supported members of `double`, `float`, `Math` and `MathF`, and add them to the framework manifest as framework functions that read no mutable state.
-4. Measure the verification time on the test cases. Two sources of cost are expected: the triggers of the quantified properties, since R5 quantifies over two values, which can cause many instantiations, and the nonlinear arithmetic on `real` produced by `x * y` and `x / y` when both operands are variables, which Z3 handles with a slower and less predictable procedure than linear arithmetic. R5 is stated at the operators (see [Rounding](#rounding)); the general form is added only if a test case needs it.
+3. Declare `System.Double`, `System.Single`, `System.Math` and `System.MathF` as modeled types, with the supported members as framework functions that read no mutable state, and add them to the framework manifest.
+4. Measure the verification time on the test cases. Measured on 2026-11-25 with the model alone: Dafny verifies the model and the test cases in about 4 seconds, each literal included. A property of a product, such as `a * b >= a` for `a, b >= 1`, needs nonlinear arithmetic and is not proven without help. Two sources of cost are expected: the triggers of the quantified properties, since R5 quantifies over two values, which can cause many instantiations, and the nonlinear arithmetic on `real` produced by `x * y` and `x / y` when both operands are variables, which Z3 handles with a slower and less predictable procedure than linear arithmetic. R5 is stated at the operators (see [Rounding](#rounding)); the general form is added only if a test case needs it.
 
 ### Translation Library
 
@@ -227,7 +234,7 @@ The translated code uses only the functions and types of the framework: the oper
 8. Translate the conversions, implicit and explicit, in both directions, with saturation for the casts in an `unchecked` expression.
 9. Translate `==` and `!=` to the IEEE equality, and `Equals`, record equality and constant patterns to Dafny's `==`.
 10. Translate the default values, `float?` and `double?`, and the use of both types as type arguments.
-11. Report the unsupported members. `UnsupportedCode.FloatingPoint` ([CAWD3002](CAWD3002.md)) changes meaning: it is reported for a member or an operation of `float` or `double` that is not supported, instead of for the types themselves. Update its documentation page and its example, which currently suggests using integers instead.
+11. Report the unsupported operations. `UnsupportedCode.FloatingPoint` ([CAWD3002](../CAWD3002.md)) changes meaning: it is reported for an operation on `float` or `double` that is not supported, such as `%`, instead of for the types themselves. The members that the models don't declare are reported as excluded methods. Update its documentation page and its example, which currently suggests using integers instead.
 
 ### Specification
 
@@ -253,3 +260,9 @@ The open questions of the first version of this proposal were decided on 2026-11
 + A conversion to an integer type is a verification error, except for a cast in an `unchecked` expression, which saturates as .NET does (see [Conversions](#conversions)).
 + R5 is stated at the operators, not as a quantified property, and the verification time is measured before any other change (see [Rounding](#rounding)).
 + `double.CompareTo`, `Math.Sign`, `Math.Round`, `double.IsNormal` and `double.IsSubnormal`, and their `float` counterparts, are part of the first version (see [Supported Members](#supported-members)).
+
+The following points were decided on 2026-11-25, before the implementation:
++ `System.Double`, `System.Single`, `System.Math` and `System.MathF` are modeled types, so that the members that are not supported are excluded rather than generated without contract (see [Supported Members](#supported-members)).
++ R5 is a lemma with the `{:axiom}` attribute, called by the operators, whose postconditions Dafny proves (see [Rounding](#rounding)).
++ The types are named `float64` and `float32` in Dafny, as fixed names (see [Types](#types)).
++ The translation library goes to version 1.4.0. The framework builder has no version of its own: the framework is released with the translation library.
