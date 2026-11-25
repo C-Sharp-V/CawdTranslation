@@ -76,7 +76,7 @@ internal sealed partial class TranslationSession
         MethodDeclarationSyntax Bound = NewTree.GetRoot().GetAnnotatedNodes(Annotation).OfType<MethodDeclarationSyntax>().First();
         IMethodSymbol SyntheticSymbol = Model.GetDeclaredSymbol(Bound) ?? throw new InvalidOperationException("The synthetic method has no symbol.");
         List<EqualsValueClauseSyntax> ClauseList = [.. GetConditionClauses(Bound)];
-        SpanMap Map = new();
+        SpanMap Map = new() { SourceTree = Tree };
         List<BoundCondition> BoundList = [];
 
         ModelTable[NewTree] = Model;

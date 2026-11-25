@@ -104,7 +104,11 @@ internal sealed partial class TranslationSession
         if (exception.Cause is ISymbol Cause && !UnsupportedSymbolSet.Add(Cause.OriginalDefinition))
             return;
 
-        UnsupportedFeatureList.Add(exception.Feature);
+        // A feature found in a contract condition is reported in the condition attribute, not in the copy where the condition is bound.
+        Unsupported Feature = exception.Feature;
+        Location Location = Counterpart.MapLocation(Feature.Location);
+
+        UnsupportedFeatureList.Add(Location == Feature.Location ? Feature : new Unsupported { Code = Feature.Code, Message = Feature.Message, Location = Location });
     }
 
     private bool IsUnsupportedSymbol(ISymbol symbol)

@@ -48,6 +48,25 @@ internal record Counterpart(string FilePath, TextSpan Span, bool IsApproximate)
     public static Counterpart Of(SyntaxNode node)
         => new(node.SyntaxTree.FilePath, MapSpan(node.SyntaxTree, node.Span), IsApproximate: false);
 
+    /// <summary>
+    /// Gets whether a syntax tree is a copy where the conditions of contracts are bound.
+    /// </summary>
+    /// <param name="tree">The syntax tree.</param>
+    /// <returns><see langword="true"/> if the tree is such a copy; otherwise, <see langword="false"/>.</returns>
+    public static bool IsConditionTree(SyntaxTree? tree)
+        => tree is not null && SpanMapTable.TryGetValue(tree, out _);
+
+    /// <summary>
+    /// Maps a location in a copy where the conditions of contracts are bound to the location in the source, where the conditions are the values of
+    /// <c>condition</c> attributes. Another location is unchanged.
+    /// </summary>
+    /// <param name="location">The location.</param>
+    /// <returns>The location in the source.</returns>
+    public static Location MapLocation(Location location)
+        => location.SourceTree is SyntaxTree Tree && SpanMapTable.TryGetValue(Tree, out SpanMap? Map) && Map.SourceTree is SyntaxTree Source
+            ? Location.Create(Source, Map.Map(location.SourceSpan))
+            : location;
+
     private static TextSpan MapSpan(SyntaxTree? tree, TextSpan span)
         => tree is not null && SpanMapTable.TryGetValue(tree, out SpanMap? Map) ? Map.Map(span) : span;
 }

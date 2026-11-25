@@ -3,6 +3,7 @@ namespace CSharpV.Cawd.Translation;
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Text;
 
 /// <summary>
@@ -12,6 +13,11 @@ using Microsoft.CodeAnalysis.Text;
 internal sealed class SpanMap
 {
     private readonly List<(int CopyStart, ImmutableArray<int> PositionList)> SegmentList = [];
+
+    /// <summary>
+    /// Gets the source syntax tree of the copy, or <see langword="null"/> if it is not known. The default is <see langword="null"/>.
+    /// </summary>
+    public SyntaxTree? SourceTree { get; init; }
 
     /// <summary>
     /// Adds the text of a condition.

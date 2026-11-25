@@ -139,7 +139,7 @@ internal sealed partial class TranslationSession
         SemanticModel Model = Copy.GetSemanticModel(NewTree);
         MethodDeclarationSyntax Bound = NewTree.GetRoot().GetAnnotatedNodes(Annotation).OfType<MethodDeclarationSyntax>().First();
         List<EqualsValueClauseSyntax> ClauseList = [.. Bound.DescendantNodes().OfType<VariableDeclaratorSyntax>().Where(p => p.Identifier.ValueText == ConditionVariableName).Select(p => p.Initializer).OfType<EqualsValueClauseSyntax>()];
-        SpanMap Map = new();
+        SpanMap Map = new() { SourceTree = Tree };
         List<BoundInvariant> InvariantList = [];
 
         ModelTable[NewTree] = Model;

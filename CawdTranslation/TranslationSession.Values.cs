@@ -577,7 +577,7 @@ internal sealed partial class TranslationSession
         if (IsActionComparison(binary))
             throw UnsupportedException.Create(UnsupportedCode.FunctionComparison, $"The operator of {binary.Syntax} compares two action values.", binary.Syntax.GetLocation());
 
-        if (TryWriteNullableNullComparison(writer, binary))
+        if (TryWriteNullableNullComparison(writer, binary) || TryWriteConditionNullComparison(writer, binary))
             return;
 
         Location BinaryLocation = binary.Syntax.GetLocation();
@@ -644,6 +644,29 @@ internal sealed partial class TranslationSession
         if (!IsEqualitySupported(type) || left.Type is not ITypeSymbol LeftType || right.Type is not ITypeSymbol RightType || !(IsSameOrBase(LeftType, RightType) || IsSameOrBase(RightType, LeftType)))
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedOperator, $"The operator of {binary.Syntax} is not supported.", BinaryLocation);
     }
+
+    // In a contract condition, a comparison with null of a value whose type cannot be null is the constant that it always gives: the condition states what the
+    // translation already assumes.
+    private static bool TryWriteConditionNullComparison(DafnyWriter writer, IBinaryOperation binary)
+    {
+        IOperation Left = StripImplicitConversion(binary.LeftOperand);
+        IOperation Right = StripImplicitConversion(binary.RightOperand);
+
+        if (!Counterpart.IsConditionTree(binary.Syntax.SyntaxTree) || !IsNullComparison(Left, Right))
+            return false;
+
+        IOperation Other = Left.Type is null ? Right : Left;
+
+        if (Other.Type is null || !IsNeverNull(GetDeclaredType(Other)))
+            return false;
+
+        writer.Write(binary.OperatorKind == BinaryOperatorKind.Equals ? "false" : "true", Counterpart.Of(binary.Syntax));
+        return true;
+    }
+
+    // Whether a type is a reference type or a type parameter, whose values cannot be null in the translation.
+    private static bool IsNeverNull(ITypeSymbol type)
+        => !type.IsValueType && !CanBeNull(type);
 
     // Whether an operand of an equality is the null literal.
     private static bool IsNullComparison(IOperation left, IOperation right)

@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Operations;
 
 /// <summary>
@@ -122,6 +123,26 @@ internal sealed partial class TranslationSession
 
         Writer.Write(")", CallCounterpart);
         return true;
+    }
+
+    // if (x is null) throw e;, or with x == null, where x is a parameter or a local variable whose type cannot be null: the translation is empty, as for
+    // ThrowIfNull, since the condition never holds.
+    private bool IsNeverNullGuard(IfStatementSyntax statement)
+    {
+        if (statement.Else is not null || GetGuardThrow(statement.Statement) is null)
+            return false;
+
+        IOperation? Tested = GetOperation<IOperation>(statement.Condition) switch
+        {
+            IIsPatternOperation { Pattern: IConstantPatternOperation { Value.ConstantValue: { HasValue: true, Value: null } } } IsPattern => IsPattern.Value,
+            IBinaryOperation { OperatorKind: BinaryOperatorKind.Equals } Binary when Binary.RightOperand.ConstantValue is { HasValue: true, Value: null } => Binary.LeftOperand,
+            IBinaryOperation { OperatorKind: BinaryOperatorKind.Equals } Binary when Binary.LeftOperand.ConstantValue is { HasValue: true, Value: null } => Binary.RightOperand,
+            _ => null,
+        };
+
+        return Tested is not null &&
+               StripImplicitConversion(Tested) is IOperation Operand and (IParameterReferenceOperation or ILocalReferenceOperation) &&
+               IsNeverNull(GetDeclaredType(Operand));
     }
 
     private static IOperation GetArgument(IInvocationOperation invocation, int ordinal)

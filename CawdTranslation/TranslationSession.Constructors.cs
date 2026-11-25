@@ -262,10 +262,10 @@ internal sealed partial class TranslationSession
         writer.Indent();
 
         // The first phase is written in a body context, so that the creations and calls of its values are hoisted before them. A constructor cannot throw.
-        WritePrologue(new BodyContext(writer, constructor, isThrowing: false, []), _ =>
+        WritePrologue(new BodyContext(writer, constructor, isThrowing: false, []), context =>
         {
             WriteDefaults(writer, Chain);
-            WriteInitialization(writer, Chain, InitSet);
+            WriteInitialization(context, Chain, InitSet);
 
             for (int i = 0; i < InitMembers.Count; i++)
             {
@@ -333,7 +333,7 @@ internal sealed partial class TranslationSession
 
     // The phase one assignments of a constructor are its leading statements that assign a phase one field, a readonly field or a field without default value,
     // with a value that doesn't use this and contains no call, and, for a primary constructor, the assignments of the properties of the positional parameters
-    // of a record. The other statements remain in the body.
+    // of a record. The leading statements can also be argument guards, which move to the first phase with them. The other statements remain in the body.
     private List<PhaseOneAssignment> GetPhaseOneAssignments(ConstructorLink link, out List<StatementSyntax> remainingStatements)
     {
         List<PhaseOneAssignment> AssignmentList = [];
@@ -368,6 +368,10 @@ internal sealed partial class TranslationSession
                 else
                     RemainingList.Add(Statement);
             }
+            else if (IsLeading && IsLeadingGuard(Statement, Model))
+            {
+                // The guard is written in the first phase (see GetFirstPhaseStatements).
+            }
             else
             {
                 IsLeading = false;
@@ -396,6 +400,42 @@ internal sealed partial class TranslationSession
             (p is IdentifierNameSyntax && model.GetSymbolInfo(p).Symbol is ISymbol { IsStatic: false } Symbol && Symbol.Kind is SymbolKind.Field or SymbolKind.Property or SymbolKind.Method));
 
         return UsesThisOrCalls ? null : new(Field, Assignment.Right, Parameter: null, Assignment.Left.GetLastToken(), statement);
+    }
+
+    // An argument guard is a call of a throw helper, or an if statement without else whose branch is a throw statement. It can be a leading statement if it
+    // doesn't use this, explicitly or implicitly, outside of the parts that have a constant value, such as nameof.
+    private static bool IsLeadingGuard(StatementSyntax statement, SemanticModel model)
+    {
+        bool IsGuard = statement switch
+        {
+            ExpressionStatementSyntax { Expression: InvocationExpressionSyntax Invocation } => model.GetSymbolInfo(Invocation).Symbol is IMethodSymbol Method && IsArgumentGuard(Method),
+            IfStatementSyntax { Else: null } If => GetGuardThrow(If.Statement) is not null,
+            _ => false,
+        };
+
+        return IsGuard && model.GetOperation(statement) is IOperation Operation && !UsesThisOutsideConstants(Operation);
+    }
+
+    // The throw statement of the branch of an if statement, alone or in a block.
+    private static ThrowStatementSyntax? GetGuardThrow(StatementSyntax branch)
+        => branch switch
+        {
+            ThrowStatementSyntax { Expression: not null } Throw => Throw,
+            BlockSyntax { Statements: [ThrowStatementSyntax { Expression: not null } Throw] } => Throw,
+            _ => null,
+        };
+
+    private static bool UsesThisOutsideConstants(IOperation operation)
+        => !operation.ConstantValue.HasValue &&
+           (operation is IInstanceReferenceOperation { ReferenceKind: InstanceReferenceKind.ContainingTypeInstance } || operation.ChildOperations.Any(UsesThisOutsideConstants));
+
+    // The leading statements of a constructor that are written in the first phase, in their order: its phase one assignments and its argument guards.
+    private List<StatementSyntax> GetFirstPhaseStatements(ConstructorLink link)
+    {
+        _ = GetPhaseOneAssignments(link, out List<StatementSyntax> RemainingStatements);
+        HashSet<StatementSyntax> RemainingSet = [.. RemainingStatements];
+
+        return link.Syntax?.Body is BlockSyntax Body ? [.. Body.Statements.Where(p => !RemainingSet.Contains(p))] : [];
     }
 
     // The instance field of a field or an auto-property of the class or of one of its base classes.
@@ -461,24 +501,45 @@ internal sealed partial class TranslationSession
     }
 
     // The members of initSet are assigned from the parameters of an initializer constructor: their initializers and phase one assignments are only evaluated.
-    private void WriteInitialization(DafnyWriter writer, List<ConstructorLink> chain, HashSet<ISymbol> initSet)
+    // The argument guards of the first phase are written as statements, between the phase one assignments.
+    private void WriteInitialization(BodyContext context, List<ConstructorLink> chain, HashSet<ISymbol> initSet)
     {
+        DafnyWriter Writer = context.Writer;
+
         for (int i = 0; i < chain.Count; i++)
         {
             ConstructorLink Link = chain[i];
 
             if (!Link.CallsThis)
-                WriteFieldInitializers(writer, Link, chain, initSet);
+                WriteFieldInitializers(Writer, Link, chain, initSet);
 
             if (i + 1 < chain.Count)
-                WriteNextParameters(writer, Link, chain[i + 1].Constructor, chain[i + 1].Constructor.Parameters);
+                WriteNextParameters(Writer, Link, chain[i + 1].Constructor, chain[i + 1].Constructor.Parameters);
             else if (GetBaseConstructor(Link) is IMethodSymbol BaseConstructor)
-                WriteNextParameters(writer, Link, BaseConstructor, GetUsedParameters(BaseConstructor));
+                WriteNextParameters(Writer, Link, BaseConstructor, GetUsedParameters(BaseConstructor));
         }
 
         for (int i = chain.Count - 1; i >= 0; i--)
-            foreach (PhaseOneAssignment Assignment in GetPhaseOneAssignments(chain[i], out _))
-                WritePhaseOneAssignment(writer, Assignment, isEvaluatedOnly: initSet.Contains(Assignment.Field.Member));
+        {
+            List<PhaseOneAssignment> AssignmentList = GetPhaseOneAssignments(chain[i], out _);
+
+            // The assignments of a primary constructor are not statements of a body.
+            if (chain[i].Primary is not null)
+            {
+                foreach (PhaseOneAssignment Assignment in AssignmentList)
+                    WritePhaseOneAssignment(Writer, Assignment, isEvaluatedOnly: initSet.Contains(Assignment.Field.Member));
+
+                continue;
+            }
+
+            foreach (StatementSyntax Statement in GetFirstPhaseStatements(chain[i]))
+            {
+                if (AssignmentList.FirstOrDefault(p => p.Statement == Statement) is PhaseOneAssignment Assignment)
+                    WritePhaseOneAssignment(Writer, Assignment, isEvaluatedOnly: initSet.Contains(Assignment.Field.Member));
+                else
+                    RecoverStatement(context, () => WriteStatement(context, Statement));
+            }
+        }
     }
 
     // <<#field>> := <<value>>;, or var _ := <<value>>; for a member assigned from a parameter of an initializer constructor, preceded by the asserts of the

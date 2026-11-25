@@ -257,7 +257,12 @@ internal sealed partial class TranslationSession
             return;
         }
 
-        if (inputType.SpecialType == SpecialType.System_String)
+        // In a contract condition, the test always fails, as for a comparison with null.
+        if (IsNull && Counterpart.IsConditionTree(location.SourceTree) && IsNeverNull(inputType))
+        {
+            writer.Write("false", counterpart);
+        }
+        else if (inputType.SpecialType == SpecialType.System_String)
         {
             WriteStringFunction(writer, (INamedTypeSymbol)inputType, EqualityOperatorName, p => p.Append(value), p => WriteValue(p, constant), counterpart, location, constant.Syntax.ToString());
         }

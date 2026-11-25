@@ -329,7 +329,7 @@ This class represents an unsupported feature message. This class is public and o
 | ---- | ------ | ------- |
 | `Code` | `UnsupportedCode` | The code of the unsupported feature (see the [Unsupported Feature Codes](#unsupported-feature-codes) section) |
 | `Message` | `String` | The detail of what is not supported |
-| `Location` | `Location` | The location in the C# code of the unsupported feature |
+| `Location` | `Location` | The location in the C# code of the unsupported feature. For a feature in a condition of a contract, it is the location of the text of the feature in the `condition` attribute of the documentation comment |
 
 The empty value for the object is `UnsupportedCode.None`, `string.Empty` and `Location.None`.
 
@@ -1004,7 +1004,11 @@ As in C#, the field initializers of a class are evaluated only once, by the cons
 
 The leading statements of a constructor body are the longest sequence of statements, at the beginning of the body, that have the form `<<field>> = <<value>>;` or `this.<<field>> = <<value>>;`, where *field* is a field of the class or of a base class, and *value* doesn't use `this`, explicitly or implicitly, and contains no call. *value* can contain creations. *field* can also be an auto-property whose set accessor, if any, is neither `virtual`, `abstract` nor `override`: the assignment then assigns its backing field, which is equivalent since the accessor does nothing else (see the [Properties](#properties) section).
 
-A field is a phase one field if it is `readonly`, or if it has no default value (see the [Fields](#fields) section). The phase one assignments of a constructor are its leading statements that assign a phase one field. They are moved from the body of the constructor to the first phase of the Dafny constructor, in their order. The other leading statements stay in the body.
+The leading statements can also contain argument guards, before, between or after the assignments. An argument guard is one of the following statements, if it doesn't use `this`, explicitly or implicitly, except in parts that have a constant value, such as `nameof(Size)`:
++ A call of a throw helper of the [Argument Guards](#argument-guards) section, including a guard polyfill.
++ An `if` statement without `else`, whose branch is a `throw` statement with an exception, alone or as the only statement of a block, such as `if (!IsValid(year, month, day)) throw new ArgumentOutOfRangeException(nameof(day));`. Its condition can contain calls.
+
+A field is a phase one field if it is `readonly`, or if it has no default value (see the [Fields](#fields) section). The phase one assignments of a constructor are its leading statements that assign a phase one field. They are moved from the body of the constructor to the first phase of the Dafny constructor, in their order, with the argument guards of the leading statements, so that the first phase evaluates them in the order of the C# code. The other leading statements stay in the body.
 
 For every constructor chain:
 + Each field that has no default value must be assigned in the first phase, by its initializer or by a phase one assignment, unless it is a `required` member (see the [Object and Collection Initializers](#object-and-collection-initializers) section).
@@ -1024,11 +1028,13 @@ For every constructor chain:
    + If the *initializer* of Ki is not `this(<<arguments>>)`, for each field of Ci that has an initializer, in the order of declaration, the statement `<<#field>> := <<initializer>>;`, and for a `readonly` field of Ci with no initializer and no phase one assignment in the constructors of Ci in the chain, the statement `<<#field>> := <<default>>;`.
    + If i is less than n, for each parameter of K(i+1), the statement `var <<#parameter>>: <<type>> := <<argument>>;`, where *argument* is the corresponding argument of the *initializer* of Ki. The hash of the parameter is that of K(i+1), so that the phase one assignments and the body call of K(i+1) can use it unchanged.
    + If i is n, and the *initializer* of Kn calls a framework constructor with clauses, the statements of the arguments that these clauses use (see the [Exception Classes](#exception-classes) section).
-2. For each i from n down to 0, the phase one assignments of Ki, translated as expression statements (see the [Expression Statement](#expression-statement) section).
+2. For each i from n down to 0, the phase one assignments and the argument guards of Ki, in their order. A phase one assignment is translated as an expression statement (see the [Expression Statement](#expression-statement) section), and an argument guard as a statement of a constructor body (see the [Argument Guards](#argument-guards) and [If Statement](#if-statement) sections): the `assert` of a throw helper, or an `if` statement whose `throw` statement is an exception exit, `assert false;`, since a constructor cannot throw.
 
 *bodyCalls*: if the *initializer* of Kn calls a framework constructor with clauses, the call of its redeclaration (see the [Exception Classes](#exception-classes) section), then, for each i from n down to 0, the statement `this.<<#bodyName>>(<<arguments>>);`, where `<<#bodyName>>` is the name of the body method of Ki, and *arguments* contains the hashes of the parameters of Ki, separated by `, `.
 
 Initializers, arguments and values can contain creations and field reads of other objects, which are hoisted into temporary variables (see the [Call Hoisting](#call-hoisting) section). This is allowed in the first phase, since it doesn't use `this`. The calls and creations of field initializers and of phase one assignments are hoisted even in a direct position, since Dafny doesn't allow the result of a method call to be assigned to a field before `new;`. The arguments of an *initializer* are hoisted as the arguments of a call.
+
+The following is informative. Dafny accepts an argument guard in the first phase, since it doesn't use `this`. After it, Dafny knows that its condition holds, so that the values of the following phase one assignments can rely on it. Dafny must prove that the guard doesn't fail, which usually follows from a precondition of the constructor that states its condition.
 
 The following is informative. The translation keeps the C# order of evaluation, except for phase one assignments of derived classes, which run before the bodies of the constructors of base classes instead of after. The difference is visible only if a base constructor reads such a field, for example through a virtual method, before the derived constructor assigns it: in C#, it would read the default value, or `null` for a field that cannot be `null`.
 
@@ -2636,6 +2642,8 @@ The following is informative. Dafny then checks that the condition holds at the 
 
 Counterparts (see the [Token Mapping](#token-mapping) section): `assert`, the tokens of the operators and constants added by the condition, and `;`, have the call as their counterpart, and the translated arguments follow the usual rules.
 
+An `if` statement without `else` whose condition compares a parameter or a local variable with `null`, as `<<x>> is null`, `<<x>> == null` or `null == <<x>>`, and whose branch is a `throw` statement with an exception, alone or as the only statement of a block, has an empty translation if the type of *x*, as declared, cannot be `null` and is not a value type: a class, an interface, an array, a delegate or a type parameter. The condition never holds, as for `ThrowIfNull`, and Dafny would warn about a comparison with `null` that always gives the same result (see the [Binary Operators](#binary-operators) section). The exception is not evaluated.
+
 #### Return Statement
 
 ```text
@@ -3640,7 +3648,9 @@ Counterparts (see the [Token Mapping](#token-mapping) section): the parentheses 
 (<<left>> <<operator>> <<right>>)
 ```
 
-A type parameter type cannot be `null`, so the comparison of such an operand with `null` is not supported, for the reason given below. A comparison with `null` is supported only if the other operand has a type that can be `null` (see the [Types](#types) section): otherwise Dafny reports a warning that the comparison always gives the same result, and warnings fail compilation by default.
+A type parameter type cannot be `null`, so the comparison of such an operand with `null` is not supported, for the reason given below. A comparison with `null` is supported only if the other operand has a type that can be `null` (see the [Types](#types) section): otherwise Dafny reports a warning that the comparison always gives the same result, and warnings fail compilation by default. There are two exceptions:
++ In a condition of a contract (see the [Contracts](#contracts) section), the comparison with `null` of a value whose type, as declared, cannot be `null` and is not a value type, including a type parameter type, is translated to the result that it always gives: `false` for `==`, and `true` for `!=`. The same applies to the constant pattern `null`, whose test is `false`, so that `x is not null` is translated to `!(false)`. Such a condition, as `<precondition cref="ArgumentNullException" condition="name is not null">`, states what the translation already assumes.
++ The guard `if (<<x>> is null) throw <<exception>>;` has an empty translation (see the [Argument Guards](#argument-guards) section).
 
 When an operand of `==`, `!=` or `+` has the type `string`, the operator is translated to a call of a framework function of `System.String` (see the [Strings](#strings) section), with the following translation result:
 
@@ -4530,7 +4540,7 @@ A code marked *Obsolete* is no longer used: the feature is supported since the v
 | 5009 | `NullCoalescingAssignment` | The `??=` operator | [Expressions](#expressions) |
 | 5010 | `NullConditional` | A `?.` or `?[]` operator used as the target of an assignment, or on a receiver whose type is not supported | [Null-Conditional Operators](#null-conditional-operators) |
 | 5011 | `UnsupportedOperator` | An operator, or an operand type of an operator, that is not listed, such as `+` with a `string` and an `int` | [Binary Operators](#binary-operators), [Unary Operators](#unary-operators) |
-| 5012 | `NullComparison` | A comparison with `null` of a value whose type cannot be `null` | [Binary Operators](#binary-operators) |
+| 5012 | `NullComparison` | A comparison with `null` of a value whose type cannot be `null`, outside of a contract condition and of a guard `if (x is null) throw ...;` | [Binary Operators](#binary-operators) |
 | 5013 | `TypeParameterEquality` | `==` or `!=` on a type parameter without the `class` constraint, or with an operand of another type | [Binary Operators](#binary-operators) |
 | 5014 | `UnsupportedElementAccess` | An element access other than on an array or through a framework function | [Element Access](#element-access) |
 | 5015 | `RangeOrIndexFromEnd` | A range or an index from the end on a type other than an array, a `string` or a span, or a value of type `System.Index` or `System.Range` | [Ranges and Indices From the End](#ranges-and-indices-from-the-end) |

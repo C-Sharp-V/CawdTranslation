@@ -301,6 +301,9 @@ internal sealed partial class TranslationSession
     // if <<condition>> { <<then>> } else { <<else>> }, where an else if is an else part that contains only an if statement.
     private void WriteIf(BodyContext context, IfStatementSyntax statement)
     {
+        if (IsNeverNullGuard(statement))
+            return;
+
         DafnyWriter Writer = context.Writer;
         DafnyWriter Condition = TranslateValue(context, GetOperation<IOperation>(statement.Condition));
 
