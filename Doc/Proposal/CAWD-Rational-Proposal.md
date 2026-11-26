@@ -2,17 +2,17 @@
 
 This document proposes how the translation library and the CAWD framework could support the exact rational and integer types of [MpfrDotNet](https://github.com/dlebansais/MpfrDotNet), `mpq_t` and `mpz_t`, by translating them to Dafny's `real` and `int`. It is not part of the specification: once accepted, its content is meant to be written into the [translation library specification](../CAWD-TranslationLibrary-Specifications.md) and the [framework specification](../CAWD-Framework-Specifications.md).
 
-Status: proposal, 2026-11-24. The analysis is based on MpfrDotNet 1.1.0.
+Status: proposal, 2026-11-24, revised 2026-11-26. The analysis is based on MpfrDotNet 1.1.1, the `dlebansais.MpfrDotNet` package on nuget.org, and on the support of `float` and `double` in version 1.4.0 of the translation library.
 
 ## Summary
 
-MpfrDotNet binds the MPIR library, whose `mpq_t` type is an exact rational number of unlimited size, and whose `mpz_t` type is an integer of unlimited size. Their arithmetic is exact: addition, subtraction, multiplication, division by a nonzero value and comparisons give the mathematical result, without rounding and without overflow. This is exactly what Dafny's `real` and `int` represent.
+MpfrDotNet binds the MPIR library on Windows and the GMP library on Linux. Their `mpq_t` type is an exact rational number of unlimited size, and their `mpz_t` type is an integer of unlimited size. Their arithmetic is exact: addition, subtraction, multiplication, division by a nonzero value and comparisons give the mathematical result, without rounding and without overflow. This is exactly what Dafny's `real` and `int` represent.
 
 The proposal translates `mpq_t` to `real` and `mpz_t` to `int`, for the subset of their API that behaves as a value: the operators, which create a new instance, and the members that read a value without changing it. Members that modify an instance, or depend on its identity, are not supported.
 
-Unlike the [floating-point proposal](CAWD-FloatingPoint-Proposal.md), no rounding has to be modeled: Dafny reasons on the exact values the code computes, so the verification is both sound and as complete as Dafny's arithmetic. The cost is in the integration of a type from an assembly that is not part of .NET, and in the rules that keep a reference type within a value model.
+Unlike `float` and `double`, no rounding has to be modeled, except in the conversions to and from these types: Dafny reasons on the exact values the code computes, so the verification is both sound and as complete as Dafny's arithmetic. The cost is in the integration of a type from an assembly that is not part of .NET, and in the rules that keep a reference type within a value model.
 
-`mpf_t` and `mpfr_t` are out of scope: they are floating-point types with a chosen precision, whose results are rounded. They could later follow the rounding model of the floating-point proposal, with the precision as a parameter.
+`mpf_t` and `mpfr_t` are out of scope: they are floating-point types with a chosen precision, whose results are rounded. They could later follow the rounding model of `float` and `double`, with the precision as a parameter.
 
 ## Background
 
@@ -24,11 +24,13 @@ Dafny's `real` is the type of exact rational numbers in practice: Dafny has no o
 
 Dafny's `int` is an unbounded integer, which `mpz_t` is too: an operation on `mpz_t` never overflows, and no overflow check is needed.
 
-### What MPIR Assumes
+### What MpfrDotNet Guarantees
 
-MPIR's rational functions assume canonical operands: a positive denominator, and no common factor between the numerator and the denominator. The functions that compute a result, such as `mpq_add`, give a canonical result from canonical operands, but the functions that build a value from its parts don't canonicalize it unless asked, and the comparison and equality functions give wrong answers for operands that are not canonical. For example, `new mpq_t(2, 4)` in MpfrDotNet, whose `canonicalize` parameter is `false` by default, is a value for which `==` with `new mpq_t(1, 2, canonicalize: true)` is false. The model requires every `mpq_t` value to be canonical (see [Construction](#construction)).
+The rational functions of MPIR and GMP assume canonical operands: a positive denominator, and no common factor between the numerator and the denominator. The comparison and equality functions give wrong answers for operands that are not canonical. Since version 1.1.1, MpfrDotNet canonicalizes every value it builds: the constructors from a numerator and a denominator, and from a string, always return a canonical value. Their overloads with a `canonicalize` parameter ignore it, and are marked `[Obsolete]`, so their use is a warning, and an error in a project that treats warnings as errors.
 
-MPIR doesn't report a division by zero with an error code: it raises a signal that typically aborts the process. The model makes it a verification error, as for the division of integers.
+MPIR and GMP don't report a division by zero with an error code: they raise a signal that ends the process. MpfrDotNet 1.1.1 checks the divisors and the denominators before the native call, and throws `DivideByZeroException`. The model makes a division by zero a verification error, as for the division of integers.
+
+MpfrDotNet 1.1.1 also checks the other arguments that would end the process, throws `ObjectDisposedException` when an instance is used after it is disposed, and releases the native memory in the finalizers.
 
 ## Value Model
 
@@ -47,7 +49,7 @@ The translation enforces the subset: a use of a member that modifies an instance
 | `mpq_t?`, or `mpq_t` in a nullable-disabled context | `Nullable<real>` |
 | `mpz_t?`, or `mpz_t` in a nullable-disabled context | `Nullable<int>` |
 
-The `Nullable` datatype is the one that represents nullable value types (see the Nullable Value Types section of the specification). A member access or an operator on a value that can be `null` requires Dafny to prove that it is not `null`, as for any dereference: in C#, the operators of MpfrDotNet pass the reference to native code, which doesn't check it.
+The types are declared in the `MpfrDotNet` assembly, in the `MpirDotNet` namespace. The `Nullable` datatype is the one that represents nullable value types (see the Nullable Value Types section of the specification). A member access, an arithmetic operator or a conversion on a value that can be `null` requires Dafny to prove that it is not `null`, as for any dereference: in C#, these members pass the reference to native code, which throws `NullReferenceException`. The comparisons and the equality accept `null` (see [Operators](#operators)).
 
 A type argument `mpq_t` or `mpz_t`, as in `List<mpq_t>`, is translated to `real` or `int`, so that a collection of these values is a collection of values.
 
@@ -55,9 +57,9 @@ A type argument `mpq_t` or `mpz_t`, as in `List<mpq_t>`, is translated to `real`
 
 `mpq_t` and `mpz_t` implement `IDisposable`, and release their native memory in `Dispose`. In the model, `Dispose` has no effect, and a `using` declaration or statement on these types is translated as if it had no resource: the value remains available.
 
-This is a trusted assumption: the code must not use an instance after disposing of it, which the translation doesn't check. IDisposableAnalyzers reports most uses after disposal. A future version can make a use after disposal a verification error, by tracking a disposal flag for each variable.
+This is a trusted assumption: the code must not use an instance after disposing of it, which the translation doesn't check. MpfrDotNet throws `ObjectDisposedException` in this case, and IDisposableAnalyzers reports most uses after disposal. A future version can make a use after disposal a verification error, by tracking a disposal flag for each variable.
 
-The following is informative. In MpfrDotNet 1.1.0, the finalizers of `mpq_t` and `mpz_t` don't release the native memory: `Dispose(false)` skips `DisposeNow()`. Every temporary created by an operator in an expression such as `a + b * c`, which is never disposed explicitly, leaks its native memory. Code written in the value style of this proposal relies on temporaries, so this must be fixed in MpfrDotNet before the support is released. The fix is separate from this proposal.
+The following is informative. Since MpfrDotNet 1.1.1, the finalizers release the native memory, so the temporaries that an expression such as `a + b * c` creates, which the code never disposes, don't leak. Code written in the value style of this proposal relies on them.
 
 ## Operations On `mpq_t`
 
@@ -66,13 +68,18 @@ The following is informative. In MpfrDotNet 1.1.0, the finalizers of `mpq_t` and
 | C# | Dafny | Notes |
 |----|-------|-------|
 | `x + y`, `x - y`, `x * y` | `x + y`, `x - y`, `x * y` | Exact. |
-| `x / y` | `x / y` | Dafny reports an error if it cannot prove `y != 0.0`. |
+| `x / y` | `x / y` | Dafny reports an error if it cannot prove `y != 0.0`, where MpfrDotNet throws `DivideByZeroException`. |
 | `-x` | `-x` | |
-| `x < y`, `x <= y`, `x > y`, `x >= y` | The same operators | Also with an `mpz_t` operand, converted to `real`. |
-| `x == y`, `x != y` | The same operators | Value equality, which `mpq_t` overloads. Also with an `mpz_t` operand. |
-| `x << n`, `x >> n` | Not supported in this version | They multiply or divide by 2<sup>n</sup>. They can be added as framework functions. |
+| `x < y`, `x <= y`, `x > y`, `x >= y` | The same operators | Also with a right operand of type `mpz_t`, and with an operand of type `long` or `ulong` on either side, converted to `real`. An `int` or `uint` operand is converted to `long` or `ulong` by C#. |
+| `x == y`, `x != y` | The same operators | Value equality, which `mpq_t` overloads, with the same operand types. |
+| The comparisons and the equality with a `double` or `float` operand, on either side | See below | |
+| `x << n`, `x >> n` | Not supported in this version | They multiply or divide by 2<sup>n</sup>, or the opposite for a negative *n*. They can be added with the `Pow2` function of the floating-point model. |
 
 The compound assignments `+=`, `-=`, `*=` and `/=` assign a new instance to the variable, and are supported with the same rules.
+
+MpfrDotNet orders `null` before any value: `null < x` is true for any `x` that is not `null`, `null <= null` and `null == null` are true, and `null < null` is false. A comparison with an operand that can be `null` is translated with this order, unlike the lifted comparisons of nullable value types, which are false when an operand is `null`. An operand of type `long`, `ulong` or `double` is never `null`.
+
+A comparison with a `double` operand *d* compares with its exact value: it is false if *d* is NaN, except `!=`, which is true; it compares as if *d* were greater than any value if *d* is positive infinity, and smaller if *d* is negative infinity; and it compares with `<<d>>.v` otherwise. A `float` operand is converted to `double` by C#, exactly.
 
 ### Members
 
@@ -81,11 +88,16 @@ The compound assignments `+=`, `-=`, `*=` and `/=` assign a new instance to the 
 | `Sign` | `-1`, `0` or `1`, according to the sign of the value. |
 | `Abs()` | The absolute value. |
 | `Inverse()` | `1.0 / x`. Dafny reports an error if it cannot prove `x != 0.0`. |
-| `Equals(mpq_t? other)`, `Equals(object? obj)` with an `mpq_t` argument | Value equality, `false` for `null`. |
-| `CompareTo(mpq_t? other)` | An integer whose sign is the sign of `x - other`: MPIR doesn't guarantee that it is -1, 0 or 1. Positive for `null`, as for the other comparable types of .NET. |
-| `Floor()`, `Ceiling()`, `Truncate()` | `x.Floor` as an `mpz_t`, and the equivalent for the other two. These members don't exist in MpfrDotNet 1.1.0 (see [Changes To MpfrDotNet](#changes-to-mpfrdotnet)). |
+| `Equals(mpq_t? other)`, `IsEqualTo(mpq_t other)`, `Equals(object? obj)` with an `mpq_t` argument | Value equality, `false` for `null`. |
+| `CompareTo(mpq_t? other)`, `CompareTo(mpz_t? other)`, `CompareTo(long other)`, `CompareTo(ulong other)` | An integer whose sign is the sign of `x - other`: MPIR and GMP don't guarantee that it is -1, 0 or 1. Positive for `null`, as for the other comparable types of .NET. |
+| `CompareTo(double other)` | As above, with the order of the comparisons with a `double`: positive for NaN. |
+| `GetNumerator()`, `GetDenominator()` | The numerator and the denominator of the canonical form, as `mpz_t`. Each call returns a new instance in MpfrDotNet 1.1.1, so they behave as values. See below. |
 
 All these members are framework functions that read no mutable state, and can be used in conditions.
+
+`GetNumerator` and `GetDenominator` are declared as framework functions `Numerator(x: real): int` and `Denominator(x: real): int`, whose postconditions state `Denominator(x) > 0` and `Numerator(x) as real / Denominator(x) as real == x`. The postconditions don't state that the fraction is canonical: Dafny cannot use it, and leaving it out keeps the declarations sound. With them, the floor of `x` is written `x.GetNumerator().Quotient(x.GetDenominator(), Rounding.TowardNegativeInfinity)`, which Dafny can reason on, since the divisor is positive (see [Operations On `mpz_t`](#operations-on-mpz_t)), and the ceiling and the truncation likewise, with the other rounding modes once they are supported.
+
+The following is informative. MpfrDotNet has no `Floor()`, `Ceiling()` or `Truncate()` on `mpq_t`, following GMP, whose rational API is deliberately small: it gives access to the numerator and the denominator, and leaves rounding to the integer division functions. This proposal doesn't ask for them.
 
 ### Construction
 
@@ -94,24 +106,25 @@ All these members are framework functions that read no mutable state, and can be
 | `new mpq_t()` | `0.0` |
 | `new mpq_t(mpq_t other)` | The value of `other`. |
 | `new mpq_t(mpz_t source)` | `source as real` |
-| `new mpq_t(long numerator, ulong denominator, bool canonicalize)`, and the overload with an `ulong` numerator | `numerator as real / denominator as real`. Dafny reports an error if it cannot prove `denominator != 0`. See below for `canonicalize`. |
-| `new mpq_t(mpz_t numerator, mpz_t denominator, bool canonicalize)` | `numerator as real / denominator as real`, with the same rules. |
-| `new mpq_t(double op)` and the implicit conversion from `double` | Supported only with a constant argument, translated to the exact value of the `double`, as the floating-point proposal translates literals. Other arguments are not supported until `double` is. |
-| `new mpq_t(string text, ...)` | Supported only with a constant string, parsed by the translation library with the rules of `mpq_set_str`, in base 10 unless the base is a constant. Other arguments are not supported. |
-| The implicit conversion from `int`, `short`, `byte` and their unsigned variants | The integer as `real`. C# applies the implicit conversion from `double` after converting the integer to `double`, which is exact for these types. |
-| The implicit conversion from `long` and `ulong` | Not supported. C# converts the value to `double` first, which rounds it above 2<sup>53</sup>, silently. The code uses `new mpq_t(value, 1UL, canonicalize: true)` instead. |
+| `new mpq_t(long op)`, `new mpq_t(ulong op)` | `op as real` |
+| `new mpq_t(long numerator, ulong denominator)`, and the overload with an `ulong` numerator | `numerator as real / denominator as real`. Dafny reports an error if it cannot prove `denominator != 0`. |
+| `new mpq_t(mpz_t numerator, mpz_t denominator)` | `numerator as real / denominator as real`, with the same rule. |
+| The overloads of the three constructors above with a `canonicalize` parameter | The same translation: the parameter is ignored. These overloads are obsolete, and C# reports their use. |
+| `new mpq_t(double op)`, and the implicit conversions from `double` and `float` | The exact value of `op`: `<<op>>.v`. Dafny reports an error if it cannot prove that `op` is finite, where MpfrDotNet throws `OverflowException`. A constant `op` is translated to its exact value directly. |
+| `new mpq_t(string text)`, `new mpq_t(string text, int strBase)` | Supported only with a constant string, and a constant base, parsed by the translation library with the rules of `mpq_set_str`, and canonicalized. A string that is not valid, or a zero denominator, is not supported. Other arguments are not supported. |
+| The implicit conversions from `int`, `uint`, `long` and `ulong` | The integer as `real`. Since MpfrDotNet 1.1.1, these conversions are exact: C# no longer converts the integer to `double` first. |
+| `new mpq_t(mpf_t source)` | Not supported, with the other members of `mpf_t`. |
 
-A value built from a numerator and a denominator must be canonical (see [What MPIR Assumes](#what-mpir-assumes)). The construction is supported if one of the following holds:
-+ The `canonicalize` argument is the constant `true`.
-+ The numerator and the denominator are constants, and the translation library checks that the denominator is positive and that they have no common factor.
+Since every value MpfrDotNet builds is canonical, the translation doesn't need to check the canonical form of constant fractions.
 
-Otherwise, it is not supported, with a message that suggests passing `canonicalize: true`.
-
-The parsing of a constant string follows the same rule: a string that doesn't give a canonical fraction requires `canonicalize: true`.
+The implicit conversion from `double` is exact, but the `double` is not the decimal number written in the code: `mpq_t rate = 0.03;` is 0.0299999999999999988897769753748…. The translation gives this exact value, so a postcondition that expects 3/100 fails, which is the right outcome.
 
 ### Conversions To Other Types
 
-The explicit conversions to `double` and `float` are not supported until `double` is. With the floating-point proposal, the conversion to `double` is `Round64(x)`, since `mpq_get_d` truncates instead of rounding to nearest, so the property list of `Round64` would need a truncating variant. This is left to the floating-point specification.
+| Conversion | Translation |
+|------------|-------------|
+| The explicit conversion to `double` | `Round64(x)`: MpfrDotNet 1.1.1 rounds to the nearest `double`, which is the rounding of the floating-point model. |
+| The explicit conversion to `float` | `Round32(x)`: MpfrDotNet rounds once, directly to the nearest `float`. |
 
 The members of `IConvertible` are not supported.
 
@@ -120,62 +133,65 @@ The members of `IConvertible` are not supported.
 | C# | Translation |
 |----|-------------|
 | `+`, `-`, `*`, unary `-`, `++`, `--`, and their mixed forms with `long` and `ulong` | Exact operations on `int`. |
-| The comparisons and equality, including their mixed forms with integer types | The same operators on `int`. The mixed forms with `float` and `double` are not supported. |
-| `/` and `%` | Not supported. MPIR truncates the quotient toward zero, while Dafny uses the Euclidean division, as for the signed integer types of C#. |
-| `Quotient(y, Rounding.TowardNegativeInfinity)` and `Remainder(y, Rounding.TowardNegativeInfinity)`, with an `mpz_t` or `ulong` divisor | `x / y` and `x % y`. Dafny reports an error if it cannot prove `y > 0`: for a positive divisor, the Euclidean division of Dafny and the floor division of MPIR agree. Other rounding modes are not supported. |
+| The comparisons and the equality, including their mixed forms with integer types | The same operators on `int`, with the order of `null` of `mpq_t`. |
+| The comparisons and the equality with a `float` or `double` operand | As for `mpq_t`. |
+| `/` and `%`, and their mixed forms | Not supported. They truncate the quotient toward zero, while Dafny uses the Euclidean division, as for the signed integer types of C#. |
+| `Quotient(y, Rounding.TowardNegativeInfinity)` and `Remainder(y, Rounding.TowardNegativeInfinity)`, with an `mpz_t` or `ulong` divisor | `x / y` and `x % y`. Dafny reports an error if it cannot prove `y > 0`: for a positive divisor, the Euclidean division of Dafny and the floor division agree. Other rounding modes are not supported, including the default one, `Rounding.TowardZero`, so the rounding argument must be written. |
 | `Abs()`, `Sign` | The absolute value, and the sign. |
 | `Equals`, `CompareTo` | As for `mpq_t`. |
 | `new mpz_t()`, `new mpz_t(mpz_t other)`, the constructors and the implicit conversions from integer types | The value. |
+| `Zero`, `One`, `Two`, `Three`, `Ten`, `NegativeOne`, `NegativeTwo`, `NegativeThree`, `NegativeTen` | The value. Each access returns a new instance. |
+| `new mpz_t(double op)`, and the implicit conversions from `double` and `float` | `FloatTruncate(<<op>>)`, the value truncated toward zero. Dafny reports an error if it cannot prove that `op` is finite, where MpfrDotNet throws `OverflowException`. |
 | `new mpz_t(string text, ...)` | A constant string, parsed by the translation library. Other arguments are not supported. |
-| The constructors and implicit conversions from `float`, `double` and `BigInteger`, the constructors from a `bitcount_t` or a byte array | Not supported. |
-| The explicit conversions to integer types | The value, as the target type. Dafny reports an error if it cannot prove that the value is in the range of the type: MPIR returns the low-order bits of a value out of range, silently. |
+| The constructors and conversions from and to `BigInteger`, the constructors from a `bitcount_t` or a byte array | Not supported. |
+| The explicit conversions to integer types | The value, as the target type. Dafny reports an error if it cannot prove that the value is in the range of the type, where MpfrDotNet 1.1.1 throws `OverflowException`. |
+| The explicit conversions to `double` and `float` | `IntegerToFloat64(x)` and `IntegerToFloat32(x)`, as for the conversions of the integer types of C#: MpfrDotNet 1.1.1 rounds to nearest, and overflows to an infinity. |
 
 ## Unsupported Members
 
 The following members modify an instance, depend on its identity, or have no exact model, and are not supported:
-+ `mpq_t.SetNumerator`, `SetDenominator`, `Canonicalize`, `Swap`, `GetNumerator`, `GetDenominator`, and `Clone`.
++ `mpq_t.SetNumerator`, `SetDenominator`, `Canonicalize`, `Swap`, and `Clone`, which returns `object`.
 + The static classes `mpq`, `mpz`, `mpf` and `mpfr`, whose functions write their result into an argument.
 + `CreateArray` and `ClearArray`.
-+ The bitwise members of `mpz_t`, the number-theoretic members such as `PowerMod`, `NthRoot` and `Sqrt`, and the random number generators. Some of them can be added later, as framework functions with an exact model.
-+ `ToString` and the parsing of a non-constant string.
++ `mpz_t.Divide`, `NthRoot` and `SqrtRemainder` with `out` results, and the other members of `mpz_t` not listed above: the bitwise members, the number-theoretic members such as `PowerMod`, `IsDivisible`, `Pow`, `NthRoot` and `Sqrt`, and the random number generators. Some of them can be added later, as framework functions with an exact model.
++ `ToString`, `ToByteArray`, and the parsing of a non-constant string.
 + `object.ReferenceEquals` on these types, a conversion to `object` or to an interface, and the use of an instance in a `lock` statement.
 
 ## Framework Integration
 
 The framework declares the types of .NET, from the assemblies of the reference pack. `mpq_t` and `mpz_t` come from another assembly, which needs a new kind of declaration:
-+ The framework manifest lists the external value types: for each one, its documentation comment ID (`T:MpirDotNet.mpq_t`, `T:MpirDotNet.mpz_t`), the name of its assembly (`MpfrDotNet`), the versions of the assembly the declarations are valid for, and its Dafny type.
++ The framework manifest lists the external value types: for each one, its documentation comment ID (`T:MpirDotNet.mpq_t`, `T:MpirDotNet.mpz_t`), the name of its assembly (`MpfrDotNet`), the versions of the assembly the declarations are valid for, starting with the version of MpfrDotNet 1.1.1, and its Dafny type.
 + The members are declared by hand in a Dafny module of the framework, not generated from the contract catalog: their translation is fixed by this proposal, not derived from their documentation.
-+ The translation library recognizes these types by their documentation comment ID and their assembly. A compilation that references a version of MpfrDotNet outside the listed versions is not supported, since its members could behave differently.
++ The translation library recognizes these types by their documentation comment ID and their assembly. A compilation that references a version of MpfrDotNet outside the listed versions is not supported, since its members could behave differently. This excludes version 1.1.0, whose constructors don't canonicalize by default and whose finalizers leak.
 
-The translation of the supported members is direct, as listed above, and needs no framework function except for `Sign`, `Floor`, `Ceiling`, `Truncate`, `CompareTo`, and the parsing of constants, which the translation library does itself.
+The translation of the supported members is direct, as listed above, and needs no framework function except for `Sign`, `CompareTo`, `GetNumerator`, `GetDenominator`, `Quotient`, `Remainder`, and the parsing of constants, which the translation library does itself. The conversions from and to `double` and `float` use the functions of the floating-point model.
 
 ## Platform
 
-The native libraries of MpfrDotNet are built for Windows, and its assembly targets `net10.0-windows7.0` among others. The verification doesn't run the code, and the `netstandard2.0` assembly is enough to build and translate a project on any platform, but the verified code only runs on Windows.
+MpfrDotNet 1.1.1 supports Windows and Linux, on x64 only. On Windows, its package contains the native MPIR and MPFR libraries. On Linux, it requires .NET 10 and the GMP and MPFR libraries installed separately, and its integer and rational types use GMP instead of MPIR. The integer and rational functions of MPIR and GMP give the same results, so the model is the same on both platforms.
+
+The verification doesn't run the code, and the `netstandard2.0` assembly of the package is enough to build and translate a project on any platform.
 
 ## Changes To MpfrDotNet
 
-The following changes make MpfrDotNet better suited to verified code. They are not required by the translation, except the first one, which the bank account demo of the Demo solution needs:
-1. Add `mpz_t Floor()`, `mpz_t Ceiling()` and `mpz_t Truncate()` to `mpq_t`, computed with `mpz_fdiv_q`, `mpz_cdiv_q` and `mpz_tdiv_q` of the numerator by the denominator.
-2. Release the native memory in the finalizers of `mpq_t`, `mpz_t`, `mpf_t` and `mpfr_t` (see [Disposal](#disposal)).
-3. Make the conversion from `double` to `mpq_t` explicit, since it silently gives the exact binary value: `mpq_t rate = 0.03;` is 0.0299999999999999988897769753748….
-4. Add an implicit conversion from `long` to `mpq_t`, so that C# doesn't route it through `double`.
-5. Consider making `canonicalize` default to `true`, or adding factory methods that always canonicalize.
+Version 1.1.1 made the following changes, which this proposal needed or recommended: the finalizers release the native memory, every value is canonical, the conversions from `long` and `ulong` are exact, the divisions by zero and the uses after disposal throw exceptions instead of ending the process, and the conversion to `double` rounds to nearest.
+
+One change remains recommended, and is not required by the translation: make the conversion from `double` to `mpq_t` explicit, since it silently gives the exact binary value: `mpq_t rate = 0.03;` is 0.0299999999999999988897769753748….
 
 ## Work To Do
 
 ### Framework
 
 1. Add the external value types to the framework manifest, with the supported versions of MpfrDotNet.
-2. Declare the framework functions of the supported members.
+2. Declare the framework functions of the supported members, including `Numerator` and `Denominator` with their postconditions.
 
 ### Translation Library
 
 3. Translate `mpq_t` and `mpz_t`, and their nullable forms, to `real`, `int` and `Nullable`.
-4. Translate the operators, the compound assignments, the supported members, the constructors and the conversions.
-5. Parse the constant strings, convert the constant doubles to their exact value, and check that the constant fractions are canonical.
+4. Translate the operators, with the order of `null` and the mixed forms with integer and floating-point operands, the compound assignments, the supported members, the constructors and the conversions, including those from and to `double` and `float`.
+5. Parse the constant strings.
 6. Translate `Dispose` and the `using` declarations and statements on these types as having no effect.
-7. Report the unsupported members with a new unsupported feature code, for example `UnsupportedRationalMember`, whose message names the member and suggests an alternative where there is one, such as `canonicalize: true` or `new mpq_t(value, 1UL, canonicalize: true)`.
+7. Report the unsupported members with a new unsupported feature code, for example `UnsupportedRationalMember`, whose message names the member and suggests an alternative where there is one, such as `Quotient` with an explicit rounding instead of `/` on `mpz_t`.
 
 ### Specification
 
@@ -184,11 +200,10 @@ The following changes make MpfrDotNet better suited to verified code. They are n
 ### Tests
 
 9. Unit tests of the translation of each construct.
-10. Verification tests: exact postconditions that must verify, such as `(a + b) - b == a`, and errors that must be reported, such as a division by a value that can be zero, or a conversion to `long` out of range.
-11. Differential tests against MpfrDotNet: the canonical form of constant fractions, the parsing of constant strings, the sign of `CompareTo`, and the floor division with a positive divisor.
+10. Verification tests: exact postconditions that must verify, such as `(a + b) - b == a`, the floor computed with `Quotient`, and errors that must be reported, such as a division by a value that can be zero, a conversion of a `double` that can be NaN, or a conversion to `long` out of range.
+11. Differential tests against MpfrDotNet 1.1.1: the parsing of constant strings, the order of `null` and of the mixed comparisons with `double`, the sign of `CompareTo`, the floor division with a positive divisor, and the conversions from and to `double`.
 
 ## Open Questions
 
 + Use after disposal: is the trusted assumption acceptable for a first version, or should a use after `Dispose` be a verification error from the start?
-+ Should `mpq_t` and `mpz_t` be supported only once the changes to MpfrDotNet are released, so that the verified code doesn't depend on the conversions that this proposal rejects?
 + Is the external value type mechanism worth generalizing, for other types that behave as values, such as `System.Numerics.BigInteger`, which is a structure and maps to `int` the same way?

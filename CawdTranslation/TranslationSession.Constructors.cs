@@ -229,6 +229,7 @@ internal sealed partial class TranslationSession
         WriteRequiresClauses(writer, constructor);
         WritePhaseOneFacts(writer, Link);
         WriteBaseFacts(writer, Link);
+        WriteThisInvariantClause(writer, constructor);
         WriteFrame(writer, NameCounterpart);
         WriteEnsuresClauses(writer, constructor, isThrowing: false);
 
@@ -259,8 +260,10 @@ internal sealed partial class TranslationSession
             WriteInitMemberRequiresClauses(writer, InitMembers[i], InitParameterList[i].Name);
 
         WriteFrame(writer, NameCounterpart);
-        WriteEnsuresClauses(writer, constructor, isThrowing: false);
+
+        // The invariant comes first, so that the postconditions can call the members that require it.
         WriteInvariantClause(writer, constructor.ContainingType, NameCounterpart);
+        WriteEnsuresClauses(writer, constructor, isThrowing: false);
         writer.Write("{", NameCounterpart);
         writer.WriteLine();
         writer.Indent();
@@ -393,7 +396,7 @@ internal sealed partial class TranslationSession
 
         bool IsTargetOfThis = Assignment.Left is IdentifierNameSyntax or MemberAccessExpressionSyntax { Expression: ThisExpressionSyntax };
 
-        if (!IsTargetOfThis || model.GetSymbolInfo(Assignment.Left).Symbol is not ISymbol { IsStatic: false } Target || FindInstanceField(Target, link.Class) is not InstanceField Field)
+        if (!IsTargetOfThis || model.GetSymbolInfo(Assignment.Left).Symbol is not ISymbol { IsStatic: false, Kind: SymbolKind.Field or SymbolKind.Property } Target || FindInstanceField(Target, link.Class) is not InstanceField Field)
             return null;
 
         // An auto-property is assigned through its backing field only if its set accessor, if any, does nothing else.

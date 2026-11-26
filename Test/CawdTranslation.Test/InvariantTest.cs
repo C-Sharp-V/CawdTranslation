@@ -169,6 +169,27 @@ internal class InvariantTest
         Assert.That(Content, Does.Match($@"var v_\w+: {Subset} := {Conversion}\(e_\w+ as {Trait}\);\n"), "The variable of a catch clause has the subset type.");
     }
 
+    [Test]
+    public void TestRequiresClause()
+    {
+        Compilation Compilation = CreateCompilation(Types);
+        string Range = TranslateAll(Compilation, "My.Range");
+        string Counted = TranslateAll(Compilation, "My.Counted");
+        string Size = TranslateAll(Compilation, "My.Size");
+        string Min = Names.Get(IdentifierKind.Field, "F:My.Range.Min");
+        string Max = Names.Get(IdentifierKind.Field, "F:My.Range.Max");
+        string Self = Names.Get(IdentifierKind.Method, "Self");
+        string Count = Names.Get(IdentifierKind.Method, "get_Count");
+        string W = Names.Get(IdentifierKind.Method, "get_W");
+        string RangeBody = Names.Get(IdentifierKind.ConstructorBody, "M:My.Range.#ctor(System.Int32,System.Int32)");
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Range, Does.Match($@"function {Self}\(\): \w+\n        requires \({Min} <= {Max}\)\n"), "An instance member requires the invariant of this.");
+        Assert.That(Range, Does.Match($@"method {RangeBody}\([^)]*\)\n(        requires [^\n]*\n)*        requires \({Min} <= {Max}\)\n        modifies "), "The body method of a constructor requires the invariant after its facts.");
+        Assert.That(Counted, Does.Match($@"function {Count}\(\): \w+\n    {{"), "A getter used by the invariant doesn't require it.");
+        Assert.That(Size, Does.Match($@"function {W}\(\): \w+\n    {{"), "A getter of a structure used by the invariant doesn't require it.");
+    }
+
     [TestCase("/// <invariant condition=\"true\"/>\npublic interface IBad { }", "My.IBad", "CAWD6001: The invariant tag of My.IBad is not supported: only classes that are not static and structures have invariants.")]
     [TestCase("/// <invariant condition=\"true\"/>\npublic static class Bad { }", "My.Bad", "CAWD6001: The invariant tag of My.Bad is not supported: only classes that are not static and structures have invariants.")]
     [TestCase("/// <invariant condition=\"true\" cref=\"System.ArgumentException\"/>\npublic class Bad { }", "My.Bad", "CAWD6001: The invariant tag of My.Bad has the attribute cref, which is not valid.")]

@@ -241,16 +241,69 @@ internal sealed partial class TranslationSession
     /// <param name="type">The class.</param>
     /// <param name="counterpart">The counterpart of the added tokens.</param>
     private void WriteInvariantClause(DafnyWriter writer, INamedTypeSymbol type, Counterpart counterpart)
+        => WriteInvariantClause(writer, EnsuresKeyword, type, counterpart);
+
+    // <<keyword>> <<invariant>>, where x is this, or nothing if the type has no invariants.
+    private void WriteInvariantClause(DafnyWriter writer, string keyword, INamedTypeSymbol type, Counterpart counterpart)
     {
         if (!HasInvariants(type))
             return;
 
         writer.Indent();
-        writer.Write(EnsuresKeyword, counterpart);
+        writer.Write(keyword, counterpart);
         writer.WriteSpace();
         WriteInvariant(writer, type, thisReplacement: null);
         writer.WriteLine();
         writer.Unindent();
+    }
+
+    /// <summary>
+    /// Writes <c>requires &lt;&lt;invariant&gt;&gt;</c> for an instance member, where <c>x</c> is <c>this</c>, if the member relies on the invariant of its
+    /// instance.
+    /// </summary>
+    /// <param name="writer">The writer.</param>
+    /// <param name="member">The code member, or a constructor for its body method.</param>
+    private void WriteThisInvariantClause(DafnyWriter writer, IMethodSymbol member)
+    {
+        if (GetThisInvariantType(member) is INamedTypeSymbol Type)
+            WriteInvariantClause(writer, RequiresKeyword, Type, GetInvariants(Type)[0].AttributeCounterpart);
+    }
+
+    /// <summary>
+    /// Gets the type whose invariant an instance member requires of <c>this</c>: the class or the structure that declares its root method, so that the clause of
+    /// an override is the clause of the member it overrides, or, for a local function that uses <c>this</c>, the type of its containing member.
+    /// </summary>
+    /// <param name="member">The code member.</param>
+    /// <returns>The type, or <see langword="null"/> if the member requires no invariant.</returns>
+    private INamedTypeSymbol? GetThisInvariantType(IMethodSymbol member)
+    {
+        if (member.IsStatic)
+            return null;
+
+        if (member.MethodKind == MethodKind.Constructor)
+            return HasInvariants(member.ContainingType) ? member.ContainingType : null;
+
+        if (member.MethodKind == MethodKind.LocalFunction)
+            return !IsStaticLocalFunction(member) && GetContainingMember(member) is IMethodSymbol Containing ? GetThisInvariantType(Containing) : null;
+
+        INamedTypeSymbol RootType = GetRootMethod(member).ContainingType;
+
+        // A function used by the invariant cannot require it: the subset type of the invariant would depend on itself.
+        return HasInvariants(RootType) && !IsUsedByInvariant(member, RootType) ? RootType : null;
+    }
+
+    // Whether a getter or a pure method is called by the invariant of a type. The invariants are bound in a copy of the compilation, whose symbols are compared by
+    // their documentation comment ID.
+    private bool IsUsedByInvariant(IMethodSymbol member, INamedTypeSymbol type)
+    {
+        string? Id = member.OriginalDefinition.GetDocumentationCommentId();
+
+        return Id is not null && GetInvariants(type).SelectMany(p => p.Operation.DescendantsAndSelf()).Any(p => p switch
+        {
+            IPropertyReferenceOperation Property => Property.Property.OriginalDefinition.GetMethod?.GetDocumentationCommentId() == Id,
+            IInvocationOperation Invocation => Invocation.TargetMethod.OriginalDefinition.GetDocumentationCommentId() == Id,
+            _ => false,
+        });
     }
 
     /// <summary>

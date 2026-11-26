@@ -42,6 +42,10 @@ internal sealed partial class TranslationSession
     /// <param name="member">The code member.</param>
     private void WriteRequiresClauses(DafnyWriter writer, IMethodSymbol member)
     {
+        // The Dafny constructors cannot use this in a requires clause, and their body methods get the invariant after their facts.
+        if (member.MethodKind != MethodKind.Constructor)
+            WriteThisInvariantClause(writer, member);
+
         foreach (BoundCondition Condition in GetPreconditions(member))
             _ = Recover(() => WriteClause(writer, RequiresKeyword, Condition, GetParameterWriters(member, Condition, isPostcondition: false, isThrowing: false), returnValue: null, thisReplacement: null, isGuarded: false));
 
