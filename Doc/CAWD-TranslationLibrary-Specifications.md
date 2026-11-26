@@ -4388,7 +4388,7 @@ The `%` operator, and its compound assignment, are not supported (`FloatingPoint
 | `float` to `double` | `Float32ToFloat64(<<x>>)`, exact |
 | `double` to `float` | `Float64ToFloat32(<<x>>)`, rounded |
 | `float` or `double` to an integer type or `char` | `(FloatTruncate(<<x>>) as <<type>>)`: the value truncated toward zero. Dafny reports an error if it cannot prove that *x* is finite and that the truncated value is in the range of *type* |
-| The same, in an `unchecked` expression | `Saturate64_<<t>>(<<x>>)`, or `Saturate32_<<t>>` for a `float` operand, where *t* is the translated type: 0 for NaN, and the bounds of *t* for the infinities and the values out of its range, as .NET 9 and later |
+| The same, in an `unchecked` expression | `Saturate64_<<t>>(<<x>>)`, or `Saturate32_<<t>>` for a `float` operand, where *t* is the translated type: 0 for NaN, and the bounds of *t* for the infinities and the values out of its range, as .NET 9 and later. For the types of 8 and 16 bits and `char16`, the bounds of `int32`, then the low bits of the result |
 
 As for the integer conversions, a conversion out of range is a verification error in a checked or unchecked context, unless the cast is written in an `unchecked` expression (see the [Checked and Unchecked Expressions](#checked-and-unchecked-expressions) section). A cast between `float` or `double` and an enum is not supported (`UnsupportedCast`).
 

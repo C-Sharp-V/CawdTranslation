@@ -325,44 +325,66 @@ function Saturate(x: FloatValue, min: int, max: int): (result: int)
         if Value < min then min else if Value > max then max else Value
 }
 
+// The conversion to a type of 8 or 16 bits, or to char: .NET saturates to int, then keeps the low bits, as the CLI instructions conv.i1, conv.u1,
+// conv.i2 and conv.u2 do. For example, 128.0 gives -128 as sbyte and positive infinity gives -1.
+function SaturateInt32(x: FloatValue): int
+{
+    Saturate(x, -2147483648, 2147483647)
+}
+
+function WrapUnsigned(n: int, modulus: int): (result: int)
+    requires modulus > 0
+    ensures 0 <= result < modulus
+{
+    n % modulus
+}
+
+function WrapSigned(n: int, modulus: int): (result: int)
+    requires modulus > 0 && modulus % 2 == 0
+    ensures -(modulus / 2) <= result < modulus / 2
+{
+    var Low := n % modulus;
+    if Low >= modulus / 2 then Low - modulus else Low
+}
+
 function Saturate64_int8(x: float64): int8
 {
-    Saturate(x, -128, 127) as int8
+    WrapSigned(SaturateInt32(x), 256) as int8
 }
 
 function Saturate32_int8(x: float32): int8
 {
-    Saturate(x, -128, 127) as int8
+    WrapSigned(SaturateInt32(x), 256) as int8
 }
 
 function Saturate64_uint8(x: float64): uint8
 {
-    Saturate(x, 0, 255) as uint8
+    WrapUnsigned(SaturateInt32(x), 256) as uint8
 }
 
 function Saturate32_uint8(x: float32): uint8
 {
-    Saturate(x, 0, 255) as uint8
+    WrapUnsigned(SaturateInt32(x), 256) as uint8
 }
 
 function Saturate64_int16(x: float64): int16
 {
-    Saturate(x, -32768, 32767) as int16
+    WrapSigned(SaturateInt32(x), 65536) as int16
 }
 
 function Saturate32_int16(x: float32): int16
 {
-    Saturate(x, -32768, 32767) as int16
+    WrapSigned(SaturateInt32(x), 65536) as int16
 }
 
 function Saturate64_uint16(x: float64): uint16
 {
-    Saturate(x, 0, 65535) as uint16
+    WrapUnsigned(SaturateInt32(x), 65536) as uint16
 }
 
 function Saturate32_uint16(x: float32): uint16
 {
-    Saturate(x, 0, 65535) as uint16
+    WrapUnsigned(SaturateInt32(x), 65536) as uint16
 }
 
 function Saturate64_int32(x: float64): int32
@@ -407,12 +429,12 @@ function Saturate32_uint64(x: float32): uint64
 
 function Saturate64_char16(x: float64): char16
 {
-    Saturate(x, 0, 65535) as char16
+    WrapUnsigned(SaturateInt32(x), 65536) as char16
 }
 
 function Saturate32_char16(x: float32): char16
 {
-    Saturate(x, 0, 65535) as char16
+    WrapUnsigned(SaturateInt32(x), 65536) as char16
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------------

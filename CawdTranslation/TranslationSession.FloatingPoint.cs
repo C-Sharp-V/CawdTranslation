@@ -45,9 +45,15 @@ internal sealed partial class TranslationSession
     private static string GetFloatSize(ITypeSymbol type)
         => type.SpecialType == SpecialType.System_Single ? "32" : "64";
 
-    // FloatValue.NaN, FloatValue.PosInf or FloatValue.NegInf for the special values, and Literal64(<<v>>, <<m>>, <<k>>) for a finite value v = m * 2^k, with m
-    // odd, where v is written as its exact decimal value. Negative zero is zero.
-    private static string FormatFloat(double value, string size)
+    /// <summary>
+    /// Formats a float or a double as a Dafny value of the model: <c>FloatValue.NaN</c>, <c>FloatValue.PosInf</c> or <c>FloatValue.NegInf</c> for the special
+    /// values, and <c>Literal64(&lt;&lt;v&gt;&gt;, &lt;&lt;m&gt;&gt;, &lt;&lt;k&gt;&gt;)</c> for a finite value v = m * 2^k, with m odd, where v is written as its exact
+    /// decimal value. Negative zero is zero.
+    /// </summary>
+    /// <param name="value">The value, a float converted to double for a float.</param>
+    /// <param name="size">The size of the type, <c>32</c> for a float or <c>64</c> for a double.</param>
+    /// <returns>The Dafny value.</returns>
+    internal static string FormatFloat(double value, string size)
     {
         if (double.IsNaN(value))
             return $"{FloatValueName}.NaN";

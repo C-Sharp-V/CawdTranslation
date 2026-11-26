@@ -111,6 +111,7 @@ internal class FloatingPointEndToEndTest
 
     [TestCase("/// <postcondition condition=\"result\"/>", "public static bool Run(double x) => x + 1 > x;")]
     [TestCase("/// <postcondition condition=\"result\"/>", "public static bool Run(double x) => x == x;")]
+    [TestCase("/// <postcondition condition=\"result\"/>", "public static bool Run() { double A = 0.1; double B = 0.2; double C = 0.3; return A + B == C; }")]
     [TestCase("", "public static double Run(double x, double y) => x / y;")]
     [TestCase("", "public static int Run(double x) => (int)x;")]
     public void TestNotProvable(string tags, string member)
