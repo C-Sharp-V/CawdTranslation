@@ -57,13 +57,20 @@ internal sealed partial class TranslationSession
     /// <exception cref="UnsupportedException">The expression is not supported.</exception>
     public void WriteValue(DafnyWriter writer, IOperation operation)
     {
-        Counterpart ValueCounterpart = Counterpart.Of(operation.Syntax);
-
         CheckImplicitAnnotationConversion(operation);
+
+        if (!TryWriteExternalValueForm(writer, operation))
+            WriteOperationValue(writer, operation);
+    }
+
+    // The translation of the operation of an expression, in the form given by its type.
+    private void WriteOperationValue(DafnyWriter writer, IOperation operation)
+    {
+        Counterpart ValueCounterpart = Counterpart.Of(operation.Syntax);
 
         if (operation.ConstantValue.HasValue)
         {
-            writer.WriteText(operation.ConstantValue.Value is null && IsNullableValueType(operation.Type) ? "NoValue" : FormatConstant(operation.ConstantValue.Value), ValueCounterpart);
+            writer.WriteText(operation.ConstantValue.Value is null && (IsNullableValueType(operation.Type) || IsExternalValueType(operation.Type)) ? "NoValue" : FormatConstant(operation.ConstantValue.Value), ValueCounterpart);
             return;
         }
 
@@ -511,6 +518,13 @@ internal sealed partial class TranslationSession
 
         if (TryWriteFloatBinary(writer, binary))
             return;
+
+        // The comparisons of mpq_t and mpz_t are their operators, with the order of null of MpfrDotNet, and the overload that C# chooses.
+        if (binary.OperatorMethod is IMethodSymbol ExternalMethod && IsExternalValueMember(ExternalMethod))
+        {
+            WriteOperatorCall(writer, binary, ExternalMethod, [binary.LeftOperand, binary.RightOperand], GetOperatorCounterpart(binary));
+            return;
+        }
 
         if (binary.OperatorKind is BinaryOperatorKind.Equals or BinaryOperatorKind.NotEquals)
         {

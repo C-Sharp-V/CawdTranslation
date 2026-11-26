@@ -24,6 +24,7 @@ internal class FrameworkDescription(FrameworkManifest manifest)
     private readonly ImmutableDictionary<string, Version?> ContractVersionTable = manifest.Assemblies.ToImmutableDictionary(p => p.Name, p => p.ContractVersion, StringComparer.OrdinalIgnoreCase);
     private readonly ImmutableHashSet<string> RuntimeAssemblySet = manifest.RuntimeAssemblies.Concat(["netstandard", "mscorlib"]).ToImmutableHashSet(StringComparer.OrdinalIgnoreCase);
     private readonly ImmutableHashSet<string> ExcludedMethodSet = [.. manifest.ExcludedMethods];
+    private readonly ImmutableDictionary<string, ImmutableArray<Version>> ExternalAssemblyTable = manifest.ExternalAssemblies.ToImmutableDictionary(p => p.Name, p => p.Versions, StringComparer.OrdinalIgnoreCase);
 
     // The followed types are computed when first needed. The table is concurrent, so that a translator can be shared between threads.
     private readonly ConcurrentDictionary<string, ImmutableHashSet<string>> FollowedTypeTable = new(StringComparer.Ordinal);
@@ -204,6 +205,15 @@ internal class FrameworkDescription(FrameworkManifest manifest)
         contractVersion = null;
         return ContractVersionTable.TryGetValue(assemblyName, out contractVersion) && contractVersion is not null;
     }
+
+    /// <summary>
+    /// Gets the versions of an external assembly that the declarations of its types are valid for.
+    /// </summary>
+    /// <param name="assemblyName">The name of the assembly, as in the manifest.</param>
+    /// <param name="versions">The versions, if the manifest lists the assembly as an external assembly.</param>
+    /// <returns><see langword="true"/> if the manifest lists the assembly as an external assembly; otherwise, <see langword="false"/>.</returns>
+    public bool TryGetExternalAssemblyVersions(string assemblyName, out ImmutableArray<Version> versions)
+        => ExternalAssemblyTable.TryGetValue(assemblyName, out versions);
 
     private static string? GetId(IMethodSymbol method)
         => method.OriginalDefinition.GetDocumentationCommentId();

@@ -178,6 +178,17 @@ internal sealed partial class TranslationSession
 
         IOperation Resource = GetOperation<IOperation>(statement.Expression ?? throw new InvalidOperationException($"The using statement {statement} has no resource."));
         ITypeSymbol Type = GetDeclaredType(Resource);
+
+        // A resource of mpq_t or mpz_t is a value, and its disposal has no effect: only an expression that contains a hoisted part is evaluated.
+        if (IsExternalValueType(Type))
+        {
+            if (NeedsHoisting(Resource))
+                _ = WriteValueTemporary(context, TranslateValue(context, Resource, isDirect: true), Type, UsingCounterpart, statement.GetLocation());
+
+            WriteInBlock(context.Writer, UsingCounterpart, () => WriteStatements(context, Body));
+            return;
+        }
+
         DafnyWriter Value = WriteValueTemporary(context, TranslateValue(context, Resource, isDirect: true), Type, UsingCounterpart, statement.GetLocation());
 
         WriteTryStatement(context, UsingCounterpart, () => WriteStatements(context, Body), writeCatches: null, () => WriteDisposal(context, Value, Type, statement.AwaitKeyword != default, UsingCounterpart, statement.GetLocation()), statement.GetLocation());
@@ -207,6 +218,14 @@ internal sealed partial class TranslationSession
         DafnyWriter Resource = new();
 
         WriteDeclarator(context, declaration, Declarator, counterpart);
+
+        // The disposal of mpq_t or mpz_t has no effect, and the variable is declared as without using.
+        if (IsExternalValueType(Local.Type))
+        {
+            WriteUsingDeclarators(context, declaration, index + 1, isAwait, counterpart, writeBody);
+            return;
+        }
+
         Resource.Write(GetLocalName(Local), Counterpart.Of(Declarator.Identifier));
         WriteTryStatement(context, counterpart, () => WriteUsingDeclarators(context, declaration, index + 1, isAwait, counterpart, writeBody), writeCatches: null, () => WriteDisposal(context, Resource, Local.Type, isAwait, counterpart, Declarator.GetLocation()), declaration.GetLocation());
     }

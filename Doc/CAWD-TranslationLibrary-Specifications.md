@@ -48,7 +48,7 @@ The framework manifest lists:
 + The readonly structures that have a default value (see the [Structure Constructors](#structure-constructors) section).
 + The methods excluded from the framework: the public methods, constructors and accessors of the declared types that the framework doesn't declare, because their declaration cannot be translated, or because their type is declared in a Dafny model that doesn't declare them (see below).
 + The names of the .NET assemblies of the reference pack from which the framework was built, whose types are never external types when the framework builder generates the declarations of the framework (see the [Referenced Assemblies](#referenced-assemblies) section).
-+ The external assemblies of the framework, which are not .NET assemblies but contain declared types, such as `MpfrDotNet`, each with the versions of the assembly that the declarations of its types are valid for (see the External Assemblies section of the [CAWD Framework specification](CAWD-Framework-Specifications.md)).
++ The external assemblies of the framework, which are not .NET assemblies but contain declared types, such as `MpfrDotNet`, each with the versions of the assembly that the declarations of its types are valid for (see the External Assemblies section of the [CAWD Framework specification](CAWD-Framework-Specifications.md)). A use of the types of an external assembly is not supported if the compilation references a version that is not listed (see the [Exact Rationals](#exact-rationals) section).
 
 A class or an interface is declared in the framework if its documentation comment ID is in the framework manifest. An accessor of a public property of such a class or interface, other than an indexer, is declared in the framework unless the manifest excludes it, whether the contract catalog has a contract for the property or not, so that the properties of the declared types can be used (see the [Throwing Methods](#throwing-methods) section). The `get` accessor of an indexer is declared in the framework only if it is a framework function, and the `set` accessor of an indexer of a collection is declared unless the manifest excludes it, as the accessors of a property. Another public method or constructor of such a class or interface, declared by the type itself, is declared in the framework if it is a framework function, and otherwise unless the manifest excludes it, whether the contract catalog has a contract for it or not: the catalog only has an entry for the methods whose documentation states a condition or an exception.
 
@@ -1301,7 +1301,7 @@ A static property cannot be `virtual`, `override` or `abstract`. The `get` acces
 
 #### Static Initialization
 
-C# runs the initializers of static fields and the static constructor of a class once, before the first use of the class, at a time that the code doesn't control. The translated code has no corresponding point. For this reason, Dafny knows nothing of the initial values of static fields, beyond their types: no code assumes that the static constructor has run, or has not run.
+C# runs the initializers of static fields and the static constructor of a class once, before the first use of the class, at a time that the code doesn't control. The translated code has no corresponding point. For this reason, Dafny knows nothing of the initial values of static fields, beyond their types: no code assumes that the static constructor has run, or has not run. The only exception is a `static readonly` field of type `mpq_t` or `mpz_t` whose initializer is a constant of the model (see the [Exact Rational Static Fields](#exact-rational-static-fields) section).
 
 To verify the initialization code nonetheless, a class that has static fields or static auto-properties with an initializer, or a static constructor, gets a static initializer method, written after the class in its `DafnyFile`. This method is never called:
 
@@ -1700,6 +1700,7 @@ A type is translated as follows. Other types are not supported.
 | `char` | `char16` |
 | `float` | `float32` (see the [Floating Point](#floating-point) section) |
 | `double` | `float64` (see the [Floating Point](#floating-point) section) |
+| `MpirDotNet.mpq_t` and `MpirDotNet.mpz_t` of MpfrDotNet | `rational` and `integer`, or `Nullable<rational>` and `Nullable<integer>` if the type can be `null` (see the [Exact Rationals](#exact-rationals) section) |
 | `string` | As a class (see the [Strings](#strings) section) |
 | A single-dimensional array, `<<elementType>>[]` | `array<<<elementType>>>`, or `array?<<<elementType>>>` if the type can be `null` (see the [Arrays](#arrays) section) |
 | `System.ReadOnlySpan<<<elementType>>>` or `System.Span<<<elementType>>>` | The subset type of the span datatype, with the `e_` prefix, followed by `<<<elementType>>>` (see the [Spans](#spans) section) |
@@ -2134,6 +2135,8 @@ datatype Nullable<T> = NoValue | HasValue(Value: T)
 ```
 
 A nullable type parameter, such as `T?` with the `struct` constraint, is not supported, since the `struct` constraint is not supported.
+
+The reference types `mpq_t` and `mpz_t` of MpfrDotNet, which are value types in Dafny, are also translated to `Nullable<rational>` and `Nullable<integer>` when they can be `null` (see the [Exact Rationals](#exact-rationals) section).
 
 The following expressions are supported. In all of them, operands are written several times, which is equivalent to evaluating them once, since their calls and creations are hoisted.
 
@@ -3031,7 +3034,7 @@ using <<declaration>>;
 
 *resource* is a local variable declaration, or an expression. In the second form, a using declaration, *declaration* is a local variable declaration, and *body* is the rest of the enclosing block, after the declaration. `await using` is specified in the [Await Using](#await-using) section.
 
-The type of the resource must be a class or an interface that implements `System.IDisposable`, declared in the [CAWD framework](#cawd-framework). The `Dispose` method that C# calls is obtained from the semantic model.
+The type of the resource must be a class or an interface that implements `System.IDisposable`, declared in the [CAWD framework](#cawd-framework). The `Dispose` method that C# calls is obtained from the semantic model. A resource of type `mpq_t` or `mpz_t` of MpfrDotNet has no disposal (see the [Exact Rational Disposal](#exact-rational-disposal) section).
 
 A `using` statement is translated to the declaration of the resource, followed by the translation of the `try` statement `try <<body>> finally { <<disposal>> }` (see the [Try Statement](#try-statement) section). The declaration of the resource is:
 
@@ -4406,6 +4409,104 @@ The framework declares the following members as framework functions that read no
 
 The other members of these types are not declared, and their use is not supported, as for any member that the framework doesn't declare. This excludes in particular `Math.Sqrt`, `Math.Pow`, `Math.Exp`, `Math.Log`, the trigonometric functions, whose results .NET doesn't round correctly or whose model is nonlinear, `double.IsNegative`, `Math.CopySign` and `BitConverter`, which show the sign of a zero, and `ToString`, `Parse` and the other formatting and parsing members.
 
+### Exact Rationals
+
+`MpirDotNet.mpq_t` and `MpirDotNet.mpz_t`, the exact rational and integer types of the `MpfrDotNet` assembly of the `dlebansais.MpfrDotNet` package, are translated to the newtypes `rational` and `integer` of the framework, declared as `newtype rational = real` and `newtype integer = int`, with fixed names, as `int32` is for `int` (see the Exact Rationals section of the [CAWD Framework specification](CAWD-Framework-Specifications.md)). Their arithmetic is exact, so Dafny reasons on the values that the code computes: there is no rounding, except in the conversions to `float` and `double`, and no overflow.
+
+An instance of these types is a reference to a native value. In the subset of their API that the framework declares, an instance is created with its value and never modified: every operator returns a new instance, and the other members read a value. Within this subset, two references to the same instance cannot be told apart from two instances with the same value, so an instance is modeled by its value. A use of a member that modifies an instance, or that depends on its identity, is not supported (see the [Exact Rational Members](#exact-rational-members) section).
+
+The two types are recognized by their documentation comment IDs, `T:MpirDotNet.mpq_t` and `T:MpirDotNet.mpz_t`, when their assembly is named `MpfrDotNet`. A type of another assembly with the same documentation comment ID is not recognized. The declarations of the framework are valid only for the versions of the assembly that the `ExternalAssemblies` of the framework manifest list for it (see the [CAWD Framework](#cawd-framework) section). A use of these types when the compilation references a version of `MpfrDotNet` that is not listed is not supported (`ExternalAssemblyVersion`): its members could behave differently, as those of version 1.1.0, whose constructors don't canonicalize the values.
+
+#### Exact Rational Types
+
+| C# type | Dafny type |
+| ------- | ---------- |
+| `mpq_t`, not annotated as nullable | `rational` |
+| `mpz_t`, not annotated as nullable | `integer` |
+| `mpq_t?`, or `mpq_t` in a nullable-disabled context | `Nullable<rational>` |
+| `mpz_t?`, or `mpz_t` in a nullable-disabled context | `Nullable<integer>` |
+
+These reference types of C# are value types in Dafny: a type that can be `null`, as specified for a class in the [Types](#types) section, is translated with the `Nullable` datatype of the nullable value types (see the [Nullable Value Types](#nullable-value-types) section). The same rule applies to a type argument, so that `List<mpq_t>` is a list of `rational` values, and `List<mpq_t?>` a list of `Nullable<rational>` values. As for any type argument, these two types differ in Dafny, and a conversion between them is not supported (`NullableAnnotationConversion`).
+
+C# has no conversion between `mpq_t` and `mpq_t?`, while their Dafny types differ. The form of a value of these types is given by the declared type of what it reads: a variable, a parameter, a field, a property, an array element, or the return type of a method, an operator or a conversion. A creation has the form `rational` or `integer`, and `null` the form `Nullable`. The form of a value is converted to the form of the place where it is stored, passed or used: the declared type of the variable, the parameter, the field, the property or the return value, the parameter of the operator or the conversion, and, for the receiver of a member, the form `rational` or `integer`:
+
+| From | To | Translation result |
+| ---- | -- | ------------------ |
+| `rational` | `Nullable<rational>` | `HasValue(<<value>>)` |
+| `Nullable<rational>` | `rational` | `<<value>>.Value` |
+
+The same applies to `integer`. Dafny reports an error if it cannot prove that `<<value>>.Value` is applied to a `HasValue` value, where C# throws `NullReferenceException` for a member access or an operator, which pass the reference to native code. The null-forgiving operator `!` has no translation of its own: `y!` is the value of `y`, converted to the form of where it is used, so that a value that can be `null` is checked where it is used without being tested. This is stricter than C#, which also allows the conversion of a `null` that is never dereferenced.
+
+| C# | Translation result |
+| -- | ------------------ |
+| `null`, or `default`, converted to `mpq_t?` | `NoValue` |
+| `<<x>> is null` | `<<x>>.NoValue?`, if *x* can be `null` |
+| `<<x>> is not null` | `!(<<x>>.NoValue?)`, if *x* can be `null` |
+| `<<x>> is mpq_t <<v>>` | `<<x>>.HasValue?`, with `<<v>> := <<x>>.Value` as the binding of the pattern variable, or `true` and `<<v>> := <<x>>` if *x* cannot be `null` |
+| `<<x>> ?? <<y>>`, with *y* that cannot be `null` | `(if <<x>>.HasValue? then <<x>>.Value else <<y>>)` |
+| `<<x>> ?? <<y>>`, with *y* that can be `null` | `(if <<x>>.HasValue? then <<x>> else <<y>>)` |
+| `<<x>>?.<<member>>` | `(if <<x>>.HasValue? then <<access>> else NoValue)`, where *access* is the member access applied to `<<x>>.Value`, converted to `Nullable` if needed |
+| `ArgumentNullException.ThrowIfNull(<<x>>)` | `assert <<x>>.HasValue?` |
+
+The other rules of the comparisons with `null`, of the null-coalescing operator and of the argument guards apply as for a class: for example, `<<x>> is null` is `false` in a condition of a contract if *x* cannot be `null`, and `ArgumentNullException.ThrowIfNull(<<x>>)` has no translation in this case (see the [Argument Guards](#argument-guards) section). `<<x>> == null` doesn't compile for `mpq_t`, since C# finds it ambiguous between the `==` operators with an `mpq_t?` and with an `mpz_t?` on the right. The default value of `mpq_t?` and `mpz_t?` is `NoValue`, and `mpq_t` and `mpz_t`, not annotated as nullable, have no default value (see the [Fields](#fields) section).
+
+#### Exact Rational Operators
+
+The operators and the conversions of `mpq_t` and `mpz_t` are user-defined operators that the framework declares as framework functions that read no mutable state. As for the other operators of framework types (see the [Binary Operators](#binary-operators) section), an operator is translated to a call of the static function of the overload that the semantic model gives: `<<x>> + <<y>>` on `mpq_t` is translated to `rational.<<#op_Addition>>(<<x>>, <<y>>)`, and `<<z>> * 2` on `mpz_t` to `integer.<<#op_Multiply>>(<<z>>, 2)`, with the overload for `mpz_t` and `long`. The operands are converted to the forms of the parameters of the operator: the comparisons and the equality take `mpq_t?` and `mpz_t?` operands, so that `<<x>> < <<y>>` is translated to `rational.<<#op_LessThan>>(HasValue(<<x>>), HasValue(<<y>>))` if neither *x* nor *y* can be `null`. These functions follow the order of MpfrDotNet, in which `null` is before any value, and compare an operand of type `double` or `float` with its exact value. `==` and `!=` are the value equality of `op_Equality` and `op_Inequality`, never a reference equality.
+
+| C# | Translation result |
+| -- | ------------------ |
+| `<<x>> <<operator>> <<y>>`, `<<operator>><<x>>` | `<<#type>>.<<#operator>>(<<x>>, <<y>>)`, `<<#type>>.<<#operator>>(<<x>>)` |
+| `<<target>> <<operator>>= <<y>>` | `<<target>> := <<#type>>.<<#operator>>(<<target>>, <<y>>);` |
+| `<<target>>++`, `<<target>>--`, on `mpz_t` | `<<target>> := integer.<<#op_Increment>>(<<target>>);`, or with `<<#op_Decrement>>` |
+
+Here *type* is `rational` or `integer`, the type that declares the operator. In a compound assignment and an increment, the target is read in the form of the first parameter of the operator, `<<target>>.Value` if the target can be `null`, and the result is converted to the form of the target. The preconditions of the functions are checked by Dafny: for example, the divisor of `/` on `mpq_t` must not be zero, where MpfrDotNet throws `DivideByZeroException`.
+
+#### Exact Rational Creations and Conversions
+
+A constructor of `mpq_t` or `mpz_t` that the framework declares is a static function of the newtype, as the constructor of `string` from a `char` and a count (see the [Creation](#creation) section): `new mpq_t(1, 100UL)`, and the target-typed `new(1, 100UL)`, are translated to `rational.<<#ctor>>(1, 100)`. The obsolete overloads with a `canonicalize` parameter, whose use C# reports with a warning, are translated in the same way: the model ignores the parameter, since every value of MpfrDotNet 1.1.1 is canonical. The implicit and explicit conversions are user-defined conversions, translated to calls of the functions of `op_Implicit` and `op_Explicit`, such as `rational.<<#op_Implicit>>(<<l>>)` for a `long` converted to `mpq_t`.
+
+A constant argument of type `double` or `float` is translated to its exact value (see the [Floating-Point Constants](#floating-point-constants) section), so that a precondition that requires a finite value, as in the conversion of a `double` to `mpq_t`, is proven. The conversion from `double` is exact, but the `double` is not the decimal number written in the code: `mpq_t rate = 0.03;` is 0.0299999999999999988897769753748….
+
+A creation and a conversion of these types are expressions, which are not hoisted: they can be used in contracts, in pure methods, which they don't make impure, and in lambdas, since they read no mutable state.
+
+#### Exact Rational Constant Strings
+
+A constructor from a string, `new mpq_t(<<text>>)`, `new mpq_t(<<text>>, <<base>>)` and their obsolete overloads with a `canonicalize` parameter, `new mpz_t(<<text>>)` and `new mpz_t(<<text>>, <<base>>)`, is supported only with a constant *text* and a constant *base*. The translation library parses the text, and the creation is translated to its exact value: `(<<n>> as integer)` for `mpz_t`, and for `mpq_t`, after canonicalization, `(<<n>>.0 as rational)` if the denominator is 1, or `((<<n>>.0 / <<d>>.0) as rational)` otherwise, where *n* and *d* are written in decimal. The default base is 10.
+
+The library supports the following subset of the rules of `mpz_set_str` and `mpq_set_str`, on which GMP and MPIR agree:
++ A number is an optional `-`, followed by at least one digit of the base. The digits are `0` to `9`, then the letters `a` to `z`, or `A` to `Z`, for the values 10 to 35.
++ The base is 0, or from 2 to 36. With the base 0, the base of each number is given by its prefix: `0x` or `0X` for 16, `0` for 8, and none for 10.
++ The text of an `mpq_t` is a number, or a number followed by `/` and a denominator, a number without sign that is not zero.
+
+Another text is not supported (`RationalMember`), and the message gives the reason: a sign other than a leading `-`, such as `+` or a sign in a denominator, white space, which GMP and MPIR ignore, the prefix `0b` of the base 0, a prefix without digit, a base from 37 to 62, whose letters depend on their case, another base, a zero denominator, or a character that is not a digit of the base. A text or a base that is not a constant is not supported (`RationalMember`).
+
+#### Exact Rational Members
+
+The members of `mpq_t` and `mpz_t` that the framework declares are framework functions that read no mutable state (see the [Framework Function Call](#framework-function-call) section): `Sign`, `Abs`, `Inverse`, `Equals` with an argument of the same type, `IsEqualTo`, `CompareTo` with a numeric argument, an `mpq_t` or an `mpz_t`, `GetNumerator` and `GetDenominator` of `mpq_t`, `Quotient` and `Remainder` of `mpz_t`, and the static properties `Zero`, `One`, `Two`, `Three`, `Ten`, `NegativeOne`, `NegativeTwo`, `NegativeThree` and `NegativeTen` of `mpz_t`. They are called on the value, in the form `rational` or `integer`, and the static ones on the newtype, as `integer.<<#get_Ten>>()`. They can be used in contracts, invariants, pure methods and lambdas.
+
+`Quotient` and `Remainder` require the rounding `Rounding.TowardNegativeInfinity`, which must be written, since the default rounding, `Rounding.TowardZero`, is not supported, and a positive divisor. With them, the floor of a rational *x* is written `x.GetNumerator().Quotient(x.GetDenominator(), Rounding.TowardNegativeInfinity)`, which Dafny can reason on, since the denominator is positive, and which is the value itself for an integer value, whose denominator is 1. The following is informative: Dafny may need an intermediate assertion, written with `Debug.Assert` (see the [Assertions](#assertions) section), to prove that the sum of two values whose product by an integer is an integer has the same property, such as `Debug.Assert((a + b) * n == Floor(a * n) + Floor(b * n))`.
+
+A member that the framework doesn't declare is not supported (`RationalMember`), and the message names it, with an alternative where there is one: `/` and `%` on `mpz_t`, which truncate the quotient toward zero, while Dafny uses the Euclidean division, have the alternatives `Quotient` and `Remainder` with `Rounding.TowardNegativeInfinity` and a positive divisor, and the shifts the multiplication or the division by a power of two. This includes the members that modify an instance, such as `SetNumerator`, `SetDenominator`, `Canonicalize` and `Swap`, `Clone`, `ToString`, the members of `IConvertible`, `Equals(object)`, `CompareTo(object)`, `GetHashCode`, the constructors from an `mpf_t`, a `bitcount_t` or a byte array, and the number-theoretic members of `mpz_t`. A conversion to `object` or to an interface is not supported, as for any type that the framework declares without bases.
+
+#### Exact Rational Disposal
+
+`mpq_t` and `mpz_t` implement `IDisposable`. An instance is modeled by its value, which remains available after its disposal:
++ A call of `Dispose()` on these types, as an expression statement, has no translation, unless its receiver contains a hoisted part, which is evaluated with `var _ := <<receiver>>;`.
++ A `using` declaration or statement whose resource has one of these types is translated without the `try` statement and the disposal of the [Using Statement](#using-statement) section: a declaration is translated as a local variable declaration, followed by the rest of the block, and `using (<<resource>>) <<body>>` is translated to the body, in a block, preceded by the evaluation of *resource* into a temporary variable if it contains a hoisted part.
+
+The following is informative. This is a trusted assumption: the code must not use an instance after its disposal, which the translation doesn't check. MpfrDotNet throws `ObjectDisposedException` in this case, and its finalizers release the native memory of the temporaries that an expression creates.
+
+#### Exact Rational Static Fields
+
+A `static readonly` field of type `mpq_t` or `mpz_t` of a class without a static constructor, whose initializer is a constant of the model, is translated to a `const` field of the static state with its value (see the [Static State](#static-state) section):
+
+```text
+const <<#name>>: <<type>> := <<initializer>>
+```
+
+so that its value is known wherever the field is read, such as `Money.Cent` in a condition. A constant of the model is a constant, or a creation, an operator, a conversion or a call of a static framework function that reads no mutable state, whose arguments and operands are constants of the model, such as `new(1, 100UL)`, `new("1/10")` or `mpz_t.Ten`. An initializer that reads a field is not a constant of the model: C# reads a field whose initializer has not run yet as `null`. The other static fields follow the [Static Initialization](#static-initialization) section, and their value is unknown.
+
 ## Future Features
 
 This section lists C# features that are not supported in this version of the specification, and that are planned to be supported when the conditions given for each are met. Until then, as for any unsupported feature, the translation of code that uses them fails with `TranslationStatus.Unsupported`.
@@ -4562,6 +4663,8 @@ A code marked *Obsolete* is no longer used: the feature is supported since the v
 | 3018 | `NullableFunction` | A `Func` type that can be `null` | [Function Types](#function-types) |
 | 3019 | `UnsupportedDelegateType` | A delegate type that is not a `Func` type and is not declared in the framework or in the compilation, a declared delegate type with a variant type parameter, a `ref`, `out` or `in` parameter, or a result returned by reference, and an expression tree | [Function Types](#function-types), [Delegate Types](#delegate-types), [Lambda Expression](#lambda-expression) |
 | 3020 | `StructureWithoutDefault` | The default value of a structure that has a field without default value | [Structure Constructors](#structure-constructors) |
+| 3021 | `RationalMember` | A member of `mpq_t` or `mpz_t` of MpfrDotNet that the framework doesn't declare, such as `/` and `%` on `mpz_t`, `ToString` or a member that modifies an instance, and a constructor from a string that is not a constant or whose text is not supported | [Exact Rationals](#exact-rationals) |
+| 3022 | `ExternalAssemblyVersion` | A version of an external assembly, such as MpfrDotNet, that the framework manifest doesn't list for it | [Exact Rationals](#exact-rationals) |
 
 ### Statements
 

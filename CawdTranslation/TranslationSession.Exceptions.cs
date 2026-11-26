@@ -354,6 +354,9 @@ internal sealed partial class TranslationSession
             return;
         }
 
+        if (TryWriteExternalValueCoalesce(writer, coalesce, LeftType, OperatorCounterpart))
+            return;
+
         if (LeftType.TypeKind is not (TypeKind.Class or TypeKind.Interface or TypeKind.Array))
             throw UnsupportedException.Create(UnsupportedCode.NullCoalescingOperand, $"The left operand {coalesce.Value.Syntax} of ?? has a type that is not supported.", coalesce.Syntax.GetLocation());
 

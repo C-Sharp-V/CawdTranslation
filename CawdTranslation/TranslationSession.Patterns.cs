@@ -169,7 +169,19 @@ internal sealed partial class TranslationSession
     {
         bool CanValueBeNull = CanBeNull(inputType);
 
-        if (IsNullableOf(inputType, matchedType))
+        if (IsExternalValueType(inputType) && SymbolEqualityComparer.Default.Equals(inputType.OriginalDefinition, matchedType.OriginalDefinition))
+        {
+            if (CanValueBeNull)
+            {
+                writer.Append(value);
+                writer.WriteText(".HasValue?", counterpart);
+            }
+            else
+            {
+                writer.Write("true", counterpart);
+            }
+        }
+        else if (IsNullableOf(inputType, matchedType))
         {
             writer.Append(value);
             writer.WriteText(".HasValue?", counterpart);
@@ -265,6 +277,11 @@ internal sealed partial class TranslationSession
         else if (inputType.SpecialType == SpecialType.System_String)
         {
             WriteStringFunction(writer, (INamedTypeSymbol)inputType, EqualityOperatorName, p => p.Append(value), p => WriteValue(p, constant), counterpart, location, constant.Syntax.ToString());
+        }
+        else if (IsNull && IsExternalValueType(inputType) && CanBeNull(inputType))
+        {
+            writer.Append(value);
+            writer.WriteText(".NoValue?", counterpart);
         }
         else if (IsNull)
         {
@@ -383,7 +400,12 @@ internal sealed partial class TranslationSession
         main.Write(GetLocalName(Local), VariableCounterpart);
         main.WriteText(" := ", VariableCounterpart);
 
-        if (Declaration.MatchesNull || Declaration.MatchedType is not INamedTypeSymbol Matched || Matched.Equals(inputType, SymbolEqualityComparer.Default) || IsSameOrBase(Matched, inputType))
+        if (IsExternalValueType(inputType) && CanBeNull(inputType) && !CanBeNull(Local.Type))
+        {
+            main.Append(value);
+            main.WriteText(".Value", VariableCounterpart);
+        }
+        else if (Declaration.MatchesNull || Declaration.MatchedType is not INamedTypeSymbol Matched || Matched.Equals(inputType, SymbolEqualityComparer.Default) || IsSameOrBase(Matched, inputType))
         {
             main.Append(value);
         }

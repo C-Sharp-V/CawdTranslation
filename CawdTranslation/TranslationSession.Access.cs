@@ -46,7 +46,7 @@ internal sealed partial class TranslationSession
         target = new();
         target.Append(receiver);
 
-        if (IsNullableValueType(receiverType))
+        if (IsNullableValueType(receiverType) || (IsExternalValueType(receiverType) && CanBeNull(receiverType)))
         {
             target.WriteText(".Value", counterpart);
             Test.Append(receiver);
@@ -69,7 +69,8 @@ internal sealed partial class TranslationSession
         DafnyWriter Receiver = TranslateConditionalReceiver(access, out ITypeSymbol ReceiverType);
         DafnyWriter? Test = GetConditionalTest(Receiver, ReceiverType, Question, out DafnyWriter Target);
         ITypeSymbol Type = access.Type ?? throw new InvalidOperationException($"The expression {access.Syntax} has no type.");
-        bool IsWrapped = IsNullableValueType(Type) && !IsNullableValueType(access.WhenNotNull.Type);
+        bool IsExternal = IsExternalValueType(Type);
+        bool IsWrapped = (IsNullableValueType(Type) && !IsNullableValueType(access.WhenNotNull.Type)) || (IsExternal && !IsNullableExternalValue(access.WhenNotNull));
 
         if (Test is null)
         {
@@ -77,7 +78,7 @@ internal sealed partial class TranslationSession
             return;
         }
 
-        string None = IsNullableValueType(Type) ? "NoValue" : "null";
+        string None = IsNullableValueType(Type) || IsExternal ? "NoValue" : "null";
 
         if (NeedsConditionalHoisting(access))
         {

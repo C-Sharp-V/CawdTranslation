@@ -328,6 +328,17 @@ public enum UnsupportedCode
     StructureWithoutDefault = 3020,
 
     /// <summary>
+    /// Not supported: a member of <c>mpq_t</c> or <c>mpz_t</c> of MpfrDotNet that the CAWD framework doesn't declare, such as a member that modifies an instance,
+    /// <c>ToString</c>, or <c>/</c> and <c>%</c> on <c>mpz_t</c>, or a constructor from a string that is not a constant or that is not supported.
+    /// </summary>
+    RationalMember = 3021,
+
+    /// <summary>
+    /// Not supported: a version of an external assembly, such as MpfrDotNet, that the CAWD framework doesn't list, for which its declarations are not valid.
+    /// </summary>
+    ExternalAssemblyVersion = 3022,
+
+    /// <summary>
     /// Not supported: a statement that is not listed, such as <c>goto</c>, a labeled statement, a <c>checked</c> or <c>unchecked</c> block, <c>unsafe</c> or <c>fixed</c>.
     /// </summary>
     UnsupportedStatement = 4001,

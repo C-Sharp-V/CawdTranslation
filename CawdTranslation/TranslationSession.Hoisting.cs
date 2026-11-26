@@ -40,7 +40,7 @@ internal sealed partial class TranslationSession
                 : !IsTaskMember(Invocation.TargetMethod) && !IsFrameworkFunction(Invocation.TargetMethod) && !IsFunctionInvoke(Invocation.TargetMethod) && !IsHasFlag(Invocation.TargetMethod) && !IsEnumIsDefined(Invocation.TargetMethod) && !IsNullableMember(Invocation.TargetMethod) && !IsRecordEqualsCall(Invocation.TargetMethod) && !IsPureMethod(Invocation.TargetMethod),
             IAwaitOperation Await => IsHoistedAwait(Await),
             IDelegateCreationOperation Creation => IsClosureType(Creation.Type),
-            IObjectCreationOperation Creation => Creation.Constructor is not IMethodSymbol Constructor || !IsFrameworkFunction(Constructor),
+            IObjectCreationOperation Creation => (Creation.Constructor is not IMethodSymbol Constructor || !IsFrameworkFunction(Constructor)) && !IsExternalValueStringCreation(Creation),
             IArrayCreationOperation => true,
             ICollectionExpressionOperation Collection => Collection.Type?.TypeKind != TypeKind.Struct || IsWritableSpan(Collection.Type),
             IWithOperation With => With.Type?.TypeKind != TypeKind.Struct || HasBypassedPreconditions(With),

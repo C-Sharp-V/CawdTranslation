@@ -144,13 +144,16 @@ newtype rational = real
         ensures other.NaN? ==> m_c43c1dd54d49f91d(other) > 0
         ensures !other.NaN? ==> HasSign(m_c43c1dd54d49f91d(other), CompareWithFloat(this as real, other))
 
-    // GetDenominator: a positive denominator. That the fraction is canonical is not stated.
+    // GetDenominator: a positive denominator, 1 for an integer value. Every value of MpfrDotNet is canonical, but only this consequence of the canonical
+    // form is stated, which Dafny can use without nonlinear reasoning.
     function {:axiom} m_f5543ede36c49aee(): integer
         ensures m_f5543ede36c49aee() > 0
+        ensures this as real == (this as real).Floor as real ==> m_f5543ede36c49aee() == 1
 
-    // GetNumerator: the numerator of the fraction whose denominator is GetDenominator.
+    // GetNumerator: the numerator of the fraction whose denominator is GetDenominator, the value itself for an integer value.
     function {:axiom} m_dca9832cd0b82578(): integer
         ensures (m_dca9832cd0b82578() as int as real) / (m_f5543ede36c49aee() as int as real) == this as real
+        ensures this as real == (this as real).Floor as real ==> m_dca9832cd0b82578() as int == (this as real).Floor
 
     // op_Addition(MpirDotNet.mpq_t,MpirDotNet.mpq_t).
     static function m_391c6b86967b8c1f(x: rational, y: rational): rational

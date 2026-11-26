@@ -88,14 +88,14 @@ A comparison with a `double` operand *d* compares with its exact value: it is fa
 | `Sign` | `-1`, `0` or `1`, according to the sign of the value. |
 | `Abs()` | The absolute value. |
 | `Inverse()` | `1.0 / x`. Dafny reports an error if it cannot prove `x != 0.0`. |
-| `Equals(mpq_t? other)`, `IsEqualTo(mpq_t other)`, `Equals(object? obj)` with an `mpq_t` argument | Value equality, `false` for `null`. |
+| `Equals(mpq_t? other)`, `IsEqualTo(mpq_t other)` | Value equality, `false` for `null`. |
 | `CompareTo(mpq_t? other)`, `CompareTo(mpz_t? other)`, `CompareTo(long other)`, `CompareTo(ulong other)` | An integer whose sign is the sign of `x - other`: MPIR and GMP don't guarantee that it is -1, 0 or 1. Positive for `null`, as for the other comparable types of .NET. |
 | `CompareTo(double other)` | As above, with the order of the comparisons with a `double`: positive for NaN. |
 | `GetNumerator()`, `GetDenominator()` | The numerator and the denominator of the canonical form, as `mpz_t`. Each call returns a new instance in MpfrDotNet 1.1.1, so they behave as values. See below. |
 
 All these members are framework functions that read no mutable state, and can be used in conditions.
 
-`GetNumerator` and `GetDenominator` are declared as framework functions `Numerator(x: real): int` and `Denominator(x: real): int`, whose postconditions state `Denominator(x) > 0` and `Numerator(x) as real / Denominator(x) as real == x`. The postconditions don't state that the fraction is canonical: Dafny cannot use it, and leaving it out keeps the declarations sound. With them, the floor of `x` is written `x.GetNumerator().Quotient(x.GetDenominator(), Rounding.TowardNegativeInfinity)`, which Dafny can reason on, since the divisor is positive (see [Operations On `mpz_t`](#operations-on-mpz_t)), and the ceiling and the truncation likewise, with the other rounding modes once they are supported.
+`GetNumerator` and `GetDenominator` are declared as framework functions `Numerator(x: real): int` and `Denominator(x: real): int`, whose postconditions state `Denominator(x) > 0` and `Numerator(x) as real / Denominator(x) as real == x`, and, for an integer value, `x == x.Floor as real`, that `Denominator(x) == 1` and `Numerator(x) == x.Floor`. The postconditions don't state that the fraction is canonical in general, which Dafny cannot use without nonlinear reasoning, but only this consequence of it. It is sound because every value of MpfrDotNet 1.1.1 is canonical, and the canonical fraction of an integer has the denominator 1. It lets Dafny prove that the floor of an integer value is that value, such as the floor of an amount in whole cents multiplied by 100. With them, the floor of `x` is written `x.GetNumerator().Quotient(x.GetDenominator(), Rounding.TowardNegativeInfinity)`, which Dafny can reason on, since the divisor is positive (see [Operations On `mpz_t`](#operations-on-mpz_t)), and the ceiling and the truncation likewise, with the other rounding modes once they are supported.
 
 The following is informative. MpfrDotNet has no `Floor()`, `Ceiling()` or `Truncate()` on `mpq_t`, following GMP, whose rational API is deliberately small: it gives access to the numerator and the denominator, and leaves rounding to the integer division functions. This proposal doesn't ask for them.
 
@@ -157,6 +157,7 @@ The following members modify an instance, depend on its identity, or have no exa
 + `CreateArray` and `ClearArray`.
 + `mpz_t.Divide`, `NthRoot` and `SqrtRemainder` with `out` results, and the other members of `mpz_t` not listed above: the bitwise members, the number-theoretic members such as `PowerMod`, `IsDivisible`, `Pow`, `NthRoot` and `Sqrt`, and the random number generators. Some of them can be added later, as framework functions with an exact model.
 + `ToString`, `ToByteArray`, and the parsing of a non-constant string.
++ `Equals(object? obj)`, `CompareTo(object? obj)` and `GetHashCode`: use `Equals(mpq_t? other)`, `IsEqualTo` or `==`, and `CompareTo` with an argument of a supported type.
 + `object.ReferenceEquals` on these types, a conversion to `object` or to an interface, and the use of an instance in a `lock` statement.
 
 ## Framework Integration

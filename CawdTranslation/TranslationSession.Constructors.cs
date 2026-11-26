@@ -1,5 +1,6 @@
 namespace CSharpV.Cawd.Translation;
 
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.CodeAnalysis;
@@ -140,7 +141,7 @@ internal sealed partial class TranslationSession
         {
             writer.Write("false", counterpart);
         }
-        else if (type.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T)
+        else if (type.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T || IsExternalValueType(type))
         {
             writer.Write("NoValue", counterpart);
         }
@@ -168,7 +169,7 @@ internal sealed partial class TranslationSession
     }
 
     // var <<#name>>: <<type>>, or const for a readonly field, the backing field of a property with no set accessor, or a captured parameter.
-    private void WriteField(DafnyWriter writer, InstanceField field)
+    private void WriteField(DafnyWriter writer, InstanceField field, Action<DafnyWriter>? writeValue = null)
     {
         Counterpart NameCounterpart = Counterpart.Of(field.Identifier);
         Location NameLocation = field.Identifier.GetLocation();
@@ -197,6 +198,7 @@ internal sealed partial class TranslationSession
         writer.Write(":", NameCounterpart);
         writer.WriteSpace();
         WriteType(writer, field.Type, TypeSyntax is null ? NameCounterpart : Counterpart.Of(TypeSyntax), NameLocation);
+        writeValue?.Invoke(writer);
         writer.WriteLine();
     }
 

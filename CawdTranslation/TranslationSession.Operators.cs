@@ -21,6 +21,9 @@ internal sealed partial class TranslationSession
     {
         Location OperationLocation = operation.Syntax.GetLocation();
 
+        if (!IsFrameworkOperator(method) && IsExternalValueMember(method))
+            throw CreateExternalValueMemberException(method, OperationLocation);
+
         if (!IsFrameworkOperator(method))
             throw UnsupportedException.Create(UnsupportedCode.UserDefinedOperator, $"The operator {method.Name} of {method.ContainingType.ToDisplayString()} in {operation.Syntax} is not supported: only the operators of framework types that the framework declares as framework functions are.", OperationLocation);
 

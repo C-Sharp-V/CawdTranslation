@@ -78,7 +78,9 @@ internal sealed partial class TranslationSession
                 ? Source
                 : IsArrayMember(method)
                     ? throw UnsupportedException.Create(UnsupportedCode.UnsupportedArrayMember, $"The member {method.Name} of an array is not supported.", location)
-                    : throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The member {method.ToDisplayString()} has no source, and is not declared in the CAWD framework.", location, method);
+                    : IsExternalValueMember(method)
+                        ? throw CreateExternalValueMemberException(method, location)
+                        : throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The member {method.ToDisplayString()} has no source, and is not declared in the CAWD framework.", location, method);
 
     // A call of a framework function is translated in place. A call of a method that can throw is hoisted with its exception exit, and another call is
     // translated in place in a direct position, and hoisted elsewhere.
@@ -328,6 +330,9 @@ internal sealed partial class TranslationSession
             return;
         }
 
+        if (TryWriteExternalValueStaticPrefix(writer, type, counterpart, location))
+            return;
+
         IdentifierKind Kind = type.TypeKind == TypeKind.Struct ? IdentifierKind.Datatype
             : type.TypeKind == TypeKind.Interface ? IdentifierKind.Interface
             : IdentifierKind.Trait;
@@ -544,6 +549,9 @@ internal sealed partial class TranslationSession
         // A type of another compilation of the list is created with the symbols of its source.
         INamedTypeSymbol Type = ToSourceType(CreatedType);
         IMethodSymbol Constructor = ToSourceSymbol(CreatedConstructor);
+
+        if (TryWriteExternalValueCreation(writer, creation, Type, Constructor))
+            return;
 
         if (Type.DeclaringSyntaxReferences.IsEmpty)
         {

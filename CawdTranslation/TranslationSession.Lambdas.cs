@@ -221,6 +221,7 @@ internal sealed partial class TranslationSession
             case IRangeOperation:
             case IConversionOperation { Type.Name: nameof(Index), Type.ContainingNamespace.Name: nameof(System), Operand.Type.SpecialType: SpecialType.System_Int32 }:
             case IConditionalOperation or ICoalesceOperation or IArgumentOperation:
+            case IObjectCreationOperation Creation when IsExternalValueType(Creation.Type) && (IsExternalValueStringCreation(Creation) || (Creation.Constructor is IMethodSymbol Constructor && IsStateFreeCall(Constructor))):
                 break;
             default:
                 return operation;

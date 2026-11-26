@@ -151,6 +151,15 @@ internal class RationalModelTest
                 assert integer.<<ZFromBigInteger>>(integer.<<ZToBigInteger>>(z)) == z;
             }
 
+            // The fraction of an integer value is the value over 1, so its floor is the value, which gives the floor of an integer value without nonlinear
+            // reasoning.
+            method IntegerFraction(k: int, x: rational)
+                requires x as real == k as real
+            {
+                assert x.<<QDenominator>>() == 1 && x.<<QNumerator>>() as int == k;
+                assert x.<<QNumerator>>().<<ZQuotient>>(x.<<QDenominator>>(), 2) as int == k;
+            }
+
             // A small rational converts to a finite double.
             method ToDouble(x: rational)
                 requires -1.0 < x < 1.0
@@ -173,6 +182,8 @@ internal class RationalModelTest
     [TestCase("method M(a: integer, b: integer) { var q := a.<<ZQuotient>>(b, 2); }", "function precondition could not be proved")]
     [TestCase("method M(a: integer) { var l := integer.<<ZToLong>>(a); }", "function precondition could not be proved")]
     [TestCase("method M(x: rational) requires x == 0.5 { assert x.<<QDenominator>>() == 2; }", "assertion might not hold")]
+    [TestCase("method M(x: rational) requires x == 0.5 { assert x.<<QDenominator>>() == 1; }", "assertion might not hold")]
+    [TestCase("method M(x: rational) requires x != 0.5 { assert x.<<QDenominator>>() == 1; }", "assertion might not hold")]
     [TestCase("method M(a: rational, b: rational) requires a < b { assert a.<<QCompare>>(HasValue(b)) == -1; }", "assertion might not hold")]
     [TestCase("method M(x: rational) { assert rational.<<QLessDouble>>(HasValue(x), NaN) || rational.<<QEqualDouble>>(HasValue(x), NaN); }", "assertion might not hold")]
     public void TestNotProvable(string source, string error)

@@ -152,6 +152,12 @@ internal sealed partial class TranslationSession
 
     private void WriteNamedType(DafnyWriter writer, INamedTypeSymbol type, Counterpart counterpart, Location location)
     {
+        if (IsExternalValueType(type))
+        {
+            WriteExternalValueType(writer, type, counterpart, location);
+            return;
+        }
+
         if (IsTaskType(type))
             throw UnsupportedException.Create(UnsupportedCode.AsynchronousCode, $"The task type {type.ToDisplayString()} is only supported as the return type of a method, or as the type of a task variable.", location);
 

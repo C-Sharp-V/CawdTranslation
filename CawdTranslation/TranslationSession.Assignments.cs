@@ -47,6 +47,9 @@ internal sealed partial class TranslationSession
             case IDeconstructionAssignmentOperation Deconstruction:
                 WriteDeconstruction(context, Deconstruction);
                 break;
+            case IInvocationOperation Invocation when IsExternalValueDispose(Invocation):
+                WriteExternalValueDispose(context, Invocation, semicolon);
+                break;
             case IInvocationOperation Invocation when IsDebugAssert(Invocation.TargetMethod):
                 WriteAssertion(context, Invocation);
                 EndStatement(Writer, semicolon);
@@ -359,6 +362,12 @@ internal sealed partial class TranslationSession
         if (OperandType is null || TargetType is null)
             throw new InvalidOperationException($"The compound assignment {compound.Syntax} has no type.");
 
+        if (compound.OperatorMethod is IMethodSymbol ExternalMethod && IsExternalValueMember(ExternalMethod))
+        {
+            WriteExternalValueAssignment(context, compound, ExternalMethod, compound.Value, semicolon);
+            return;
+        }
+
         string? Function = GetBitwiseFunction(compound.OperatorKind);
         bool IsShift = compound.OperatorKind is BinaryOperatorKind.LeftShift or BinaryOperatorKind.RightShift or BinaryOperatorKind.UnsignedRightShift;
         ITypeSymbol OperatorType = IsShift ? GetShiftOperatorType(compound, TargetType) : OperandType;
@@ -475,6 +484,12 @@ internal sealed partial class TranslationSession
     {
         Counterpart OperatorCounterpart = GetOperatorCounterpart(increment);
         ITypeSymbol? Type = increment.Target.Type;
+
+        if (increment.OperatorMethod is IMethodSymbol ExternalMethod && IsExternalValueMember(ExternalMethod))
+        {
+            WriteExternalValueAssignment(context, increment, ExternalMethod, value: null, semicolon);
+            return;
+        }
 
         if (increment.OperatorMethod is not null || Type is null || !(IsCastType(Type) || IsFloatType(Type)))
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedOperator, $"The operator of {increment.Syntax} is not supported.", increment.Syntax.GetLocation());

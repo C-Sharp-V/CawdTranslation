@@ -45,7 +45,8 @@ internal sealed partial class TranslationSession
         };
 
     /// <summary>
-    /// Writes the comparison of two values with <c>==</c>.
+    /// Writes the comparison of two values with <c>==</c>. Two values of <c>mpq_t</c> or <c>mpz_t</c> with the same form are compared with Dafny's <c>==</c>,
+    /// which is the value equality of MpfrDotNet, including for <c>null</c>.
     /// </summary>
     /// <param name="writer">The writer.</param>
     /// <param name="type">The type of both operands.</param>
@@ -63,7 +64,7 @@ internal sealed partial class TranslationSession
         {
             WriteNullableEquality(writer, Nullable.TypeArguments[0], left, right, counterpart, location);
         }
-        else if (type is INamedTypeSymbol Named && GetEqualityFunction(Named) is IMethodSymbol Function)
+        else if (type is INamedTypeSymbol Named && !IsExternalValueType(Named) && GetEqualityFunction(Named) is IMethodSymbol Function)
         {
             WriteFunctionEquality(writer, Named, Function, left, right, counterpart, location);
         }
@@ -172,13 +173,18 @@ internal sealed partial class TranslationSession
     private void WriteFunctionEquality(DafnyWriter writer, INamedTypeSymbol type, IMethodSymbol function, Action<DafnyWriter> left, Action<DafnyWriter> right, Counterpart counterpart, Location location)
         => WriteStaticFunctionCall(writer, type, function, [left, right], counterpart, location);
 
-    // <<#type>><<typeArguments>>.<<#name>>(<<argument1>>, ..., <<argumentN>>), where the type is the trait of a class or the datatype of a structure.
+    // <<#type>><<typeArguments>>.<<#name>>(<<argument1>>, ..., <<argumentN>>), where the type is the trait of a class or the datatype of a structure, or
+    // rational or integer for mpq_t and mpz_t.
     private void WriteStaticFunctionCall(DafnyWriter writer, INamedTypeSymbol type, IMethodSymbol function, Action<DafnyWriter>[] arguments, Counterpart counterpart, Location location)
     {
-        RequireType(type);
-        writer.Write(GetTypeName(type, type.TypeKind == TypeKind.Struct ? IdentifierKind.Datatype : IdentifierKind.Trait, location), counterpart);
-        WriteTypeArguments(writer, type, counterpart, location);
-        writer.Write(".", counterpart);
+        if (!TryWriteExternalValueStaticPrefix(writer, type, counterpart, location))
+        {
+            RequireType(type);
+            writer.Write(GetTypeName(type, type.TypeKind == TypeKind.Struct ? IdentifierKind.Datatype : IdentifierKind.Trait, location), counterpart);
+            WriteTypeArguments(writer, type, counterpart, location);
+            writer.Write(".", counterpart);
+        }
+
         writer.Write(GetName(IdentifierKind.Method, Identifiers.GetSignature(function), function.Name, location), counterpart);
         writer.Write("(", counterpart);
 

@@ -112,7 +112,7 @@ internal sealed partial class TranslationSession
             ? (ConvertedType.SpecialType == SpecialType.System_Single ? Convert.ToSingle(Constant.Value, CultureInfo.InvariantCulture) : Convert.ToDouble(Constant.Value, CultureInfo.InvariantCulture))
             : Constant.Value;
 
-        writer.WriteText(FormatConstant(Value), counterpart);
+        writer.WriteText(Value is null && IsExternalValueType(ConvertedType) ? "NoValue" : FormatConstant(Value), counterpart);
         return true;
     }
 

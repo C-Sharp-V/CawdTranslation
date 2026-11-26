@@ -144,7 +144,7 @@ internal sealed partial class TranslationSession
     // (if <<x>>.HasValue? then <<x>>.Value else <<y>>), or <<x>> rather than <<x>>.Value if the result is nullable, hoisted if y contains a hoisted part.
     private void WriteNullableCoalesce(DafnyWriter writer, ICoalesceOperation coalesce, Counterpart counterpart)
     {
-        bool IsNullableResult = IsNullableValueType(coalesce.Type);
+        bool IsNullableResult = IsNullableValueType(coalesce.Type) || (IsExternalValueType(coalesce.Type) && IsNullableExternalValue(coalesce.WhenNull));
         DafnyWriter Left = new();
 
         WriteValue(Left, coalesce.Value);
