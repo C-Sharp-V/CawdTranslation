@@ -12,6 +12,7 @@ internal class FrameworkBuilderTest
 {
     private const string Source = """
         {
+          "ExternalAssemblies": [],
           "Types": [
             { "Id": "T:System.Version", "BaseClass": null, "Interfaces": [], "IsCollection": false, "ElementsReadsNoState": false, "IsDerivable": false, "IsModeled": false, "HasDefault": false },
             { "Id": "T:System.IDisposable", "BaseClass": null, "Interfaces": [], "IsCollection": false, "ElementsReadsNoState": false, "IsDerivable": false, "IsModeled": false, "HasDefault": false },
@@ -29,6 +30,7 @@ internal class FrameworkBuilderTest
 
     private const string DerivableSetSource = """
         {
+          "ExternalAssemblies": [],
           "Types": [
             { "Id": "T:System.Collections.Generic.HashSet`1", "BaseClass": null, "Interfaces": [], "IsCollection": true, "ElementsReadsNoState": false, "IsDerivable": true, "IsModeled": true, "HasDefault": false }
           ],
@@ -85,6 +87,7 @@ internal class FrameworkBuilderTest
     {
         const string CollectionSource = """
             {
+              "ExternalAssemblies": [],
               "Types": [
                 { "Id": "T:System.Collections.Generic.List`1", "BaseClass": null, "Interfaces": [], "IsCollection": false, "ElementsReadsNoState": false, "IsDerivable": false, "IsModeled": true, "HasDefault": false },
                 { "Id": "T:System.Collections.Generic.HashSet`1", "BaseClass": null, "Interfaces": [], "IsCollection": false, "ElementsReadsNoState": false, "IsDerivable": false, "IsModeled": true, "HasDefault": false }
@@ -138,6 +141,7 @@ internal class FrameworkBuilderTest
     {
         const string SetSource = """
             {
+              "ExternalAssemblies": [],
               "Types": [
                 { "Id": "T:System.Collections.Generic.HashSet`1", "BaseClass": null, "Interfaces": [], "IsCollection": true, "ElementsReadsNoState": false, "IsDerivable": true, "IsModeled": true, "HasDefault": false }
               ],
@@ -295,23 +299,26 @@ internal class FrameworkBuilderTest
     }
 
     [TestCase("not json", "error: The manifest source is not valid: ")]
-    [TestCase("""{"Types":[],"Functions":[],"AcceptedTypes":[],"Extra":1}""", "error: The manifest source is not valid: The framework manifest has an unknown property $.Extra.")]
-    [TestCase("""{"Types":[{"Id":"T:System.Version","Assembly":"x","BaseClass":null,"Interfaces":[],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":false,"IsModeled":false, "HasDefault": false}],"Functions":[],"AcceptedTypes":[]}""", "error: The manifest source is not valid: The framework manifest has an unknown property $.Types[0].Assembly.")]
-    [TestCase("""{"Types":[{"Id":"T:System.Nothing","BaseClass":null,"Interfaces":[],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":false,"IsModeled":false, "HasDefault": false}],"Functions":[],"AcceptedTypes":[]}""", "error: Unknown documentation comment ID in the manifest source: T:System.Nothing")]
-    [TestCase("""{"Types":[],"Functions":[{"Id":"M:System.Version.Nothing","ReadsNoState":true}],"AcceptedTypes":[]}""", "error: Unknown documentation comment ID in the manifest source: M:System.Version.Nothing")]
-    [TestCase("""{"Types":[{"Id":"T:System.Version","BaseClass":null,"Interfaces":[],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":false,"IsModeled":false, "HasDefault": false},{"Id":"T:System.Version","BaseClass":null,"Interfaces":[],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":false,"IsModeled":false, "HasDefault": false}],"Functions":[],"AcceptedTypes":[]}""", "error: Type listed more than once in the manifest source: T:System.Version")]
-    [TestCase("""{"Types":[{"Id":"T:System.Version","BaseClass":null,"Interfaces":["System.IDisposable"],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":false,"IsModeled":false, "HasDefault": false}],"Functions":[],"AcceptedTypes":[]}""", "error: 'System.IDisposable' is not a base of 'T:System.Version' in .NET")]
-    [TestCase("""{"Types":[{"Id":"T:System.HashCode","BaseClass":null,"Interfaces":[],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":false,"IsModeled":false, "HasDefault": false}],"Functions":[],"AcceptedTypes":[]}""", "error: The manifest source is not valid: the type T:System.HashCode is not a class or an interface, and must be modeled.")]
-    [TestCase("""{"Types":[{"Id":"T:System.Version","BaseClass":null,"Interfaces":[],"IsCollection":false,"ElementsReadsNoState":true,"IsDerivable":false,"IsModeled":false, "HasDefault": false}],"Functions":[],"AcceptedTypes":[]}""", "error: The manifest source is not valid: the type T:System.Version has an Elements function that reads no mutable state, but is not a collection.")]
-    [TestCase("""{"Types":[{"Id":"T:System.Version","BaseClass":null,"Interfaces":[],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":false,"IsModeled":false,"HasDefault":true}],"Functions":[],"AcceptedTypes":[]}""", "error: The manifest source is not valid: the type T:System.Version has a default value, but is not a modeled readonly structure.")]
-    [TestCase("""{"Types":[{"Id":"T:System.IDisposable","BaseClass":null,"Interfaces":[],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":false,"IsModeled":true,"HasDefault":false},{"Id":"T:System.IO.Stream","BaseClass":null,"Interfaces":["System.IDisposable"],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":false,"IsModeled":false,"HasDefault":false}],"Functions":[],"AcceptedTypes":[]}""", "error: The manifest source is not valid: the generated type T:System.IO.Stream declares the modeled base System.IDisposable.")]
-    [TestCase("""{"Types":[{"Id":"T:System.IDisposable","BaseClass":null,"Interfaces":[],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":true,"IsModeled":false, "HasDefault": false}],"Functions":[],"AcceptedTypes":[]}""", "error: The manifest source is not valid: the derivable type T:System.IDisposable is not a class.")]
-    [TestCase("""{"Types":[{"Id":"T:System.IO.Stream","BaseClass":null,"Interfaces":[],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":false,"IsModeled":false, "HasDefault": false},{"Id":"T:System.IO.FileStream","BaseClass":"System.IO.Stream","Interfaces":[],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":true,"IsModeled":false, "HasDefault": false}],"Functions":[],"AcceptedTypes":[]}""", "error: The manifest source is not valid: the base class System.IO.Stream of the derivable type T:System.IO.FileStream is not derivable.")]
-    [TestCase("""{"Types":[],"Functions":[],"AcceptedTypes":[{"Id":"T:System.Uri","Reason":"a"},{"Id":"T:System.Uri","Reason":"a"}]}""", "error: Accepted type listed more than once in the manifest source: T:System.Uri")]
-    [TestCase("""{"Types":[],"Functions":[],"AcceptedTypes":[{"Id":"T:System.Nothing","Reason":"a"}]}""", "error: Unknown documentation comment ID in the manifest source: T:System.Nothing")]
-    [TestCase("""{"Types":[],"Functions":[],"AcceptedTypes":[{"Id":"T:System.InvalidOperationException","Reason":"a"}]}""", "error: Accepted type declared in the framework: T:System.InvalidOperationException")]
-    [TestCase("""{"Types":[],"Functions":[],"AcceptedTypes":[{"Id":"T:System.Uri","Reason":" "}]}""", "error: Accepted type without reason in the manifest source: T:System.Uri")]
-    [TestCase("""{"Types":[],"Functions":[],"AcceptedTypes":[{"Id":"T:System.Uri"}]}""", "error: The manifest source is not valid: The framework manifest has no property $.AcceptedTypes[0].Reason.")]
+    [TestCase("""{"Types":[],"Functions":[],"AcceptedTypes":[]}""", "error: The manifest source is not valid: The framework manifest has no property $.ExternalAssemblies.")]
+    [TestCase("""{"ExternalAssemblies":[{"Name":"MpfrDotNet","Versions":["one"]}],"Types":[],"Functions":[],"AcceptedTypes":[]}""", "error: The manifest source is not valid: The value of $.ExternalAssemblies[0].Versions[0] in the framework manifest is not a version.")]
+    [TestCase("""{"ExternalAssemblies":[{"Name":"MpfrDotNet","Versions":["1.1.1.18"]},{"Name":"mpfrdotnet","Versions":[]}],"Types":[],"Functions":[],"AcceptedTypes":[]}""", "error: External assembly listed more than once in the manifest source: mpfrdotnet")]
+    [TestCase("""{"ExternalAssemblies":[],"Types":[],"Functions":[],"AcceptedTypes":[],"Extra":1}""", "error: The manifest source is not valid: The framework manifest has an unknown property $.Extra.")]
+    [TestCase("""{"ExternalAssemblies":[],"Types":[{"Id":"T:System.Version","Assembly":"x","BaseClass":null,"Interfaces":[],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":false,"IsModeled":false, "HasDefault": false}],"Functions":[],"AcceptedTypes":[]}""", "error: The manifest source is not valid: The framework manifest has an unknown property $.Types[0].Assembly.")]
+    [TestCase("""{"ExternalAssemblies":[],"Types":[{"Id":"T:System.Nothing","BaseClass":null,"Interfaces":[],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":false,"IsModeled":false, "HasDefault": false}],"Functions":[],"AcceptedTypes":[]}""", "error: Unknown documentation comment ID in the manifest source: T:System.Nothing")]
+    [TestCase("""{"ExternalAssemblies":[],"Types":[],"Functions":[{"Id":"M:System.Version.Nothing","ReadsNoState":true}],"AcceptedTypes":[]}""", "error: Unknown documentation comment ID in the manifest source: M:System.Version.Nothing")]
+    [TestCase("""{"ExternalAssemblies":[],"Types":[{"Id":"T:System.Version","BaseClass":null,"Interfaces":[],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":false,"IsModeled":false, "HasDefault": false},{"Id":"T:System.Version","BaseClass":null,"Interfaces":[],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":false,"IsModeled":false, "HasDefault": false}],"Functions":[],"AcceptedTypes":[]}""", "error: Type listed more than once in the manifest source: T:System.Version")]
+    [TestCase("""{"ExternalAssemblies":[],"Types":[{"Id":"T:System.Version","BaseClass":null,"Interfaces":["System.IDisposable"],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":false,"IsModeled":false, "HasDefault": false}],"Functions":[],"AcceptedTypes":[]}""", "error: 'System.IDisposable' is not a base of 'T:System.Version' in .NET")]
+    [TestCase("""{"ExternalAssemblies":[],"Types":[{"Id":"T:System.HashCode","BaseClass":null,"Interfaces":[],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":false,"IsModeled":false, "HasDefault": false}],"Functions":[],"AcceptedTypes":[]}""", "error: The manifest source is not valid: the type T:System.HashCode is not a class or an interface, and must be modeled.")]
+    [TestCase("""{"ExternalAssemblies":[],"Types":[{"Id":"T:System.Version","BaseClass":null,"Interfaces":[],"IsCollection":false,"ElementsReadsNoState":true,"IsDerivable":false,"IsModeled":false, "HasDefault": false}],"Functions":[],"AcceptedTypes":[]}""", "error: The manifest source is not valid: the type T:System.Version has an Elements function that reads no mutable state, but is not a collection.")]
+    [TestCase("""{"ExternalAssemblies":[],"Types":[{"Id":"T:System.Version","BaseClass":null,"Interfaces":[],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":false,"IsModeled":false,"HasDefault":true}],"Functions":[],"AcceptedTypes":[]}""", "error: The manifest source is not valid: the type T:System.Version has a default value, but is not a modeled readonly structure.")]
+    [TestCase("""{"ExternalAssemblies":[],"Types":[{"Id":"T:System.IDisposable","BaseClass":null,"Interfaces":[],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":false,"IsModeled":true,"HasDefault":false},{"Id":"T:System.IO.Stream","BaseClass":null,"Interfaces":["System.IDisposable"],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":false,"IsModeled":false,"HasDefault":false}],"Functions":[],"AcceptedTypes":[]}""", "error: The manifest source is not valid: the generated type T:System.IO.Stream declares the modeled base System.IDisposable.")]
+    [TestCase("""{"ExternalAssemblies":[],"Types":[{"Id":"T:System.IDisposable","BaseClass":null,"Interfaces":[],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":true,"IsModeled":false, "HasDefault": false}],"Functions":[],"AcceptedTypes":[]}""", "error: The manifest source is not valid: the derivable type T:System.IDisposable is not a class.")]
+    [TestCase("""{"ExternalAssemblies":[],"Types":[{"Id":"T:System.IO.Stream","BaseClass":null,"Interfaces":[],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":false,"IsModeled":false, "HasDefault": false},{"Id":"T:System.IO.FileStream","BaseClass":"System.IO.Stream","Interfaces":[],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":true,"IsModeled":false, "HasDefault": false}],"Functions":[],"AcceptedTypes":[]}""", "error: The manifest source is not valid: the base class System.IO.Stream of the derivable type T:System.IO.FileStream is not derivable.")]
+    [TestCase("""{"ExternalAssemblies":[],"Types":[],"Functions":[],"AcceptedTypes":[{"Id":"T:System.Uri","Reason":"a"},{"Id":"T:System.Uri","Reason":"a"}]}""", "error: Accepted type listed more than once in the manifest source: T:System.Uri")]
+    [TestCase("""{"ExternalAssemblies":[],"Types":[],"Functions":[],"AcceptedTypes":[{"Id":"T:System.Nothing","Reason":"a"}]}""", "error: Unknown documentation comment ID in the manifest source: T:System.Nothing")]
+    [TestCase("""{"ExternalAssemblies":[],"Types":[],"Functions":[],"AcceptedTypes":[{"Id":"T:System.InvalidOperationException","Reason":"a"}]}""", "error: Accepted type declared in the framework: T:System.InvalidOperationException")]
+    [TestCase("""{"ExternalAssemblies":[],"Types":[],"Functions":[],"AcceptedTypes":[{"Id":"T:System.Uri","Reason":" "}]}""", "error: Accepted type without reason in the manifest source: T:System.Uri")]
+    [TestCase("""{"ExternalAssemblies":[],"Types":[],"Functions":[],"AcceptedTypes":[{"Id":"T:System.Uri"}]}""", "error: The manifest source is not valid: The framework manifest has no property $.AcceptedTypes[0].Reason.")]
     public void TestInvalidSource(string source, string expected)
     {
         BuilderExitCode ExitCode = Builder.Run(Builder.CreateInputs(source, Path.Combine(Path.GetTempPath(), "unused")), out string Messages);
@@ -319,6 +326,91 @@ internal class FrameworkBuilderTest
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(ExitCode, Is.EqualTo(BuilderExitCode.InvalidInput));
         Assert.That(Messages, Does.StartWith(expected));
+    }
+
+    [Test]
+    public void TestExternalType()
+    {
+        const string ExternalSource = """
+            {
+              "ExternalAssemblies": [
+                { "Name": "MpfrDotNet", "Versions": [ "1.1.0.17", "1.1.1.18" ] }
+              ],
+              "Types": [
+                { "Id": "T:MpirDotNet.mpz_t", "BaseClass": null, "Interfaces": [], "IsCollection": false, "ElementsReadsNoState": false, "IsDerivable": false, "IsModeled": true, "HasDefault": false }
+              ],
+              "Functions": [
+                { "Id": "M:MpirDotNet.mpz_t.get_Zero", "ReadsNoState": true }
+              ],
+              "AcceptedTypes": []
+            }
+            """;
+
+        string Output = Builder.CreateTemporaryDirectory();
+
+        try
+        {
+            // The members of mpz_t are declared in the newtype with the fixed name integer.
+            DafnyModel IntegerModel = new("MpfrDotNet/Integer.dfy", $"newtype integer = int\n{{\n    static function {Builder.GetName(IdentifierKind.Method, "get_Zero")}(): integer\n    {{\n        0\n    }}\n}}\n");
+            BuilderInputs Inputs = Builder.CreateInputs(ExternalSource, Output, Builder.Prelude, IntegerModel) with { ExternalAssemblyPaths = [Builder.MpfrDotNetPath] };
+            BuilderExitCode ExitCode = Builder.Run(Inputs, out string Messages);
+            using FileStream Stream = File.OpenRead(Path.Combine(Output, "CawdFramework.json"));
+            FrameworkManifest Manifest = FrameworkManifestReader.Read(Stream);
+
+            using IDisposable Scope = Assert.EnterMultipleScope();
+            Assert.That(ExitCode, Is.EqualTo(BuilderExitCode.Success), Messages);
+            Assert.That(Manifest.ExternalAssemblies.Select(p => p.Name), Is.EqualTo(["MpfrDotNet"]));
+            Assert.That(Manifest.ExternalAssemblies.SelectMany(p => p.Versions), Is.EqualTo([new Version(1, 1, 0, 17), new Version(1, 1, 1, 18)]));
+            Assert.That(Manifest.RuntimeAssemblies, Does.Not.Contain("MpfrDotNet"), "The runtime assemblies are those of the reference pack only.");
+            Assert.That(Manifest.Types.Where(p => p.Id == "T:MpirDotNet.mpz_t").Select(p => p.Assembly), Is.EqualTo(["MpfrDotNet"]));
+            Assert.That(Manifest.Assemblies.Select(p => p.Name), Has.Member("MpfrDotNet"));
+            Assert.That(Manifest.Functions.Select(p => (p.Id, p.HasBody)), Is.EqualTo([("M:MpirDotNet.mpz_t.get_Zero", true)]));
+            Assert.That(Manifest.ExcludedMethods, Has.Member("M:MpirDotNet.mpz_t.get_One").And.No.Member("M:MpirDotNet.mpz_t.get_Zero"));
+            Assert.That(File.ReadAllText(Path.Combine(Output, "CawdFramework-Audit.md")), Does.Not.Contain("MpirDotNet"), "Only the types of the reference assemblies are audited.");
+        }
+        finally
+        {
+            Directory.Delete(Output, recursive: true);
+        }
+    }
+
+    [Test]
+    public void TestExternalModelNameNotOfTheType()
+    {
+        const string ExternalSource = """{"ExternalAssemblies":[{"Name":"MpfrDotNet","Versions":["1.1.1.18"]}],"Types":[{"Id":"T:MpirDotNet.mpq_t","BaseClass":null,"Interfaces":[],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":false,"IsModeled":true,"HasDefault":false}],"Functions":[],"AcceptedTypes":[]}""";
+
+        DafnyModel RationalModel = new("MpfrDotNet/Rational.dfy", "newtype rational = real\n{\n    static function Helper(): rational { 0.0 }\n}\n");
+        BuilderInputs Inputs = Builder.CreateInputs(ExternalSource, Path.Combine(Path.GetTempPath(), "unused"), Builder.Prelude, RationalModel) with { ExternalAssemblyPaths = [Builder.MpfrDotNetPath] };
+        BuilderExitCode ExitCode = Builder.Run(Inputs, out string Messages);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(ExitCode, Is.EqualTo(BuilderExitCode.InvalidInput));
+        Assert.That(Messages, Does.EndWith("error: 'Helper' in 'MpfrDotNet/Rational.dfy' is not the name of a member of 'T:MpirDotNet.mpq_t'" + Environment.NewLine));
+    }
+
+    [TestCase("""{"ExternalAssemblies":[],"Types":[{"Id":"T:MpirDotNet.mpz_t","BaseClass":null,"Interfaces":[],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":false,"IsModeled":true,"HasDefault":false}],"Functions":[],"AcceptedTypes":[]}""", "error: 'T:MpirDotNet.mpz_t' is in 'MpfrDotNet', which is neither a reference assembly nor an external assembly of the manifest source")]
+    [TestCase("""{"ExternalAssemblies":[{"Name":"MpfrDotNet","Versions":["1.1.0.17"]}],"Types":[{"Id":"T:MpirDotNet.mpz_t","BaseClass":null,"Interfaces":[],"IsCollection":false,"ElementsReadsNoState":false,"IsDerivable":false,"IsModeled":true,"HasDefault":false}],"Functions":[],"AcceptedTypes":[]}""", "error: Version 1.1.1.18 of the external assembly 'MpfrDotNet' is not listed in the manifest source")]
+    public void TestExternalAssemblyNotListed(string source, string expected)
+    {
+        BuilderInputs Inputs = Builder.CreateInputs(source, Path.Combine(Path.GetTempPath(), "unused")) with { ExternalAssemblyPaths = [Builder.MpfrDotNetPath] };
+        BuilderExitCode ExitCode = Builder.Run(Inputs, out string Messages);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(ExitCode, Is.EqualTo(BuilderExitCode.InvalidInput));
+        Assert.That(Messages, Is.EqualTo(expected + Environment.NewLine));
+    }
+
+    [Test]
+    public void TestExternalAssemblyNotFound()
+    {
+        const string Missing = @"C:\nowhere\MpfrDotNet.dll";
+
+        BuilderInputs Inputs = Builder.CreateInputs(Builder.EmptySource, Path.Combine(Path.GetTempPath(), "unused")) with { ExternalAssemblyPaths = [Missing] };
+        BuilderExitCode ExitCode = Builder.Run(Inputs, out string Messages);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(ExitCode, Is.EqualTo(BuilderExitCode.EnvironmentError));
+        Assert.That(Messages, Is.EqualTo($"error: The external assembly was not found at '{Missing}'{Environment.NewLine}"));
     }
 
     [Test]
@@ -483,8 +575,12 @@ internal class FrameworkBuilderTest
             Environment.SetEnvironmentVariable("NUGET_PACKAGES", null);
             string Default = Program.GetReferenceDirectory("1.2.3");
 
+            Environment.SetEnvironmentVariable("NUGET_PACKAGES", PackageRoot);
+            string MpfrDotNet = Program.GetMpfrDotNetPath("1.2.3");
+
             using IDisposable Scope = Assert.EnterMultipleScope();
             Assert.That(Configured, Is.EqualTo(Path.Combine(PackageRoot, "microsoft.netcore.app.ref", "1.2.3", "ref", "net10.0")));
+            Assert.That(MpfrDotNet, Is.EqualTo(Path.Combine(PackageRoot, "dlebansais.mpfrdotnet", "1.2.3", "lib", "netstandard2.0", "MpfrDotNet.dll")));
             Assert.That(Default, Is.EqualTo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".nuget", "packages", "microsoft.netcore.app.ref", "1.2.3", "ref", "net10.0")));
         }
         finally

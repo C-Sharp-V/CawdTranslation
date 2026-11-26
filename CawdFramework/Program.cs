@@ -17,6 +17,7 @@ internal static class Program
     private const string ManifestSourceName = "ManifestSource.json";
     private const string ModelPrefix = "Models/";
     private const string ReferencePackVersionKey = "ReferencePackVersion";
+    private const string MpfrDotNetVersionKey = "MpfrDotNetVersion";
     private const string UsageMessage = "error: Usage: CawdFrameworkBuilder <solution directory>";
 
     /// <summary>
@@ -35,11 +36,12 @@ internal static class Program
         }
 
         Assembly Builder = typeof(Program).Assembly;
-        string ReferencePackVersion = GetReferencePackVersion(Builder);
+        string ReferencePackVersion = GetMetadata(Builder, ReferencePackVersionKey);
         BuilderInputs Inputs = new(ReadResource(Builder, ManifestSourceName),
                                    ReadModels(Builder),
                                    GetReferenceDirectory(ReferencePackVersion),
                                    ReferencePackVersion,
+                                   [GetMpfrDotNetPath(GetMetadata(Builder, MpfrDotNetVersionKey))],
                                    TranslatorFactory.GetPackageVersion(typeof(ContractCatalog).Assembly),
                                    DafnyCommand: "dafny",
                                    Path.Combine(args[0], "CawdTranslation", "Resources"));
@@ -57,6 +59,15 @@ internal static class Program
         => Path.Combine(GetPackageRoot(), "microsoft.netcore.app.ref", referencePackVersion, "ref", "net10.0");
 
     /// <summary>
+    /// Gets the path of the <c>MpfrDotNet</c> assembly of a version of the <c>dlebansais.MpfrDotNet</c> package, in the global packages folder of NuGet: its
+    /// <c>netstandard2.0</c> assembly, which any project that references the package can use.
+    /// </summary>
+    /// <param name="mpfrDotNetVersion">The version of the package.</param>
+    /// <returns>The path.</returns>
+    public static string GetMpfrDotNetPath(string mpfrDotNetVersion)
+        => Path.Combine(GetPackageRoot(), "dlebansais.mpfrdotnet", mpfrDotNetVersion, "lib", "netstandard2.0", "MpfrDotNet.dll");
+
+    /// <summary>
     /// Gets the global packages folder of NuGet: the directory given by the <c>NUGET_PACKAGES</c> environment variable if it is set, and
     /// <c>.nuget/packages</c> in the profile directory of the user otherwise.
     /// </summary>
@@ -70,9 +81,9 @@ internal static class Program
             : Configured;
     }
 
-    // The version of the reference pack, fixed in the project of the builder.
-    private static string GetReferencePackVersion(Assembly builder)
-        => builder.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(p => p.Key == ReferencePackVersionKey)?.Value ?? string.Empty;
+    // A version fixed in the project of the builder, such as that of the reference pack.
+    private static string GetMetadata(Assembly builder, string key)
+        => builder.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(p => p.Key == key)?.Value ?? string.Empty;
 
     private static string ReadResource(Assembly builder, string name)
     {

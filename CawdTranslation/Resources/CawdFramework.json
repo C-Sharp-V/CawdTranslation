@@ -170,6 +170,14 @@
     "mscorlib",
     "netstandard"
   ],
+  "ExternalAssemblies": [
+    {
+      "Name": "MpfrDotNet",
+      "Versions": [
+        "1.1.1.18"
+      ]
+    }
+  ],
   "Assemblies": [
     {
       "Name": "Microsoft.CSharp",
@@ -182,6 +190,10 @@
     {
       "Name": "Microsoft.Win32.Primitives",
       "ContractVersion": "10.0.0.0"
+    },
+    {
+      "Name": "MpfrDotNet",
+      "ContractVersion": null
     },
     {
       "Name": "System.Collections",
@@ -399,6 +411,39 @@
       "ElementsReadsNoState": false,
       "IsDerivable": true,
       "IsModeled": false,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:MpirDotNet.Rounding",
+      "Assembly": "MpfrDotNet",
+      "BaseClass": null,
+      "Interfaces": [],
+      "IsCollection": false,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:MpirDotNet.mpq_t",
+      "Assembly": "MpfrDotNet",
+      "BaseClass": null,
+      "Interfaces": [],
+      "IsCollection": false,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:MpirDotNet.mpz_t",
+      "Assembly": "MpfrDotNet",
+      "BaseClass": null,
+      "Interfaces": [],
+      "IsCollection": false,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
       "HasDefault": false
     },
     {
@@ -3951,6 +3996,1156 @@
   ],
   "Functions": [
     {
+      "Id": "M:MpirDotNet.mpq_t.#ctor",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.#ctor(MpirDotNet.mpq_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.#ctor(MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.#ctor(MpirDotNet.mpz_t,MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.#ctor(MpirDotNet.mpz_t,MpirDotNet.mpz_t,System.Boolean)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.#ctor(System.Double)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.#ctor(System.Int64)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.#ctor(System.Int64,System.UInt64)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.#ctor(System.Int64,System.UInt64,System.Boolean)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.#ctor(System.UInt64)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.#ctor(System.UInt64,System.UInt64)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.#ctor(System.UInt64,System.UInt64,System.Boolean)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.Abs",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.CompareTo(MpirDotNet.mpq_t)",
+      "ReadsNoState": true,
+      "HasBody": false
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.CompareTo(MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": false
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.CompareTo(System.Double)",
+      "ReadsNoState": true,
+      "HasBody": false
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.CompareTo(System.Int64)",
+      "ReadsNoState": true,
+      "HasBody": false
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.CompareTo(System.UInt64)",
+      "ReadsNoState": true,
+      "HasBody": false
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.Equals(MpirDotNet.mpq_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.GetDenominator",
+      "ReadsNoState": true,
+      "HasBody": false
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.GetNumerator",
+      "ReadsNoState": true,
+      "HasBody": false
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.Inverse",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.IsEqualTo(MpirDotNet.mpq_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.get_Sign",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.op_Addition(MpirDotNet.mpq_t,MpirDotNet.mpq_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.op_Division(MpirDotNet.mpq_t,MpirDotNet.mpq_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.op_Equality(MpirDotNet.mpq_t,MpirDotNet.mpq_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.op_Equality(MpirDotNet.mpq_t,MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.op_Equality(MpirDotNet.mpq_t,System.Double)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.op_Equality(MpirDotNet.mpq_t,System.Int64)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.op_Equality(MpirDotNet.mpq_t,System.UInt64)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.op_Equality(System.Double,MpirDotNet.mpq_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.op_Equality(System.Int64,MpirDotNet.mpq_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.op_Equality(System.UInt64,MpirDotNet.mpq_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.op_Explicit(MpirDotNet.mpq_t)~System.Double",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.op_Explicit(MpirDotNet.mpq_t)~System.Single",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.op_GreaterThan(MpirDotNet.mpq_t,MpirDotNet.mpq_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.op_GreaterThan(MpirDotNet.mpq_t,MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.op_GreaterThan(MpirDotNet.mpq_t,System.Double)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.op_GreaterThan(MpirDotNet.mpq_t,System.Int64)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.op_GreaterThan(MpirDotNet.mpq_t,System.UInt64)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.op_GreaterThan(System.Double,MpirDotNet.mpq_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.op_GreaterThan(System.Int64,MpirDotNet.mpq_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.op_GreaterThan(System.UInt64,MpirDotNet.mpq_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.op_GreaterThanOrEqual(MpirDotNet.mpq_t,MpirDotNet.mpq_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.op_GreaterThanOrEqual(MpirDotNet.mpq_t,MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.op_GreaterThanOrEqual(MpirDotNet.mpq_t,System.Double)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.op_GreaterThanOrEqual(MpirDotNet.mpq_t,System.Int64)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.op_GreaterThanOrEqual(MpirDotNet.mpq_t,System.UInt64)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.op_GreaterThanOrEqual(System.Double,MpirDotNet.mpq_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.op_GreaterThanOrEqual(System.Int64,MpirDotNet.mpq_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.op_GreaterThanOrEqual(System.UInt64,MpirDotNet.mpq_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.op_Implicit(System.Double)~MpirDotNet.mpq_t",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.op_Implicit(System.Int32)~MpirDotNet.mpq_t",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.op_Implicit(System.Int64)~MpirDotNet.mpq_t",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.op_Implicit(System.Single)~MpirDotNet.mpq_t",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.op_Implicit(System.UInt32)~MpirDotNet.mpq_t",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.op_Implicit(System.UInt64)~MpirDotNet.mpq_t",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.op_Inequality(MpirDotNet.mpq_t,MpirDotNet.mpq_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.op_Inequality(MpirDotNet.mpq_t,MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.op_Inequality(MpirDotNet.mpq_t,System.Double)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.op_Inequality(MpirDotNet.mpq_t,System.Int64)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.op_Inequality(MpirDotNet.mpq_t,System.UInt64)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.op_Inequality(System.Double,MpirDotNet.mpq_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.op_Inequality(System.Int64,MpirDotNet.mpq_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.op_Inequality(System.UInt64,MpirDotNet.mpq_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.op_LessThan(MpirDotNet.mpq_t,MpirDotNet.mpq_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.op_LessThan(MpirDotNet.mpq_t,MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.op_LessThan(MpirDotNet.mpq_t,System.Double)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.op_LessThan(MpirDotNet.mpq_t,System.Int64)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.op_LessThan(MpirDotNet.mpq_t,System.UInt64)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.op_LessThan(System.Double,MpirDotNet.mpq_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.op_LessThan(System.Int64,MpirDotNet.mpq_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.op_LessThan(System.UInt64,MpirDotNet.mpq_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.op_LessThanOrEqual(MpirDotNet.mpq_t,MpirDotNet.mpq_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.op_LessThanOrEqual(MpirDotNet.mpq_t,MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.op_LessThanOrEqual(MpirDotNet.mpq_t,System.Double)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.op_LessThanOrEqual(MpirDotNet.mpq_t,System.Int64)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.op_LessThanOrEqual(MpirDotNet.mpq_t,System.UInt64)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.op_LessThanOrEqual(System.Double,MpirDotNet.mpq_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.op_LessThanOrEqual(System.Int64,MpirDotNet.mpq_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.op_LessThanOrEqual(System.UInt64,MpirDotNet.mpq_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.op_Multiply(MpirDotNet.mpq_t,MpirDotNet.mpq_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.op_Subtraction(MpirDotNet.mpq_t,MpirDotNet.mpq_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpq_t.op_UnaryNegation(MpirDotNet.mpq_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.#ctor",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.#ctor(MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.#ctor(System.Double)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.#ctor(System.Int32)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.#ctor(System.Int64)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.#ctor(System.Numerics.BigInteger)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.#ctor(System.UInt32)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.#ctor(System.UInt64)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.Abs",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.CompareTo(MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": false
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.CompareTo(System.Double)",
+      "ReadsNoState": true,
+      "HasBody": false
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.CompareTo(System.Int64)",
+      "ReadsNoState": true,
+      "HasBody": false
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.CompareTo(System.Single)",
+      "ReadsNoState": true,
+      "HasBody": false
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.CompareTo(System.UInt64)",
+      "ReadsNoState": true,
+      "HasBody": false
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.Equals(MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.Quotient(MpirDotNet.mpz_t,MpirDotNet.Rounding)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.Quotient(System.UInt64,MpirDotNet.Rounding)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.Remainder(MpirDotNet.mpz_t,MpirDotNet.Rounding)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.Remainder(System.UInt64,MpirDotNet.Rounding)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.get_NegativeOne",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.get_NegativeTen",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.get_NegativeThree",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.get_NegativeTwo",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.get_One",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.get_Sign",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.get_Ten",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.get_Three",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.get_Two",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.get_Zero",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Addition(MpirDotNet.mpz_t,MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Addition(MpirDotNet.mpz_t,System.Int64)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Addition(MpirDotNet.mpz_t,System.UInt64)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Addition(System.Int64,MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Addition(System.UInt64,MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Decrement(MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Equality(MpirDotNet.mpz_t,MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Equality(MpirDotNet.mpz_t,System.Double)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Equality(MpirDotNet.mpz_t,System.Int32)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Equality(MpirDotNet.mpz_t,System.Int64)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Equality(MpirDotNet.mpz_t,System.Single)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Equality(MpirDotNet.mpz_t,System.UInt32)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Equality(MpirDotNet.mpz_t,System.UInt64)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Equality(System.Double,MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Equality(System.Int32,MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Equality(System.Int64,MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Equality(System.Single,MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Equality(System.UInt32,MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Equality(System.UInt64,MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Explicit(MpirDotNet.mpz_t)~System.Byte",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Explicit(MpirDotNet.mpz_t)~System.Double",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Explicit(MpirDotNet.mpz_t)~System.Int16",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Explicit(MpirDotNet.mpz_t)~System.Int32",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Explicit(MpirDotNet.mpz_t)~System.Int64",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Explicit(MpirDotNet.mpz_t)~System.Numerics.BigInteger",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Explicit(MpirDotNet.mpz_t)~System.Single",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Explicit(MpirDotNet.mpz_t)~System.UInt16",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Explicit(MpirDotNet.mpz_t)~System.UInt32",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Explicit(MpirDotNet.mpz_t)~System.UInt64",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_GreaterThan(MpirDotNet.mpz_t,MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_GreaterThan(MpirDotNet.mpz_t,System.Double)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_GreaterThan(MpirDotNet.mpz_t,System.Int32)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_GreaterThan(MpirDotNet.mpz_t,System.Int64)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_GreaterThan(MpirDotNet.mpz_t,System.Single)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_GreaterThan(MpirDotNet.mpz_t,System.UInt32)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_GreaterThan(MpirDotNet.mpz_t,System.UInt64)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_GreaterThan(System.Double,MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_GreaterThan(System.Int32,MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_GreaterThan(System.Int64,MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_GreaterThan(System.Single,MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_GreaterThan(System.UInt32,MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_GreaterThan(System.UInt64,MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_GreaterThanOrEqual(MpirDotNet.mpz_t,MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_GreaterThanOrEqual(MpirDotNet.mpz_t,System.Double)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_GreaterThanOrEqual(MpirDotNet.mpz_t,System.Int32)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_GreaterThanOrEqual(MpirDotNet.mpz_t,System.Int64)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_GreaterThanOrEqual(MpirDotNet.mpz_t,System.Single)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_GreaterThanOrEqual(MpirDotNet.mpz_t,System.UInt32)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_GreaterThanOrEqual(MpirDotNet.mpz_t,System.UInt64)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_GreaterThanOrEqual(System.Double,MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_GreaterThanOrEqual(System.Int32,MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_GreaterThanOrEqual(System.Int64,MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_GreaterThanOrEqual(System.Single,MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_GreaterThanOrEqual(System.UInt32,MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_GreaterThanOrEqual(System.UInt64,MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Implicit(System.Byte)~MpirDotNet.mpz_t",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Implicit(System.Double)~MpirDotNet.mpz_t",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Implicit(System.Int16)~MpirDotNet.mpz_t",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Implicit(System.Int32)~MpirDotNet.mpz_t",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Implicit(System.Int64)~MpirDotNet.mpz_t",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Implicit(System.Numerics.BigInteger)~MpirDotNet.mpz_t",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Implicit(System.Single)~MpirDotNet.mpz_t",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Implicit(System.UInt16)~MpirDotNet.mpz_t",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Implicit(System.UInt32)~MpirDotNet.mpz_t",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Implicit(System.UInt64)~MpirDotNet.mpz_t",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Increment(MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Inequality(MpirDotNet.mpz_t,MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Inequality(MpirDotNet.mpz_t,System.Double)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Inequality(MpirDotNet.mpz_t,System.Int32)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Inequality(MpirDotNet.mpz_t,System.Int64)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Inequality(MpirDotNet.mpz_t,System.Single)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Inequality(MpirDotNet.mpz_t,System.UInt32)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Inequality(MpirDotNet.mpz_t,System.UInt64)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Inequality(System.Double,MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Inequality(System.Int32,MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Inequality(System.Int64,MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Inequality(System.Single,MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Inequality(System.UInt32,MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Inequality(System.UInt64,MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_LessThan(MpirDotNet.mpz_t,MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_LessThan(MpirDotNet.mpz_t,System.Double)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_LessThan(MpirDotNet.mpz_t,System.Int32)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_LessThan(MpirDotNet.mpz_t,System.Int64)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_LessThan(MpirDotNet.mpz_t,System.Single)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_LessThan(MpirDotNet.mpz_t,System.UInt32)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_LessThan(MpirDotNet.mpz_t,System.UInt64)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_LessThan(System.Double,MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_LessThan(System.Int32,MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_LessThan(System.Int64,MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_LessThan(System.Single,MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_LessThan(System.UInt32,MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_LessThan(System.UInt64,MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_LessThanOrEqual(MpirDotNet.mpz_t,MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_LessThanOrEqual(MpirDotNet.mpz_t,System.Double)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_LessThanOrEqual(MpirDotNet.mpz_t,System.Int32)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_LessThanOrEqual(MpirDotNet.mpz_t,System.Int64)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_LessThanOrEqual(MpirDotNet.mpz_t,System.Single)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_LessThanOrEqual(MpirDotNet.mpz_t,System.UInt32)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_LessThanOrEqual(MpirDotNet.mpz_t,System.UInt64)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_LessThanOrEqual(System.Double,MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_LessThanOrEqual(System.Int32,MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_LessThanOrEqual(System.Int64,MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_LessThanOrEqual(System.Single,MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_LessThanOrEqual(System.UInt32,MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_LessThanOrEqual(System.UInt64,MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Multiply(MpirDotNet.mpz_t,MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Multiply(MpirDotNet.mpz_t,System.Int64)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Multiply(MpirDotNet.mpz_t,System.UInt64)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Multiply(System.Int64,MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Multiply(System.UInt64,MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Subtraction(MpirDotNet.mpz_t,MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Subtraction(MpirDotNet.mpz_t,System.Int64)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Subtraction(MpirDotNet.mpz_t,System.UInt64)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Subtraction(System.Int64,MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_Subtraction(System.UInt64,MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
+      "Id": "M:MpirDotNet.mpz_t.op_UnaryNegation(MpirDotNet.mpz_t)",
+      "ReadsNoState": true,
+      "HasBody": true
+    },
+    {
       "Id": "M:System.Char.GetUnicodeCategory(System.Char)",
       "ReadsNoState": true,
       "HasBody": true
@@ -6091,6 +7286,111 @@
   ],
   "ExcludedMethods": [
     "M:Microsoft.VisualBasic.FileIO.MalformedLineException.GetObjectData(System.Runtime.Serialization.SerializationInfo,System.Runtime.Serialization.StreamingContext)",
+    "M:MpirDotNet.mpq_t.#ctor(MpirDotNet.mpf_t)",
+    "M:MpirDotNet.mpq_t.#ctor(System.String)",
+    "M:MpirDotNet.mpq_t.#ctor(System.String,System.Boolean)",
+    "M:MpirDotNet.mpq_t.#ctor(System.String,System.Int32)",
+    "M:MpirDotNet.mpq_t.#ctor(System.String,System.Int32,System.Boolean)",
+    "M:MpirDotNet.mpq_t.Canonicalize",
+    "M:MpirDotNet.mpq_t.ClearArray(MpirDotNet.mpq_t[])",
+    "M:MpirDotNet.mpq_t.Clone",
+    "M:MpirDotNet.mpq_t.CompareTo(System.Object)",
+    "M:MpirDotNet.mpq_t.CreateArray(System.Int32)",
+    "M:MpirDotNet.mpq_t.Dispose",
+    "M:MpirDotNet.mpq_t.Equals(System.Object)",
+    "M:MpirDotNet.mpq_t.GetHashCode",
+    "M:MpirDotNet.mpq_t.SetDenominator(MpirDotNet.mpz_t)",
+    "M:MpirDotNet.mpq_t.SetNumerator(MpirDotNet.mpz_t)",
+    "M:MpirDotNet.mpq_t.Swap(MpirDotNet.mpq_t,MpirDotNet.mpq_t)",
+    "M:MpirDotNet.mpq_t.ToBoolean(System.IFormatProvider)",
+    "M:MpirDotNet.mpq_t.ToByte(System.IFormatProvider)",
+    "M:MpirDotNet.mpq_t.ToChar(System.IFormatProvider)",
+    "M:MpirDotNet.mpq_t.ToDateTime(System.IFormatProvider)",
+    "M:MpirDotNet.mpq_t.ToDecimal(System.IFormatProvider)",
+    "M:MpirDotNet.mpq_t.ToDouble(System.IFormatProvider)",
+    "M:MpirDotNet.mpq_t.ToInt16(System.IFormatProvider)",
+    "M:MpirDotNet.mpq_t.ToInt32(System.IFormatProvider)",
+    "M:MpirDotNet.mpq_t.ToInt64(System.IFormatProvider)",
+    "M:MpirDotNet.mpq_t.ToSByte(System.IFormatProvider)",
+    "M:MpirDotNet.mpq_t.ToSingle(System.IFormatProvider)",
+    "M:MpirDotNet.mpq_t.ToString",
+    "M:MpirDotNet.mpq_t.ToString(System.IFormatProvider)",
+    "M:MpirDotNet.mpq_t.ToString(System.Int32)",
+    "M:MpirDotNet.mpq_t.ToType(System.Type,System.IFormatProvider)",
+    "M:MpirDotNet.mpq_t.ToUInt16(System.IFormatProvider)",
+    "M:MpirDotNet.mpq_t.ToUInt32(System.IFormatProvider)",
+    "M:MpirDotNet.mpq_t.ToUInt64(System.IFormatProvider)",
+    "M:MpirDotNet.mpq_t.op_LeftShift(MpirDotNet.mpq_t,System.Int32)",
+    "M:MpirDotNet.mpq_t.op_RightShift(MpirDotNet.mpq_t,System.Int32)",
+    "M:MpirDotNet.mpz_t.#ctor(MpirDotNet.bitcount_t)",
+    "M:MpirDotNet.mpz_t.#ctor(System.Byte[])",
+    "M:MpirDotNet.mpz_t.#ctor(System.String)",
+    "M:MpirDotNet.mpz_t.#ctor(System.String,System.UInt32)",
+    "M:MpirDotNet.mpz_t.AbsRemainder(System.UInt64,MpirDotNet.Rounding)",
+    "M:MpirDotNet.mpz_t.ChangeBit(System.UInt64,System.Boolean)",
+    "M:MpirDotNet.mpz_t.ClearBit(System.UInt64)",
+    "M:MpirDotNet.mpz_t.Clone",
+    "M:MpirDotNet.mpz_t.CompareTo(System.Object)",
+    "M:MpirDotNet.mpz_t.ComplementBit(System.UInt64)",
+    "M:MpirDotNet.mpz_t.CreateArray(System.Int32)",
+    "M:MpirDotNet.mpz_t.Dispose",
+    "M:MpirDotNet.mpz_t.DivExact(MpirDotNet.mpz_t)",
+    "M:MpirDotNet.mpz_t.DivExact(System.UInt64)",
+    "M:MpirDotNet.mpz_t.Divide(MpirDotNet.mpz_t,MpirDotNet.mpz_t,MpirDotNet.mpz_t@,MpirDotNet.mpz_t@,MpirDotNet.Rounding)",
+    "M:MpirDotNet.mpz_t.Divide(MpirDotNet.mpz_t,System.UInt64,MpirDotNet.mpz_t@,MpirDotNet.mpz_t@,MpirDotNet.Rounding)",
+    "M:MpirDotNet.mpz_t.Equals(System.Object)",
+    "M:MpirDotNet.mpz_t.GetBit(System.UInt64)",
+    "M:MpirDotNet.mpz_t.GetHashCode",
+    "M:MpirDotNet.mpz_t.IsCongruent(MpirDotNet.mpz_t,MpirDotNet.mpz_t)",
+    "M:MpirDotNet.mpz_t.IsCongruent(System.UInt64,System.UInt64)",
+    "M:MpirDotNet.mpz_t.IsCongruentPowerOfTwo(MpirDotNet.mpz_t,System.Int64)",
+    "M:MpirDotNet.mpz_t.IsDivisible(MpirDotNet.mpz_t)",
+    "M:MpirDotNet.mpz_t.IsDivisible(System.UInt64)",
+    "M:MpirDotNet.mpz_t.IsDivisibleByPowerOfTwo(System.UInt64)",
+    "M:MpirDotNet.mpz_t.IsPerfectPower",
+    "M:MpirDotNet.mpz_t.IsPerfectSquare",
+    "M:MpirDotNet.mpz_t.IsRootExact(System.UInt64)",
+    "M:MpirDotNet.mpz_t.NthRoot(MpirDotNet.mpz_t,System.UInt64,MpirDotNet.mpz_t@,MpirDotNet.mpz_t@)",
+    "M:MpirDotNet.mpz_t.NthRoot(System.UInt64)",
+    "M:MpirDotNet.mpz_t.Pow(System.UInt64)",
+    "M:MpirDotNet.mpz_t.PowerMod(MpirDotNet.mpz_t,MpirDotNet.mpz_t)",
+    "M:MpirDotNet.mpz_t.PowerMod(System.UInt64,MpirDotNet.mpz_t)",
+    "M:MpirDotNet.mpz_t.RightShift(System.UInt64,MpirDotNet.Rounding)",
+    "M:MpirDotNet.mpz_t.RightShiftRemainder(System.UInt64,MpirDotNet.Rounding)",
+    "M:MpirDotNet.mpz_t.SetBit(System.UInt64)",
+    "M:MpirDotNet.mpz_t.Sqrt",
+    "M:MpirDotNet.mpz_t.SqrtRemainder(MpirDotNet.mpz_t,MpirDotNet.mpz_t@,MpirDotNet.mpz_t@)",
+    "M:MpirDotNet.mpz_t.ToBoolean(System.IFormatProvider)",
+    "M:MpirDotNet.mpz_t.ToByte(System.IFormatProvider)",
+    "M:MpirDotNet.mpz_t.ToByteArray",
+    "M:MpirDotNet.mpz_t.ToChar(System.IFormatProvider)",
+    "M:MpirDotNet.mpz_t.ToDateTime(System.IFormatProvider)",
+    "M:MpirDotNet.mpz_t.ToDecimal(System.IFormatProvider)",
+    "M:MpirDotNet.mpz_t.ToDouble(System.IFormatProvider)",
+    "M:MpirDotNet.mpz_t.ToInt16(System.IFormatProvider)",
+    "M:MpirDotNet.mpz_t.ToInt32(System.IFormatProvider)",
+    "M:MpirDotNet.mpz_t.ToInt64(System.IFormatProvider)",
+    "M:MpirDotNet.mpz_t.ToSByte(System.IFormatProvider)",
+    "M:MpirDotNet.mpz_t.ToSingle(System.IFormatProvider)",
+    "M:MpirDotNet.mpz_t.ToString",
+    "M:MpirDotNet.mpz_t.ToString(System.IFormatProvider)",
+    "M:MpirDotNet.mpz_t.ToString(System.Int32)",
+    "M:MpirDotNet.mpz_t.ToType(System.Type,System.IFormatProvider)",
+    "M:MpirDotNet.mpz_t.ToUInt16(System.IFormatProvider)",
+    "M:MpirDotNet.mpz_t.ToUInt32(System.IFormatProvider)",
+    "M:MpirDotNet.mpz_t.ToUInt64(System.IFormatProvider)",
+    "M:MpirDotNet.mpz_t.op_BitwiseAnd(MpirDotNet.mpz_t,MpirDotNet.mpz_t)",
+    "M:MpirDotNet.mpz_t.op_BitwiseOr(MpirDotNet.mpz_t,MpirDotNet.mpz_t)",
+    "M:MpirDotNet.mpz_t.op_Division(MpirDotNet.mpz_t,MpirDotNet.mpz_t)",
+    "M:MpirDotNet.mpz_t.op_Division(MpirDotNet.mpz_t,System.Int64)",
+    "M:MpirDotNet.mpz_t.op_Division(MpirDotNet.mpz_t,System.UInt64)",
+    "M:MpirDotNet.mpz_t.op_ExclusiveOr(MpirDotNet.mpz_t,MpirDotNet.mpz_t)",
+    "M:MpirDotNet.mpz_t.op_LeftShift(MpirDotNet.mpz_t,System.Int32)",
+    "M:MpirDotNet.mpz_t.op_Modulus(MpirDotNet.mpz_t,MpirDotNet.mpz_t)",
+    "M:MpirDotNet.mpz_t.op_Modulus(MpirDotNet.mpz_t,System.Int64)",
+    "M:MpirDotNet.mpz_t.op_Modulus(MpirDotNet.mpz_t,System.UInt64)",
+    "M:MpirDotNet.mpz_t.op_OnesComplement(MpirDotNet.mpz_t)",
+    "M:MpirDotNet.mpz_t.op_RightShift(MpirDotNet.mpz_t,System.Int32)",
     "M:System.Action.#ctor(System.Object,System.IntPtr)",
     "M:System.Action.BeginInvoke(System.AsyncCallback,System.Object)",
     "M:System.Action.EndInvoke(System.IAsyncResult)",

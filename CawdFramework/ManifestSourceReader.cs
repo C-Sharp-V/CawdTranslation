@@ -22,7 +22,10 @@ internal static class ManifestSourceReader
         {
             using JsonDocument Document = JsonDocument.Parse(text);
             ManifestObject Root = ManifestObject.From(Document.RootElement, "$");
-            ManifestSource Source = new(Root.GetObjectArray("Types", ReadType), Root.GetObjectArray("Functions", ReadFunction), Root.GetObjectArray("AcceptedTypes", ReadAcceptedType));
+            ManifestSource Source = new(Root.GetObjectArray("ExternalAssemblies", FrameworkManifestReader.ReadExternalAssembly),
+                                        Root.GetObjectArray("Types", ReadType),
+                                        Root.GetObjectArray("Functions", ReadFunction),
+                                        Root.GetObjectArray("AcceptedTypes", ReadAcceptedType));
 
             Root.CheckNoOtherProperty();
             return Source;

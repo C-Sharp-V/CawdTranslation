@@ -87,6 +87,15 @@ internal class ManifestObject(JsonElement element, string path)
         => GetArray(name, (element, elementPath) => ReadString(element, elementPath, "a string"));
 
     /// <summary>
+    /// Reads a property whose value is an array of versions in strings.
+    /// </summary>
+    /// <param name="name">The name of the property.</param>
+    /// <returns>The versions.</returns>
+    /// <exception cref="InvalidDataException">The property is missing, its value is not an array, or one of its elements is not a version in a string.</exception>
+    public ImmutableArray<Version> GetVersionArray(string name)
+        => GetArray(name, (element, elementPath) => Version.TryParse(ReadString(element, elementPath, "a version"), out Version? Result) ? Result : throw WrongType(elementPath, "a version"));
+
+    /// <summary>
     /// Reads a property whose value is an array of objects.
     /// </summary>
     /// <typeparam name="T">The type of the items read from the objects.</typeparam>

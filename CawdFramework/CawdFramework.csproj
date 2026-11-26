@@ -29,6 +29,9 @@
 
         <!-- The version of the reference pack whose assemblies the framework is built from (see the Reference Assemblies section of the framework specification). -->
         <ReferencePackVersion>10.0.14</ReferencePackVersion>
+
+        <!-- The version of the dlebansais.MpfrDotNet package whose assembly declares the exact rational and integer types (see the External Assemblies section of the framework specification). -->
+        <MpfrDotNetVersion>1.1.1</MpfrDotNetVersion>
     </PropertyGroup>
 
     <ItemGroup>
@@ -64,10 +67,15 @@
             <_Parameter1>ReferencePackVersion</_Parameter1>
             <_Parameter2>$(ReferencePackVersion)</_Parameter2>
         </AssemblyAttribute>
+        <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+            <_Parameter1>MpfrDotNetVersion</_Parameter1>
+            <_Parameter2>$(MpfrDotNetVersion)</_Parameter2>
+        </AssemblyAttribute>
     </ItemGroup>
 
     <ItemGroup>
         <PackageDownload Include="Microsoft.NETCore.App.Ref" Version="[$(ReferencePackVersion)]" />
+        <PackageDownload Include="dlebansais.MpfrDotNet" Version="[$(MpfrDotNetVersion)]" />
     </ItemGroup>
 
     <ItemGroup>

@@ -19,10 +19,11 @@ internal sealed partial class FrameworkBuilder
     private const string ExceptionId = "T:System.Exception";
 
     /// <summary>
-    /// Loads the reference assemblies into a compilation without source.
+    /// Loads the reference assemblies and the external assemblies into a compilation without source.
     /// </summary>
     /// <returns>The compilation.</returns>
-    /// <exception cref="BuilderException">The directory doesn't exist or contains no assembly.</exception>
+    /// <exception cref="BuilderException">The directory of the reference assemblies doesn't exist or contains no assembly, or an external assembly doesn't
+    /// exist.</exception>
     private CSharpCompilation LoadReferences()
     {
         string[] PathList = Directory.Exists(inputs.ReferenceDirectory) ? Directory.GetFiles(inputs.ReferenceDirectory, "*.dll") : [];
@@ -30,8 +31,49 @@ internal sealed partial class FrameworkBuilder
         if (PathList.Length == 0)
             throw new BuilderException(BuilderExitCode.EnvironmentError, $"The reference assemblies were not found in '{inputs.ReferenceDirectory}'");
 
+        foreach (string ExternalPath in inputs.ExternalAssemblyPaths)
+            if (!File.Exists(ExternalPath))
+                throw new BuilderException(BuilderExitCode.EnvironmentError, $"The external assembly was not found at '{ExternalPath}'");
+
         Array.Sort(PathList, StringComparer.Ordinal);
-        return CSharpCompilation.Create("CawdFramework", syntaxTrees: [], [.. PathList.Select(p => MetadataReference.CreateFromFile(p))]);
+        return CSharpCompilation.Create("CawdFramework", syntaxTrees: [], [.. PathList.Concat(inputs.ExternalAssemblyPaths).Select(p => MetadataReference.CreateFromFile(p))]);
+    }
+
+    // The names of the reference assemblies, sorted with ordinal comparison.
+    private ImmutableArray<string> GetRuntimeAssemblies()
+        => [.. Directory.GetFiles(inputs.ReferenceDirectory, "*.dll").Select(Path.GetFileNameWithoutExtension).OfType<string>().Order(StringComparer.Ordinal)];
+
+    /// <summary>
+    /// Checks the external assemblies of the manifest source, and that each declared type is in a reference assembly, or in an external assembly whose loaded
+    /// version is listed.
+    /// </summary>
+    /// <param name="source">The manifest source.</param>
+    /// <param name="typeList">The declared types.</param>
+    /// <param name="runtimeAssemblies">The names of the reference assemblies.</param>
+    /// <exception cref="BuilderException">An external assembly is listed twice, a type is in an assembly that is not listed, or the loaded version of an external
+    /// assembly is not listed.</exception>
+    private static void CheckAssemblies(ManifestSource source, List<(ManifestType Declared, INamedTypeSymbol Symbol)> typeList, ImmutableArray<string> runtimeAssemblies)
+    {
+        HashSet<string> RuntimeSet = new(runtimeAssemblies, StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, ManifestExternalAssembly> ExternalTable = new(StringComparer.OrdinalIgnoreCase);
+
+        foreach (ManifestExternalAssembly External in source.ExternalAssemblies)
+            if (!ExternalTable.TryAdd(External.Name, External))
+                throw new BuilderException($"External assembly listed more than once in the manifest source: {External.Name}");
+
+        foreach ((ManifestType Declared, INamedTypeSymbol Symbol) in typeList)
+        {
+            AssemblyIdentity Identity = Symbol.ContainingAssembly.Identity;
+
+            if (RuntimeSet.Contains(Identity.Name))
+                continue;
+
+            if (!ExternalTable.TryGetValue(Identity.Name, out ManifestExternalAssembly? External))
+                throw new BuilderException($"'{Declared.Id}' is in '{Identity.Name}', which is neither a reference assembly nor an external assembly of the manifest source");
+
+            if (!External.Versions.Contains(Identity.Version))
+                throw new BuilderException($"Version {Identity.Version} of the external assembly '{Identity.Name}' is not listed in the manifest source");
+        }
     }
 
     /// <summary>
@@ -120,14 +162,17 @@ internal sealed partial class FrameworkBuilder
     /// </summary>
     /// <param name="typeList">The declared types, which receive the exception classes, in the ordinal order of their IDs.</param>
     /// <param name="references">The compilation of the reference assemblies.</param>
-    private static void AddExceptionClasses(List<(ManifestType Declared, INamedTypeSymbol Symbol)> typeList, CSharpCompilation references)
+    /// <param name="runtimeAssemblies">The names of the reference assemblies, whose exception classes are added, rather than those of external assemblies.</param>
+    private static void AddExceptionClasses(List<(ManifestType Declared, INamedTypeSymbol Symbol)> typeList, CSharpCompilation references, ImmutableArray<string> runtimeAssemblies)
     {
         if (DocumentationCommentId.GetFirstSymbolForDeclarationId(ExceptionId, references) is not INamedTypeSymbol Exception)
             return;
 
         Dictionary<string, int> IndexTable = typeList.Select((p, i) => (p.Declared.Id, i)).ToDictionary(p => p.Id, p => p.i, StringComparer.Ordinal);
 
-        foreach (INamedTypeSymbol Class in GetPublicTypes(references).Where(p => IsException(p, Exception)))
+        HashSet<string> RuntimeSet = new(runtimeAssemblies, StringComparer.OrdinalIgnoreCase);
+
+        foreach (INamedTypeSymbol Class in GetPublicTypes(references).Where(p => RuntimeSet.Contains(p.ContainingAssembly.Identity.Name) && IsException(p, Exception)))
         {
             string Id = Identifiers.GetTypeId(Class);
 
@@ -212,24 +257,24 @@ internal sealed partial class FrameworkBuilder
 
     /// <summary>
     /// Creates the content of the manifest: the declared types with their assembly, the framework functions, the assemblies of the declared types with their
-    /// contract version, and the names of the reference assemblies.
+    /// contract version, the names of the reference assemblies, and the external assemblies.
     /// </summary>
     /// <param name="source">The manifest source.</param>
     /// <param name="typeList">The declared types.</param>
+    /// <param name="runtimeAssemblies">The names of the reference assemblies.</param>
     /// <param name="excludedMethods">The excluded methods.</param>
     /// <returns>The manifest.</returns>
-    private FrameworkManifest CreateManifest(ManifestSource source, List<(ManifestType Declared, INamedTypeSymbol Symbol)> typeList, ImmutableArray<string> excludedMethods)
+    private FrameworkManifest CreateManifest(ManifestSource source, List<(ManifestType Declared, INamedTypeSymbol Symbol)> typeList, ImmutableArray<string> runtimeAssemblies, ImmutableArray<string> excludedMethods)
     {
         List<ManifestAssembly> AssemblyList = [];
 
         foreach (IAssemblySymbol Assembly in typeList.Select(p => p.Symbol.ContainingAssembly).Distinct<IAssemblySymbol>(SymbolEqualityComparer.Default).OrderBy(p => p.Identity.Name, StringComparer.Ordinal))
             AssemblyList.Add(new ManifestAssembly(Assembly.Identity.Name, GetContractVersion(Assembly.Identity)));
 
-        ImmutableArray<string> RuntimeAssemblies = [.. Directory.GetFiles(inputs.ReferenceDirectory, "*.dll").Select(Path.GetFileNameWithoutExtension).OfType<string>().Order(StringComparer.Ordinal)];
-
         return new FrameworkManifest(inputs.CatalogVersion,
                                      inputs.ReferencePackVersion,
-                                     RuntimeAssemblies,
+                                     runtimeAssemblies,
+                                     [.. source.ExternalAssemblies.OrderBy(p => p.Name, StringComparer.Ordinal)],
                                      [.. AssemblyList],
                                      [.. typeList.Select(p => p.Declared)],
                                      [.. source.Functions.OrderBy(p => p.Id, StringComparer.Ordinal)],

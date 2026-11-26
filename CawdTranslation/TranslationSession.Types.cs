@@ -16,6 +16,14 @@ internal sealed partial class TranslationSession
     // System.Double (see the Floating Point section of the specification).
     private const string FloatValueName = "FloatValue";
 
+    // The newtypes with fixed names of the exact rational and integer types of MpfrDotNet, which declare their members, recognized by their documentation
+    // comment ID since their assembly is not part of .NET (see the Exact Rationals section of the framework specification).
+    private static readonly ImmutableDictionary<string, string> ExternalValueTypeNameTable = new Dictionary<string, string>
+    {
+        ["T:MpirDotNet.mpq_t"] = "rational",
+        ["T:MpirDotNet.mpz_t"] = "integer",
+    }.ToImmutableDictionary();
+
     private static readonly ImmutableDictionary<SpecialType, string> SpecialTypeNameTable = new Dictionary<SpecialType, string>
     {
         [SpecialType.System_Boolean] = "bool",

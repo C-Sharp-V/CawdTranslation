@@ -9,6 +9,7 @@ using System.Diagnostics;
 /// <param name="CatalogVersion">The version of the contract catalog package used to build the framework.</param>
 /// <param name="ReferencePackVersion">The version of the reference pack whose assemblies were used to build the framework.</param>
 /// <param name="RuntimeAssemblies">The names of the assemblies of the reference pack.</param>
+/// <param name="ExternalAssemblies">The assemblies that are not in the reference pack and contain declared types, with the versions that the declarations are valid for.</param>
 /// <param name="Assemblies">The assemblies that contain a declared type, with their contract version.</param>
 /// <param name="Types">The declared types.</param>
 /// <param name="Functions">The framework functions.</param>
@@ -18,6 +19,7 @@ using System.Diagnostics;
 internal record FrameworkManifest(string CatalogVersion,
                                   string ReferencePackVersion,
                                   ImmutableArray<string> RuntimeAssemblies,
+                                  ImmutableArray<ManifestExternalAssembly> ExternalAssemblies,
                                   ImmutableArray<ManifestAssembly> Assemblies,
                                   ImmutableArray<ManifestType> Types,
                                   ImmutableArray<ManifestFunction> Functions,

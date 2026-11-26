@@ -2,6 +2,7 @@ namespace CSharpV.Cawd.Framework;
 
 using System;
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -50,15 +51,17 @@ internal sealed partial class FrameworkBuilder(BuilderInputs inputs, TextWriter 
     {
         ManifestSource Source = ManifestSourceReader.Read(inputs.ManifestSource);
         CSharpCompilation References = LoadReferences();
+        ImmutableArray<string> RuntimeAssemblies = GetRuntimeAssemblies();
         List<(ManifestType Declared, INamedTypeSymbol Symbol)> TypeList = ResolveTypes(Source, References);
 
+        CheckAssemblies(Source, TypeList, RuntimeAssemblies);
         CheckFunctions(Source, References);
-        AddExceptionClasses(TypeList, References);
+        AddExceptionClasses(TypeList, References, RuntimeAssemblies);
         CheckDerivableTypes(TypeList);
         CheckGeneratedBases(TypeList);
         CheckAcceptedTypes(Source, TypeList, References);
 
-        FrameworkManifest Manifest = CreateManifest(Source, TypeList, excludedMethods: []);
+        FrameworkManifest Manifest = CreateManifest(Source, TypeList, RuntimeAssemblies, excludedMethods: []);
 
         Manifest = Manifest with { Functions = GetFunctionBodies(new FrameworkDescription(Manifest), Manifest.Functions, References) };
 

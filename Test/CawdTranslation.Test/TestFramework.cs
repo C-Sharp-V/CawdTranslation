@@ -16,6 +16,7 @@ internal static class TestFramework
     public const string NoContractAssembly = "Sample.NoContracts";
     public const string ThreadingAssembly = "System.Threading";
     public const string ImmutableAssembly = "System.Collections.Immutable";
+    public const string ExternalAssembly = "MpfrDotNet";
     public const string StringId = "T:System.String";
     public const string ObjectId = "T:System.Object";
     public const string ObjectReference = "System.Object";
@@ -60,6 +61,7 @@ internal static class TestFramework
         => new(CatalogVersion,
                ReferencePackVersion,
                [RuntimeAssembly, CollectionsAssembly],
+               [new(ExternalAssembly, [new Version(1, 1, 1, 18), new Version(1, 1, 2, 19)])],
                [new(RuntimeAssembly, new Version(10, 0, 0, 0)), new(CollectionsAssembly, new Version(10, 0, 0, 0)), new(NoContractAssembly, null), new(ThreadingAssembly, null), new(ImmutableAssembly, null)],
                [
                    CreateType(StringId, RuntimeAssembly, ObjectReference) with { IsCollection = true, ElementsReadsNoState = true },
@@ -118,6 +120,7 @@ internal static class TestFramework
             ["CatalogVersion"] = manifest.CatalogVersion,
             ["ReferencePackVersion"] = manifest.ReferencePackVersion,
             ["RuntimeAssemblies"] = ToJson(manifest.RuntimeAssemblies),
+            ["ExternalAssemblies"] = new JsonArray([.. manifest.ExternalAssemblies.Select(ToJson)]),
             ["Assemblies"] = new JsonArray([.. manifest.Assemblies.Select(ToJson)]),
             ["Types"] = new JsonArray([.. manifest.Types.Select(ToJson)]),
             ["Functions"] = new JsonArray([.. manifest.Functions.Select(ToJson)]),
@@ -136,6 +139,13 @@ internal static class TestFramework
 
     private static JsonArray ToJson(ImmutableArray<string> items)
         => new([.. items.Select(p => (JsonNode?)JsonValue.Create(p))]);
+
+    private static JsonNode ToJson(ManifestExternalAssembly assembly)
+        => new JsonObject
+        {
+            ["Name"] = assembly.Name,
+            ["Versions"] = ToJson([.. assembly.Versions.Select(p => p.ToString())]),
+        };
 
     private static JsonNode ToJson(ManifestAssembly assembly)
         => new JsonObject

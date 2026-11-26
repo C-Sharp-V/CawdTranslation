@@ -2,6 +2,7 @@ namespace CSharpV.Cawd.Framework;
 
 using System.Collections.Immutable;
 using System.IO;
+using System.Linq;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using CSharpV.Cawd.Translation;
@@ -38,6 +39,17 @@ internal static class ManifestWriter
         writer.WriteString("CatalogVersion", manifest.CatalogVersion);
         writer.WriteString("ReferencePackVersion", manifest.ReferencePackVersion);
         WriteStringArray(writer, "RuntimeAssemblies", manifest.RuntimeAssemblies);
+        writer.WriteStartArray("ExternalAssemblies");
+
+        foreach (ManifestExternalAssembly External in manifest.ExternalAssemblies)
+        {
+            writer.WriteStartObject();
+            writer.WriteString("Name", External.Name);
+            WriteStringArray(writer, "Versions", [.. External.Versions.Select(p => p.ToString())]);
+            writer.WriteEndObject();
+        }
+
+        writer.WriteEndArray();
         writer.WriteStartArray("Assemblies");
 
         foreach (ManifestAssembly Assembly in manifest.Assemblies)

@@ -39,7 +39,8 @@ internal sealed partial class TranslationSession
     /// <summary>
     /// Gets the Dafny names of the declarations of a type declared in the framework, as the translated code refers to them: the trait and the class of a class,
     /// the trait of an interface, the datatype of a structure, or the fixed name of a type such as <c>int32</c> for <see cref="int"/>, and
-    /// <c>FloatValue</c>, the datatype that declares the members of <see cref="float"/> and <see cref="double"/>.
+    /// <c>FloatValue</c>, the datatype that declares the members of <see cref="float"/> and <see cref="double"/>, and <c>rational</c> and <c>integer</c>, the
+    /// newtypes that declare the members of <c>mpq_t</c> and <c>mpz_t</c> of MpfrDotNet.
     /// </summary>
     /// <param name="type">The type.</param>
     /// <returns>The names.</returns>
@@ -53,6 +54,7 @@ internal sealed partial class TranslationSession
 
         return SpecialTypeNameTable.TryGetValue(Type.SpecialType, out string? SpecialName) ? [SpecialName]
             : Type.SpecialType is SpecialType.System_Single or SpecialType.System_Double ? [FloatValueName]
+            : ExternalValueTypeNameTable.TryGetValue(Identifiers.GetTypeId(Type), out string? ExternalName) ? [ExternalName]
             : Type.TypeKind == TypeKind.Interface ? [GetTypeName(Type, IdentifierKind.Interface, Location.None)]
             : Type.TypeKind == TypeKind.Struct ? [GetTypeName(Type, IdentifierKind.Datatype, Location.None)]
             : [GetTypeName(Type, IdentifierKind.Trait, Location.None), GetTypeName(Type, IdentifierKind.Class, Location.None)];

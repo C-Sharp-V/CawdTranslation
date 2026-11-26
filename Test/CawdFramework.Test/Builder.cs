@@ -9,11 +9,13 @@ using CSharpV.Cawd.Translation;
 
 internal static class Builder
 {
-    public const string EmptySource = """{"Types":[],"Functions":[],"AcceptedTypes":[]}""";
+    public const string EmptySource = """{"ExternalAssemblies":[],"Types":[],"Functions":[],"AcceptedTypes":[]}""";
 
     public static string ReferencePackVersion { get; } = typeof(BuilderInputs).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().First(p => p.Key == "ReferencePackVersion").Value ?? string.Empty;
 
     public static string ReferenceDirectory { get; } = Program.GetReferenceDirectory(ReferencePackVersion);
+
+    public static string MpfrDotNetPath { get; } = Program.GetMpfrDotNetPath(typeof(BuilderInputs).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().First(p => p.Key == "MpfrDotNetVersion").Value ?? string.Empty);
 
     // The declarations with a fixed name that the generated declarations use: the integer types, the floating-point types, without their constraints, and the
     // outcome of a method that can throw.
@@ -45,7 +47,7 @@ internal static class Builder
     }
 
     public static BuilderInputs CreateInputs(string source, string outputDirectory, params ImmutableArray<DafnyModel> models)
-        => new(source, models.IsEmpty ? [Prelude] : models, ReferenceDirectory, ReferencePackVersion, CatalogVersion: "1.2.3", DafnyCommand: "dafny", outputDirectory);
+        => new(source, models.IsEmpty ? [Prelude] : models, ReferenceDirectory, ReferencePackVersion, ExternalAssemblyPaths: [], CatalogVersion: "1.2.3", DafnyCommand: "dafny", outputDirectory);
 
     public static BuilderExitCode Run(BuilderInputs inputs, out string messages)
     {

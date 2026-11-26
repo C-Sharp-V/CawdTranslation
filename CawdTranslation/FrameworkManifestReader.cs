@@ -16,7 +16,7 @@ internal static class FrameworkManifestReader
     /// </summary>
     /// <param name="stream">The stream that holds the manifest, in UTF-8.</param>
     /// <returns>The content of the manifest.</returns>
-    /// <exception cref="InvalidDataException">The manifest is not valid JSON, a property is missing or unknown, a value has the wrong type, a type, a function, a member with clauses or an assembly is listed twice, or the assembly of a type is not listed.</exception>
+    /// <exception cref="InvalidDataException">The manifest is not valid JSON, a property is missing or unknown, a value has the wrong type, a type, a function, a member with clauses, an assembly or an external assembly is listed twice, or the assembly of a type is not listed.</exception>
     public static FrameworkManifest Read(Stream stream)
     {
         using JsonDocument Document = Parse(stream);
@@ -25,6 +25,7 @@ internal static class FrameworkManifestReader
         FrameworkManifest Manifest = new(Root.GetString("CatalogVersion"),
                                          Root.GetString("ReferencePackVersion"),
                                          Root.GetStringArray("RuntimeAssemblies"),
+                                         Root.GetObjectArray("ExternalAssemblies", ReadExternalAssembly),
                                          Root.GetObjectArray("Assemblies", ReadAssembly),
                                          Root.GetObjectArray("Types", ReadType),
                                          Root.GetObjectArray("Functions", ReadFunction),
@@ -47,6 +48,20 @@ internal static class FrameworkManifestReader
         {
             throw new InvalidDataException($"The framework manifest is not valid JSON: {args.Message}", args);
         }
+    }
+
+    /// <summary>
+    /// Reads an external assembly of a framework manifest or of a manifest source: its name, and the versions that the declarations of its types are valid for.
+    /// </summary>
+    /// <param name="reader">The reader of the object of the assembly.</param>
+    /// <returns>The external assembly.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="reader"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidDataException">A property is missing, or a value has the wrong type.</exception>
+    public static ManifestExternalAssembly ReadExternalAssembly(ManifestObject reader)
+    {
+        ArgumentNullException.ThrowIfNull(reader);
+
+        return new(reader.GetString("Name"), reader.GetVersionArray("Versions"));
     }
 
     private static ManifestAssembly ReadAssembly(ManifestObject reader)
@@ -72,6 +87,7 @@ internal static class FrameworkManifestReader
     private static void CheckManifest(FrameworkManifest manifest)
     {
         HashSet<string> AssemblyNameSet = GetUniqueSet(manifest.Assemblies, p => p.Name, "assembly", StringComparer.OrdinalIgnoreCase);
+        _ = GetUniqueSet(manifest.ExternalAssemblies, p => p.Name, "external assembly", StringComparer.OrdinalIgnoreCase);
         _ = GetUniqueSet(manifest.Types, p => p.Id, "type", StringComparer.Ordinal);
         _ = GetUniqueSet(manifest.Functions, p => p.Id, "function", StringComparer.Ordinal);
         _ = GetUniqueSet(manifest.MemberClauses, p => p.Id, "member with clauses", StringComparer.Ordinal);

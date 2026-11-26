@@ -44,12 +44,12 @@ The translation enforces the subset: a use of a member that modifies an instance
 
 | C# type | Dafny type |
 |---------|------------|
-| `MpirDotNet.mpq_t`, not annotated as nullable | `real` |
-| `MpirDotNet.mpz_t`, not annotated as nullable | `int` |
-| `mpq_t?`, or `mpq_t` in a nullable-disabled context | `Nullable<real>` |
-| `mpz_t?`, or `mpz_t` in a nullable-disabled context | `Nullable<int>` |
+| `MpirDotNet.mpq_t`, not annotated as nullable | `rational`, declared as `newtype rational = real` |
+| `MpirDotNet.mpz_t`, not annotated as nullable | `integer`, declared as `newtype integer = int` |
+| `mpq_t?`, or `mpq_t` in a nullable-disabled context | `Nullable<rational>` |
+| `mpz_t?`, or `mpz_t` in a nullable-disabled context | `Nullable<integer>` |
 
-The types are declared in the `MpfrDotNet` assembly, in the `MpirDotNet` namespace. The `Nullable` datatype is the one that represents nullable value types (see the Nullable Value Types section of the specification). A member access, an arithmetic operator or a conversion on a value that can be `null` requires Dafny to prove that it is not `null`, as for any dereference: in C#, these members pass the reference to native code, which throws `NullReferenceException`. The comparisons and the equality accept `null` (see [Operators](#operators)).
+The types are declared in the `MpfrDotNet` assembly, in the `MpirDotNet` namespace. `rational` and `integer` are newtypes without constraint, with fixed names, as `int32` is for `int`: they have the values and the operators of `real` and `int`, and the framework declares the members of `mpq_t` and `mpz_t` in them (see [Framework Integration](#framework-integration)). In the tables below, `real` and `int` stand for them, and a conversion between them is written with `as`. The `Nullable` datatype is the one that represents nullable value types (see the Nullable Value Types section of the specification). A member access, an arithmetic operator or a conversion on a value that can be `null` requires Dafny to prove that it is not `null`, as for any dereference: in C#, these members pass the reference to native code, which throws `NullReferenceException`. The comparisons and the equality accept `null` (see [Operators](#operators)).
 
 A type argument `mpq_t` or `mpz_t`, as in `List<mpq_t>`, is translated to `real` or `int`, so that a collection of these values is a collection of values.
 
@@ -143,7 +143,9 @@ The members of `IConvertible` are not supported.
 | `Zero`, `One`, `Two`, `Three`, `Ten`, `NegativeOne`, `NegativeTwo`, `NegativeThree`, `NegativeTen` | The value. Each access returns a new instance. |
 | `new mpz_t(double op)`, and the implicit conversions from `double` and `float` | `FloatTruncate(<<op>>)`, the value truncated toward zero. Dafny reports an error if it cannot prove that `op` is finite, where MpfrDotNet throws `OverflowException`. |
 | `new mpz_t(string text, ...)` | A constant string, parsed by the translation library. Other arguments are not supported. |
-| The constructors and conversions from and to `BigInteger`, the constructors from a `bitcount_t` or a byte array | Not supported. |
+| `new mpz_t(BigInteger value)`, and the implicit conversion from `BigInteger` | `BigIntegerIntegerOf(<<value>>)`, the integer of the model of `BigInteger` (see the framework specification). Exact. |
+| The explicit conversion to `BigInteger` | `BigIntegerOf(<<x>>)`. Exact. |
+| The constructors from a `bitcount_t` or a byte array | Not supported. |
 | The explicit conversions to integer types | The value, as the target type. Dafny reports an error if it cannot prove that the value is in the range of the type, where MpfrDotNet 1.1.1 throws `OverflowException`. |
 | The explicit conversions to `double` and `float` | `IntegerToFloat64(x)` and `IntegerToFloat32(x)`, as for the conversions of the integer types of C#: MpfrDotNet 1.1.1 rounds to nearest, and overflows to an infinity. |
 
@@ -159,12 +161,13 @@ The following members modify an instance, depend on its identity, or have no exa
 
 ## Framework Integration
 
-The framework declares the types of .NET, from the assemblies of the reference pack. `mpq_t` and `mpz_t` come from another assembly, which needs a new kind of declaration:
-+ The framework manifest lists the external value types: for each one, its documentation comment ID (`T:MpirDotNet.mpq_t`, `T:MpirDotNet.mpz_t`), the name of its assembly (`MpfrDotNet`), the versions of the assembly the declarations are valid for, starting with the version of MpfrDotNet 1.1.1, and its Dafny type.
-+ The members are declared by hand in a Dafny module of the framework, not generated from the contract catalog: their translation is fixed by this proposal, not derived from their documentation.
-+ The translation library recognizes these types by their documentation comment ID and their assembly. A compilation that references a version of MpfrDotNet outside the listed versions is not supported, since its members could behave differently. This excludes version 1.1.0, whose constructors don't canonicalize by default and whose finalizers leak.
+The framework declares the types of .NET, from the assemblies of the reference pack. `mpq_t` and `mpz_t` come from another assembly, and are declared as modeled types, as `System.Double` or `System.Numerics.BigInteger` are:
++ The manifest source lists them as modeled types, and their supported members as framework functions that read no mutable state.
++ A Dafny model of the framework, in a `MpfrDotNet` subdirectory, declares the newtypes `rational` and `integer`, and in them the supported members, with the names that the translation library gives to the members of `mpq_t` and `mpz_t`, as the model of `int32` does for `int`: the operators, the conversions, the constructors, as static functions, and the other members, with bodies written with the operators of `real` and `int`, so that Dafny reasons on the exact values. The members that the model doesn't declare are excluded, as for any modeled type, and the translation library reports their use as not supported.
++ The framework builder loads the `MpfrDotNet` assembly of the `dlebansais.MpfrDotNet` package, at a version fixed in its project, with the reference assemblies, so that it can resolve the documentation comment IDs of the types and their members.
++ The manifest source and the framework manifest list the external assemblies, those that are not in the reference pack: for each one, its name, `MpfrDotNet`, and the versions of the assembly that the declarations are valid for, a strict list, starting with 1.1.1.18, the version of the assembly of MpfrDotNet 1.1.1. The builder checks that the assembly it loads is listed with its version. The translation library recognizes these types by their documentation comment ID, and a compilation that references a version of the assembly that is not listed is not supported, since its members could behave differently. This excludes version 1.1.0, whose constructors don't canonicalize by default and whose finalizers leak.
 
-The translation of the supported members is direct, as listed above, and needs no framework function except for `Sign`, `CompareTo`, `GetNumerator`, `GetDenominator`, `Quotient`, `Remainder`, and the parsing of constants, which the translation library does itself. The conversions from and to `double` and `float` use the functions of the floating-point model.
+Since the members are framework functions, a call of a member, an operator or a conversion of these types is translated as a call of the framework function, as for the other modeled types. The translation library translates the types themselves, the `Dispose` calls and the `using` statements, and the constant strings.
 
 ## Platform
 
@@ -182,13 +185,13 @@ One change remains recommended, and is not required by the translation: make the
 
 ### Framework
 
-1. Add the external value types to the framework manifest, with the supported versions of MpfrDotNet.
-2. Declare the framework functions of the supported members, including `Numerator` and `Denominator` with their postconditions.
+1. Load the `MpfrDotNet` assembly in the builder, list the external assemblies and their versions in the manifest source and the framework manifest, and list `mpq_t` and `mpz_t` as modeled types.
+2. Declare `rational` and `integer` and the supported members in a Dafny model, including `GetNumerator` and `GetDenominator` with their postconditions, and the conversions from and to `BigInteger`.
 
 ### Translation Library
 
-3. Translate `mpq_t` and `mpz_t`, and their nullable forms, to `real`, `int` and `Nullable`.
-4. Translate the operators, with the order of `null` and the mixed forms with integer and floating-point operands, the compound assignments, the supported members, the constructors and the conversions, including those from and to `double` and `float`.
+3. Translate `mpq_t` and `mpz_t`, and their nullable forms, to `rational`, `integer` and `Nullable`, and check the version of the `MpfrDotNet` assembly.
+4. Translate the operators, the compound assignments, the supported members, the constructors and the conversions, including those from and to `double`, `float` and `BigInteger`, as calls of the framework functions.
 5. Parse the constant strings.
 6. Translate `Dispose` and the `using` declarations and statements on these types as having no effect.
 7. Report the unsupported members with a new unsupported feature code, for example `UnsupportedRationalMember`, whose message names the member and suggests an alternative where there is one, such as `Quotient` with an explicit rounding instead of `/` on `mpz_t`.
@@ -206,4 +209,4 @@ One change remains recommended, and is not required by the translation: make the
 ## Open Questions
 
 + Use after disposal: is the trusted assumption acceptable for a first version, or should a use after `Dispose` be a verification error from the start?
-+ Is the external value type mechanism worth generalizing, for other types that behave as values, such as `System.Numerics.BigInteger`, which is a structure and maps to `int` the same way?
++ Is the external assembly mechanism worth generalizing, for other libraries whose types behave as values?
