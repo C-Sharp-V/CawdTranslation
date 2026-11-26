@@ -67,6 +67,16 @@ internal static class EndToEnd
         return TranslatorFactory.Create(new TranslatorOptions()).Translate(compilation, Symbols);
     }
 
+    // The top-level types declared in a program that references MpfrDotNet are translated. The program must compile.
+    public static TranslationResult TranslateWithMpfrDotNet(string source)
+    {
+        ImmutableArray<SyntaxTree> Trees = [CSharpSyntaxTree.ParseText(source)];
+        CSharpCompilation Compilation = CreateNetCompilation("Sample", Trees).AddReferences(MetadataReference.CreateFromFile(Builder.MpfrDotNetPath));
+        Diagnostic? Error = Compilation.GetDiagnostics().FirstOrDefault(p => p.Severity == DiagnosticSeverity.Error);
+
+        return Error is null ? Translate(Compilation, Trees) : throw new InvalidOperationException($"The program doesn't compile: {Error}");
+    }
+
     // Runs dafny verify on the translated files, with the library of the framework given with the --library option.
     public static int Verify(TranslationResult result, out string output)
     {

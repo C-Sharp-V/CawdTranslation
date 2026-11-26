@@ -277,6 +277,79 @@ internal class ExactRationalTest
         ]))));
     }
 
+    // The throw expression is unreachable in a method that doesn't throw.
+    [Test]
+    public void TestCoalesceThrow()
+    {
+        string Translated = TranslateContent("mpq_t", "=> y ?? throw new System.ArgumentNullException(nameof(y));");
+
+        Assert.That(Translated, Does.Contain(Expand(string.Join("\n", [
+            "var h_1: rational;",
+            "        if {y}.HasValue?",
+            "        {",
+            "            h_1 := {y}.Value;",
+            "        }",
+            "        else",
+            "        {",
+            "            assert false;",
+            "        }",
+            "        result := h_1;",
+        ]))));
+    }
+
+    // The resource of a using statement and the receiver of Dispose are evaluated only if they contain a hoisted call: Make has several statements, so it is
+    // not a pure method.
+    [Test]
+    public void TestHoistedDisposal()
+    {
+        string Shape = Names.Get(IdentifierKind.Trait, "T:My.Shape");
+        string Make = $"{Shape}.{Names.Get(IdentifierKind.Method, "Make")}()";
+        string X = Names.Get(IdentifierKind.Parameter, $"M:My.Shape.Run({Rational})/x");
+        string Translated = TranslateSource(HoistedDisposalSource);
+
+        Assert.That(Translated, Does.Contain(Expand(string.Join("\n", [
+            $"var h_1: rational := {Make};",
+            "        {",
+            "        }",
+            $"        var _ := {Make};",
+            $"        var h_2: rational := {Make};",
+            $"        var h_3: rational := rational.<<QAdd>>(h_2, {X});",
+            "        var _ := h_3;",
+            $"        result := {X};",
+        ]))));
+    }
+
+    private const string HoistedDisposalSource = """
+        #nullable enable
+        namespace My
+        {
+            using MpirDotNet;
+
+            public static class Shape
+            {
+                /// <nothrow/>
+                public static mpq_t Make()
+                {
+                    mpq_t Value = new(2);
+                    return Value;
+                }
+
+                /// <nothrow/>
+                public static mpq_t Run(mpq_t x)
+                {
+                    using (Make())
+                    {
+                    }
+
+                    Make().Dispose();
+                    (Make() + x).Dispose();
+                    x.Dispose();
+                    return x;
+                }
+            }
+        }
+        """;
+
     [Test]
     public void TestPatternVariable()
     {

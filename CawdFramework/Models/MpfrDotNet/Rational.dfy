@@ -150,10 +150,12 @@ newtype rational = real
         ensures m_f5543ede36c49aee() > 0
         ensures this as real == (this as real).Floor as real ==> m_f5543ede36c49aee() == 1
 
-    // GetNumerator: the numerator of the fraction whose denominator is GetDenominator, the value itself for an integer value.
+    // GetNumerator: the numerator of the fraction whose denominator is GetDenominator, the value itself for an integer value. Its floor division by the
+    // denominator, which is positive, is the floor of the value, which Dafny cannot derive from the quotient of reals without nonlinear reasoning.
     function {:axiom} m_dca9832cd0b82578(): integer
         ensures (m_dca9832cd0b82578() as int as real) / (m_f5543ede36c49aee() as int as real) == this as real
         ensures this as real == (this as real).Floor as real ==> m_dca9832cd0b82578() as int == (this as real).Floor
+        ensures (m_dca9832cd0b82578() as int) / (m_f5543ede36c49aee() as int) == (this as real).Floor
 
     // op_Addition(MpirDotNet.mpq_t,MpirDotNet.mpq_t).
     static function m_391c6b86967b8c1f(x: rational, y: rational): rational
