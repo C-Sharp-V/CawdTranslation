@@ -4585,6 +4585,120 @@ This section lists the members of the `UnsupportedCode` enum (see the [Unsupport
 
 A code marked *Obsolete* is no longer used: the feature is supported since the version given. The `LocalConstant` and `CheckedExpression` codes are obsolete since version 1.0 of this specification, in which local constants and `checked` and `unchecked` expressions became supported before the codes were first released.
 
+### Short Summary
+
+This section is informative only. It lists the unsupported features of the tables below in a few words each, without their details and exceptions.
+
+[Type declarations and identifiers](#type-declarations-and-identifiers):
++ Most ref struct types
++ Types unknown to the compilation, the framework and the contract catalog
++ Unlisted modifiers and attributes
++ Identifier hash collisions
++ Methods that override or implement several root methods
++ The same generic base twice, conflicting inherited signatures
++ Interface members other than methods and properties, static interface members, default interface methods
++ Partial methods
++ Most framework base classes, external and generated base classes
++ Mutable structures, structures that implement interfaces
++ Record inheritance, abstract records, custom record equality, record fields without equality
++ Top-level statements
+
+[Members](#members):
++ Explicit interface implementations, method hiding
++ Methods without body that are not abstract, such as `extern` methods
++ Readonly fields assigned outside phase one or twice, fields not initialized in phase one
++ Static fields without initializer, static fields in generic classes
++ Indexer declarations
++ Properties that mix accessors with and without body, initializers on properties that are not auto-properties
++ Most `init` accessors with a body
++ Pure getters that are not pure-eligible
++ Assigned primary constructor parameters
++ Some parameter modifiers, assigned parameters
++ Local functions that capture what they cannot
++ Most method group conversions
++ User-defined operators and conversions
++ Events
++ Finalizers
++ `ref` returns and `ref` locals
++ Extension operators, virtual extension members, `ref` receivers
+
+[Types and conversions](#types-and-conversions):
++ `object`, `dynamic` and other unlisted types
++ Some `float` and `double` operations, such as `%`
++ `decimal`
++ Pointers and function pointers
++ Most `T?` type parameters
++ Conversions that change only nullable annotations
++ Variance and array covariance
++ Conversions of `string`, arrays and structures to other types, boxing
++ Multidimensional arrays, array members other than `Length`, `new T[n]`
++ Tuples of fewer than 2 or more than 7 elements, assignment of tuple elements
++ Most generic constraints, constraints with bases
++ Nullable `Func` types
++ Most delegate types, expression trees
++ Default values of structures with fields without default value
++ Most members of `mpq_t` and `mpz_t`
++ Unlisted versions of external assemblies
+
+[Statements](#statements-1):
++ `goto`, labels, `checked` and `unchecked` blocks, `unsafe` and `fixed`
++ `goto case` and `goto default`
++ `continue` in a `for` loop or with a hoisted loop condition
++ `break` and `continue` that leave a `try` statement with a `finally` block
++ Exception filters that can throw
++ `foreach` over unsupported collections such as `IEnumerable<T>`, or with an explicit conversion
++ `switch` sections with several labels and pattern variables
++ Unsupported `using` resources and `lock` types
++ Some assignment targets
++ Most `ref` and `out` arguments that are not local variables, duplicate `ref` arguments, `ref` arguments in a `try` block
++ Aliased `in` arguments
++ Iterators (`yield`)
++ Assertions with calls in the condition
++ Unlisted argument guards
+
+[Expressions](#expressions-1):
++ Query expressions, `sizeof` and other unlisted expressions
++ Assignments, increments and decrements used as values
++ `/` and `%` on signed integers
++ Bitwise operators on enums without `Flags`
++ Most casts
++ Interpolated strings with most hole types, alignments or formats
++ Most uses of `as`
++ `??=`
++ Some uses of `?.` and `?[]`
++ Unlisted operators and operand types
++ Comparisons with `null` of non-nullable values
++ `==` on most type parameters
++ Most element accesses
++ Most ranges and indices from the end, `System.Index` and `System.Range` values
++ Spread elements of unsupported sources
++ Nested and index initializers
++ Some calls in object initializers
++ Some collection expressions
++ Throw expressions in lambdas, unhoistable `switch` arms or contracts
++ Lambdas with state, outside closures and LINQ
++ Comparisons of function values
++ List patterns and unlisted patterns
++ `&` and `|` on `bool?`
++ `Deconstruct` calls
++ Calls of generated record members such as `ToString()`
++ Members of type parameter values through types that are not bounds
++ `??` on unsupported types
++ Unlisted LINQ methods and most unconsumed LINQ chains
++ Closures that can throw
++ Some captured variables
+
+[Contracts and features left out](#contracts-and-features-left-out):
++ Invalid contract tags
++ Contract conditions with calls
++ Most asynchronous code beyond tasks and `await`, such as `async void` and `await foreach`
++ `volatile` fields and `Interlocked`
++ Preconditions using `this` on bypassed accessors
++ Invariants that read mutable state, classes with invariants as type parameter bounds
++ Unsupported `MemberNotNull` members
++ Some old values in constructor postconditions
++ Some `<unverified>` members
+
 ### Type Declarations and Identifiers
 
 | Value | Name | Feature | Section |
