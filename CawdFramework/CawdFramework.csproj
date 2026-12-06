@@ -14,7 +14,7 @@
         <Product />
         <Title>C#V Framework Builder for Contract Analysis With Dafny</Title>
         <Description>The tool that builds the Dafny framework embedded in the C#V translation library.</Description>
-        <Copyright>Copyright © 2026 David Le Bansais</Copyright>
+        <Copyright>Copyright © 2026 C-Sharp-V</Copyright>
         <RepositoryUrl>https://github.com/C-Sharp-V/CawdTranslation</RepositoryUrl>
         <IsPackable>false</IsPackable>
 

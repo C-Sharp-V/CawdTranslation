@@ -60,7 +60,9 @@ The solution requires the .NET 10 SDK. The tests and the framework builder also 
 dotnet tool install --global Dafny --version 4.11.0
 ```
 
-Run the tests with `dotnet test`. The end-to-end tests translate a reference program and the source of DataModel.Models, for net10.0 and netstandard2.0, and verify them with the embedded framework. The C#V tests take the C#V compiler from the `Microsoft.Net.Compilers.Toolset` package, version `5.7.0.4-dev`, which must be available in a NuGet source.
+The .NET tool does not include the Z3 solver that Dafny uses: install [Z3 4.12.1](https://github.com/Z3Prover/z3/releases/tag/z3-4.12.1) and add its `bin` folder to the `PATH`. Alternatively, the Windows release of Dafny, [dafny-4.11.0-x64-windows-2022.zip](https://github.com/dafny-lang/dafny/releases/tag/v4.11.0), includes Z3: extract it and add its `dafny` folder to the `PATH`. The CI build does the latter.
+
+Run the tests with `dotnet test`. The end-to-end tests translate a reference program and the source of DataModel.Models, for net10.0 and netstandard2.0, and verify them with the embedded framework.
 
 ## License
 

@@ -14,7 +14,7 @@
         <Product />
         <Title>C#V Translation for Contract Analysis With Dafny</Title>
         <Description>The translation library used in C#V to create Dafny code from C#.</Description>
-        <Copyright>Copyright © 2026 David Le Bansais</Copyright>
+        <Copyright>Copyright © 2026 C-Sharp-V</Copyright>
         <AssemblyVersion>1.5.0.47</AssemblyVersion>
         <FileVersion>1.5.0.47</FileVersion>
         <RepositoryUrl>https://github.com/C-Sharp-V/CawdTranslation</RepositoryUrl>
