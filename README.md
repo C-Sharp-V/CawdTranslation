@@ -1,5 +1,10 @@
 # CAWD Translation
 
+[![Build status](https://ci.appveyor.com/api/projects/status/vrpxatyc29a46j6t?svg=true)](https://ci.appveyor.com/project/dlebansais/cawdtranslation)
+[![codecov](https://codecov.io/gh/C-Sharp-V/CawdTranslation/graph/badge.svg?token=6RO3TYXRLA)](https://codecov.io/gh/C-Sharp-V/CawdTranslation)
+[![CodeFactor](https://www.codefactor.io/repository/github/c-sharp-v/cawdtranslation/badge)](https://www.codefactor.io/repository/github/c-sharp-v/cawdtranslation)
+[![NuGet](https://img.shields.io/nuget/v/C-Sharp-V.CawdTranslation.svg)](https://www.nuget.org/packages/C-Sharp-V.CawdTranslation)
+
 The translation library and the framework of the Contract Analysis With Dafny (CAWD) toolchain of C#V.
 
 Dafny verifies what C# cannot: preconditions and postconditions, invariants, and the absence of runtime errors such as overflows, `null` dereferences and indices out of range. Rather than adding these checks to C#, the CAWD toolchain translates C# code to Dafny, lets Dafny verify it, and maps the errors of Dafny back to the C# source. Contracts are written in documentation tags, such as `<precondition>`, `<postcondition>`, `<invariant>` and `<nothrow>`, as specified by the C#V Analyzer.
