@@ -1,0 +1,8 @@
+﻿<Project>
+
+    <!-- The version of the dlebansais.MpfrDotNet package whose assembly declares the exact rational and integer types (see the External Assemblies section of the framework specification). The framework builder downloads it, and the test projects reference it with the same version, so that Dependabot updates it here. -->
+    <PropertyGroup>
+        <MpfrDotNetVersion>1.1.1</MpfrDotNetVersion>
+    </PropertyGroup>
+
+</Project>
