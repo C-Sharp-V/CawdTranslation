@@ -1,0 +1,31 @@
+# Dependabot version updates: one pull request a week for the NuGet packages, and one for the GitHub Actions.
+version: 2
+
+updates:
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      nuget:
+        patterns:
+          - "*"
+    ignore:
+      # A compiler loads this code, and it cannot load code built against a version of Roslyn newer than its own.
+      - dependency-name: Microsoft.CodeAnalysis.CSharp
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: Microsoft.CodeAnalysis.Common
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      # The netstandard2.0 target stays on the major versions of these packages that clients of the library may have to load.
+      - dependency-name: System.Collections.Immutable
+        update-types: ["version-update:semver-major"]
+      - dependency-name: System.Text.Json
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
