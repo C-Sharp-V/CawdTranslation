@@ -12,6 +12,10 @@ updates:
       nuget:
         patterns:
           - "*"
+        # The framework declares the types of MpfrDotNet only for the assembly versions listed in its manifest source, so the tests fail
+        # on a new version until its declarations are reviewed. It gets a pull request of its own, which does not hold the other updates.
+        exclude-patterns:
+          - "dlebansais.MpfrDotNet"
     ignore:
       # A compiler loads this code, and it cannot load code built against a version of Roslyn newer than its own.
       - dependency-name: Microsoft.CodeAnalysis.CSharp
