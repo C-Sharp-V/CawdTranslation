@@ -1,5 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+    <Import Project="..\PackageVersions.props" />
+
     <PropertyGroup>
         <OutputType>Exe</OutputType>
         <TargetFramework>net10.0</TargetFramework>
@@ -29,9 +31,6 @@
 
         <!-- The version of the reference pack whose assemblies the framework is built from (see the Reference Assemblies section of the framework specification). -->
         <ReferencePackVersion>10.0.14</ReferencePackVersion>
-
-        <!-- The version of the dlebansais.MpfrDotNet package whose assembly declares the exact rational and integer types (see the External Assemblies section of the framework specification). -->
-        <MpfrDotNetVersion>1.1.1</MpfrDotNetVersion>
     </PropertyGroup>
 
     <ItemGroup>
