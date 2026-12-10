@@ -9,10 +9,10 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
-/// <summary>
+/// <content>
 /// Recognizes the types and members excluded from the verification with the <c>&lt;unverified&gt;</c> tag, which are handled as generated code, and reports
 /// them (see the Unverified Code section of the specification).
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     private const string UnverifiedTagName = "unverified";

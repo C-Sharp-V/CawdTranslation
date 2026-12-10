@@ -7,10 +7,10 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using Microsoft.CodeAnalysis;
 
-/// <summary>
+/// <content>
 /// Translates the redeclarations of the framework methods and functions that a class derived from a derivable class of the framework inherits without body (see
 /// the Exception Classes section of the specification).
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     // The subset type of the sequences of elements of a derivable collection, declared by the framework.

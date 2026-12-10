@@ -5,9 +5,9 @@ using System.Collections.Generic;
 using System.Linq;
 using Microsoft.CodeAnalysis;
 
-/// <summary>
+/// <content>
 /// Translates the comparison of two values with <c>==</c>, according to their type (see the Binary Operators, Strings, Tuples, Nullable Value Types, Record Equality and Structure Equality sections of the specification).
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     private const string EqualityOperatorName = "op_Equality";

@@ -8,9 +8,9 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
-/// <summary>
+/// <content>
 /// Translates the declarations of enums and interfaces, and checks the rules common to type declarations (see the Class, Interface, Partial Classes and Interfaces, Nested Types and Enums sections of the specification).
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     /// <summary>

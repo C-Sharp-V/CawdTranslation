@@ -8,9 +8,9 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Operations;
 
-/// <summary>
+/// <content>
 /// Translates fields and constructors, including primary constructors (see the Fields, Constructors and Primary Constructors sections of the specification).
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     /// <summary>
@@ -298,9 +298,9 @@ internal sealed partial class TranslationSession
     }
 
     private static Counterpart GetConstructorCounterpart(ConstructorLink link)
-        => link.Syntax is ConstructorDeclarationSyntax Syntax ? Counterpart.Of(Syntax.Identifier)
-            : link.Primary is TypeDeclarationSyntax Primary ? Counterpart.Of(Primary.Identifier)
-            : CounterpartOf(link.Class);
+        => link.Syntax is ConstructorDeclarationSyntax Syntax ? Counterpart.Of(Syntax.Identifier) :
+           link.Primary is TypeDeclarationSyntax Primary ? Counterpart.Of(Primary.Identifier) :
+           CounterpartOf(link.Class);
 
     private static ConstructorLink GetLink(IMethodSymbol constructor)
     {
@@ -656,10 +656,10 @@ internal sealed partial class TranslationSession
         for (int i = chain.Count - 1; i >= 0; i--)
         {
             IMethodSymbol Constructor = chain[i].Constructor;
-            Counterpart CallCounterpart = i == 0 ? GetConstructorCounterpart(chain[0])
-                : chain[i - 1].Syntax?.Initializer is ConstructorInitializerSyntax Initializer ? Counterpart.Of(Initializer.ThisOrBaseKeyword)
-                : chain[i - 1].InitializerSyntax is SyntaxNode PrimaryBase ? Counterpart.Of(PrimaryBase)
-                : GetConstructorCounterpart(chain[i - 1]);
+            Counterpart CallCounterpart = i == 0 ? GetConstructorCounterpart(chain[0]) :
+                                          chain[i - 1].Syntax?.Initializer is ConstructorInitializerSyntax Initializer ? Counterpart.Of(Initializer.ThisOrBaseKeyword) :
+                                          chain[i - 1].InitializerSyntax is SyntaxNode PrimaryBase ? Counterpart.Of(PrimaryBase) :
+                                          GetConstructorCounterpart(chain[i - 1]);
             string BodyName = GetName(IdentifierKind.ConstructorBody, Identifiers.GetMemberId(Constructor), Constructor.ContainingType.Name, GetLocation(Constructor));
 
             writer.WriteText("this.", CallCounterpart);

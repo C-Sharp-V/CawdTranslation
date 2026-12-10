@@ -5,10 +5,10 @@ using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Operations;
 
-/// <summary>
+/// <content>
 /// Translates the conditions of contracts to the <c>requires</c> and <c>ensures</c> clauses of methods (see the Contract Clauses and Conditions sections of the
 /// specification).
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     private const string RequiresKeyword = "requires";
@@ -169,9 +169,9 @@ internal sealed partial class TranslationSession
     // A ref parameter is its incoming value in a precondition. In a postcondition, an out or ref parameter is its final value: its return value, or its
     // position in the normal result of a method that can throw.
     private string GetConditionParameterName(IParameterSymbol parameter, List<IParameterSymbol> referenceParameterList, bool isPostcondition, bool isThrowing)
-        => !isPostcondition ? (parameter.RefKind == RefKind.Ref ? GetIncomingName(parameter) : GetParameterName(parameter))
-            : isThrowing && IsReferenceParameter(parameter) ? $"{ResultKeyword}.value.{referenceParameterList.IndexOf(parameter) + 1}"
-            : GetParameterName(parameter);
+        => !isPostcondition ? (parameter.RefKind == RefKind.Ref ? GetIncomingName(parameter) : GetParameterName(parameter)) :
+           isThrowing && IsReferenceParameter(parameter) ? $"{ResultKeyword}.value.{referenceParameterList.IndexOf(parameter) + 1}" :
+           GetParameterName(parameter);
 
     private void WriteClause(DafnyWriter writer, string keyword, BoundCondition condition, List<DafnyWriter> parameterList, string? returnValue, string? thisReplacement, bool isGuarded)
     {
@@ -196,9 +196,9 @@ internal sealed partial class TranslationSession
     // In a postcondition, result is the return value of the method: result, or result.value if the method can throw, or result.value.0 if it also has out or
     // ref parameters.
     private static string GetReturnValueName(IMethodSymbol member, bool isThrowing)
-        => !isThrowing ? ResultKeyword
-            : GetReferenceParameters(member).Count > 0 ? $"{ResultKeyword}.value.0"
-            : $"{ResultKeyword}.value";
+        => !isThrowing ? ResultKeyword :
+           GetReferenceParameters(member).Count > 0 ? $"{ResultKeyword}.value.0" :
+           $"{ResultKeyword}.value";
 
     /// <summary>
     /// Writes the translation of a condition, where the parameters of the synthetic method are replaced by <paramref name="parameterList"/>, and its return value

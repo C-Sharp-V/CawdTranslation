@@ -6,9 +6,9 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Operations;
 
-/// <summary>
+/// <content>
 /// Hoists the parts of expressions that Dafny doesn't allow in an expression into statements written before the statement that contains them (see the Call Hoisting section of the specification).
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     /// <summary>

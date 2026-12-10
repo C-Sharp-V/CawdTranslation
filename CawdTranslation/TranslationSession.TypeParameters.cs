@@ -6,9 +6,9 @@ using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
-/// <summary>
+/// <content>
 /// Translates the type parameters of declarations, with their bounds (see the Type Parameters section of the specification).
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     /// <summary>

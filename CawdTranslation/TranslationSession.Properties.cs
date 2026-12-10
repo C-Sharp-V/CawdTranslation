@@ -7,9 +7,9 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
-/// <summary>
+/// <content>
 /// Translates properties: auto-properties, accessor methods and pure getters (see the Properties section of the specification).
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     private readonly HashSet<IMethodSymbol> PureEligibleInProgressSet = new(SymbolEqualityComparer.Default);

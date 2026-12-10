@@ -9,9 +9,9 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Operations;
 
-/// <summary>
+/// <content>
 /// Translates <see langword="foreach"/>, <see langword="using"/> and <see langword="lock"/> statements (see the Foreach Statement, Using Statement and Lock Statement sections of the specification).
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     private const string DisposableName = "System.IDisposable";
@@ -85,9 +85,9 @@ internal sealed partial class TranslationSession
         Writer.WriteLine();
         Writer.WriteText($"var {Index}: int := 0;", CollectionCounterpart);
         Writer.WriteLine();
-        string Length = IsArray ? $"ArrayLength({Sequence}) as int"
-            : IsSpanCollection ? $"{Sequence}.{GetIndexedFunctionName((INamedTypeSymbol)CollectionType, LengthGetterName, 0, CollectionLocation)}() as int"
-            : $"|{Sequence}|";
+        string Length = IsArray ? $"ArrayLength({Sequence}) as int" :
+                        IsSpanCollection ? $"{Sequence}.{GetIndexedFunctionName((INamedTypeSymbol)CollectionType, LengthGetterName, 0, CollectionLocation)}() as int" :
+                        $"|{Sequence}|";
 
         Writer.WriteText($"while {Index} < {Length}", ForeachCounterpart);
         Writer.WriteLine();

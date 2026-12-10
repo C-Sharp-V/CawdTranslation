@@ -10,10 +10,10 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Operations;
 
-/// <summary>
+/// <content>
 /// Reads, binds and translates the <c>&lt;invariant&gt;</c> tags of classes and structures, with the subset types and the conversion function that carry them
 /// (see the Invariants section of the specification).
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     private const string InvariantTagName = "invariant";

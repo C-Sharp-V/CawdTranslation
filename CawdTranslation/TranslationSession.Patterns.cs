@@ -6,9 +6,9 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Operations;
 
-/// <summary>
+/// <content>
 /// Translates patterns to a condition and the bindings of their pattern variables, and <see langword="is"/> expressions (see the Patterns and Is Pattern Expression sections of the specification).
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     private static bool HasPatternVariables(IPatternOperation pattern)

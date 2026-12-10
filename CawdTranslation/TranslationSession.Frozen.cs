@@ -4,9 +4,9 @@ using System;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Operations;
 
-/// <summary>
+/// <content>
 /// Translates the creation of frozen collections, ToFrozenDictionary and ToFrozenSet, on the source of a LINQ call (see the Frozen Collections section of the specification).
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     private const string FrozenDictionaryName = "System.Collections.Frozen.FrozenDictionary";

@@ -5,9 +5,9 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Operations;
 
-/// <summary>
+/// <content>
 /// Translates the expressions of nullable value types, with the Nullable datatype of the framework (see the Nullable Value Types section of the specification).
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     private const string HasValueName = "HasValue";
@@ -72,9 +72,9 @@ internal sealed partial class TranslationSession
     {
         IOperation Left = binary.LeftOperand;
         IOperation Right = binary.RightOperand;
-        IOperation? Value = IsNullLiteral(Right) && IsNullableValueType(Left.Type) ? Left
-            : IsNullLiteral(Left) && IsNullableValueType(Right.Type) ? Right
-            : null;
+        IOperation? Value = IsNullLiteral(Right) && IsNullableValueType(Left.Type) ? Left :
+                            IsNullLiteral(Left) && IsNullableValueType(Right.Type) ? Right :
+                            null;
 
         if (Value is null)
             return false;

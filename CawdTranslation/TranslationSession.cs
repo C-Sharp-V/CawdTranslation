@@ -277,9 +277,9 @@ internal sealed partial class TranslationSession(TranslatorOptions options, Fram
     /// <returns>The type with a source, or the type itself.</returns>
     /// <exception cref="UnsupportedException">The type belongs to another version of the assembly of a compilation, or is not found in it.</exception>
     private INamedTypeSymbol ToSourceType(INamedTypeSymbol type)
-        => IsOwnSource(type) || !TryResolveInCompilations(type.OriginalDefinition, out INamedTypeSymbol? Source) ? type
-            : type.IsGenericType && !type.IsUnboundGenericType && !type.Equals(type.OriginalDefinition, SymbolEqualityComparer.Default) ? Source.Construct([.. type.TypeArguments])
-            : Source;
+        => IsOwnSource(type) || !TryResolveInCompilations(type.OriginalDefinition, out INamedTypeSymbol? Source) ? type :
+           type.IsGenericType && !type.IsUnboundGenericType && !type.Equals(type.OriginalDefinition, SymbolEqualityComparer.Default) ? Source.Construct([.. type.TypeArguments]) :
+           Source;
 
     /// <summary>
     /// Gets the symbol of the source of a member of a type of another compilation of the list, the member with the same documentation comment ID, in the type

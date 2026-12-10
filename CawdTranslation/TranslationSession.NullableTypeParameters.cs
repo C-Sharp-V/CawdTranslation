@@ -5,10 +5,10 @@ using System.Collections.Generic;
 using System.Linq;
 using Microsoft.CodeAnalysis;
 
-/// <summary>
+/// <content>
 /// Translates the nullable forms of the type parameters that the declaration of a method without source uses with the <c>?</c> annotation, and their type
 /// arguments in calls (see the Nullable Type Parameters section of the specification).
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     // The method whose signature is being declared, as a member of the type that declares or inherits it, which gives the nullable forms of the type
@@ -43,10 +43,10 @@ internal sealed partial class TranslationSession
             FormList.AddRange(GetAllTypeParameters(Root.ContainingType).Where(AnnotatedSet.Contains).Select(p => new NullableForm(p, GetTypeNullableFormName(Root, p, location))));
 
         // A Dafny constructor has no type parameters.
-        return FormList.Count == 0 ? FormList
-            : method.MethodKind == MethodKind.Constructor ? throw UnsupportedException.Create(UnsupportedCode.NullableTypeParameter, $"The constructor {method.ToDisplayString()} uses a nullable type parameter.", location)
-            : !method.OriginalDefinition.DeclaringSyntaxReferences.IsEmpty ? throw UnsupportedException.Create(UnsupportedCode.NullableTypeParameter, $"The method {method.ToDisplayString()} overrides or implements {Root.ToDisplayString()}, whose signature uses a nullable type parameter.", location)
-            : FormList;
+        return FormList.Count == 0 ? FormList :
+               method.MethodKind == MethodKind.Constructor ? throw UnsupportedException.Create(UnsupportedCode.NullableTypeParameter, $"The constructor {method.ToDisplayString()} uses a nullable type parameter.", location) :
+               !method.OriginalDefinition.DeclaringSyntaxReferences.IsEmpty ? throw UnsupportedException.Create(UnsupportedCode.NullableTypeParameter, $"The method {method.ToDisplayString()} overrides or implements {Root.ToDisplayString()}, whose signature uses a nullable type parameter.", location) :
+               FormList;
     }
 
     // A method that cannot be overridden or implemented: neither abstract nor virtual, nor a member of an interface.

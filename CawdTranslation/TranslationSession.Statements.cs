@@ -9,9 +9,9 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Operations;
 
-/// <summary>
+/// <content>
 /// Translates statements (see the Statements section of the specification). The expressions of a statement are translated first, into fragments, so that the statements of their hoisted parts are written before it.
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     private BodyContext? CurrentBody;
@@ -519,9 +519,9 @@ internal sealed partial class TranslationSession
         CheckJumpOutOfFinally(context, Target, statement);
 
         string Suffix = Target.Number.ToString(CultureInfo.InvariantCulture);
-        string Text = Target.Kind == JumpTargetKind.FirstIteration ? $"break dw_{Suffix};"
-            : Target.Kind == JumpTargetKind.Switch ? $"break sw_{Suffix};"
-            : "break;";
+        string Text = Target.Kind == JumpTargetKind.FirstIteration ? $"break dw_{Suffix};" :
+                      Target.Kind == JumpTargetKind.Switch ? $"break sw_{Suffix};" :
+                      "break;";
 
         context.Writer.WriteText(Text, BreakCounterpart);
         context.Writer.WriteLine();

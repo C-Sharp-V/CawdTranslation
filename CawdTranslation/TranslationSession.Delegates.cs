@@ -5,10 +5,10 @@ using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
-/// <summary>
+/// <content>
 /// Translates the delegate types declared in a compilation of the list to traits, whose values are closures (see the Delegate Types section of the
 /// specification).
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     // trait <<#name>><<typeParameters>> extends object { <<invoke>> }, where invoke is the Invoke method, with the frame clause of all methods.

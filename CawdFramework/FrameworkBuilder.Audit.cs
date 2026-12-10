@@ -8,10 +8,10 @@ using System.Text;
 using CSharpV.Cawd.Translation;
 using Microsoft.CodeAnalysis;
 
-/// <summary>
+/// <content>
 /// Writes the audit report: the .NET types left to the contract catalog that the framework would declare better (see the Audit Report section of the
 /// specification).
-/// </summary>
+/// </content>
 internal sealed partial class FrameworkBuilder
 {
     private const string AuditFileName = "CawdFramework-Audit.md";

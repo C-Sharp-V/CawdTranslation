@@ -6,9 +6,9 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Operations;
 
-/// <summary>
+/// <content>
 /// Translates <see langword="switch"/> expressions, in place when they need no hoisting, and as the tests of the arms otherwise (see the Switch Expression section of the specification).
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     private void WriteSwitchExpression(DafnyWriter writer, ISwitchExpressionOperation switchExpression)

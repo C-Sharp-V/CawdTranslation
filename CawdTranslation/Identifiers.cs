@@ -47,9 +47,9 @@ internal static class Identifiers
 
     private static string GetNamedTypeReference(INamedTypeSymbol type)
     {
-        string Container = type.ContainingType is INamedTypeSymbol Containing ? GetNamedTypeReference(Containing)
-            : type.ContainingNamespace is { IsGlobalNamespace: false } Namespace ? Namespace.ToDisplayString()
-            : string.Empty;
+        string Container = type.ContainingType is INamedTypeSymbol Containing ? GetNamedTypeReference(Containing) :
+                           type.ContainingNamespace is { IsGlobalNamespace: false } Namespace ? Namespace.ToDisplayString() :
+                           string.Empty;
         string Prefix = Container.Length > 0 ? $"{Container}." : string.Empty;
 
         return type.TypeArguments.IsEmpty

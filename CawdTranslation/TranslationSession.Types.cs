@@ -5,9 +5,9 @@ using System.Collections.Immutable;
 using System.Linq;
 using Microsoft.CodeAnalysis;
 
-/// <summary>
+/// <content>
 /// Translates types (see the Types section of the specification).
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     private const string FuncPrefix = "System.Func`";
@@ -253,10 +253,10 @@ internal sealed partial class TranslationSession
         if (type.TypeKind == TypeKind.Error)
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedType, $"The type {type.ToDisplayString()} is not supported.", location, type);
 
-        IdentifierKind Kind = type.TypeKind == TypeKind.Enum ? IdentifierKind.Enum
-            : type.TypeKind == TypeKind.Interface ? IdentifierKind.Interface
-            : type.TypeKind == TypeKind.Struct ? IdentifierKind.Datatype
-            : IdentifierKind.Trait;
+        IdentifierKind Kind = type.TypeKind == TypeKind.Enum ? IdentifierKind.Enum :
+                              type.TypeKind == TypeKind.Interface ? IdentifierKind.Interface :
+                              type.TypeKind == TypeKind.Struct ? IdentifierKind.Datatype :
+                              IdentifierKind.Trait;
 
         if (Kind == IdentifierKind.Datatype && !type.IsReadOnly)
             throw UnsupportedException.Create(UnsupportedCode.MutableStructure, $"The structure {type.ToDisplayString()} is not readonly.", location);

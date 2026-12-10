@@ -7,9 +7,9 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Operations;
 
-/// <summary>
+/// <content>
 /// Decides which methods are pure methods, and translates them to Dafny functions (see the Pure Methods section of the specification).
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     private readonly HashSet<IMethodSymbol> PureMethodSet = new(SymbolEqualityComparer.Default);
@@ -86,16 +86,16 @@ internal sealed partial class TranslationSession
 
     // The reasons that the declaration of a method gives, before its expression is examined.
     private string? GetShapeImpureReason(IMethodSymbol method)
-        => method.MethodKind != MethodKind.Ordinary ? "it is not an ordinary method"
-           : method.ContainingType.TypeKind == TypeKind.Interface ? "it is declared in an interface"
-           : method.IsVirtual || method.IsAbstract || method.IsOverride ? "it is virtual, abstract or an override"
-           : !method.IsStatic && !method.ContainingType.IsExtension && !SymbolEqualityComparer.Default.Equals(GetRootMethod(method), method) ? "it implements an interface method"
-           : IsGeneratedMember(method) || IsUnverifiedMember(method) ? "it is generated or unverified"
-           : method.ReturnsVoid ? "it doesn't return a value"
-           : method.IsAsync || IsTaskType(method.ReturnType) ? "it is asynchronous"
-           : method.Parameters.Any(p => p.RefKind is RefKind.Ref or RefKind.Out) ? "it has an out or ref parameter"
-           : GetPureGetterExpression(method) is null ? "its body is not an expression or a single return statement"
-           : null;
+        => method.MethodKind != MethodKind.Ordinary ? "it is not an ordinary method" :
+           method.ContainingType.TypeKind == TypeKind.Interface ? "it is declared in an interface" :
+           method.IsVirtual || method.IsAbstract || method.IsOverride ? "it is virtual, abstract or an override" :
+           !method.IsStatic && !method.ContainingType.IsExtension && !SymbolEqualityComparer.Default.Equals(GetRootMethod(method), method) ? "it implements an interface method" :
+           IsGeneratedMember(method) || IsUnverifiedMember(method) ? "it is generated or unverified" :
+           method.ReturnsVoid ? "it doesn't return a value" :
+           method.IsAsync || IsTaskType(method.ReturnType) ? "it is asynchronous" :
+           method.Parameters.Any(p => p.RefKind is RefKind.Ref or RefKind.Out) ? "it has an out or ref parameter" :
+           GetPureGetterExpression(method) is null ? "its body is not an expression or a single return statement" :
+           null;
 
     // The reason why a method is not a state-free pure method, or null if it is one. As for pure methods, the methods that call each other are state-free if none
     // of them reads mutable state otherwise.
@@ -118,9 +118,9 @@ internal sealed partial class TranslationSession
 
         try
         {
-            Reason = FindStatefulPart(Expression, member: null) is IOperation Part ? $"it reads mutable state in {Part.Syntax}"
-                   : FindStatefulContractPart(method) is IOperation ContractPart ? $"its contract reads mutable state in {ContractPart.Syntax}"
-                   : null;
+            Reason = FindStatefulPart(Expression, member: null) is IOperation Part ? $"it reads mutable state in {Part.Syntax}" :
+                     FindStatefulContractPart(method) is IOperation ContractPart ? $"its contract reads mutable state in {ContractPart.Syntax}" :
+                     null;
         }
         finally
         {

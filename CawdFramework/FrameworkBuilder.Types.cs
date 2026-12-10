@@ -10,10 +10,10 @@ using CSharpV.Contracts.Catalog;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
-/// <summary>
+/// <content>
 /// Reads the reference assemblies, and resolves and checks the declared types of the manifest source (see the Reference Assemblies, Operations and Exception
 /// Classes sections of the specification).
-/// </summary>
+/// </content>
 internal sealed partial class FrameworkBuilder
 {
     private const string ExceptionId = "T:System.Exception";

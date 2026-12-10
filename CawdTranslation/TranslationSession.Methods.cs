@@ -8,9 +8,9 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Operations;
 
-/// <summary>
+/// <content>
 /// Translates methods, their parameters and their frame (see the Method, Parameters and Throwing Methods sections of the specification).
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     private const string FrameClause = "modifies (iset o: object {:nowarn} | true)";

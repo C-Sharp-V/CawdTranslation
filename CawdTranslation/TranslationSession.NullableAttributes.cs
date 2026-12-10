@@ -6,10 +6,10 @@ using System.Collections.Immutable;
 using System.Linq;
 using Microsoft.CodeAnalysis;
 
-/// <summary>
+/// <content>
 /// Translates the nullable analysis attributes of a member, of its parameters and of its return value to <c>requires</c> and <c>ensures</c> clauses (see the
 /// Nullable Analysis Attributes section of the specification).
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     private const string NullableAttributeNamespace = "System.Diagnostics.CodeAnalysis";

@@ -7,9 +7,9 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Operations;
 
-/// <summary>
+/// <content>
 /// Translates <see langword="throw"/> and <see langword="try"/> statements, throw expressions and exception exits (see the Throw Statement, Try Statement, Throw Expression and Exception Exits sections of the specification).
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     private const string ExceptionName = "System.Exception";

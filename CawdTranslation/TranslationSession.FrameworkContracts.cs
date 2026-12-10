@@ -7,9 +7,9 @@ using CSharpV.Contracts.Catalog;
 using CSharpV.Models;
 using Microsoft.CodeAnalysis;
 
-/// <summary>
+/// <content>
 /// Decides whether a method declared in the framework can throw, from its contract in the contract catalog (see the Throwing Methods section of the specification).
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     private const string MethodPrefix = "M:";

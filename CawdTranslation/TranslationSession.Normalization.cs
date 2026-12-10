@@ -8,10 +8,10 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Operations;
 
-/// <summary>
+/// <content>
 /// Translates the normalizing <see langword="init"/> accessors of auto-properties, whose backing field gets the normalized value wherever the accessor is used
 /// (see the Properties and Auto-Properties sections of the specification).
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     // The translated values that replace the value parameter of a normalizing init accessor while its normalization is written.

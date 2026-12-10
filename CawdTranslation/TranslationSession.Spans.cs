@@ -9,10 +9,10 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Operations;
 
-/// <summary>
+/// <content>
 /// Translates the values of <see cref="System.ReadOnlySpan{T}"/> and <see cref="System.Span{T}"/>, the only supported ref structs (see the Spans section of
 /// the specification).
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     /// <summary>
@@ -164,9 +164,9 @@ internal sealed partial class TranslationSession
             return;
         }
 
-        string FunctionName = Source is IArrayTypeSymbol ? FromArrayName
-            : Source?.SpecialType == SpecialType.System_String && IsReadOnlySpan(Destination) ? FromStringName
-            : string.Empty;
+        string FunctionName = Source is IArrayTypeSymbol ? FromArrayName :
+                              Source?.SpecialType == SpecialType.System_String && IsReadOnlySpan(Destination) ? FromStringName :
+                              string.Empty;
 
         if (FunctionName.Length == 0)
             throw UnsupportedException.Create(UnsupportedCode.VarianceConversion, $"The value {conversion.Operand.Syntax} is converted from {Source?.ToDisplayString()} to {Destination.ToDisplayString()}, which relies on variance.", ConversionLocation);

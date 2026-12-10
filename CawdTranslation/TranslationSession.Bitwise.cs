@@ -9,10 +9,10 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Operations;
 
-/// <summary>
+/// <content>
 /// Translates casts, the <see langword="as"/> operator, the bitwise and shift operators, and the operators on enums (see the Cast Expression, As Operator,
 /// Bitwise and Shift Operators, Checked and Unchecked Expressions, Enums and Bitwise Operators on Enums sections of the specification).
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     private const string FlagsAttributeName = "System.FlagsAttribute";
@@ -189,13 +189,13 @@ internal sealed partial class TranslationSession
     }
 
     private static string? GetBitwiseFunction(BinaryOperatorKind kind)
-        => kind == BinaryOperatorKind.And ? "BitAnd"
-            : kind == BinaryOperatorKind.Or ? "BitOr"
-            : kind == BinaryOperatorKind.ExclusiveOr ? "BitXor"
-            : kind == BinaryOperatorKind.LeftShift ? "ShiftLeft"
-            : kind == BinaryOperatorKind.RightShift ? "ShiftRight"
-            : kind == BinaryOperatorKind.UnsignedRightShift ? "UnsignedShiftRight"
-            : null;
+        => kind == BinaryOperatorKind.And ? "BitAnd" :
+           kind == BinaryOperatorKind.Or ? "BitOr" :
+           kind == BinaryOperatorKind.ExclusiveOr ? "BitXor" :
+           kind == BinaryOperatorKind.LeftShift ? "ShiftLeft" :
+           kind == BinaryOperatorKind.RightShift ? "ShiftRight" :
+           kind == BinaryOperatorKind.UnsignedRightShift ? "UnsignedShiftRight" :
+           null;
 
     // (BitAnd_<<u>>(<<x>> as <<u>>, <<y>> as <<u>>) as <<#enum>>), or BitNot_<<u>> with one operand.
     private void WriteEnumBitwise(DafnyWriter writer, string function, ITypeSymbol enumType, Action<DafnyWriter> left, Action<DafnyWriter>? right, Counterpart counterpart)
@@ -293,10 +293,12 @@ internal sealed partial class TranslationSession
         if (EnumType is not INamedTypeSymbol { TypeKind: TypeKind.Enum } DefinedEnum || !DefinedEnum.Equals(Value.Type, SymbolEqualityComparer.Default))
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedExpression, $"Enum.IsDefined in {invocation.Syntax} is not applied to an enum type, with a value of that type.", invocation.Syntax.GetLocation());
 
-        List<object> ValueList = [.. DefinedEnum.GetMembers().OfType<IFieldSymbol>().Where(p => p.HasConstantValue && p.ConstantValue is not null).Select(p => p.ConstantValue ?? 0)
-                                         .GroupBy(p => Convert.ToDecimal(p, CultureInfo.InvariantCulture))
-                                         .OrderBy(p => p.Key)
-                                         .Select(p => p.First())];
+        List<object> ValueList = [
+            .. DefinedEnum.GetMembers().OfType<IFieldSymbol>().Where(p => p.HasConstantValue && p.ConstantValue is not null).Select(p => p.ConstantValue ?? 0)
+                   .GroupBy(p => Convert.ToDecimal(p, CultureInfo.InvariantCulture))
+                   .OrderBy(p => p.Key)
+                   .Select(p => p.First()),
+        ];
 
         if (ValueList.Count == 0)
         {

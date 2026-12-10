@@ -8,10 +8,10 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Operations;
 
-/// <summary>
+/// <content>
 /// Translates the members of extension blocks, each as its implementation method, a static method of the static class whose first parameter is the receiver
 /// of an instance member, and their uses as calls of these methods (see the Extension Blocks section of the specification).
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     // The receivers of extension property targets, given as the first argument of the calls of their accessors.
@@ -33,12 +33,10 @@ internal sealed partial class TranslationSession
     // The type parameters of an extension block, and those of its members, are the type parameters of the implementation methods, those of the block first.
     // The type parameters of the block are those of the implementation method of the member being written.
     private ITypeParameterSymbol ToImplementationTypeParameter(ITypeParameterSymbol typeParameter)
-        => TypeParameterSubstitutionTable.TryGetValue(typeParameter, out ITypeParameterSymbol? Substitute) ? Substitute
-            : typeParameter.ContainingSymbol is INamedTypeSymbol { IsExtension: true } && CurrentExtensionImplementation is IMethodSymbol Current
-            ? Current.TypeParameters[typeParameter.Ordinal]
-            : typeParameter.DeclaringMethod is IMethodSymbol { ContainingType: { IsExtension: true } Block } Member && Member.OriginalDefinition.AssociatedExtensionImplementation is IMethodSymbol Implementation
-                ? Implementation.TypeParameters[Block.TypeParameters.Length + typeParameter.Ordinal]
-                : typeParameter;
+        => TypeParameterSubstitutionTable.TryGetValue(typeParameter, out ITypeParameterSymbol? Substitute) ? Substitute :
+           typeParameter.ContainingSymbol is INamedTypeSymbol { IsExtension: true } && CurrentExtensionImplementation is IMethodSymbol Current ? Current.TypeParameters[typeParameter.Ordinal] :
+           typeParameter.DeclaringMethod is IMethodSymbol { ContainingType: { IsExtension: true } Block } Member && Member.OriginalDefinition.AssociatedExtensionImplementation is IMethodSymbol Implementation ? Implementation.TypeParameters[Block.TypeParameters.Length + typeParameter.Ordinal] :
+           typeParameter;
 
     // An extension block must have a receiver without modifier, and members that are methods or properties. Its guard polyfills are accepted and not translated.
     private static void CheckExtensionBlock(INamedTypeSymbol extension)

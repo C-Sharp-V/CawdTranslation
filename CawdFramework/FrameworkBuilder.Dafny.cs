@@ -8,9 +8,9 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 
-/// <summary>
+/// <content>
 /// Builds the Dafny library from the generated files and the Dafny models (see the Dafny Build and Output Files sections of the specification).
-/// </summary>
+/// </content>
 internal sealed partial class FrameworkBuilder
 {
     private const string RequiredVersionPrefix = "4.11.";

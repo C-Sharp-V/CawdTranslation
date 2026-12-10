@@ -7,10 +7,10 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Operations;
 
-/// <summary>
+/// <content>
 /// Translates the collection expressions of classes with an <c>Add</c> method and of framework collections that are readonly structures, and the LINQ
 /// materializations to these types (see the Object and Collection Initializers, Spread Elements and LINQ sections of the specification).
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     private const string FromElementsName = "FromElements";

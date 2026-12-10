@@ -7,9 +7,9 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Operations;
 
-/// <summary>
+/// <content>
 /// Translates <see langword="with"/> expressions on records, with their additional Dafny constructor, and on readonly structures, with a datatype update (see the With Expression and Structure With Expression sections of the specification).
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     private const string RecordCloneName = "<Clone>$";

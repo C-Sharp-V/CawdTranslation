@@ -6,9 +6,9 @@ using System.Globalization;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Operations;
 
-/// <summary>
+/// <content>
 /// Translates property patterns and positional patterns, whose sub-patterns are tested against the members of the value (see the Patterns section of the specification).
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     // The condition of the type of the pattern, or <<value>> != null, followed by && and the condition of each sub-pattern.

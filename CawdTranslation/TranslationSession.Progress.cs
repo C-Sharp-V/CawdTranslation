@@ -6,9 +6,9 @@ using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
-/// <summary>
+/// <content>
 /// Estimates the progress of the translation, and signals it to the heartbeat callback of the options.
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     private const int FinalPercentage = 100;

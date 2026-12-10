@@ -4,10 +4,10 @@ using System;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Operations;
 
-/// <summary>
+/// <content>
 /// Translates the operators and conversions declared by framework types, which the framework declares as framework functions, and the operators lifted to
 /// nullable value types (see the Binary Operators and Nullable Value Types sections of the specification).
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     // An operator or a conversion of a type declared in the framework, other than System.String, that the framework declares as a framework function.
@@ -137,10 +137,10 @@ internal sealed partial class TranslationSession
         if (unary.OperatorKind == UnaryOperatorKind.BitwiseNegation && IsFlagsEnum(operandType))
             return p => WriteEnumBitwise(p, "BitNot", operandType, Value, right: null, counterpart);
 
-        string Operator = unary.OperatorKind == UnaryOperatorKind.Not && operandType.SpecialType == SpecialType.System_Boolean ? "!"
-            : unary.OperatorKind == UnaryOperatorKind.Minus && operandType.SpecialType is SpecialType.System_Int32 or SpecialType.System_Int64 or SpecialType.System_IntPtr ? "-"
-            : unary.OperatorKind == UnaryOperatorKind.Plus && IsIntegerType(operandType) ? string.Empty
-            : throw UnsupportedException.Create(UnsupportedCode.UnsupportedOperator, $"The operator of {unary.Syntax} is not supported.", unary.Syntax.GetLocation());
+        string Operator = unary.OperatorKind == UnaryOperatorKind.Not && operandType.SpecialType == SpecialType.System_Boolean ? "!" :
+                          unary.OperatorKind == UnaryOperatorKind.Minus && operandType.SpecialType is SpecialType.System_Int32 or SpecialType.System_Int64 or SpecialType.System_IntPtr ? "-" :
+                          unary.OperatorKind == UnaryOperatorKind.Plus && IsIntegerType(operandType) ? string.Empty :
+                          throw UnsupportedException.Create(UnsupportedCode.UnsupportedOperator, $"The operator of {unary.Syntax} is not supported.", unary.Syntax.GetLocation());
 
         return p =>
         {

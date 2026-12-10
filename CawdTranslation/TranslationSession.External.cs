@@ -8,10 +8,10 @@ using System.Linq;
 using CSharpV.Contracts.Catalog;
 using Microsoft.CodeAnalysis;
 
-/// <summary>
+/// <content>
 /// Declares the external types: the types of the referenced assemblies that the contract catalog knows, with declarations generated from their metadata, as the
 /// framework builder generates those of the framework (see the External Assemblies and External Types sections of the specification).
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     // The contract version of each referenced assembly that is external, or null for one that is not, by its identity.
