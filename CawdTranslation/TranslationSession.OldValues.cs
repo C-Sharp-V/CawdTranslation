@@ -5,9 +5,9 @@ using System.Collections.Generic;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Operations;
 
-/// <summary>
+/// <content>
 /// Translates the old values of the C#V compiler in postconditions, as specified in the C#V Extensions section of the specification.
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     // The name of the C#V old operator. Its operator kind is not declared by the Roslyn assemblies that the library is built against, but by those of the C#V

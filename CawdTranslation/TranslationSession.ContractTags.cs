@@ -7,10 +7,10 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
-/// <summary>
+/// <content>
 /// Reads the <c>&lt;precondition&gt;</c> and <c>&lt;postcondition&gt;</c> tags that apply to a code member from the syntax of documentation comments, as specified
 /// in the C#V Analyzer Specification (see the Contracts section of the specification).
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     private const string PreconditionTagName = "precondition";

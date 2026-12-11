@@ -6,11 +6,11 @@ using System.Collections.Immutable;
 using System.Linq;
 using Microsoft.CodeAnalysis;
 
-/// <summary>
+/// <content>
 /// The services that the framework builder uses to generate the declarations of the framework, with the rules of this library (see the Translation Library
 /// Services section of the framework specification). The session is created with the framework description of the builder and no compilation, and builds the
 /// framework (<see cref="IsBuildingFramework"/>).
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     /// <summary>
@@ -52,12 +52,12 @@ internal sealed partial class TranslationSession
 
         INamedTypeSymbol Type = type.OriginalDefinition;
 
-        return SpecialTypeNameTable.TryGetValue(Type.SpecialType, out string? SpecialName) ? [SpecialName]
-            : Type.SpecialType is SpecialType.System_Single or SpecialType.System_Double ? [FloatValueName]
-            : ExternalValueTypeNameTable.TryGetValue(Identifiers.GetTypeId(Type), out string? ExternalName) ? [ExternalName]
-            : Type.TypeKind == TypeKind.Interface ? [GetTypeName(Type, IdentifierKind.Interface, Location.None)]
-            : Type.TypeKind == TypeKind.Struct ? [GetTypeName(Type, IdentifierKind.Datatype, Location.None)]
-            : [GetTypeName(Type, IdentifierKind.Trait, Location.None), GetTypeName(Type, IdentifierKind.Class, Location.None)];
+        return SpecialTypeNameTable.TryGetValue(Type.SpecialType, out string? SpecialName) ? [SpecialName] :
+               Type.SpecialType is SpecialType.System_Single or SpecialType.System_Double ? [FloatValueName] :
+               ExternalValueTypeNameTable.TryGetValue(Identifiers.GetTypeId(Type), out string? ExternalName) ? [ExternalName] :
+               Type.TypeKind == TypeKind.Interface ? [GetTypeName(Type, IdentifierKind.Interface, Location.None)] :
+               Type.TypeKind == TypeKind.Struct ? [GetTypeName(Type, IdentifierKind.Datatype, Location.None)] :
+               [GetTypeName(Type, IdentifierKind.Trait, Location.None), GetTypeName(Type, IdentifierKind.Class, Location.None)];
     }
 
     /// <summary>

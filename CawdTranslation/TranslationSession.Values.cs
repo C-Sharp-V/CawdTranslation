@@ -8,9 +8,9 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Operations;
 
-/// <summary>
+/// <content>
 /// Translates the expressions of bodies from their operations, which give the implicit conversions applied by C# (see the Expressions section of the specification). In this version of the implementation, calls and creations are not translated yet.
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     private const string InequalityOperatorName = "op_Inequality";
@@ -561,12 +561,12 @@ internal sealed partial class TranslationSession
 
     // Arithmetic operators apply to integer types, ordered comparisons to integer types and enums, and logical operators to bool. The implies operator applies only to bool.
     private static string? GetDafnyOperator(BinaryOperatorKind kind, ITypeSymbol? type)
-        => type is null ? null
-            : IsIntegerType(type) && ArithmeticOperatorTable.TryGetValue(kind, out string? Arithmetic) ? Arithmetic
-            : (IsIntegerType(type) || type.TypeKind == TypeKind.Enum) && ComparisonOperatorTable.TryGetValue(kind, out string? Comparison) ? Comparison
-            : type.SpecialType == SpecialType.System_Boolean && BooleanOperatorTable.TryGetValue(kind, out string? Boolean) ? Boolean
-            : type.SpecialType == SpecialType.System_Boolean && IsImplies(kind) ? ImpliesOperator
-            : null;
+        => type is null ? null :
+           IsIntegerType(type) && ArithmeticOperatorTable.TryGetValue(kind, out string? Arithmetic) ? Arithmetic :
+           (IsIntegerType(type) || type.TypeKind == TypeKind.Enum) && ComparisonOperatorTable.TryGetValue(kind, out string? Comparison) ? Comparison :
+           type.SpecialType == SpecialType.System_Boolean && BooleanOperatorTable.TryGetValue(kind, out string? Boolean) ? Boolean :
+           type.SpecialType == SpecialType.System_Boolean && IsImplies(kind) ? ImpliesOperator :
+           null;
 
     private static bool IsImplies(BinaryOperatorKind kind)
         => string.Equals(kind.ToString(), ImpliesName, StringComparison.Ordinal);

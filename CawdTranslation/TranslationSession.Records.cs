@@ -5,9 +5,9 @@ using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
-/// <summary>
+/// <content>
 /// Translates the members that C# generates for records and readonly record structures: the properties of positional parameters, the equality function and the constructor of <see langword="with"/> expressions (see the Records section of the specification).
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     private const string EquatableName = "System.IEquatable`1";

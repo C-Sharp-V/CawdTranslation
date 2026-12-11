@@ -9,10 +9,10 @@ using CSharpV.Cawd.Translation;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
-/// <summary>
+/// <content>
 /// Generates the declarations of the declared types that are not modeled, and computes the excluded methods (see the Operations, Type Declarations and Method
 /// Declarations sections of the specification).
-/// </summary>
+/// </content>
 internal sealed partial class FrameworkBuilder
 {
     // The names of the functions that the translation library requires of collections (see the Foreach Statement and Spread Elements sections of its specification).

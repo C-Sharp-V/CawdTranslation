@@ -7,9 +7,9 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Operations;
 
-/// <summary>
+/// <content>
 /// Translates expressions (see the Expressions section of the specification). In this version of the implementation, only constants, parameters and expressions without hoisted parts are translated.
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     /// <summary>

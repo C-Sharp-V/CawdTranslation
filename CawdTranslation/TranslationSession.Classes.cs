@@ -7,9 +7,9 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
-/// <summary>
+/// <content>
 /// Translates the declarations of classes (see the Class section of the specification).
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     private void TranslateClass(INamedTypeSymbol type)

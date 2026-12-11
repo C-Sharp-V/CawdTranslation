@@ -5,10 +5,10 @@ using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Operations;
 
-/// <summary>
+/// <content>
 /// Translates the Equals method that a record or a readonly record structure declares, whose expression replaces the comparison of the fields in its equality
 /// function (see the Record Equality section of the specification).
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     private const string EqualityContractName = "EqualityContract";

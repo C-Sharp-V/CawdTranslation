@@ -8,9 +8,9 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Operations;
 
-/// <summary>
+/// <content>
 /// Translates object initializers, and the initializer constructors that receive the values of their <see langword="init"/> and <see langword="required"/> members (see the Object and Collection Initializers section of the specification).
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     private const string SetsRequiredMembersName = "System.Diagnostics.CodeAnalysis.SetsRequiredMembersAttribute";
@@ -28,9 +28,9 @@ internal sealed partial class TranslationSession
         };
 
     private static ITypeSymbol GetMemberType(ISymbol member)
-        => member is IPropertySymbol Property ? Property.Type
-            : member is IFieldSymbol Field ? Field.Type
-            : throw new InvalidOperationException($"The member {member.Name} is neither a field nor a property.");
+        => member is IPropertySymbol Property ? Property.Type :
+           member is IFieldSymbol Field ? Field.Type :
+           throw new InvalidOperationException($"The member {member.Name} is neither a field nor a property.");
 
     // The identifier of a constructor, followed by /init/ and the names of the members of an initializer constructor.
     private static string GetConstructorId(IMethodSymbol constructor, List<ISymbol> initMembers)

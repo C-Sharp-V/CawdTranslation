@@ -9,9 +9,9 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Operations;
 
-/// <summary>
+/// <content>
 /// Translates local functions to methods of the type that contains the member where they are declared, with their captured variables as added parameters (see the Local Function Statement section of the specification).
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     /// <summary>

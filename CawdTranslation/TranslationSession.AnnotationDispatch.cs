@@ -5,10 +5,10 @@ using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
-/// <summary>
+/// <content>
 /// Translates the methods whose parameter or return types differ, in their nullable annotations only, from those of the method that they override or implement
 /// (see the Methods With Different Nullable Annotations section of the specification).
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     private const string DisallowNullName = "System.Diagnostics.CodeAnalysis.DisallowNullAttribute";

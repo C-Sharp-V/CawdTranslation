@@ -11,11 +11,11 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Operations;
 
-/// <summary>
+/// <content>
 /// Translates <c>mpq_t</c> and <c>mpz_t</c>, the exact rational and integer types of MpfrDotNet, to the newtypes <c>rational</c> and <c>integer</c> of the
 /// framework, and their nullable forms to <c>Nullable&lt;rational&gt;</c> and <c>Nullable&lt;integer&gt;</c> (see the Exact Rationals section of the
 /// specification).
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     private const string MpfrDotNetName = "MpfrDotNet";
@@ -220,9 +220,9 @@ internal sealed partial class TranslationSession
         if (Text.ConstantValue is not { HasValue: true, Value: string TextValue })
             throw UnsupportedException.Create(UnsupportedCode.RationalMember, $"The text {Text.Syntax} of the {TypeName} constructor is not a constant string: only constant strings are parsed by the translation.", CreationLocation);
 
-        int BaseValue = Base is null ? ExactRationalText.DefaultBase
-            : Base.ConstantValue is { HasValue: true, Value: int or uint } Constant ? Convert.ToInt32(Constant.Value, CultureInfo.InvariantCulture)
-            : throw UnsupportedException.Create(UnsupportedCode.RationalMember, $"The base {Base.Syntax} of the {TypeName} constructor is not a constant.", CreationLocation);
+        int BaseValue = Base is null ? ExactRationalText.DefaultBase :
+                        Base.ConstantValue is { HasValue: true, Value: int or uint } Constant ? Convert.ToInt32(Constant.Value, CultureInfo.InvariantCulture) :
+                        throw UnsupportedException.Create(UnsupportedCode.RationalMember, $"The base {Base.Syntax} of the {TypeName} constructor is not a constant.", CreationLocation);
 
         if (!ExactRationalText.TryParse(TextValue, BaseValue, isRational, out numerator, out denominator, out string Reason))
             throw UnsupportedException.Create(UnsupportedCode.RationalMember, $"The text \"{TextValue}\" of the {TypeName} constructor in base {BaseValue} is not supported: {Reason}.", CreationLocation);
@@ -233,9 +233,9 @@ internal sealed partial class TranslationSession
     {
         string Numerator = numerator.ToString(CultureInfo.InvariantCulture);
 
-        return !isRational ? $"({Numerator} as {typeName})"
-            : denominator.IsOne ? $"({Numerator}.0 as {typeName})"
-            : $"(({Numerator}.0 / {denominator.ToString(CultureInfo.InvariantCulture)}.0) as {typeName})";
+        return !isRational ? $"({Numerator} as {typeName})" :
+               denominator.IsOne ? $"({Numerator}.0 as {typeName})" :
+               $"(({Numerator}.0 / {denominator.ToString(CultureInfo.InvariantCulture)}.0) as {typeName})";
     }
 
     // A member of mpq_t or mpz_t that the framework doesn't declare, such as the members that modify an instance.

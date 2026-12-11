@@ -9,9 +9,9 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Operations;
 
-/// <summary>
+/// <content>
 /// Translates calls, creations and property reads (see the Calls and Creations, Call Hoisting, Calls of Throwing Methods and Property Access sections of the specification).
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     /// <summary>
@@ -333,9 +333,9 @@ internal sealed partial class TranslationSession
         if (TryWriteExternalValueStaticPrefix(writer, type, counterpart, location))
             return;
 
-        IdentifierKind Kind = type.TypeKind == TypeKind.Struct ? IdentifierKind.Datatype
-            : type.TypeKind == TypeKind.Interface ? IdentifierKind.Interface
-            : IdentifierKind.Trait;
+        IdentifierKind Kind = type.TypeKind == TypeKind.Struct ? IdentifierKind.Datatype :
+                              type.TypeKind == TypeKind.Interface ? IdentifierKind.Interface :
+                              IdentifierKind.Trait;
 
         RequireType(type);
         writer.Write(GetTypeName(type, Kind, location), counterpart);

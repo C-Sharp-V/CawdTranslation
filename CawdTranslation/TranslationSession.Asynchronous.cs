@@ -6,9 +6,9 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Operations;
 
-/// <summary>
+/// <content>
 /// Translates asynchronous code as synchronous code: task results, task expressions, <see langword="await"/> and task variables (see the Asynchronous Code section of the specification).
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     private const string TaskNamespace = "System.Threading.Tasks";

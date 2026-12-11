@@ -125,8 +125,8 @@ internal static class ExactRationalText
 
     // 0 to 9 for the decimal digits, and 10 to 35 for the letters, whatever their case, or -1 for another character.
     private static int GetDigitValue(char c)
-        => c is >= '0' and <= '9' ? c - '0'
-            : c is >= 'a' and <= 'z' ? c - 'a' + LetterValue
-            : c is >= 'A' and <= 'Z' ? c - 'A' + LetterValue
-            : -1;
+        => c is >= '0' and <= '9' ? c - '0' :
+           c is >= 'a' and <= 'z' ? c - 'a' + LetterValue :
+           c is >= 'A' and <= 'Z' ? c - 'A' + LetterValue :
+           -1;
 }

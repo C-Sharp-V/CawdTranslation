@@ -9,9 +9,9 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Operations;
 
-/// <summary>
+/// <content>
 /// Translates tuple literals, tuple elements, the comparison of tuples, and deconstructions (see the Tuples and Deconstruction sections of the specification).
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     private const string ItemPrefix = "Item";

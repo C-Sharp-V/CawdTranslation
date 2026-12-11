@@ -10,11 +10,11 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Operations;
 
-/// <summary>
+/// <content>
 /// Binds the conditions of the contracts of a code member, as specified in the Condition Validity section of the C#V Analyzer Specification: the conditions are
 /// written in a synthetic method added next to the member, in a copy of its syntax tree, whose parameters stand for those of the member, and are bound in a
 /// compilation where the copy replaces the tree (see the Contracts section of the specification).
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     private const string SyntheticMethodName = "__cawd_conditions";
@@ -357,9 +357,9 @@ internal sealed partial class TranslationSession
 
     // Only protected and internal are not comparable, and a member that is both is visible to the derived types of the same assembly.
     private static Accessibility RestrictAccessibility(Accessibility first, Accessibility second)
-        => IsAtLeastAsAccessible(first, second) ? second
-            : IsAtLeastAsAccessible(second, first) ? first
-            : Accessibility.ProtectedAndInternal;
+        => IsAtLeastAsAccessible(first, second) ? second :
+           IsAtLeastAsAccessible(second, first) ? first :
+           Accessibility.ProtectedAndInternal;
 
     private static bool AccessesProtectedMemberOutsideThis(IOperation operation)
     {

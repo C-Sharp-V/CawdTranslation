@@ -5,9 +5,9 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
 
-/// <summary>
+/// <content>
 /// Records the unsupported features and resumes the translation after each of them (see the Error Recovery section of the specification).
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     private readonly List<Unsupported> UnsupportedFeatureList = [];

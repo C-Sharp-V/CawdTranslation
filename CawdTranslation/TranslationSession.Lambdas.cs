@@ -8,10 +8,10 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Operations;
 
-/// <summary>
+/// <content>
 /// Translates lambdas converted to <c>Func</c> types to Dafny lambdas, and invocations of <c>Func</c> values to function applications (see the Lambda Expression,
 /// Function Types and Invocation sections of the specification).
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     private static bool IsFuncType(ITypeSymbol? type)

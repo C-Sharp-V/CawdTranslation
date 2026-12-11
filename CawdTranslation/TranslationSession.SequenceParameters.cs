@@ -3,10 +3,10 @@ namespace CSharpV.Cawd.Translation;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Operations;
 
-/// <summary>
+/// <content>
 /// Translates the parameters of type <c>IEnumerable&lt;T&gt;</c> of the methods of the compilations as sequences (see the Sequence Parameters section of the
 /// specification).
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     /// <summary>

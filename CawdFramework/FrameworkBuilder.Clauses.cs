@@ -8,10 +8,10 @@ using System.Text.RegularExpressions;
 using CSharpV.Cawd.Translation;
 using Microsoft.CodeAnalysis;
 
-/// <summary>
+/// <content>
 /// Copies the <c>requires</c> and <c>ensures</c> clauses of the methods and functions without body, and of the constructors, of the Dafny models of the derivable classes to the manifest,
 /// with the names of the declarations that the translation library writes (see the Derivable Classes section of the specification).
-/// </summary>
+/// </content>
 internal sealed partial class FrameworkBuilder
 {
     // The keyword of a clause of a method or a function, at the beginning of a line of a Dafny model.

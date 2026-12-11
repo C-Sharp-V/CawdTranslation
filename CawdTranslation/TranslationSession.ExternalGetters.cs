@@ -3,10 +3,10 @@ namespace CSharpV.Cawd.Translation;
 using System.Linq;
 using Microsoft.CodeAnalysis;
 
-/// <summary>
+/// <content>
 /// Declares the getters of the properties of external types as functions, and decides which ones read no mutable state (see the External Types section of the
 /// specification).
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     private const string CompilerGeneratedAttributeName = "CompilerGeneratedAttribute";

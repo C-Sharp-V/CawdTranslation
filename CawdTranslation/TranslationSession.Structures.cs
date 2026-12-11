@@ -9,9 +9,9 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Operations;
 
-/// <summary>
+/// <content>
 /// Translates readonly structures, including readonly record structures, to Dafny datatypes (see the Readonly Structures section of the specification).
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     private void TranslateStructure(INamedTypeSymbol type)

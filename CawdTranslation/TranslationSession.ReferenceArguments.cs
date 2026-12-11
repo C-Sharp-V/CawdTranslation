@@ -8,9 +8,9 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Operations;
 
-/// <summary>
+/// <content>
 /// Translates calls with <see langword="out"/> and <see langword="ref"/> arguments, whose values are returned by the call and assigned to their targets (see the Calls With Out and Ref Arguments section of the specification).
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     private static bool HasReferenceArguments(IInvocationOperation invocation)

@@ -7,10 +7,10 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Operations;
 
-/// <summary>
+/// <content>
 /// Translates the LINQ calls whose lambdas read mutable state or have effects to loops over the elements of their source (see the LINQ Calls With Effects
 /// section of the specification).
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     private static readonly string[] StatefulQueryNames = ["Any", "All", "Count", "Contains", "FirstOrDefault", "Sum", "MaxBy", "Aggregate"];

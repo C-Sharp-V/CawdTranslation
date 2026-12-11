@@ -7,10 +7,10 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Operations;
 
-/// <summary>
+/// <content>
 /// Translates null-conditional operators, indices from the end and ranges, and interpolated strings (see the Null-Conditional Operators, Ranges and Indices
 /// From the End, and Interpolated Strings sections of the specification).
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     private const string SubstringName = "Substring";

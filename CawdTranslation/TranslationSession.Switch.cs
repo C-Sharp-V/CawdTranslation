@@ -8,9 +8,9 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Operations;
 
-/// <summary>
+/// <content>
 /// Translates <see langword="switch"/> statements to the tests of their sections, in a labeled block (see the Switch Statement section of the specification).
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     // var <<temporary>>: <<type>> := <<value>>; label sw_k: { <<tests>> }, where the default section is tested last.

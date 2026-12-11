@@ -8,11 +8,11 @@ using System.Text.RegularExpressions;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
-/// <summary>
+/// <content>
 /// Translates the framework constructor that the last constructor of a chain calls, the base constructor of the chain, when the framework manifest lists
 /// clauses for it: its redeclaration as a method, its call in the Dafny constructors, and the base facts of the body method of the last constructor (see the
 /// Exception Classes section of the specification).
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     // The ensures keyword at the beginning of a clause of the framework manifest.
@@ -158,7 +158,7 @@ internal sealed partial class TranslationSession
     // The base keyword of the initializer of the last constructor of a chain, the base class in the base list of a primary constructor, or the name of the
     // constructor, or of the class for an implicit constructor.
     private static Counterpart GetBaseCounterpart(ConstructorLink last)
-        => last.Syntax?.Initializer is ConstructorInitializerSyntax Initializer ? Counterpart.Of(Initializer.ThisOrBaseKeyword)
-            : last.Primary?.BaseList?.Types.FirstOrDefault() is BaseTypeSyntax BaseType ? Counterpart.Of(BaseType)
-            : GetConstructorCounterpart(last);
+        => last.Syntax?.Initializer is ConstructorInitializerSyntax Initializer ? Counterpart.Of(Initializer.ThisOrBaseKeyword) :
+           last.Primary?.BaseList?.Types.FirstOrDefault() is BaseTypeSyntax BaseType ? Counterpart.Of(BaseType) :
+           GetConstructorCounterpart(last);
 }

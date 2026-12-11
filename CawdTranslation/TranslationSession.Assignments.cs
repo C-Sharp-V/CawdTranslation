@@ -7,9 +7,9 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Operations;
 
-/// <summary>
+/// <content>
 /// Translates expression statements: assignments, increments, decrements, calls, creations, assertions and argument guards (see the Expression Statement, Assertions and Argument Guards sections of the specification).
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     private const string DebugName = "System.Diagnostics.Debug";
@@ -251,10 +251,9 @@ internal sealed partial class TranslationSession
     // The name of an accessor of a property target: the implementation method of a virtual or overriding accessor accessed through base, and the accessor
     // method otherwise.
     private string GetAccessorName(IMethodSymbol accessor, DafnyWriter prefix, Location location)
-        => IsExtensionMember(accessor) ? GetName(IdentifierKind.Method, Identifiers.GetSignature(GetExtensionImplementation(accessor)), accessor.Name, location)
-            : (BasePrefixSet.Contains(prefix) && (accessor.IsVirtual || accessor.IsOverride)) || CallsAnnotationImplementation(accessor)
-                ? GetName(IdentifierKind.ImplementationMethod, Identifiers.GetMemberId(accessor.OriginalDefinition), accessor.Name, location)
-                : GetName(IdentifierKind.Method, Identifiers.GetSignature(GetRootMethod(accessor.OriginalDefinition)), accessor.Name, location);
+        => IsExtensionMember(accessor) ? GetName(IdentifierKind.Method, Identifiers.GetSignature(GetExtensionImplementation(accessor)), accessor.Name, location) :
+           (BasePrefixSet.Contains(prefix) && (accessor.IsVirtual || accessor.IsOverride)) || CallsAnnotationImplementation(accessor) ? GetName(IdentifierKind.ImplementationMethod, Identifiers.GetMemberId(accessor.OriginalDefinition), accessor.Name, location) :
+           GetName(IdentifierKind.Method, Identifiers.GetSignature(GetRootMethod(accessor.OriginalDefinition)), accessor.Name, location);
 
     // (<<value>>), preceded by the receiver of an extension property target, or by the index of an element access.
     private void WriteAccessorArguments(DafnyWriter writer, DafnyWriter prefix, DafnyWriter? value, Counterpart counterpart)

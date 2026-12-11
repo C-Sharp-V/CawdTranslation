@@ -9,10 +9,10 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Operations;
 using Microsoft.CodeAnalysis.Text;
 
-/// <summary>
+/// <content>
 /// Translates the conversions of lambdas and method groups to closure types into closures, and the local variables that they capture and that are assigned into
 /// cells (see the Delegate Types and Closures sections of the specification).
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     private const string ReceiverName = "Receiver";
@@ -166,9 +166,11 @@ internal sealed partial class TranslationSession
             _ => null,
         }).OfType<ISymbol>();
 
-        return [.. Used.Distinct(SymbolEqualityComparer.Default)
-                       .Where(p => !p.DeclaringSyntaxReferences.Any(q => q.SyntaxTree == lambda.Syntax.SyntaxTree && LambdaSpan.Contains(q.Span)))
-                       .OrderBy(p => p.DeclaringSyntaxReferences.FirstOrDefault()?.Span.Start ?? 0)];
+        return [
+            .. Used.Distinct(SymbolEqualityComparer.Default)
+                   .Where(p => !p.DeclaringSyntaxReferences.Any(q => q.SyntaxTree == lambda.Syntax.SyntaxTree && LambdaSpan.Contains(q.Span)))
+                   .OrderBy(p => p.DeclaringSyntaxReferences.FirstOrDefault()?.Span.Start ?? 0),
+        ];
     }
 
     private static bool UsesThis(IAnonymousFunctionOperation lambda)

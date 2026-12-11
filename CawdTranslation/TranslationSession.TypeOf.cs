@@ -5,9 +5,9 @@ using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Operations;
 
-/// <summary>
+/// <content>
 /// Translates the <c>typeof</c> expressions (see the typeof Expressions section of the specification).
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     // TypeOf<<<type>>>() for a type whose translation no other C# type shares, so that typeof(T) and typeof of its type argument give the same object, and

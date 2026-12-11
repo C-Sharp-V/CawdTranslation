@@ -8,9 +8,9 @@ using System.Numerics;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Operations;
 
-/// <summary>
+/// <content>
 /// Translates float and double to the floating-point model of the framework (see the Floating Point section of the specification).
-/// </summary>
+/// </content>
 internal sealed partial class TranslationSession
 {
     private const int DoubleSignificandBits = 52;
@@ -103,10 +103,10 @@ internal sealed partial class TranslationSession
             return false;
 
         Location BinaryLocation = binary.Syntax.GetLocation();
-        string Function = FloatArithmeticTable.TryGetValue(binary.OperatorKind, out string? Arithmetic) ? $"{Arithmetic}{GetFloatSize(Type)}"
-            : FloatComparisonTable.TryGetValue(binary.OperatorKind, out string? Comparison) ? Comparison
-            : binary.OperatorKind == BinaryOperatorKind.Remainder ? throw UnsupportedException.Create(UnsupportedCode.FloatingPoint, $"The operator % is applied to the floating-point type {Type.ToDisplayString()}.", BinaryLocation)
-            : throw UnsupportedException.Create(UnsupportedCode.UnsupportedOperator, $"The operator of {binary.Syntax} is not supported.", BinaryLocation);
+        string Function = FloatArithmeticTable.TryGetValue(binary.OperatorKind, out string? Arithmetic) ? $"{Arithmetic}{GetFloatSize(Type)}" :
+                          FloatComparisonTable.TryGetValue(binary.OperatorKind, out string? Comparison) ? Comparison :
+                          binary.OperatorKind == BinaryOperatorKind.Remainder ? throw UnsupportedException.Create(UnsupportedCode.FloatingPoint, $"The operator % is applied to the floating-point type {Type.ToDisplayString()}.", BinaryLocation) :
+                          throw UnsupportedException.Create(UnsupportedCode.UnsupportedOperator, $"The operator of {binary.Syntax} is not supported.", BinaryLocation);
         bool IsAbandoned = false;
 
         WriteFloatFunction(writer, binary, Function, p => WriteSibling(ref IsAbandoned, () => WriteValue(p, binary.LeftOperand)), p => WriteSibling(ref IsAbandoned, () => WriteValue(p, binary.RightOperand)));
