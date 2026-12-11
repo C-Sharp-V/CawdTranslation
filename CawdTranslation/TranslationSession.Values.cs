@@ -307,6 +307,10 @@ internal sealed partial class TranslationSession
         ITypeSymbol? Destination = conversion.Type;
         Location ConversionLocation = conversion.Syntax.GetLocation();
 
+        // A union conversion calls a constructor of the union, which is an operator method of the conversion.
+        if (Conversion.IsUnion)
+            throw UnsupportedException.Create(UnsupportedCode.UnionType, $"The union {Destination?.ToDisplayString()} is not supported.", ConversionLocation);
+
         if (conversion.OperatorMethod is IMethodSymbol ConversionMethod)
         {
             WriteOperatorCall(writer, conversion, ConversionMethod, [conversion.Operand], Counterpart.Of(conversion.Syntax));

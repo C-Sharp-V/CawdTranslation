@@ -134,6 +134,8 @@ internal class CollectionTest
     [TestCase("long[] l = [.. a];", UnsupportedCode.SpreadElement, "The elements of the spread element .. a are converted to the element type of the collection.")]
     [TestCase("List<int> l = [.. (IEnumerable<int>)a];", UnsupportedCode.SpreadElement, "The source (IEnumerable<int>)a of a spread element is not an array, a framework collection or a LINQ chain.")]
     [TestCase("ImmutableArray<int> i = [.. (IEnumerable<int>)a];", UnsupportedCode.SpreadElement, "The source (IEnumerable<int>)a of a spread element is not an array, a framework collection or a LINQ chain.")]
+    [TestCase("List<int> l = [with(capacity: 4), 1];", UnsupportedCode.UnsupportedCollectionExpression, "The collection [with(capacity: 4), 1] has the arguments with(capacity: 4).")]
+    [TestCase("ImmutableArray<int> i = [with(), 1];", UnsupportedCode.UnsupportedCollectionExpression, "The collection [with(), 1] has the arguments with().")]
     [TestCase("System.Func<int[], ImmutableArray<int>> f = t => [.. t];", UnsupportedCode.LambdaWithState, "The lambda t => [.. t] contains .. t, which reads mutable state, has an effect, or is not supported in a lambda.")]
     public void TestUnsupported(string body, UnsupportedCode code, string detail)
         => Assert.That(Translate(Source(body)).UnsupportedFeature.Message, Is.EqualTo($"{Unsupported.GetIdentifier(code)}: {detail}"));

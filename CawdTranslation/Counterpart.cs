@@ -15,9 +15,7 @@ using Microsoft.CodeAnalysis.Text;
 internal record Counterpart(string FilePath, TextSpan Span, bool IsApproximate)
 {
     // The copies of syntax trees where the conditions of contracts are bound, whose spans are mapped to the source.
-#pragma warning disable IDE0028 // Collection initialization can be simplified: on netstandard2.0, ConditionalWeakTable is not a collection, and a collection expression doesn't compile.
-    private static readonly ConditionalWeakTable<SyntaxTree, SpanMap> SpanMapTable = new();
-#pragma warning restore IDE0028
+    private static readonly ConditionalWeakTable<SyntaxTree, SpanMap> SpanMapTable = [];
 
     /// <summary>
     /// Gets the approximate counterpart, for a token whose counterpart no rule gives.

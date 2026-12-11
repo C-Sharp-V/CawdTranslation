@@ -58,6 +58,6 @@ internal class UnsupportedTest
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(ValueList, Is.Unique);
         Assert.That(InvalidList, Is.Empty);
-        Assert.That(ValueList, Has.Count.EqualTo(128));
+        Assert.That(ValueList, Has.Count.EqualTo(129));
     }
 }

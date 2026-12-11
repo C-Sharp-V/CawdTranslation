@@ -258,6 +258,8 @@ internal sealed partial class TranslationSession
                               type.TypeKind == TypeKind.Struct ? IdentifierKind.Datatype :
                               IdentifierKind.Trait;
 
+        CheckUnion(type, location);
+
         if (Kind == IdentifierKind.Datatype && !type.IsReadOnly)
             throw UnsupportedException.Create(UnsupportedCode.MutableStructure, $"The structure {type.ToDisplayString()} is not readonly.", location);
 

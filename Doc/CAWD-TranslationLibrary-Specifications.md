@@ -2288,6 +2288,8 @@ The following is informative. The declarations of an external type have no contr
 
 A readonly structure, declared with `readonly struct` or `readonly record struct`, is translated to a Dafny datatype. Mutable structures, declared with `struct` or `record struct` without `readonly`, are not supported: their translation would require rewriting every modification of a copy. The same applies to the values of a structure declared in the framework that is not readonly in .NET, such as `System.HashCode`, while its static methods can be called (see the [Static Methods](#static-methods) section).
 
+A union type of C# 15, declared with `union`, such as `public union Pet(Cat, Dog);`, is not supported (`UnionType`), whether it is in the compilation or in a referenced assembly. It is reported when it is listed, when it is the type of a member, a parameter, a local variable or an expression of a translated symbol, at the location of that symbol or expression, and at a union conversion, such as `Pet p = cat;`, which creates a union value from a value of one of its case types.
+
 ```text
 <<modifiers>> readonly struct <<name>><<typeParameters>> : <<bases>> <<constraints>> { <<members>> }
 ```
@@ -3243,6 +3245,8 @@ An object initializer of a readonly structure creation assigns fields and auto-p
 In a collection initializer, each *element* is an expression, or a list `{ <<argument1>>, ..., <<argumentK>> }`, as for a dictionary. For each element, in order, the `Add` method that C# calls, as given by the semantic model, is called on the temporary variable, with the element or the arguments of the list as arguments. The call is translated as an expression statement (see the [Expression Statement](#expression-statement) section), and follows the rules of calls, including those of the [Calls of Throwing Methods](#calls-of-throwing-methods) section. The created type is usually a collection declared in the framework, such as `List<T>`.
 
 A collection expression `[<<element1>>, ..., <<elementN>>]` whose type is a class, as given by the semantic model, is translated as `new <<type>>() { <<element1>>, ..., <<elementN>> }`, if the class has a parameterless constructor and an `Add` method, as `List<T>` does. A spread element, `..<<source>>`, is translated as specified in the [Spread Elements](#spread-elements) section. A collection expression whose type is an array is translated as specified in the [Array Creation](#array-creation) section, a collection expression whose type is a framework collection that is a readonly structure, such as `ImmutableArray<T>`, as specified in the [Spread Elements](#spread-elements) section, and other collection expressions, such as those of an interface type, are not supported.
+
+A collection expression with a `with` element of C# 15, such as `[with(capacity: 4), 1]` or `[with(StringComparer.Ordinal), "a"]`, is not supported (`UnsupportedCollectionExpression`), at the location of the `with` element. Its arguments are passed to the constructor or the builder method of the collection, and can change its behavior, as a comparer does.
 
 The following is informative. C# runs the constructor first, then assigns the `init` auto-properties. With an initializer constructor, the bodies of the constructors of the chain see the final values of these properties instead of the values they had before. The difference is visible only if a constructor body reads such a property, which is of little use, since the object initializer replaces the value.
 
@@ -4602,6 +4606,7 @@ This section is informative only. It lists the unsupported features of the table
 + Mutable structures, structures that implement interfaces
 + Record inheritance, abstract records, custom record equality, record fields without equality
 + Top-level statements
++ Union types
 
 [Members](#members):
 + Explicit interface implementations, method hiding
@@ -4724,6 +4729,7 @@ This section is informative only. It lists the unsupported features of the table
 | 1018 | `RecordCustomEquality` | A record that declares its own copy constructor or equality operators, or an `Equals` method whose expression is not supported | [Records](#records), [Record Equality](#record-equality) |
 | 1019 | `RecordFieldWithoutEquality` | A record with a field whose type has no supported `==` | [Record Equality](#record-equality) |
 | 1020 | `TopLevelStatements` | Top-level statements, and the `Program` class that C# generates for them | [Class](#class) |
+| 1021 | `UnionType` | A union type, declared with `union`, and a union conversion | [Readonly Structures](#readonly-structures) |
 
 ### Members
 
@@ -4827,7 +4833,7 @@ This section is informative only. It lists the unsupported features of the table
 | 5016 | `SpreadElement` | A spread element `..` whose source is not an array, a framework collection or a LINQ chain | [Spread Elements](#spread-elements), [Object and Collection Initializers](#object-and-collection-initializers) |
 | 5017 | `NestedInitializer` | A nested initializer or an index initializer | [Object and Collection Initializers](#object-and-collection-initializers) |
 | 5018 | `InitializerValueWithCall` | A call in the value of an `init` or `required` member in an object initializer, when the constructor can have an effect, or an argument of the creation contains a call | [Object and Collection Initializers](#object-and-collection-initializers) |
-| 5019 | `UnsupportedCollectionExpression` | A collection expression whose type is not an array or a class with `Add` | [Object and Collection Initializers](#object-and-collection-initializers) |
+| 5019 | `UnsupportedCollectionExpression` | A collection expression whose type is not an array or a class with `Add`, or with a `with` element | [Object and Collection Initializers](#object-and-collection-initializers) |
 | 5020 | `ThrowExpressionPosition` | A throw expression in a lambda, a `switch` expression arm that cannot be hoisted, or a contract | [Throw Expression](#throw-expression) |
 | 5021 | `LambdaWithState` | A lambda that reads mutable state, calls a method, creates an object, assigns, or captures a variable that is assigned, other than a lambda converted to a closure type or given to a LINQ call | [Lambda Expression](#lambda-expression) |
 | 5022 | `FunctionComparison` | A comparison of a `Func` value with `null` or with another `Func` value, or of two values of a closure type | [Function Types](#function-types), [Delegate Types](#delegate-types) |

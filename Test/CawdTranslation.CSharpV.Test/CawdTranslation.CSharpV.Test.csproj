@@ -62,8 +62,8 @@
 
     <!-- The Roslyn packages that the translation library references are excluded, and the assemblies of the C#V compiler are referenced instead. -->
     <ItemGroup>
-        <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.3.0" ExcludeAssets="all" />
-        <PackageReference Include="Microsoft.CodeAnalysis.Common" Version="5.3.0" ExcludeAssets="all" />
+        <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.12.0" ExcludeAssets="all" />
+        <PackageReference Include="Microsoft.CodeAnalysis.Common" Version="5.12.0" ExcludeAssets="all" />
         <PackageDownload Include="C-Sharp-V.Compilers.Toolset" Version="[$(CSharpVToolsetVersion)]" />
         <PackageDownload Include="Microsoft.NETCore.App.Ref" Version="[$(ReferencePackVersion)]" />
         <Reference Include="Microsoft.CodeAnalysis" HintPath="$(CSharpVToolsetDirectory)Microsoft.CodeAnalysis.dll" />

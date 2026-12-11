@@ -204,7 +204,8 @@ internal sealed partial class TranslationSession
 
         switch (operation)
         {
-            case IParameterReferenceOperation or IInstanceReferenceOperation or IDelegateCreationOperation or ITypeOfOperation:
+            // The elements placeholder stands for the elements given to a collection builder, which are checked as the next children of the collection.
+            case IParameterReferenceOperation or IInstanceReferenceOperation or IDelegateCreationOperation or ITypeOfOperation or ICollectionExpressionElementsPlaceholderOperation:
                 return null;
             case ILocalReferenceOperation Local:
                 return member is not null && IsUnchangedLocal(member, Local.Local) ? null : operation;

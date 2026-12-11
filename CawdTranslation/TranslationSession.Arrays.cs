@@ -161,6 +161,8 @@ internal sealed partial class TranslationSession
     // A collection expression of an array type: an array display, or, with spread elements, the array created from the sequence of its parts.
     private void WriteCollectionExpression(DafnyWriter writer, ICollectionExpressionOperation collection)
     {
+        CheckCollectionArguments(collection);
+
         Counterpart OpenCounterpart = collection.Syntax is CollectionExpressionSyntax Syntax ? Counterpart.Of(Syntax.OpenBracketToken) : Counterpart.Of(collection.Syntax);
 
         // A writable span is created over a new array, which has the elements of the collection expression.
@@ -179,6 +181,13 @@ internal sealed partial class TranslationSession
         }
 
         WriteCreationResult(writer, collection, TranslateArrayOfCollection(collection, Type, OpenCounterpart), Type);
+    }
+
+    // The arguments of a with element are given to the constructor or the builder method of the collection, and the translation doesn't pass them.
+    private static void CheckCollectionArguments(ICollectionExpressionOperation collection)
+    {
+        if (collection.Syntax is CollectionExpressionSyntax Syntax && Syntax.Elements.OfType<WithElementSyntax>().FirstOrDefault() is WithElementSyntax With)
+            throw UnsupportedException.Create(UnsupportedCode.UnsupportedCollectionExpression, $"The collection {Syntax} has the arguments {With}.", With.GetLocation());
     }
 
     // The creation of an array with the elements of a collection expression: an array display, or, with spread elements, the array created from the sequence
