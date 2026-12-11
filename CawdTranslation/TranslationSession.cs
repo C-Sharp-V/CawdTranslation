@@ -326,8 +326,16 @@ internal sealed partial class TranslationSession(TranslatorOptions options, Fram
 
     private static void CheckStructure(INamedTypeSymbol type)
     {
+        CheckUnion(type, GetLocation(type));
+
         if (type.TypeKind == TypeKind.Struct && !type.IsReadOnly)
             throw UnsupportedException.Create(UnsupportedCode.MutableStructure, $"The structure {type.ToDisplayString()} is not readonly.", GetLocation(type));
+    }
+
+    private static void CheckUnion(INamedTypeSymbol type, Location location)
+    {
+        if (type.IsUnion)
+            throw UnsupportedException.Create(UnsupportedCode.UnionType, $"The union {type.ToDisplayString()} is not supported.", location);
     }
 
     private static UnsupportedException UnsupportedKind(ISymbol symbol)

@@ -111,6 +111,11 @@ public enum UnsupportedCode
     TopLevelStatements = 1020,
 
     /// <summary>
+    /// Not supported: a union type, declared with <c>union</c>, and a union conversion.
+    /// </summary>
+    UnionType = 1021,
+
+    /// <summary>
     /// Not supported: an explicit implementation of an interface method or property.
     /// </summary>
     ExplicitInterfaceImplementation = 2001,
@@ -529,7 +534,7 @@ public enum UnsupportedCode
     InitializerValueWithCall = 5018,
 
     /// <summary>
-    /// Not supported: a collection expression whose type is not an array or a class with <c>Add</c>.
+    /// Not supported: a collection expression whose type is not an array or a class with <c>Add</c>, or with a <c>with</c> element.
     /// </summary>
     UnsupportedCollectionExpression = 5019,
 

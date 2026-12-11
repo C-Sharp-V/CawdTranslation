@@ -1,22 +1,22 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
-        <TargetFrameworks>net10.0;netstandard2.0</TargetFrameworks>
+        <TargetFrameworks>net10.0</TargetFrameworks>
         <LangVersion>14</LangVersion>
         <Nullable>enable</Nullable>
         <Platforms>x64</Platforms>
 
         <AssemblyName>CSharpV.Cawd.Translation</AssemblyName>
         <RootNamespace>CSharpV.Cawd.Translation</RootNamespace>
-        <Version>1.5.0</Version>
+        <Version>1.5.1</Version>
         <Authors>David Le Bansais</Authors>
         <Company>C-Sharp-V</Company>
         <Product />
         <Title>C#V Translation for Contract Analysis With Dafny</Title>
         <Description>The translation library used in C#V to create Dafny code from C#.</Description>
         <Copyright>Copyright © 2026 C-Sharp-V</Copyright>
-        <AssemblyVersion>1.5.0.47</AssemblyVersion>
-        <FileVersion>1.5.0.47</FileVersion>
+        <AssemblyVersion>1.5.1.48</AssemblyVersion>
+        <FileVersion>1.5.1.48</FileVersion>
         <RepositoryUrl>https://github.com/C-Sharp-V/CawdTranslation</RepositoryUrl>
         <SuppressTfmSupportBuildWarnings>true</SuppressTfmSupportBuildWarnings>
 
@@ -36,7 +36,7 @@
         <PackageTags>C#V;dafny;verification</PackageTags>
     </PropertyGroup>
 
-    <PropertyGroup Condition="$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net8.0'))">
+    <PropertyGroup>
         <IsAotCompatible>true</IsAotCompatible>
     </PropertyGroup>
     
@@ -75,9 +75,7 @@
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="System.Collections.Immutable" Version="9.0.0" Condition="'$(TargetFramework)'=='netstandard2.0'" />
-        <PackageReference Include="System.Text.Json" Version="8.0.6" Condition="'$(TargetFramework)'=='netstandard2.0'" />
-        <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.3.0" />
+        <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.12.0" />
     </ItemGroup>
 
     <ItemGroup>

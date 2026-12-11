@@ -17,16 +17,13 @@ updates:
         exclude-patterns:
           - "dlebansais.MpfrDotNet"
     ignore:
-      # A compiler loads this code, and it cannot load code built against a version of Roslyn newer than its own.
+      # This library reads the operation tree built by the Roslyn of the program that loads it (CawdScan, or the compiler through CawdEngine), and the shape
+      # of that tree changes between minor versions. CawdTranslation, CawdEngine and CawdScan move to a new minor version of Roslyn together, by hand, in the
+      # order of their dependencies (see C-Sharp-V/CawdCompiler#4).
       - dependency-name: Microsoft.CodeAnalysis.CSharp
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
       - dependency-name: Microsoft.CodeAnalysis.Common
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
-      # The netstandard2.0 target stays on the major versions of these packages that clients of the library may have to load.
-      - dependency-name: System.Collections.Immutable
-        update-types: ["version-update:semver-major"]
-      - dependency-name: System.Text.Json
-        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
