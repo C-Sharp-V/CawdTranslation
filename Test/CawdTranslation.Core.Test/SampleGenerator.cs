@@ -1,4 +1,4 @@
-namespace CSharpV.Cawd.Translation.Test;
+namespace CSharpV.Cawd.Translation.Core.Test;
 
 // A deterministic generator of sample values (SplitMix64), so that the tests that use random values give the same values at each run.
 internal sealed class SampleGenerator(ulong seed)

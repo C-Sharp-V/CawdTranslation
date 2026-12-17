@@ -23,6 +23,12 @@
   <Project Path="Test/CawdFramework.Test/CawdFramework.Test.csproj">
     <Platform Project="x64" />
   </Project>
+  <Project Path="Test/CawdTranslation.Analysis.Test/CawdTranslation.Analysis.Test.csproj">
+    <Platform Project="x64" />
+  </Project>
+  <Project Path="Test/CawdTranslation.Core.Test/CawdTranslation.Core.Test.csproj">
+    <Platform Project="x64" />
+  </Project>
   <Project Path="Test/CawdTranslation.CSharpV.Test/CawdTranslation.CSharpV.Test.csproj">
     <Platform Project="x64" />
   </Project>

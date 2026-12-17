@@ -1,4 +1,4 @@
-namespace CSharpV.Cawd.Translation.Test;
+namespace CSharpV.Cawd.Translation.Core.Test;
 
 using System;
 using System.Collections.Immutable;

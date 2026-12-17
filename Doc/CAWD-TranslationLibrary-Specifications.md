@@ -27,6 +27,15 @@ The library provides the following classes:
 
 All classes are grouped in the `CSharpV.Cawd.Translation` namespace.
 
+The library is made of five assemblies, released together in one package. Each assembly refers only to those above it in this list:
++ `CSharpV.Cawd.Translation.Core`: names, Dafny text, the framework manifest and unsupported features.
++ `CSharpV.Cawd.Translation.Analysis`: questions about C# code, whose answers are not Dafny text.
++ `CSharpV.Cawd.Translation.Expressions`: the translation of types and expressions.
++ `CSharpV.Cawd.Translation.Statements`: the translation of statements, assignments and lambdas.
++ `CSharpV.Cawd.Translation`, the main assembly: the translation of type declarations and their members, and the entry points of the library, `TranslatorFactory` and `Translator`.
+
+A client uses the main assembly. The public types that the other assemblies need, such as `TranslatorOptions` and `Unsupported`, are declared in `CSharpV.Cawd.Translation.Core`, in the `CSharpV.Cawd.Translation` namespace, and the main assembly forwards them. The other assemblies have no public type, and the namespace of an internal type is the name of its assembly.
+
 ### CAWD Framework
 
 The translated code relies on the CAWD framework, a set of one or more Dafny libraries specified in the [CAWD Framework specification](CAWD-Framework-Specifications.md) and built by the `CawdFramework` project of this solution. The framework comes along with the translation library, and both are released together at the same version, so that the framework always follows the rules of this specification, in particular the [Identifiers](#identifiers) section. The framework declares:

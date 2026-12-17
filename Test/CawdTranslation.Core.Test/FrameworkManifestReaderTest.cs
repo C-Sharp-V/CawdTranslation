@@ -1,10 +1,11 @@
-namespace CSharpV.Cawd.Translation.Test;
+namespace CSharpV.Cawd.Translation.Core.Test;
 
 using System;
 using System.IO;
 using System.Linq;
 using System.Text.Json.Nodes;
 using CSharpV.Cawd.Translation.Core;
+using CSharpV.Cawd.Translation.Test;
 using NUnit.Framework;
 
 [TestFixture]

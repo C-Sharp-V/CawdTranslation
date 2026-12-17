@@ -1,8 +1,9 @@
-namespace CSharpV.Cawd.Translation.Test;
+namespace CSharpV.Cawd.Translation.Core.Test;
 
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using CSharpV.Cawd.Translation.Test;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Text;
 using NUnit.Framework;

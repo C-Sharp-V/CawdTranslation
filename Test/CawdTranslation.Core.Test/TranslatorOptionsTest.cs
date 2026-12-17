@@ -1,6 +1,7 @@
-namespace CSharpV.Cawd.Translation.Test;
+namespace CSharpV.Cawd.Translation.Core.Test;
 
 using System;
+using CSharpV.Cawd.Translation.Test;
 using NUnit.Framework;
 
 [TestFixture]
