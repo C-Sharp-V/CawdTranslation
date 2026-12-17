@@ -37,10 +37,10 @@ internal sealed partial class TranslationSession
         {
             IInvocationOperation Invocation => LinqRules.IsLinqMethod(Invocation.TargetMethod)
                 ? (LinqRules.IsLinqMaterialization(Invocation) && Invocation.Type?.TypeKind != TypeKind.Struct) || IsStatefulLinqCall(Invocation)
-                : !TaskRules.IsTaskMember(Invocation.TargetMethod) && !IsFrameworkFunction(Invocation.TargetMethod) && !MemberRules.IsFunctionInvoke(Invocation.TargetMethod) && !MemberRules.IsHasFlag(Invocation.TargetMethod) && !MemberRules.IsEnumIsDefined(Invocation.TargetMethod) && !MemberRules.IsNullableMember(Invocation.TargetMethod) && !MemberRules.IsRecordEqualsCall(Invocation.TargetMethod) && !IsPureMethod(Invocation.TargetMethod),
+                : !TaskRules.IsTaskMember(Invocation.TargetMethod) && !Members.IsFrameworkFunction(Invocation.TargetMethod) && !MemberRules.IsFunctionInvoke(Invocation.TargetMethod) && !MemberRules.IsHasFlag(Invocation.TargetMethod) && !MemberRules.IsEnumIsDefined(Invocation.TargetMethod) && !MemberRules.IsNullableMember(Invocation.TargetMethod) && !MemberRules.IsRecordEqualsCall(Invocation.TargetMethod) && !IsPureMethod(Invocation.TargetMethod),
             IAwaitOperation Await => TaskRules.IsHoistedAwait(Await),
             IDelegateCreationOperation Creation => TypeRules.IsClosureType(Creation.Type),
-            IObjectCreationOperation Creation => (Creation.Constructor is not IMethodSymbol Constructor || !IsFrameworkFunction(Constructor)) && !MemberRules.IsExternalValueStringCreation(Creation),
+            IObjectCreationOperation Creation => (Creation.Constructor is not IMethodSymbol Constructor || !Members.IsFrameworkFunction(Constructor)) && !MemberRules.IsExternalValueStringCreation(Creation),
             IArrayCreationOperation => true,
             ICollectionExpressionOperation Collection => Collection.Type?.TypeKind != TypeKind.Struct || TypeRules.IsWritableSpan(Collection.Type),
             IWithOperation With => With.Type?.TypeKind != TypeKind.Struct || Conditions.HasBypassedPreconditions(With),

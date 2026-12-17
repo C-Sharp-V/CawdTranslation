@@ -251,7 +251,7 @@ internal sealed partial class TranslationSession
     private void WriteAddCall(BodyContext context, DafnyWriter temporary, IInvocationOperation add)
     {
         Counterpart ElementCounterpart = Counterpart.Of(add.Syntax);
-        IMethodSymbol Method = ResolveMember(add.TargetMethod, add.Syntax.GetLocation());
+        IMethodSymbol Method = Members.ResolveMember(add.TargetMethod, add.Syntax.GetLocation());
         DafnyWriter Call = new();
 
         WriteCall(Call, add.Instance, add.TargetMethod, add.Arguments, add.Syntax, temporary);

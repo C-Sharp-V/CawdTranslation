@@ -266,7 +266,7 @@ internal sealed partial class TranslationSession
         IMethodSymbol Getter = property?.GetMethod ?? throw new InvalidOperationException("The property has no get accessor.");
 
         // An element that is read is an element access, which is supported only through a framework function.
-        if (property.IsIndexer && !IsFrameworkFunction(Getter))
+        if (property.IsIndexer && !Members.IsFrameworkFunction(Getter))
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedElementAccess, $"The element of {property.ContainingType.ToDisplayString()} is read, but its get accessor is not a framework function.", location);
 
         DafnyWriter Read = new();
@@ -279,7 +279,7 @@ internal sealed partial class TranslationSession
         if (property.IsIndexer || IsPureGetterRead(Getter))
             return Read;
 
-        IMethodSymbol Resolved = ResolveMember(Getter, location);
+        IMethodSymbol Resolved = Members.ResolveMember(Getter, location);
 
         return CanThrow(Resolved)
             ? WriteThrowingCall(context, Getter.ReturnType, Read, counterpart)
@@ -313,7 +313,7 @@ internal sealed partial class TranslationSession
             return;
         }
 
-        IMethodSymbol Setter = ResolveMember(property?.SetMethod ?? throw new InvalidOperationException("The property has no set accessor."), Location.None);
+        IMethodSymbol Setter = Members.ResolveMember(property?.SetMethod ?? throw new InvalidOperationException("The property has no set accessor."), Location.None);
 
         Call.Append(prefix);
         Call.Write(GetAccessorName(Setter, prefix, Location.None), operatorCounterpart);

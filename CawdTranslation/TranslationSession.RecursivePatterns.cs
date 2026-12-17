@@ -160,7 +160,7 @@ internal sealed partial class TranslationSession
                 Value.Append(Inner);
                 Value.Write(")", MemberCounterpart);
                 break;
-            case IPropertyReferenceOperation { Property.GetMethod: IMethodSymbol Getter, Property.IsStatic: false } when IsFrameworkFunction(Getter) || IsPureGetterRead(Getter):
+            case IPropertyReferenceOperation { Property.GetMethod: IMethodSymbol Getter, Property.IsStatic: false } when Members.IsFrameworkFunction(Getter) || IsPureGetterRead(Getter):
                 Value.Append(Inner);
                 Value.Write(".", MemberCounterpart);
                 Value.Write(Names.GetName(IdentifierKind.Method, Identifiers.GetSignature(Names.GetRootMethod(Getter.OriginalDefinition)), Getter.Name, member.Syntax.GetLocation()), MemberCounterpart);

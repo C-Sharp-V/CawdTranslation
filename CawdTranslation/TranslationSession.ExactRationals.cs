@@ -283,7 +283,7 @@ internal sealed partial class TranslationSession
 
     // A pure method of the compilation could read a static field whose initializer has not run yet, so only the framework functions are constants.
     private bool IsStateFreeFrameworkFunction(IMethodSymbol method)
-        => IsFrameworkFunction(method) && Framework.IsFunction(method.OriginalDefinition, out bool ReadsNoState) && ReadsNoState;
+        => Members.IsFrameworkFunction(method) && Framework.IsFunction(method.OriginalDefinition, out bool ReadsNoState) && ReadsNoState;
 
     // const <<#name>>: <<type>> := <<initializer>>, for a static readonly field whose value is a constant of the model.
     private void WriteExternalValueConstantInitializer(DafnyWriter writer, InstanceField field)

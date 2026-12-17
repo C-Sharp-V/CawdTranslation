@@ -98,7 +98,7 @@ internal sealed partial class TranslationSession
         BodyContext Context = GetCurrentBody(with);
         IMethodSymbol Clone = type.OriginalDefinition.GetMembers(MemberRules.RecordCloneName).OfType<IMethodSymbol>().FirstOrDefault(MemberRules.IsRecordClone) ?? throw CreateUndeclaredCloneException(with, type, location);
 
-        if (!IsDeclaredExternalMethod(Clone) || !SymbolEqualityComparer.Default.Equals(Clone.ReturnType.OriginalDefinition, type.OriginalDefinition))
+        if (!Members.IsDeclaredExternalMethod(Clone) || !SymbolEqualityComparer.Default.Equals(Clone.ReturnType.OriginalDefinition, type.OriginalDefinition))
             throw CreateUndeclaredCloneException(with, type, location);
 
         INamedTypeSymbol CopyType = (INamedTypeSymbol)type.WithNullableAnnotation(NullableAnnotation.NotAnnotated);
@@ -118,7 +118,7 @@ internal sealed partial class TranslationSession
 
         foreach (ISimpleAssignmentOperation Assignment in assignmentList)
         {
-            if (((IMemberReferenceOperation)Assignment.Target).Member is not IPropertySymbol { SetMethod: IMethodSymbol Setter } Property || !IsDeclaredExternalMethod(Setter))
+            if (((IMemberReferenceOperation)Assignment.Target).Member is not IPropertySymbol { SetMethod: IMethodSymbol Setter } Property || !Members.IsDeclaredExternalMethod(Setter))
                 throw UnsupportedException.Create(UnsupportedCode.NestedInitializer, $"The member {((IMemberReferenceOperation)Assignment.Target).Member.Name} of the with expression {with.Syntax} is not a property of {type.ToDisplayString()} with a declared accessor.", Assignment.Syntax.GetLocation());
 
             DafnyWriter Prefix = new();

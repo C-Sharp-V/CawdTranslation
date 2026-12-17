@@ -8,7 +8,7 @@ using Microsoft.CodeAnalysis;
 /// <summary>
 /// Performs one translation: translates the listed symbols and their dependencies, names their identifiers, and collects the Dafny files.
 /// </summary>
-internal sealed partial class TranslationSession : IDisposable
+internal sealed partial class TranslationSession : IDeclarationGenerator, IDisposable
 {
     #region Init
     /// <summary>
@@ -28,6 +28,7 @@ internal sealed partial class TranslationSession : IDisposable
         Externals = new(framework, Sources, isBuildingFramework);
         Catalog = new(framework, Sources, Externals);
         Conditions = new(Sources, Recovery);
+        Members = new(framework, Sources, Externals, Excluded, this);
     }
     #endregion
 
@@ -41,6 +42,7 @@ internal sealed partial class TranslationSession : IDisposable
     private readonly ErrorRecovery Recovery = new();
     private readonly TranslationProgress Progress;
     private readonly ContractConditions Conditions;
+    private readonly MemberResolver Members;
 
     #region Properties
     /// <summary>

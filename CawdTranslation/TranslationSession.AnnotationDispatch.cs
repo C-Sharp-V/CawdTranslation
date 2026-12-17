@@ -74,7 +74,7 @@ internal sealed partial class TranslationSession
     /// <param name="method">The method.</param>
     /// <returns><see langword="true"/> if the call calls the implementation method; otherwise, <see langword="false"/>.</returns>
     private bool CallsAnnotationImplementation(IMethodSymbol method)
-        => !method.IsVirtual && !method.IsOverride && !method.IsAbstract && GetAnnotationSignature(ResolveMember(method, Location.None)) is not null;
+        => !method.IsVirtual && !method.IsOverride && !method.IsAbstract && GetAnnotationSignature(Members.ResolveMember(method, Location.None)) is not null;
 
     // Whether the translated types differ, in which case only the annotation of the type itself, and not those of its type arguments or elements, can differ.
     private bool IsAnnotationDifferent(IMethodSymbol method, ITypeSymbol type, ITypeSymbol implementedType, Location location)

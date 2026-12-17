@@ -454,7 +454,7 @@ internal sealed partial class TranslationSession
         if (!HasSameResult || Method.Parameters.Any(DeclarationRules.IsReferenceParameter) || !Method.TypeParameters.IsEmpty || Method.MethodKind == MethodKind.LocalFunction || Method.IsExtensionMethod || Method.ContainingType.IsExtension || Method.ContainingType.TypeKind == TypeKind.Struct)
             throw UnsupportedException.Create(UnsupportedCode.MethodGroupConversion, $"The method {Method.ToDisplayString()} is converted to {actionType.ToDisplayString()}, and returns another type than the delegate, has out or ref parameters or type parameters, or is a local function, an extension member or a method of a structure.", location);
 
-        IMethodSymbol Resolved = ResolveMember(Method, location);
+        IMethodSymbol Resolved = Members.ResolveMember(Method, location);
 
         return CanThrow(Resolved)
             ? throw UnsupportedException.Create(UnsupportedCode.ThrowingClosure, $"The method {Method.ToDisplayString()} is converted to {actionType.ToDisplayString()}, and can throw.", location)

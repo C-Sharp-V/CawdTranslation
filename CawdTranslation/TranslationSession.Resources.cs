@@ -257,11 +257,11 @@ internal sealed partial class TranslationSession
             context.Writer.Append(resource);
             context.Writer.WriteText(" != null", counterpart);
             context.Writer.WriteLine();
-            BodyText.WriteInBlock(context.Writer, counterpart, () => WriteCallStatement(context, ResolveMember(Dispose, location), Call, counterpart));
+            BodyText.WriteInBlock(context.Writer, counterpart, () => WriteCallStatement(context, Members.ResolveMember(Dispose, location), Call, counterpart));
         }
         else
         {
-            WriteCallStatement(context, ResolveMember(Dispose, location), Call, counterpart);
+            WriteCallStatement(context, Members.ResolveMember(Dispose, location), Call, counterpart);
         }
     }
 
@@ -313,7 +313,7 @@ internal sealed partial class TranslationSession
     {
         IMethodSymbol Method = methodType.GetMembers(name).OfType<IMethodSymbol>().FirstOrDefault(p => isLock ? !p.IsStatic && p.Parameters.IsEmpty : p.IsStatic && p.Parameters.Length == 1 && p.Parameters[0].Type.SpecialType == SpecialType.System_Object)
             ?? throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The method {methodType.ToDisplayString()}.{name} is not found.", location);
-        IMethodSymbol Resolved = ResolveMember(Method, location);
+        IMethodSymbol Resolved = Members.ResolveMember(Method, location);
         DafnyWriter Call = new();
 
         if (isLock)

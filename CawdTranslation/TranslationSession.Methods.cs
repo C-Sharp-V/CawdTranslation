@@ -41,7 +41,7 @@ internal sealed partial class TranslationSession
         // A method of another compilation of the list is decided by its source, and a method declared in the framework by its contract.
         if (!Sources.IsOwnSource(Method))
         {
-            IMethodSymbol Resolved = ResolveMember(Method, Location.None).OriginalDefinition;
+            IMethodSymbol Resolved = Members.ResolveMember(Method, Location.None).OriginalDefinition;
 
             return Remember(Method, Resolved.DeclaringSyntaxReferences.IsEmpty ? Catalog.FrameworkMethodCanThrow(Resolved) : CanThrow(Resolved));
         }
@@ -50,7 +50,7 @@ internal sealed partial class TranslationSession
 
         // A root method without source that is declared, in the framework, in an external type or in another compilation of the list, decides with its own rule, so
         // that the methods that override or implement it have its Dafny signature. A root method that the framework excludes doesn't constrain them.
-        if (Root.DeclaringSyntaxReferences.IsEmpty && (Framework.IsDeclaredMethod(Root) || IsDeclaredExternalMethod(Root) || Sources.TryResolve(Root.ContainingType, out _)))
+        if (Root.DeclaringSyntaxReferences.IsEmpty && (Framework.IsDeclaredMethod(Root) || Members.IsDeclaredExternalMethod(Root) || Sources.TryResolve(Root.ContainingType, out _)))
             return Remember(Method, CanThrow(Root));
 
         // A generated method can throw, unless it overrides or implements a method whose rule gives it its Dafny signature.
@@ -151,8 +151,8 @@ internal sealed partial class TranslationSession
         bool IsRead = !IsAssigned || property.Parent is ICompoundAssignmentOperation;
         bool IsWritten = IsAssigned || property.Parent is IIncrementOrDecrementOperation;
 
-        return (IsRead && Property.GetMethod is IMethodSymbol Getter && !IsFrameworkFunction(Getter) && !IsPureGetterRead(Getter) && CanThrow(Getter)) ||
-               (IsWritten && Property.SetMethod is IMethodSymbol { IsInitOnly: false } Setter && !IsFrameworkFunction(Setter) && CanThrow(Setter));
+        return (IsRead && Property.GetMethod is IMethodSymbol Getter && !Members.IsFrameworkFunction(Getter) && !IsPureGetterRead(Getter) && CanThrow(Getter)) ||
+               (IsWritten && Property.SetMethod is IMethodSymbol { IsInitOnly: false } Setter && !Members.IsFrameworkFunction(Setter) && CanThrow(Setter));
     }
 
     private static bool IsArgumentExceptionThrow(SyntaxNode node, SemanticModel model)

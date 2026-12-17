@@ -165,7 +165,7 @@ internal sealed partial class TranslationSession
     private bool HasDafnyDeclaration(IMethodSymbol method)
         => !method.ContainingType.DeclaringSyntaxReferences.IsEmpty ||
            Framework.IsDeclaredMethod(method.OriginalDefinition) ||
-           IsDeclaredExternalMethod(method);
+           Members.IsDeclaredExternalMethod(method);
 
     // The bases that the translation sees, directly or indirectly: from a type declared in the framework, only those that the manifest declares for it.
     private List<INamedTypeSymbol> GetVisibleBases(INamedTypeSymbol type)

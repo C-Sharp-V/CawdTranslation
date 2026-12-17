@@ -162,8 +162,8 @@ internal sealed partial class TranslationSession
         => operation switch
         {
             IInvocationOperation Frozen when LinqRules.IsFrozenCreation(Frozen.TargetMethod) => CanThrow(Frozen.TargetMethod),
-            IInvocationOperation Invocation => !IsFrameworkFunction(Invocation.TargetMethod) && !MemberRules.IsFunctionInvoke(Invocation.TargetMethod) && !LinqRules.IsLinqMethod(Invocation.TargetMethod) && (OperationRules.HasReferenceArguments(Invocation) || CanThrow(ResolveCalled(Invocation))),
-            IPropertyReferenceOperation { Property.GetMethod: IMethodSymbol Getter } Property => CanThrow(ResolveMember(Getter, Property.Syntax.GetLocation())),
+            IInvocationOperation Invocation => !Members.IsFrameworkFunction(Invocation.TargetMethod) && !MemberRules.IsFunctionInvoke(Invocation.TargetMethod) && !LinqRules.IsLinqMethod(Invocation.TargetMethod) && (OperationRules.HasReferenceArguments(Invocation) || CanThrow(ResolveCalled(Invocation))),
+            IPropertyReferenceOperation { Property.GetMethod: IMethodSymbol Getter } Property => CanThrow(Members.ResolveMember(Getter, Property.Syntax.GetLocation())),
             IObjectCreationOperation { Initializer: not null } => true,
             _ => false,
         };

@@ -19,7 +19,7 @@ internal sealed partial class TranslationSession
     /// <param name="method">The method.</param>
     /// <returns><see langword="true"/> if the method is an external getter; otherwise, <see langword="false"/>.</returns>
     private bool IsExternalGetter(IMethodSymbol method)
-        => IsExternalGetterAccessor(method) && IsDeclaredExternalMethod(method.OriginalDefinition);
+        => IsExternalGetterAccessor(method) && Members.IsDeclaredExternalMethod(method.OriginalDefinition);
 
     // An external getter, without the check that its declaration can be generated, which generates it: the generation itself uses this test. A getter that
     // implements an interface getter, or overrides another one, would have to be a method as the getter it follows, and a getter whose type needs nullable forms

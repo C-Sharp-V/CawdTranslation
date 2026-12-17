@@ -244,7 +244,7 @@ internal sealed partial class TranslationSession
 
     // A framework function that reads no mutable state, a bitwise test of a flag, or a member of a nullable value type.
     private bool IsStateFreeCall(IMethodSymbol method)
-        => MemberRules.IsHasFlag(method) || MemberRules.IsEnumIsDefined(method) || MemberRules.IsNullableMember(method) || (IsFrameworkFunction(method) && Framework.IsFunction(method.OriginalDefinition, out bool ReadsNoState) && ReadsNoState) || IsStateFreePureMethod(method);
+        => MemberRules.IsHasFlag(method) || MemberRules.IsEnumIsDefined(method) || MemberRules.IsNullableMember(method) || (Members.IsFrameworkFunction(method) && Framework.IsFunction(method.OriginalDefinition, out bool ReadsNoState) && ReadsNoState) || IsStateFreePureMethod(method);
 
     /// <summary>
     /// Gets whether a get accessor is a state-free pure getter: its own root method, neither virtual, an override nor abstract, and either the get accessor of an
@@ -256,7 +256,7 @@ internal sealed partial class TranslationSession
     /// <returns><see langword="true"/> if the getter is state-free; otherwise, <see langword="false"/>.</returns>
     private bool IsStateFreeGetter(IMethodSymbol getter)
     {
-        IMethodSymbol Resolved = ResolveMember(getter, Location.None).OriginalDefinition;
+        IMethodSymbol Resolved = Members.ResolveMember(getter, Location.None).OriginalDefinition;
 
         if (Resolved.DeclaringSyntaxReferences.IsEmpty)
             return IsStateFreeExternalGetter(Resolved) || (Framework.IsFunction(Resolved, out bool ReadsNoState) && ReadsNoState);

@@ -173,7 +173,7 @@ internal sealed partial class TranslationSession
     // <<temporary>>.<<#add>>(<<element>>);, as an expression statement.
     private void WriteAdd(BodyContext context, DafnyWriter temporary, IMethodSymbol add, DafnyWriter element, Counterpart counterpart, Location location)
     {
-        IMethodSymbol Method = ResolveMember(add, location);
+        IMethodSymbol Method = Members.ResolveMember(add, location);
         DafnyWriter Call = new();
 
         Call.Append(temporary);

@@ -14,23 +14,15 @@ using Microsoft.CodeAnalysis.Operations;
 /// </content>
 internal sealed partial class TranslationSession
 {
-    /// <summary>
-    /// Gets whether a method is a framework function: a method without source that the framework manifest lists as a Dafny function.
-    /// </summary>
-    /// <param name="method">The method.</param>
-    /// <returns><see langword="true"/> if the method is a framework function; otherwise, <see langword="false"/>.</returns>
-    public bool IsFrameworkFunction(IMethodSymbol method)
-        => method.DeclaringSyntaxReferences.IsEmpty && Framework.IsFunction(method.OriginalDefinition, out _);
-
     // A pure getter, or the getter of an external type, which is declared as a function: its read is a call translated in place.
     private bool IsPureGetterRead(IMethodSymbol getter)
-        => ResolveMember(getter, Location.None).OriginalDefinition is IMethodSymbol Resolved && (IsPureGetter(Resolved) || IsExternalGetter(Resolved));
+        => Members.ResolveMember(getter, Location.None).OriginalDefinition is IMethodSymbol Resolved && (IsPureGetter(Resolved) || IsExternalGetter(Resolved));
 
     // The method of a call, resolved as specified in the Referenced Assemblies section, after the check of its receiver.
     private IMethodSymbol ResolveCalled(IInvocationOperation invocation)
     {
         SupportRules.CheckTypeParameterReceiver(invocation);
-        return ResolveMember(invocation.TargetMethod, invocation.Syntax.GetLocation());
+        return Members.ResolveMember(invocation.TargetMethod, invocation.Syntax.GetLocation());
     }
 
     // The other methods that C# generates for a record, such as ToString, and the GetHashCode method that a record declares, are not translated.
@@ -39,32 +31,6 @@ internal sealed partial class TranslationSession
            !Record.DeclaringSyntaxReferences.IsEmpty &&
            method.MethodKind == MethodKind.Ordinary &&
            (method.IsImplicitlyDeclared || (method.Name == nameof(GetHashCode) && method.Parameters.IsEmpty));
-
-    // A member without source is the member of another compilation of the list, or a member declared in the framework.
-    private IMethodSymbol ResolveMember(IMethodSymbol method, Location location)
-    {
-        IMethodSymbol Resolved = ResolveMemberSource(method, location);
-
-        CheckDeclaredGeneratedMember(Resolved, location);
-        return Resolved;
-    }
-
-    private IMethodSymbol ResolveMemberSource(IMethodSymbol method, Location location)
-        => Externals.IsExternalExtensionMember(method, out IMethodSymbol? Implementation)
-            ? ResolveExternalExtensionMember(method, Implementation, location)
-            : ResolveOtherMemberSource(method, location);
-
-    private IMethodSymbol ResolveOtherMemberSource(IMethodSymbol method, Location location)
-        => Sources.IsOwnSource(method) || Framework.IsDeclaredMethod(method.OriginalDefinition) || IsDeclaredExternalMethod(method)
-            ? method
-            : Sources.TryResolve(method.ContainingType, out INamedTypeSymbol? SourceType) &&
-              SourceType.GetMembers(method.Name).OfType<IMethodSymbol>().FirstOrDefault(p => Identifiers.GetMemberId(p) == Identifiers.GetMemberId(method.OriginalDefinition)) is IMethodSymbol Source
-                ? Source
-                : MemberRules.IsArrayMember(method)
-                    ? throw UnsupportedException.Create(UnsupportedCode.UnsupportedArrayMember, $"The member {method.Name} of an array is not supported.", location)
-                    : MemberRules.IsExternalValueMember(method)
-                        ? throw MemberRules.CreateExternalValueMemberException(method, location)
-                        : throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The member {method.ToDisplayString()} has no source, and is not declared in the CAWD framework.", location, method);
 
     // A call of a framework function is translated in place. A call of a method that can throw is hoisted with its exception exit, and another call is
     // translated in place in a direct position, and hoisted elsewhere.
@@ -127,9 +93,9 @@ internal sealed partial class TranslationSession
             return;
         }
 
-        IMethodSymbol Method = ResolveMember(invocation.TargetMethod, CallLocation);
+        IMethodSymbol Method = Members.ResolveMember(invocation.TargetMethod, CallLocation);
 
-        if (IsFrameworkFunction(invocation.TargetMethod) || IsPureMethod(Method))
+        if (Members.IsFrameworkFunction(invocation.TargetMethod) || IsPureMethod(Method))
         {
             WriteRead(writer, invocation, p => WriteCall(p, invocation.Instance, invocation.TargetMethod, invocation.Arguments, invocation.Syntax));
             return;
@@ -453,7 +419,7 @@ internal sealed partial class TranslationSession
             value.Type is not IArrayTypeSymbol { ElementType: { IsReferenceType: true, NullableAnnotation: not NullableAnnotation.Annotated } SourceElement } ||
             ParameterType.ElementType is not { NullableAnnotation: NullableAnnotation.Annotated } DestinationElement ||
             !SourceElement.WithNullableAnnotation(NullableAnnotation.Annotated).Equals(DestinationElement, SymbolEqualityComparer.IncludeNullability) ||
-            !IsFrameworkFunction(Method))
+            !Members.IsFrameworkFunction(Method))
         {
             return false;
         }
@@ -533,7 +499,7 @@ internal sealed partial class TranslationSession
             if (!Framework.TryGetType(Type.OriginalDefinition, out _) && !Externals.IsExternalType(Type.OriginalDefinition))
                 throw Externals.CreateUnresolvedTypeException(Type, CreationLocation);
 
-            if (!Framework.IsDeclaredMethod(Constructor.OriginalDefinition) && !IsDeclaredExternalMethod(Constructor))
+            if (!Framework.IsDeclaredMethod(Constructor.OriginalDefinition) && !Members.IsDeclaredExternalMethod(Constructor))
                 throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The constructor {Constructor.ToDisplayString()} has no source, and is not declared in the CAWD framework.", CreationLocation, Constructor);
         }
 
@@ -547,7 +513,7 @@ internal sealed partial class TranslationSession
 
         string ConstructorName = Names.GetName(IdentifierKind.Constructor, Identifiers.GetMemberId(Constructor.OriginalDefinition), Type.Name, CreationLocation);
 
-        if (IsFrameworkFunction(Constructor))
+        if (Members.IsFrameworkFunction(Constructor))
         {
             WriteRead(writer, creation, p => WriteFunctionCreation(p, creation, Type, ConstructorName, TypeCounterpart, CreationLocation));
             return;
@@ -630,14 +596,14 @@ internal sealed partial class TranslationSession
 
         if (property.Property.IsIndexer)
         {
-            if (!IsFrameworkFunction(Getter))
+            if (!Members.IsFrameworkFunction(Getter))
                 throw UnsupportedException.Create(UnsupportedCode.UnsupportedElementAccess, $"The element access {property.Syntax} is not supported.", ReadLocation);
 
             WriteRead(writer, property, p => WriteCall(p, property.Instance, Getter, property.Arguments, property.Syntax));
             return;
         }
 
-        IMethodSymbol Resolved = ResolveMember(Getter, ReadLocation);
+        IMethodSymbol Resolved = Members.ResolveMember(Getter, ReadLocation);
 
         if (IsPureGetterRead(Getter))
         {
