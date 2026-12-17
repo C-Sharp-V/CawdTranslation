@@ -14,9 +14,6 @@ using Microsoft.CodeAnalysis.Operations;
 /// </content>
 internal sealed partial class TranslationSession
 {
-    private static bool IsFunctionInvoke(IMethodSymbol method)
-        => method.MethodKind == MethodKind.DelegateInvoke && TypeRules.IsFuncType(method.ContainingType);
-
     // A lambda converted to a Func type. A method group, an anonymous method and a conversion to another delegate type are not supported.
     private void WriteDelegateCreation(DafnyWriter writer, IDelegateCreationOperation creation)
     {
@@ -206,10 +203,10 @@ internal sealed partial class TranslationSession
                 return null;
             case ILocalReferenceOperation Local:
                 return member is not null && IsUnchangedLocal(member, Local.Local) ? null : operation;
-            case IFieldReferenceOperation Field when Field.Field.IsReadOnly || Field.Field.IsConst || IsTupleElement(Field.Field):
+            case IFieldReferenceOperation Field when Field.Field.IsReadOnly || Field.Field.IsConst || MemberRules.IsTupleElement(Field.Field):
             case IPropertyReferenceOperation Property when IsStateFreeProperty(Property.Property):
-            case IInvocationOperation Invocation when IsFunctionInvoke(Invocation.TargetMethod) || IsStateFreeCall(Invocation.TargetMethod):
-            case IInvocationOperation Linq when IsLinqMethod(Linq.TargetMethod) && IsStateFreeLinqCall(Linq):
+            case IInvocationOperation Invocation when MemberRules.IsFunctionInvoke(Invocation.TargetMethod) || IsStateFreeCall(Invocation.TargetMethod):
+            case IInvocationOperation Linq when LinqRules.IsLinqMethod(Linq.TargetMethod) && IsStateFreeLinqCall(Linq):
             case ICollectionExpressionOperation { Type.TypeKind: TypeKind.Struct }:
             case ISpreadOperation Spread when IsStateFreeLinqSource(Spread.Operand):
             case IBinaryOperation Binary when IsStateFreeOperator(Binary):
@@ -219,13 +216,13 @@ internal sealed partial class TranslationSession
             case IRangeOperation:
             case IConversionOperation { Type.Name: nameof(Index), Type.ContainingNamespace.Name: nameof(System), Operand.Type.SpecialType: SpecialType.System_Int32 }:
             case IConditionalOperation or ICoalesceOperation or IArgumentOperation:
-            case IObjectCreationOperation Creation when TypeRules.IsExternalValueType(Creation.Type) && (IsExternalValueStringCreation(Creation) || (Creation.Constructor is IMethodSymbol Constructor && IsStateFreeCall(Constructor))):
+            case IObjectCreationOperation Creation when TypeRules.IsExternalValueType(Creation.Type) && (MemberRules.IsExternalValueStringCreation(Creation) || (Creation.Constructor is IMethodSymbol Constructor && IsStateFreeCall(Constructor))):
                 break;
             default:
                 return operation;
         }
 
-        foreach (IOperation Child in operation.ChildOperations.Where(p => !IsIgnoredComparerArgument(p)))
+        foreach (IOperation Child in operation.ChildOperations.Where(p => !LinqRules.IsIgnoredComparerArgument(p)))
         {
             if (FindStatefulPart(Child, member) is IOperation Part)
                 return Part;
@@ -249,13 +246,13 @@ internal sealed partial class TranslationSession
 
     // The length of an array, the members of a nullable value type, and a property whose get accessor is a state-free pure getter.
     private bool IsStateFreeProperty(IPropertySymbol property)
-        => (IsArrayMember(property) && property.Name == LengthName) ||
-           IsNullableMember(property) ||
+        => (MemberRules.IsArrayMember(property) && property.Name == MemberRules.LengthName) ||
+           MemberRules.IsNullableMember(property) ||
            (property.GetMethod is IMethodSymbol Getter && IsStateFreeGetter(Getter));
 
     // A framework function that reads no mutable state, a bitwise test of a flag, or a member of a nullable value type.
     private bool IsStateFreeCall(IMethodSymbol method)
-        => IsHasFlag(method) || IsEnumIsDefined(method) || IsNullableMember(method) || (IsFrameworkFunction(method) && framework.IsFunction(method.OriginalDefinition, out bool ReadsNoState) && ReadsNoState) || IsStateFreePureMethod(method);
+        => MemberRules.IsHasFlag(method) || MemberRules.IsEnumIsDefined(method) || MemberRules.IsNullableMember(method) || (IsFrameworkFunction(method) && framework.IsFunction(method.OriginalDefinition, out bool ReadsNoState) && ReadsNoState) || IsStateFreePureMethod(method);
 
     /// <summary>
     /// Gets whether a get accessor is a state-free pure getter: its own root method, neither virtual, an override nor abstract, and either the get accessor of an
@@ -299,16 +296,16 @@ internal sealed partial class TranslationSession
     {
         bool HasSecondSource = invocation.TargetMethod.Name is "Concat" or "SequenceEqual";
 
-        return (!MaterializationNames.Contains(invocation.TargetMethod.Name) || invocation.Type?.TypeKind == TypeKind.Struct) &&
-               IsStateFreeLinqSource(GetRequiredLinqArgument(invocation, 0)) &&
-               (!HasSecondSource || IsStateFreeLinqSource(GetRequiredLinqArgument(invocation, 1)));
+        return (!LinqRules.MaterializationNames.Contains(invocation.TargetMethod.Name) || invocation.Type?.TypeKind == TypeKind.Struct) &&
+               IsStateFreeLinqSource(LinqRules.GetRequiredLinqArgument(invocation, 0)) &&
+               (!HasSecondSource || IsStateFreeLinqSource(LinqRules.GetRequiredLinqArgument(invocation, 1)));
     }
 
     private bool IsStateFreeLinqSource(IOperation source)
     {
         IOperation Source = OperationRules.StripImplicitConversion(source);
 
-        return IsLinqChain(Source) ||
+        return LinqRules.IsLinqChain(Source) ||
                IsSequenceParameterReference(Source) ||
                (OperationRules.GetDeclaredType(Source) is INamedTypeSymbol Named && framework.TryGetType(Named.OriginalDefinition, out ManifestType? DeclaredType) && DeclaredType.ElementsReadsNoState);
     }
@@ -328,7 +325,7 @@ internal sealed partial class TranslationSession
         {
             string FunctionName = !IsEquality
                 ? ConcatName
-                : binary.OperatorKind == BinaryOperatorKind.Equals ? EqualityOperatorName : InequalityOperatorName;
+                : binary.OperatorKind == BinaryOperatorKind.Equals ? OperatorRules.EqualityOperatorName : OperatorRules.InequalityOperatorName;
 
             return FindStringFunction(StringType, FunctionName) is IMethodSymbol Function && framework.IsFunction(Function, out bool ReadsNoState) && ReadsNoState;
         }

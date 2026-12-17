@@ -262,7 +262,7 @@ internal sealed partial class TranslationSession
             throw UnsupportedException.Create(UnsupportedCode.IndexerDeclaration, $"The indexer of {type.ToDisplayString()} is not supported.", MemberLocation);
 
         // The declarations of guard polyfills are accepted and not translated.
-        if (member is INamedTypeSymbol { IsExtension: true } Extension && Extension.GetMembers().Where(p => !p.IsImplicitlyDeclared).All(p => p is IMethodSymbol Polyfill && IsGuardPolyfill(Polyfill)))
+        if (member is INamedTypeSymbol { IsExtension: true } Extension && Extension.GetMembers().Where(p => !p.IsImplicitlyDeclared).All(p => p is IMethodSymbol Polyfill && GuardRules.IsGuardPolyfill(Polyfill)))
             return;
 
         if (member is INamedTypeSymbol { IsExtension: true } Block)

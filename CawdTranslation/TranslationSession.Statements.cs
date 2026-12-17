@@ -128,7 +128,7 @@ internal sealed partial class TranslationSession
         IOperation? PreviousDirect = context.DirectOperation;
         bool WasHoistingReads = context.IsHoistingReads;
 
-        IOperation? Direct = isDirect ? StripNoOpConversion(StripTaskWrappers(operation)) : null;
+        IOperation? Direct = isDirect ? StripNoOpConversion(TaskRules.StripTaskWrappers(operation)) : null;
 
         context.DirectOperation = Direct;
         context.IsHoistingReads = operation.DescendantsAndSelf().Any(p => IsHoistedCall(p) && !(p == Direct && !IsAlwaysHoisted(p)));
@@ -161,8 +161,8 @@ internal sealed partial class TranslationSession
     private bool IsAlwaysHoisted(IOperation operation)
         => operation switch
         {
-            IInvocationOperation Frozen when IsFrozenCreation(Frozen.TargetMethod) => CanThrow(Frozen.TargetMethod),
-            IInvocationOperation Invocation => !IsFrameworkFunction(Invocation.TargetMethod) && !IsFunctionInvoke(Invocation.TargetMethod) && !IsLinqMethod(Invocation.TargetMethod) && (OperationRules.HasReferenceArguments(Invocation) || CanThrow(ResolveCalled(Invocation))),
+            IInvocationOperation Frozen when LinqRules.IsFrozenCreation(Frozen.TargetMethod) => CanThrow(Frozen.TargetMethod),
+            IInvocationOperation Invocation => !IsFrameworkFunction(Invocation.TargetMethod) && !MemberRules.IsFunctionInvoke(Invocation.TargetMethod) && !LinqRules.IsLinqMethod(Invocation.TargetMethod) && (OperationRules.HasReferenceArguments(Invocation) || CanThrow(ResolveCalled(Invocation))),
             IPropertyReferenceOperation { Property.GetMethod: IMethodSymbol Getter } Property => CanThrow(ResolveMember(Getter, Property.Syntax.GetLocation())),
             IObjectCreationOperation { Initializer: not null } => true,
             _ => false,

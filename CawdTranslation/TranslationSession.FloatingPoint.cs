@@ -27,17 +27,6 @@ internal sealed partial class TranslationSession
         [BinaryOperatorKind.Divide] = "Divide",
     }.ToImmutableDictionary();
 
-    // The functions of the comparison operators and of the IEEE 754 equality, for both types.
-    private static readonly ImmutableDictionary<BinaryOperatorKind, string> FloatComparisonTable = new Dictionary<BinaryOperatorKind, string>
-    {
-        [BinaryOperatorKind.LessThan] = "FloatLess",
-        [BinaryOperatorKind.LessThanOrEqual] = "FloatLessOrEqual",
-        [BinaryOperatorKind.GreaterThan] = "FloatGreater",
-        [BinaryOperatorKind.GreaterThanOrEqual] = "FloatGreaterOrEqual",
-        [BinaryOperatorKind.Equals] = "FloatEqual",
-        [BinaryOperatorKind.NotEquals] = "FloatNotEqual",
-    }.ToImmutableDictionary();
-
     /// <summary>
     /// Formats a float or a double as a Dafny value of the model: <c>FloatValue.NaN</c>, <c>FloatValue.PosInf</c> or <c>FloatValue.NegInf</c> for the special
     /// values, and <c>Literal64(&lt;&lt;v&gt;&gt;, &lt;&lt;m&gt;&gt;, &lt;&lt;k&gt;&gt;)</c> for a finite value v = m * 2^k, with m odd, where v is written as its exact
@@ -97,7 +86,7 @@ internal sealed partial class TranslationSession
 
         Location BinaryLocation = binary.Syntax.GetLocation();
         string Function = FloatArithmeticTable.TryGetValue(binary.OperatorKind, out string? Arithmetic) ? $"{Arithmetic}{TypeRules.GetFloatSize(Type)}" :
-                          FloatComparisonTable.TryGetValue(binary.OperatorKind, out string? Comparison) ? Comparison :
+                          OperatorRules.FloatComparisonTable.TryGetValue(binary.OperatorKind, out string? Comparison) ? Comparison :
                           binary.OperatorKind == BinaryOperatorKind.Remainder ? throw UnsupportedException.Create(UnsupportedCode.FloatingPoint, $"The operator % is applied to the floating-point type {Type.ToDisplayString()}.", BinaryLocation) :
                           throw UnsupportedException.Create(UnsupportedCode.UnsupportedOperator, $"The operator of {binary.Syntax} is not supported.", BinaryLocation);
         bool IsAbandoned = false;
@@ -112,7 +101,7 @@ internal sealed partial class TranslationSession
     {
         Counterpart WholeCounterpart = Counterpart.Of(operation.Syntax);
 
-        writer.Write(function, GetOperatorCounterpart(operation));
+        writer.Write(function, OperatorRules.GetOperatorCounterpart(operation));
         writer.Write("(", WholeCounterpart);
         left(writer);
         writer.Write(",", WholeCounterpart);
@@ -131,7 +120,7 @@ internal sealed partial class TranslationSession
         {
             Counterpart WholeCounterpart = Counterpart.Of(unary.Syntax);
 
-            writer.Write($"Negate{TypeRules.GetFloatSize(Type)}", GetOperatorCounterpart(unary));
+            writer.Write($"Negate{TypeRules.GetFloatSize(Type)}", OperatorRules.GetOperatorCounterpart(unary));
             writer.Write("(", WholeCounterpart);
             WriteValue(writer, unary.Operand);
             writer.Write(")", WholeCounterpart);

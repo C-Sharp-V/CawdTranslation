@@ -10,8 +10,6 @@ using Microsoft.CodeAnalysis;
 /// </content>
 internal sealed partial class TranslationSession
 {
-    private const string EqualityOperatorName = "op_Equality";
-
     private readonly HashSet<INamedTypeSymbol> StateFreeInProgressSet = new(SymbolEqualityComparer.Default);
 
     /// <summary>
@@ -85,7 +83,7 @@ internal sealed partial class TranslationSession
     // The equality function of a string, a record, a readonly record structure, or a framework type whose op_Equality operator is a framework function.
     private IMethodSymbol? GetEqualityFunction(INamedTypeSymbol type)
     {
-        IMethodSymbol? Operator = type.GetMembers(EqualityOperatorName).OfType<IMethodSymbol>().FirstOrDefault(p => p.Parameters.Length == 2 && p.Parameters.All(q => q.Type.Equals(type, SymbolEqualityComparer.Default)));
+        IMethodSymbol? Operator = type.GetMembers(OperatorRules.EqualityOperatorName).OfType<IMethodSymbol>().FirstOrDefault(p => p.Parameters.Length == 2 && p.Parameters.All(q => q.Type.Equals(type, SymbolEqualityComparer.Default)));
 
         return Operator is null || type.SpecialType == SpecialType.System_String
             ? Operator

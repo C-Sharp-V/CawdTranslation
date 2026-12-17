@@ -1,8 +1,6 @@
 namespace CSharpV.Cawd.Translation;
 
 using System;
-using System.Collections.Generic;
-using System.Collections.Immutable;
 using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -13,41 +11,9 @@ using Microsoft.CodeAnalysis.Operations;
 /// </content>
 internal sealed partial class TranslationSession
 {
-    private const string InequalityOperatorName = "op_Inequality";
     private const string ConcatName = "Concat";
     private const string StringLiteralName = "StringLiteral";
     private const string IntegerTextName = "IntegerText";
-
-    private static readonly ImmutableDictionary<BinaryOperatorKind, string> ArithmeticOperatorTable = new Dictionary<BinaryOperatorKind, string>
-    {
-        [BinaryOperatorKind.Add] = "+",
-        [BinaryOperatorKind.Subtract] = "-",
-        [BinaryOperatorKind.Multiply] = "*",
-        [BinaryOperatorKind.Divide] = "/",
-        [BinaryOperatorKind.Remainder] = "%",
-    }.ToImmutableDictionary();
-
-    private static readonly ImmutableDictionary<BinaryOperatorKind, string> ComparisonOperatorTable = new Dictionary<BinaryOperatorKind, string>
-    {
-        [BinaryOperatorKind.LessThan] = "<",
-        [BinaryOperatorKind.LessThanOrEqual] = "<=",
-        [BinaryOperatorKind.GreaterThan] = ">",
-        [BinaryOperatorKind.GreaterThanOrEqual] = ">=",
-    }.ToImmutableDictionary();
-
-    private static readonly ImmutableDictionary<BinaryOperatorKind, string> BooleanOperatorTable = new Dictionary<BinaryOperatorKind, string>
-    {
-        [BinaryOperatorKind.ConditionalAnd] = "&&",
-        [BinaryOperatorKind.ConditionalOr] = "||",
-        [BinaryOperatorKind.And] = "&&",
-        [BinaryOperatorKind.Or] = "||",
-        [BinaryOperatorKind.ExclusiveOr] = "!=",
-    }.ToImmutableDictionary();
-
-    // The name of the C#V implies operator. Its operator kind is not declared by the Roslyn assemblies that the library is built against, but by those of the C#V
-    // compiler, which the caller uses to create the compilation.
-    private const string ImpliesName = "Implies";
-    private const string ImpliesOperator = "==>";
 
     /// <summary>
     /// Writes the translation of the operation of an expression.
@@ -80,7 +46,7 @@ internal sealed partial class TranslationSession
                 writer.WriteText(Substitute, ValueCounterpart);
                 break;
             case ILocalReferenceOperation Local when TypeRules.IsTaskType(Local.Local.Type):
-                throw CreateNotTaskExpression(operation);
+                throw TaskRules.CreateNotTaskExpression(operation);
             case ILocalReferenceOperation Local when IsBoxed(Local.Local):
                 WriteRead(writer, Local, p => WriteBoxedVariable(p, Local));
                 break;
@@ -116,7 +82,7 @@ internal sealed partial class TranslationSession
                 break;
             case IUnaryOperation { OperatorKind: UnaryOperatorKind.Hat } or IRangeOperation:
                 throw UnsupportedException.Create(UnsupportedCode.RangeOrIndexFromEnd, $"The index or the range {operation.Syntax} is a value of type System.Index or System.Range.", operation.Syntax.GetLocation());
-            case IUnaryOperation Old when IsOld(Old.OperatorKind):
+            case IUnaryOperation Old when OperatorRules.IsOld(Old.OperatorKind):
                 WriteOldValue(writer, Old);
                 break;
             case IUnaryOperation Unary:
@@ -221,7 +187,7 @@ internal sealed partial class TranslationSession
     // A read of a field, hoisted when the expression contains a hoisted call. string.Empty is translated as the constant "".
     private void WriteFieldAccess(DafnyWriter writer, IFieldReferenceOperation field)
     {
-        if (IsTupleElement(field.Field))
+        if (MemberRules.IsTupleElement(field.Field))
         {
             WriteTupleElement(writer, field);
             return;
@@ -446,7 +412,7 @@ internal sealed partial class TranslationSession
     // !<<operand>> on bool, -<<operand>> on int, long and nint, and <<operand>> for +.
     private void WriteUnary(DafnyWriter writer, IUnaryOperation unary)
     {
-        Counterpart OperatorCounterpart = GetOperatorCounterpart(unary);
+        Counterpart OperatorCounterpart = OperatorRules.GetOperatorCounterpart(unary);
         ITypeSymbol? Type = unary.Operand.Type;
         Location UnaryLocation = unary.Syntax.GetLocation();
 
@@ -492,7 +458,7 @@ internal sealed partial class TranslationSession
         Location BinaryLocation = binary.Syntax.GetLocation();
         ITypeSymbol? Type = binary.LeftOperand.Type;
 
-        if ((binary.OperatorKind is BinaryOperatorKind.ConditionalAnd or BinaryOperatorKind.ConditionalOr || IsImplies(binary.OperatorKind)) && IsHoistedOperand(binary.RightOperand))
+        if ((binary.OperatorKind is BinaryOperatorKind.ConditionalAnd or BinaryOperatorKind.ConditionalOr || OperatorRules.IsImplies(binary.OperatorKind)) && IsHoistedOperand(binary.RightOperand))
         {
             WriteHoistedLogical(writer, binary);
             return;
@@ -508,9 +474,9 @@ internal sealed partial class TranslationSession
             return;
 
         // The comparisons of mpq_t and mpz_t are their operators, with the order of null of MpfrDotNet, and the overload that C# chooses.
-        if (binary.OperatorMethod is IMethodSymbol ExternalMethod && IsExternalValueMember(ExternalMethod))
+        if (binary.OperatorMethod is IMethodSymbol ExternalMethod && MemberRules.IsExternalValueMember(ExternalMethod))
         {
-            WriteOperatorCall(writer, binary, ExternalMethod, [binary.LeftOperand, binary.RightOperand], GetOperatorCounterpart(binary));
+            WriteOperatorCall(writer, binary, ExternalMethod, [binary.LeftOperand, binary.RightOperand], OperatorRules.GetOperatorCounterpart(binary));
             return;
         }
 
@@ -528,36 +494,24 @@ internal sealed partial class TranslationSession
 
         if (binary.OperatorMethod is IMethodSymbol BinaryMethod)
         {
-            WriteOperatorCall(writer, binary, BinaryMethod, [binary.LeftOperand, binary.RightOperand], GetOperatorCounterpart(binary));
+            WriteOperatorCall(writer, binary, BinaryMethod, [binary.LeftOperand, binary.RightOperand], OperatorRules.GetOperatorCounterpart(binary));
             return;
         }
 
         if (TryWriteBitwiseOrEnum(writer, binary))
             return;
 
-        if (GetDafnyOperator(binary.OperatorKind, Type) is not string Operator)
+        if (OperatorRules.GetDafnyOperator(binary.OperatorKind, Type) is not string Operator)
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedOperator, $"The operator of {binary.Syntax} is not supported.", BinaryLocation);
 
         if (Type is not null)
-            CheckDivision(binary.OperatorKind, Type, BinaryLocation);
+            OperatorRules.CheckDivision(binary.OperatorKind, Type, BinaryLocation);
 
         bool IsAbandoned = false;
 
         WriteBinaryOperation(writer, binary, p => WriteSibling(ref IsAbandoned, () => WriteValue(p, binary.LeftOperand)), Operator, p => WriteSibling(ref IsAbandoned, () => WriteValue(p, binary.RightOperand)));
         ThrowIfAbandoned(IsAbandoned);
     }
-
-    // Arithmetic operators apply to integer types, ordered comparisons to integer types and enums, and logical operators to bool. The implies operator applies only to bool.
-    private static string? GetDafnyOperator(BinaryOperatorKind kind, ITypeSymbol? type)
-        => type is null ? null :
-           TypeRules.IsIntegerType(type) && ArithmeticOperatorTable.TryGetValue(kind, out string? Arithmetic) ? Arithmetic :
-           (TypeRules.IsIntegerType(type) || type.TypeKind == TypeKind.Enum) && ComparisonOperatorTable.TryGetValue(kind, out string? Comparison) ? Comparison :
-           type.SpecialType == SpecialType.System_Boolean && BooleanOperatorTable.TryGetValue(kind, out string? Boolean) ? Boolean :
-           type.SpecialType == SpecialType.System_Boolean && IsImplies(kind) ? ImpliesOperator :
-           null;
-
-    private static bool IsImplies(BinaryOperatorKind kind)
-        => string.Equals(kind.ToString(), ImpliesName, StringComparison.Ordinal);
 
     // (<<left>> <<operator>> <<right>>), where the parentheses have the whole expression as their counterpart.
     private static void WriteBinaryOperation(DafnyWriter writer, IOperation operation, Action<DafnyWriter> left, string dafnyOperator, Action<DafnyWriter> right)
@@ -567,17 +521,10 @@ internal sealed partial class TranslationSession
         writer.Write("(", WholeCounterpart);
         left(writer);
         writer.WriteSpace();
-        writer.Write(dafnyOperator, GetOperatorCounterpart(operation));
+        writer.Write(dafnyOperator, OperatorRules.GetOperatorCounterpart(operation));
         writer.WriteSpace();
         right(writer);
         writer.Write(")", WholeCounterpart);
-    }
-
-    // / and % are supported on unsigned integer types only, since Dafny division rounds differently for negative operands.
-    private static void CheckDivision(BinaryOperatorKind kind, ITypeSymbol type, Location location)
-    {
-        if (kind is BinaryOperatorKind.Divide or BinaryOperatorKind.Remainder && type.SpecialType is SpecialType.System_SByte or SpecialType.System_Int16 or SpecialType.System_Int32 or SpecialType.System_Int64 or SpecialType.System_IntPtr)
-            throw UnsupportedException.Create(UnsupportedCode.SignedDivision, $"The operator {(kind == BinaryOperatorKind.Divide ? "/" : "%")} is applied to the signed type {type.ToDisplayString()}.", location);
     }
 
     // == and != compare according to the type of the operands: integers, bool, enums and references directly, strings, records and structures with their equality function.
@@ -603,7 +550,7 @@ internal sealed partial class TranslationSession
             if (IsNullComparison(Left, Right))
                 CheckNullComparison(binary, Left, Right);
 
-            WriteStringFunction(writer, binary, IsEquals ? EqualityOperatorName : InequalityOperatorName);
+            WriteStringFunction(writer, binary, IsEquals ? OperatorRules.EqualityOperatorName : OperatorRules.InequalityOperatorName);
             return;
         }
 
@@ -624,9 +571,9 @@ internal sealed partial class TranslationSession
             throw new InvalidOperationException($"The comparison {binary.Syntax} of tuples or nullable value types is translated before.");
 
         if (!IsEquals)
-            writer.Write("!", GetOperatorCounterpart(binary));
+            writer.Write("!", OperatorRules.GetOperatorCounterpart(binary));
 
-        WriteEquality(writer, Type, p => WriteValue(p, Left), p => WriteValue(p, Right), GetOperatorCounterpart(binary), BinaryLocation);
+        WriteEquality(writer, Type, p => WriteValue(p, Left), p => WriteValue(p, Right), OperatorRules.GetOperatorCounterpart(binary), BinaryLocation);
     }
 
     private void CheckEqualityOperands(IBinaryOperation binary, IOperation left, IOperation right, ITypeSymbol type)
@@ -720,7 +667,7 @@ internal sealed partial class TranslationSession
 
         INamedTypeSymbol StringType = (INamedTypeSymbol)(Left.Type ?? Right.Type ?? throw new InvalidOperationException("Both operands are null."));
 
-        WriteStringFunction(writer, StringType, functionName, p => WriteValue(p, Left), p => WriteValue(p, Right), GetOperatorCounterpart(binary), BinaryLocation, binary.Syntax.ToString());
+        WriteStringFunction(writer, StringType, functionName, p => WriteValue(p, Left), p => WriteValue(p, Right), OperatorRules.GetOperatorCounterpart(binary), BinaryLocation, binary.Syntax.ToString());
     }
 
     /// <summary>

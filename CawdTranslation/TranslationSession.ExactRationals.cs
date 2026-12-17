@@ -1,7 +1,6 @@
 namespace CSharpV.Cawd.Translation;
 
 using System;
-using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Globalization;
 using System.Linq;
@@ -18,25 +17,7 @@ using Microsoft.CodeAnalysis.Operations;
 internal sealed partial class TranslationSession
 {
     private const string RationalTypeId = "T:MpirDotNet.mpq_t";
-    private const string DisposeName = "Dispose";
     private const string NullableName = "Nullable";
-
-    // The alternatives suggested for the members of mpq_t and mpz_t that the framework doesn't declare, by name.
-    private static readonly ImmutableDictionary<string, string> ExternalValueAlternativeTable = new Dictionary<string, string>
-    {
-        ["op_Division"] = "use Quotient(divisor, Rounding.TowardNegativeInfinity) with a positive divisor, since / truncates toward zero",
-        ["op_Modulus"] = "use Remainder(divisor, Rounding.TowardNegativeInfinity) with a positive divisor, since % truncates toward zero",
-        ["op_LeftShift"] = "multiply by a power of two",
-        ["op_RightShift"] = "divide by a power of two",
-        ["ToString"] = "the translation doesn't model the text of a value",
-        ["Clone"] = "use the copy constructor",
-        ["SetNumerator"] = "create a new instance, since an instance is modeled by its value",
-        ["SetDenominator"] = "create a new instance, since an instance is modeled by its value",
-        ["Canonicalize"] = "every value is already canonical",
-        ["Swap"] = "swap the variables",
-        ["Equals"] = "use Equals with an argument of the same type, or ==",
-        ["CompareTo"] = "use CompareTo with an argument of a numeric type, mpq_t or mpz_t",
-    }.ToImmutableDictionary();
 
     // rational or integer, once the version of the assembly of the type is checked.
     private string GetExternalValueTypeName(INamedTypeSymbol type, Location location)
@@ -166,10 +147,6 @@ internal sealed partial class TranslationSession
         return true;
     }
 
-    // A creation of mpq_t or mpz_t from a string, translated to the constant value of the text.
-    private static bool IsExternalValueStringCreation(IObjectCreationOperation creation)
-        => TypeRules.IsExternalValueType(creation.Type) && creation.Constructor is IMethodSymbol { Parameters: [{ Type.SpecialType: SpecialType.System_String }, ..] };
-
     // A creation of mpq_t or mpz_t: the constant of a constructor from a string, or a call of the static function of the constructor, unless the constructor is
     // not declared.
     private bool TryWriteExternalValueCreation(DafnyWriter writer, IObjectCreationOperation creation, INamedTypeSymbol type, IMethodSymbol constructor)
@@ -179,7 +156,7 @@ internal sealed partial class TranslationSession
 
         Location CreationLocation = creation.Syntax.GetLocation();
 
-        if (IsExternalValueStringCreation(creation))
+        if (MemberRules.IsExternalValueStringCreation(creation))
         {
             string Name = GetExternalValueTypeName(type, CreationLocation);
             bool IsRational = Identifiers.GetTypeId(type) == RationalTypeId;
@@ -196,7 +173,7 @@ internal sealed partial class TranslationSession
     private void CheckExternalValueConstructor(IMethodSymbol constructor, Location location)
     {
         if (!framework.IsDeclaredMethod(constructor.OriginalDefinition))
-            throw CreateExternalValueMemberException(constructor, location);
+            throw MemberRules.CreateExternalValueMemberException(constructor, location);
     }
 
     // The value of a constructor from a string: the text and the base must be constants.
@@ -228,24 +205,6 @@ internal sealed partial class TranslationSession
                $"(({Numerator}.0 / {denominator.ToString(CultureInfo.InvariantCulture)}.0) as {typeName})";
     }
 
-    // A member of mpq_t or mpz_t that the framework doesn't declare, such as the members that modify an instance.
-    private static UnsupportedException CreateExternalValueMemberException(IMethodSymbol method, Location location)
-    {
-        string Detail = ExternalValueAlternativeTable.TryGetValue(method.Name, out string? Alternative)
-            ? $"The member {method.ToDisplayString()} is not supported: {Alternative}."
-            : $"The member {method.ToDisplayString()} is not supported: the CAWD framework doesn't declare it.";
-
-        return UnsupportedException.Create(UnsupportedCode.RationalMember, Detail, location, method);
-    }
-
-    // A method, an operator, a conversion or an accessor of mpq_t or mpz_t.
-    private static bool IsExternalValueMember(IMethodSymbol method)
-        => TypeRules.IsExternalValueType(method.ContainingType);
-
-    // Dispose() on mpq_t or mpz_t has no effect: an instance is modeled by its value, which remains available.
-    private static bool IsExternalValueDispose(IInvocationOperation invocation)
-        => invocation.TargetMethod is { Name: DisposeName, Parameters.IsEmpty: true } && TypeRules.IsExternalValueType(invocation.TargetMethod.ContainingType);
-
     // Only a receiver that contains a hoisted part, such as a call that can have an effect, is evaluated.
     private void WriteExternalValueDispose(BodyContext context, IInvocationOperation invocation, Counterpart semicolon)
     {
@@ -264,7 +223,7 @@ internal sealed partial class TranslationSession
     private void WriteExternalValueAssignment(BodyContext context, IOperation operation, IMethodSymbol method, IOperation? value, Counterpart semicolon)
     {
         IOperation Target = operation is ICompoundAssignmentOperation Compound ? Compound.Target : ((IIncrementOrDecrementOperation)operation).Target;
-        Counterpart OperatorCounterpart = GetOperatorCounterpart(operation);
+        Counterpart OperatorCounterpart = OperatorRules.GetOperatorCounterpart(operation);
         DafnyWriter? Variable = TranslateTarget(context, Target, out DafnyWriter Prefix, out IPropertySymbol? Property);
         DafnyWriter Read = ReadTarget(context, Variable, Prefix, Property, Counterpart.Of(Target.Syntax), operation.Syntax.GetLocation());
         DafnyWriter? Value = value is null ? null : TranslateValue(context, value);
@@ -309,7 +268,7 @@ internal sealed partial class TranslationSession
         bool IsSupported = operation switch
         {
             { ConstantValue.HasValue: true } => true,
-            IObjectCreationOperation Creation => IsExternalValueStringCreation(Creation) || (Creation.Constructor is IMethodSymbol Constructor && IsStateFreeFrameworkFunction(Constructor)),
+            IObjectCreationOperation Creation => MemberRules.IsExternalValueStringCreation(Creation) || (Creation.Constructor is IMethodSymbol Constructor && IsStateFreeFrameworkFunction(Constructor)),
             IInvocationOperation Invocation => Invocation.Instance is null && IsStateFreeFrameworkFunction(Invocation.TargetMethod),
             IPropertyReferenceOperation { Instance: null, Property.GetMethod: IMethodSymbol Getter } => IsStateFreeFrameworkFunction(Getter),
             IBinaryOperation Binary => Binary.OperatorMethod is IMethodSymbol Method && IsStateFreeOperatorMethod(Method),

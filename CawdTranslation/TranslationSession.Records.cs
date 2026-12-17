@@ -66,7 +66,7 @@ internal sealed partial class TranslationSession
     // static predicate <<#name>>(<<#left>>: <<#trait>>?, <<#right>>: <<#trait>>?) compares the instance fields of two records, or of two structures.
     private void WriteEqualityFunction(DafnyWriter writer, INamedTypeSymbol type, Counterpart nameCounterpart, Location location, ref bool isFirst)
     {
-        IMethodSymbol Operator = type.GetMembers(EqualityOperatorName).OfType<IMethodSymbol>().First();
+        IMethodSymbol Operator = type.GetMembers(OperatorRules.EqualityOperatorName).OfType<IMethodSymbol>().First();
         bool IsStructure = type.TypeKind == TypeKind.Struct;
         string Left = GetParameterName(Operator.Parameters[0]);
         string Right = GetParameterName(Operator.Parameters[1]);

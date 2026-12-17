@@ -224,7 +224,7 @@ internal sealed partial class TranslationSession
     private string GetIndexedFunctionName(INamedTypeSymbol type, string name, int parameterCount, Location location)
     {
         IMethodSymbol? Function = name == LengthGetterName
-            ? type.GetMembers(LengthName).OfType<IPropertySymbol>().FirstOrDefault()?.GetMethod
+            ? type.GetMembers(MemberRules.LengthName).OfType<IPropertySymbol>().FirstOrDefault()?.GetMethod
             : name is CharsName or ItemGetterName
                 ? type.GetMembers().OfType<IPropertySymbol>().FirstOrDefault(p => p.IsIndexer)?.GetMethod
                 : type.GetMembers(name).OfType<IMethodSymbol>().FirstOrDefault(p => p.Parameters.Length == parameterCount && p.Parameters.All(q => q.Type.SpecialType == SpecialType.System_Int32));

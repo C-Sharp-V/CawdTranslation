@@ -1,8 +1,5 @@
 namespace CSharpV.Cawd.Translation;
 
-using System;
-using System.Collections.Generic;
-using System.Collections.Immutable;
 using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -13,70 +10,6 @@ using Microsoft.CodeAnalysis.Operations;
 /// </content>
 internal sealed partial class TranslationSession
 {
-    private const string GuardPrefix = "ThrowIf";
-    private const string ThrowIfNullName = "ThrowIfNull";
-    private const string ThrowIfNullOrEmptyName = "ThrowIfNullOrEmpty";
-    private const string ThrowIfNullOrWhiteSpaceName = "ThrowIfNullOrWhiteSpace";
-    private const string ArgumentNullExceptionName = "System.ArgumentNullException";
-    private const string ArgumentOutOfRangeExceptionName = "System.ArgumentOutOfRangeException";
-    private const string CallerArgumentExpressionName = "System.Runtime.CompilerServices.CallerArgumentExpressionAttribute";
-
-    private static readonly ImmutableHashSet<string> GuardClassSet = ImmutableHashSet.Create(StringComparer.Ordinal, ArgumentNullExceptionName, TypeRules.ArgumentExceptionName, ArgumentOutOfRangeExceptionName);
-
-    // The asserted condition of the comparison helpers of ArgumentOutOfRangeException: the operator, and the constant compared with x, or null if x is compared with y.
-    private static readonly ImmutableDictionary<string, (string Operator, string? Constant)> ComparisonGuardTable = new Dictionary<string, (string Operator, string? Constant)>
-    {
-        ["ThrowIfZero"] = ("!=", "0"),
-        ["ThrowIfNegative"] = (">=", "0"),
-        ["ThrowIfNegativeOrZero"] = (">", "0"),
-        ["ThrowIfEqual"] = ("!=", null),
-        ["ThrowIfNotEqual"] = ("==", null),
-        ["ThrowIfGreaterThan"] = ("<=", null),
-        ["ThrowIfGreaterThanOrEqual"] = ("<", null),
-        ["ThrowIfLessThan"] = (">=", null),
-        ["ThrowIfLessThanOrEqual"] = (">", null),
-    }.ToImmutableDictionary(StringComparer.Ordinal);
-
-    private static bool IsArgumentGuard(IMethodSymbol method)
-        => method.IsStatic &&
-           method.Name.StartsWith(GuardPrefix, StringComparison.Ordinal) &&
-           GuardClassSet.Contains(AttributeRules.GetFullName(GetGuardClass(method))) &&
-           (!method.ContainingType.IsExtension || IsGuardPolyfill(method));
-
-    // The class of a throw helper, or the receiver type of the extension block of a guard polyfill.
-    private static INamedTypeSymbol GetGuardClass(IMethodSymbol method)
-        => method.ContainingType is { IsExtension: true, ExtensionParameter.Type: INamedTypeSymbol Receiver } ? Receiver : method.ContainingType;
-
-    // A guard polyfill is a static member of an extension block without receiver on an argument exception class, with the name and the number of parameters of a
-    // throw helper of .NET, whose last parameter has the type string and the CallerArgumentExpression attribute, and whose other parameters have the type
-    // object for ThrowIfNull, string for the string helpers, and a type that the comparison helpers accept, the same for both values.
-    private static bool IsGuardPolyfill(IMethodSymbol method)
-    {
-        if (method is not { IsStatic: true, ContainingType: { IsExtension: true, ExtensionParameter: IParameterSymbol Receiver } } || Receiver.Name.Length > 0 || method.DeclaringSyntaxReferences.IsEmpty)
-            return false;
-
-        string ClassName = AttributeRules.GetFullName(GetGuardClass(method));
-        ImmutableArray<IParameterSymbol> ParameterList = method.Parameters;
-
-        if (ParameterList.IsEmpty || ParameterList[^1].Type.SpecialType != SpecialType.System_String || !ParameterList[^1].GetAttributes().Any(p => p.AttributeClass is INamedTypeSymbol Class && AttributeRules.GetFullName(Class) == CallerArgumentExpressionName))
-            return false;
-
-        if (method.Name == ThrowIfNullName)
-            return ClassName == ArgumentNullExceptionName && ParameterList.Length == 2 && ParameterList[0].Type.SpecialType == SpecialType.System_Object;
-
-        if (method.Name is ThrowIfNullOrEmptyName or ThrowIfNullOrWhiteSpaceName)
-            return ClassName == TypeRules.ArgumentExceptionName && ParameterList.Length == 2 && ParameterList[0].Type.SpecialType == SpecialType.System_String;
-
-        if (ClassName != ArgumentOutOfRangeExceptionName || !ComparisonGuardTable.TryGetValue(method.Name, out (string Operator, string? Constant) Guard))
-            return false;
-
-        bool IsOrdered = Guard.Operator is not ("==" or "!=") || Guard.Constant is not null;
-
-        return Guard.Constant is not null
-            ? ParameterList.Length == 2 && IsGuardOperandType(ParameterList[0].Type, IsOrdered)
-            : ParameterList.Length == 3 && IsGuardOperandType(ParameterList[0].Type, IsOrdered) && ParameterList[1].Type.Equals(ParameterList[0].Type, SymbolEqualityComparer.Default);
-    }
-
     /// <summary>
     /// Writes <c>assert &lt;&lt;condition&gt;&gt;</c> for a call of a throw helper of an argument exception, without the ending semicolon.
     /// </summary>
@@ -91,21 +24,21 @@ internal sealed partial class TranslationSession
         IOperation X = OperationRules.StripImplicitConversion(GetArgument(invocation, 0));
         ITypeSymbol? XType = X.Type;
 
-        if (Method.Name == ThrowIfNullName && AttributeRules.GetFullName(GetGuardClass(Method)) == ArgumentNullExceptionName)
+        if (Method.Name == GuardRules.ThrowIfNullName && AttributeRules.GetFullName(GuardRules.GetGuardClass(Method)) == GuardRules.ArgumentNullExceptionName)
             return WriteNullGuard(context, X, CallCounterpart, CallLocation);
 
-        if (Method.Name is ThrowIfNullOrEmptyName or ThrowIfNullOrWhiteSpaceName && AttributeRules.GetFullName(GetGuardClass(Method)) == TypeRules.ArgumentExceptionName)
+        if (Method.Name is GuardRules.ThrowIfNullOrEmptyName or GuardRules.ThrowIfNullOrWhiteSpaceName && AttributeRules.GetFullName(GuardRules.GetGuardClass(Method)) == TypeRules.ArgumentExceptionName)
         {
-            WriteStringGuard(context, X, Method.Name == ThrowIfNullOrEmptyName, CallCounterpart, CallLocation);
+            WriteStringGuard(context, X, Method.Name == GuardRules.ThrowIfNullOrEmptyName, CallCounterpart, CallLocation);
             return true;
         }
 
-        if (!ComparisonGuardTable.TryGetValue(Method.Name, out (string Operator, string? Constant) Guard) ||
-            AttributeRules.GetFullName(GetGuardClass(Method)) != ArgumentOutOfRangeExceptionName ||
+        if (!GuardRules.ComparisonGuardTable.TryGetValue(Method.Name, out (string Operator, string? Constant) Guard) ||
+            AttributeRules.GetFullName(GuardRules.GetGuardClass(Method)) != GuardRules.ArgumentOutOfRangeExceptionName ||
             XType is null ||
-            !IsGuardOperandType(XType, isOrdered: Guard.Operator is not ("==" or "!=") || Guard.Constant is not null))
+            !GuardRules.IsGuardOperandType(XType, isOrdered: Guard.Operator is not ("==" or "!=") || Guard.Constant is not null))
         {
-            throw UnsupportedException.Create(UnsupportedCode.UnsupportedArgumentGuard, $"The throw helper {GetGuardClass(Method).Name}.{Method.Name} is not supported with these arguments.", CallLocation);
+            throw UnsupportedException.Create(UnsupportedCode.UnsupportedArgumentGuard, $"The throw helper {GuardRules.GetGuardClass(Method).Name}.{Method.Name} is not supported with these arguments.", CallLocation);
         }
 
         DafnyWriter Left = TranslateValue(context, X);
@@ -129,7 +62,7 @@ internal sealed partial class TranslationSession
     // ThrowIfNull, since the condition never holds.
     private bool IsNeverNullGuard(IfStatementSyntax statement)
     {
-        if (statement.Else is not null || GetGuardThrow(statement.Statement) is null)
+        if (statement.Else is not null || GuardRules.GetGuardThrow(statement.Statement) is null)
             return false;
 
         IOperation? Tested = GetOperation<IOperation>(statement.Condition) switch
@@ -147,10 +80,6 @@ internal sealed partial class TranslationSession
 
     private static IOperation GetArgument(IInvocationOperation invocation, int ordinal)
         => invocation.Arguments.First(p => p.Parameter?.Ordinal == ordinal).Value;
-
-    // Integer types and char for the comparisons with zero and the ordered comparisons, and the types with a direct == for ThrowIfEqual and ThrowIfNotEqual.
-    private static bool IsGuardOperandType(ITypeSymbol type, bool isOrdered)
-        => TypeRules.IsIntegerType(type) || type.SpecialType == SpecialType.System_Char || (!isOrdered && type is INamedTypeSymbol Named && TypeRules.IsSimpleEquality(Named));
 
     // assert x != null && x.Length > 0, or assert !string.IsNullOrWhiteSpace(x), with the framework functions of System.String.
     private void WriteStringGuard(BodyContext context, IOperation x, bool isNullOrEmpty, Counterpart counterpart, Location location)
@@ -175,7 +104,7 @@ internal sealed partial class TranslationSession
         if (isNullOrEmpty)
         {
             Writer.Write("(", counterpart);
-            WriteStringFunction(Writer, StringType, InequalityOperatorName, p => p.Append(Value), p => p.Write("null", counterpart), counterpart, location, x.Syntax.ToString());
+            WriteStringFunction(Writer, StringType, OperatorRules.InequalityOperatorName, p => p.Append(Value), p => p.Write("null", counterpart), counterpart, location, x.Syntax.ToString());
             Writer.WriteText(" && (", counterpart);
             Writer.Append(Value);
             Writer.WriteText($".{Name}() > 0))", counterpart);
@@ -221,7 +150,7 @@ internal sealed partial class TranslationSession
         }
         else if (Type.SpecialType == SpecialType.System_String)
         {
-            WriteStringFunction(Writer, (INamedTypeSymbol)Type, InequalityOperatorName, p => p.Append(Value), p => p.Write("null", counterpart), counterpart, location, x.Syntax.ToString());
+            WriteStringFunction(Writer, (INamedTypeSymbol)Type, OperatorRules.InequalityOperatorName, p => p.Append(Value), p => p.Write("null", counterpart), counterpart, location, x.Syntax.ToString());
         }
         else
         {

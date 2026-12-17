@@ -319,22 +319,13 @@ internal sealed partial class TranslationSession
     {
         bool IsGuard = statement switch
         {
-            ExpressionStatementSyntax { Expression: InvocationExpressionSyntax Invocation } => model.GetSymbolInfo(Invocation).Symbol is IMethodSymbol Method && IsArgumentGuard(Method),
-            IfStatementSyntax { Else: null } If => GetGuardThrow(If.Statement) is not null,
+            ExpressionStatementSyntax { Expression: InvocationExpressionSyntax Invocation } => model.GetSymbolInfo(Invocation).Symbol is IMethodSymbol Method && GuardRules.IsArgumentGuard(Method),
+            IfStatementSyntax { Else: null } If => GuardRules.GetGuardThrow(If.Statement) is not null,
             _ => false,
         };
 
         return IsGuard && model.GetOperation(statement) is IOperation Operation && !UsesThisOutsideConstants(Operation);
     }
-
-    // The throw statement of the branch of an if statement, alone or in a block.
-    private static ThrowStatementSyntax? GetGuardThrow(StatementSyntax branch)
-        => branch switch
-        {
-            ThrowStatementSyntax { Expression: not null } Throw => Throw,
-            BlockSyntax { Statements: [ThrowStatementSyntax { Expression: not null } Throw] } => Throw,
-            _ => null,
-        };
 
     private static bool UsesThisOutsideConstants(IOperation operation)
         => !operation.ConstantValue.HasValue &&

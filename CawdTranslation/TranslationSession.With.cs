@@ -12,8 +12,6 @@ using Microsoft.CodeAnalysis.Operations;
 /// </content>
 internal sealed partial class TranslationSession
 {
-    private const string RecordCloneName = "<Clone>$";
-
     private void WriteWith(DafnyWriter writer, IWithOperation with)
     {
         Counterpart WithCounterpart = with.Syntax is WithExpressionSyntax Syntax ? Counterpart.Of(Syntax.WithKeyword) : Counterpart.Of(with.Syntax);
@@ -98,7 +96,7 @@ internal sealed partial class TranslationSession
     private void WriteExternalWith(DafnyWriter writer, IWithOperation with, INamedTypeSymbol type, List<ISimpleAssignmentOperation> assignmentList, Counterpart counterpart, Location location)
     {
         BodyContext Context = GetCurrentBody(with);
-        IMethodSymbol Clone = type.OriginalDefinition.GetMembers(RecordCloneName).OfType<IMethodSymbol>().FirstOrDefault(IsRecordClone) ?? throw CreateUndeclaredCloneException(with, type, location);
+        IMethodSymbol Clone = type.OriginalDefinition.GetMembers(MemberRules.RecordCloneName).OfType<IMethodSymbol>().FirstOrDefault(MemberRules.IsRecordClone) ?? throw CreateUndeclaredCloneException(with, type, location);
 
         if (!IsDeclaredExternalMethod(Clone) || !SymbolEqualityComparer.Default.Equals(Clone.ReturnType.OriginalDefinition, type.OriginalDefinition))
             throw CreateUndeclaredCloneException(with, type, location);

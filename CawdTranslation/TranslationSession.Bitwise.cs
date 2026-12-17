@@ -14,8 +14,6 @@ using Microsoft.CodeAnalysis.Operations;
 /// </content>
 internal sealed partial class TranslationSession
 {
-    private const string EnumName = "System.Enum";
-
     // The Dafny name of an integer type or char, such as int32, used in the names of the functions of the framework.
     private string GetNumericName(ITypeSymbol type)
         => TryGetSpecialTypeName(type, Location.None, out string? Name) ? Name : throw new InvalidOperationException($"The type {type.ToDisplayString()} is not an integer type.");
@@ -130,8 +128,8 @@ internal sealed partial class TranslationSession
     {
         ITypeSymbol? Left = binary.LeftOperand.Type;
         ITypeSymbol? Right = binary.RightOperand.Type;
-        Counterpart OperatorCounterpart = GetOperatorCounterpart(binary);
-        string? Function = GetBitwiseFunction(binary.OperatorKind);
+        Counterpart OperatorCounterpart = OperatorRules.GetOperatorCounterpart(binary);
+        string? Function = OperatorRules.GetBitwiseFunction(binary.OperatorKind);
 
         if (Left is null || Right is null)
             return false;
@@ -164,15 +162,6 @@ internal sealed partial class TranslationSession
         WriteEnumArithmetic(writer, binary, Left, Right, OperatorCounterpart);
         return true;
     }
-
-    private static string? GetBitwiseFunction(BinaryOperatorKind kind)
-        => kind == BinaryOperatorKind.And ? "BitAnd" :
-           kind == BinaryOperatorKind.Or ? "BitOr" :
-           kind == BinaryOperatorKind.ExclusiveOr ? "BitXor" :
-           kind == BinaryOperatorKind.LeftShift ? "ShiftLeft" :
-           kind == BinaryOperatorKind.RightShift ? "ShiftRight" :
-           kind == BinaryOperatorKind.UnsignedRightShift ? "UnsignedShiftRight" :
-           null;
 
     // (BitAnd_<<u>>(<<x>> as <<u>>, <<y>> as <<u>>) as <<#enum>>), or BitNot_<<u>> with one operand.
     private void WriteEnumBitwise(DafnyWriter writer, string function, ITypeSymbol enumType, Action<DafnyWriter> left, Action<DafnyWriter>? right, Counterpart counterpart)
@@ -236,7 +225,7 @@ internal sealed partial class TranslationSession
     private void WriteBitNot(DafnyWriter writer, IUnaryOperation unary)
     {
         ITypeSymbol? Type = unary.Operand.Type;
-        Counterpart OperatorCounterpart = GetOperatorCounterpart(unary);
+        Counterpart OperatorCounterpart = OperatorRules.GetOperatorCounterpart(unary);
 
         if (Type is not null && TypeRules.IsIntegerType(Type))
         {
@@ -251,12 +240,6 @@ internal sealed partial class TranslationSession
 
         WriteEnumBitwise(writer, "BitNot", Type, p => WriteValue(p, unary.Operand), right: null, OperatorCounterpart);
     }
-
-    private static bool IsHasFlag(IMethodSymbol method)
-        => method.Name == nameof(Enum.HasFlag) && AttributeRules.GetFullName(method.ContainingType) == EnumName;
-
-    private static bool IsEnumIsDefined(IMethodSymbol method)
-        => method.Name == nameof(Enum.IsDefined) && AttributeRules.GetFullName(method.ContainingType) == EnumName;
 
     // (<<value>> == <<c1>> || ... || <<value>> == <<cN>>), with the distinct values of the members of the enum in increasing order, or false if it has no member.
     private void WriteIsDefined(DafnyWriter writer, IInvocationOperation invocation)

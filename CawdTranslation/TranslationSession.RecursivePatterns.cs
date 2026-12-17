@@ -146,16 +146,16 @@ internal sealed partial class TranslationSession
 
         switch (member)
         {
-            case IFieldReferenceOperation Field when IsTupleElement(Field.Field):
+            case IFieldReferenceOperation Field when MemberRules.IsTupleElement(Field.Field):
                 Value.Append(Inner);
-                Value.WriteText($".{GetTupleIndex(Field.Field).ToString(CultureInfo.InvariantCulture)}", MemberCounterpart);
+                Value.WriteText($".{MemberRules.GetTupleIndex(Field.Field).ToString(CultureInfo.InvariantCulture)}", MemberCounterpart);
                 break;
             case IFieldReferenceOperation { Field.IsStatic: false } Field:
                 Value.Append(Inner);
                 Value.Write(".", MemberCounterpart);
                 Value.Write(GetFieldName(Field.Field.OriginalDefinition), MemberCounterpart);
                 break;
-            case IPropertyReferenceOperation Property when IsArrayMember(Property.Property) && Property.Property.Name == LengthName:
+            case IPropertyReferenceOperation Property when MemberRules.IsArrayMember(Property.Property) && Property.Property.Name == MemberRules.LengthName:
                 Value.WriteText("ArrayLength(", MemberCounterpart);
                 Value.Append(Inner);
                 Value.Write(")", MemberCounterpart);

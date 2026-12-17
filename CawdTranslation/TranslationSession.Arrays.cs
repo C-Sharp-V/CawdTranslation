@@ -13,17 +13,12 @@ using Microsoft.CodeAnalysis.Operations;
 /// </content>
 internal sealed partial class TranslationSession
 {
-    private const string LengthName = "Length";
-
-    private static bool IsArrayMember(ISymbol member)
-        => member.ContainingType?.SpecialType == SpecialType.System_Array;
-
     // ArrayLength(<<array>>). Other members of arrays are not supported.
     private void WriteArrayLength(DafnyWriter writer, IPropertyReferenceOperation property)
     {
         Counterpart LengthCounterpart = GetCallNameCounterpart(property.Syntax);
 
-        if (property.Property.Name != LengthName || property.Instance is null)
+        if (property.Property.Name != MemberRules.LengthName || property.Instance is null)
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedArrayMember, $"The member {property.Property.Name} of an array is not supported.", property.Syntax.GetLocation());
 
         writer.WriteText("ArrayLength(", LengthCounterpart);

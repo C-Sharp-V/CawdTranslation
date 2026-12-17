@@ -4,7 +4,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Operations;
 
 /// <content>
@@ -12,9 +11,6 @@ using Microsoft.CodeAnalysis.Operations;
 /// </content>
 internal sealed partial class TranslationSession
 {
-    private const string DebugName = "System.Diagnostics.Debug";
-    private const string AssertName = "Assert";
-
     // The prefixes of property targets accessed through base, whose virtual or overriding accessors are called with their implementation method.
     private readonly HashSet<DafnyWriter> BasePrefixSet = [];
 
@@ -47,14 +43,14 @@ internal sealed partial class TranslationSession
             case IDeconstructionAssignmentOperation Deconstruction:
                 WriteDeconstruction(context, Deconstruction);
                 break;
-            case IInvocationOperation Invocation when IsExternalValueDispose(Invocation):
+            case IInvocationOperation Invocation when MemberRules.IsExternalValueDispose(Invocation):
                 WriteExternalValueDispose(context, Invocation, semicolon);
                 break;
-            case IInvocationOperation Invocation when IsDebugAssert(Invocation.TargetMethod):
+            case IInvocationOperation Invocation when MemberRules.IsDebugAssert(Invocation.TargetMethod):
                 WriteAssertion(context, Invocation);
                 EndStatement(Writer, semicolon);
                 break;
-            case IInvocationOperation Invocation when IsArgumentGuard(Invocation.TargetMethod):
+            case IInvocationOperation Invocation when GuardRules.IsArgumentGuard(Invocation.TargetMethod):
                 if (WriteArgumentGuard(context, Invocation))
                     EndStatement(Writer, semicolon);
 
@@ -101,16 +97,6 @@ internal sealed partial class TranslationSession
         EndStatement(context.Writer, semicolon);
     }
 
-    private static Counterpart GetOperatorCounterpart(IOperation operation)
-        => operation.Syntax switch
-        {
-            AssignmentExpressionSyntax Assignment => Counterpart.Of(Assignment.OperatorToken),
-            PrefixUnaryExpressionSyntax Prefix => Counterpart.Of(Prefix.OperatorToken),
-            PostfixUnaryExpressionSyntax Postfix => Counterpart.Of(Postfix.OperatorToken),
-            BinaryExpressionSyntax Binary => Counterpart.Of(Binary.OperatorToken),
-            _ => Counterpart.Of(operation.Syntax),
-        };
-
     // <<target>> := <<value>>;, or the call of the set accessor of a property.
     private void WriteAssignment(BodyContext context, ISimpleAssignmentOperation assignment, Counterpart semicolon)
     {
@@ -125,7 +111,7 @@ internal sealed partial class TranslationSession
         if (Bypassed is not null)
             WriteBypassedAsserts(context.Writer, Bypassed, Value);
 
-        WriteStore(context, Variable, Prefix, Property, Value, GetOperatorCounterpart(assignment), semicolon);
+        WriteStore(context, Variable, Prefix, Property, Value, OperatorRules.GetOperatorCounterpart(assignment), semicolon);
     }
 
     /// <summary>
@@ -158,7 +144,7 @@ internal sealed partial class TranslationSession
                 throw UnsupportedException.Create(UnsupportedCode.ParameterAssignment, $"The parameter {Parameter.Parameter.Name} is assigned.", TargetLocation);
             case IParameterReferenceOperation:
                 break;
-            case IFieldReferenceOperation Field when IsTupleElement(Field.Field):
+            case IFieldReferenceOperation Field when MemberRules.IsTupleElement(Field.Field):
                 throw UnsupportedException.Create(UnsupportedCode.TupleElementAssignment, $"The tuple element {target.Syntax} is assigned.", TargetLocation);
             case IFieldReferenceOperation Field when IsStructureLocal(Field):
                 break;
@@ -210,7 +196,7 @@ internal sealed partial class TranslationSession
         DafnyWriter Prefix = new();
 
         // The indexer of a writable span has no set accessor: it returns a reference to the element, which is written with SetItem.
-        bool IsSpanElement = IsWritableSpanElement(Property);
+        bool IsSpanElement = MemberRules.IsWritableSpanElement(Property);
 
         if (!IsSpanElement && (Property.SetMethod is null || Property.SetMethod.IsInitOnly))
             throw UnsupportedException.Create(UnsupportedCode.ReadonlyFieldAssignment, $"The property {Property.Name} is assigned outside the first phase of a constructor.", TargetLocation);
@@ -323,7 +309,7 @@ internal sealed partial class TranslationSession
         DafnyWriter Call = new();
 
         // <<span>>.SetItem(<<index>>, <<value>>), the write through the reference that the indexer of a writable span returns.
-        if (property is not null && IsWritableSpanElement(property))
+        if (property is not null && MemberRules.IsWritableSpanElement(property))
         {
             Call.Append(prefix);
             Call.Write(SetItemName, operatorCounterpart);
@@ -353,7 +339,7 @@ internal sealed partial class TranslationSession
     // <<target>> := <<target>> <<operator>> (<<value>>);, with the conversions of the target before and after the operation.
     private void WriteCompoundAssignment(BodyContext context, ICompoundAssignmentOperation compound, Counterpart semicolon)
     {
-        Counterpart OperatorCounterpart = GetOperatorCounterpart(compound);
+        Counterpart OperatorCounterpart = OperatorRules.GetOperatorCounterpart(compound);
         Location CompoundLocation = compound.Syntax.GetLocation();
         ITypeSymbol? OperandType = compound.Value.Type;
         ITypeSymbol? TargetType = compound.Target.Type;
@@ -361,13 +347,13 @@ internal sealed partial class TranslationSession
         if (OperandType is null || TargetType is null)
             throw new InvalidOperationException($"The compound assignment {compound.Syntax} has no type.");
 
-        if (compound.OperatorMethod is IMethodSymbol ExternalMethod && IsExternalValueMember(ExternalMethod))
+        if (compound.OperatorMethod is IMethodSymbol ExternalMethod && MemberRules.IsExternalValueMember(ExternalMethod))
         {
             WriteExternalValueAssignment(context, compound, ExternalMethod, compound.Value, semicolon);
             return;
         }
 
-        string? Function = GetBitwiseFunction(compound.OperatorKind);
+        string? Function = OperatorRules.GetBitwiseFunction(compound.OperatorKind);
         bool IsShift = compound.OperatorKind is BinaryOperatorKind.LeftShift or BinaryOperatorKind.RightShift or BinaryOperatorKind.UnsignedRightShift;
         ITypeSymbol OperatorType = IsShift ? GetShiftOperatorType(compound, TargetType) : OperandType;
         bool IsString = TargetType.SpecialType == SpecialType.System_String && compound.OperatorKind == BinaryOperatorKind.Add;
@@ -376,13 +362,13 @@ internal sealed partial class TranslationSession
         string? Operator = null;
         bool IsSupported = IsString || IsFloat ||
                            (IsEnum && (compound.OperatorKind is BinaryOperatorKind.Add or BinaryOperatorKind.Subtract || (Function is not null && !IsShift))) ||
-                           (!IsEnum && TypeRules.IsIntegerType(OperatorType) && (Function is not null || ArithmeticOperatorTable.TryGetValue(compound.OperatorKind, out Operator)));
+                           (!IsEnum && TypeRules.IsIntegerType(OperatorType) && (Function is not null || OperatorRules.ArithmeticOperatorTable.TryGetValue(compound.OperatorKind, out Operator)));
 
         if (!IsSupported || (compound.OperatorMethod is not null && !IsString))
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedOperator, $"The operator of the compound assignment {compound.Syntax} is not supported.", CompoundLocation);
 
         if (Operator is not null)
-            CheckDivision(compound.OperatorKind, OperatorType, CompoundLocation);
+            OperatorRules.CheckDivision(compound.OperatorKind, OperatorType, CompoundLocation);
 
         if (IsEnum && Function is not null && !TypeRules.IsFlagsEnum(TargetType))
             throw UnsupportedException.Create(UnsupportedCode.BitwiseOperator, $"The operator of {compound.Syntax} is applied to the enum {TargetType.ToDisplayString()}, which doesn't have the Flags attribute.", CompoundLocation);
@@ -481,10 +467,10 @@ internal sealed partial class TranslationSession
     // <<target>> := <<target>> + 1; or <<target>> := <<target>> - 1;, for an integer type, char or an enum.
     private void WriteIncrement(BodyContext context, IIncrementOrDecrementOperation increment, Counterpart semicolon)
     {
-        Counterpart OperatorCounterpart = GetOperatorCounterpart(increment);
+        Counterpart OperatorCounterpart = OperatorRules.GetOperatorCounterpart(increment);
         ITypeSymbol? Type = increment.Target.Type;
 
-        if (increment.OperatorMethod is IMethodSymbol ExternalMethod && IsExternalValueMember(ExternalMethod))
+        if (increment.OperatorMethod is IMethodSymbol ExternalMethod && MemberRules.IsExternalValueMember(ExternalMethod))
         {
             WriteExternalValueAssignment(context, increment, ExternalMethod, value: null, semicolon);
             return;
@@ -511,9 +497,6 @@ internal sealed partial class TranslationSession
 
         WriteStore(context, Variable, Prefix, Property, NewValue, OperatorCounterpart, semicolon);
     }
-
-    private static bool IsDebugAssert(IMethodSymbol method)
-        => method.Name == AssertName && AttributeRules.GetFullName(method.ContainingType) == DebugName;
 
     // assert <<condition>>, where the other arguments are not evaluated, and nothing can be hoisted from the condition.
     private void WriteAssertion(BodyContext context, IInvocationOperation invocation)

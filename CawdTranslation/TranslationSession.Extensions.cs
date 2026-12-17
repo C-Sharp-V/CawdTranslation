@@ -62,7 +62,7 @@ internal sealed partial class TranslationSession
 
         foreach (MemberDeclarationSyntax Member in block.Members)
         {
-            if (Member is MethodDeclarationSyntax Method && Model.GetDeclaredSymbol(Method) is IMethodSymbol MethodSymbol && !IsGuardPolyfill(MethodSymbol))
+            if (Member is MethodDeclarationSyntax Method && Model.GetDeclaredSymbol(Method) is IMethodSymbol MethodSymbol && !GuardRules.IsGuardPolyfill(MethodSymbol))
             {
                 WriteSeparator(writer, ref isFirst);
                 _ = Recover(() => WriteExtensionMethod(writer, MethodSymbol, Method));

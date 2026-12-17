@@ -37,8 +37,8 @@ internal sealed partial class TranslationSession
             return Remember(Method, false);
 
         // ToFrozenDictionary throws for two equal keys, which a precondition cannot exclude, since the comparer is not known to Dafny.
-        if (IsFrozenCreation(Method))
-            return Remember(Method, Method.Name == ToFrozenDictionaryName);
+        if (LinqRules.IsFrozenCreation(Method))
+            return Remember(Method, Method.Name == LinqRules.ToFrozenDictionaryName);
 
         // A method of another compilation of the list is decided by its source, and a method declared in the framework by its contract.
         if (!IsOwnSource(Method))
@@ -124,7 +124,7 @@ internal sealed partial class TranslationSession
             SemanticModel Model = GetSemanticModel(Declaration.SyntaxTree);
 
             // The bodies of local functions and lambdas are analyzed when they are called.
-            foreach (SyntaxNode Node in Declaration.DescendantNodes(p => p == Declaration || p is not (LocalFunctionStatementSyntax or AnonymousFunctionExpressionSyntax) || IsLinqLambda(p, Model)))
+            foreach (SyntaxNode Node in Declaration.DescendantNodes(p => p == Declaration || p is not (LocalFunctionStatementSyntax or AnonymousFunctionExpressionSyntax) || LinqRules.IsLinqLambda(p, Model)))
             {
                 if (Node is ThrowStatementSyntax or ThrowExpressionSyntax && !IsArgumentExceptionThrow(Node, Model))
                     return true;
@@ -132,7 +132,7 @@ internal sealed partial class TranslationSession
                 if (Model.GetOperation(Node) is IInvocationOperation Invocation)
                     CheckTypeParameterReceiver(Invocation);
 
-                if (Node is InvocationExpressionSyntax && Model.GetSymbolInfo(Node).Symbol is IMethodSymbol Called && !IsFunctionInvoke(Called) && !IsLinqMethod(Called) && !IsDebugAssert(Called) && !IsTaskMember(Called) && !IsArgumentGuard(Called) && !IsHasFlag(Called) && !IsEnumIsDefined(Called) && !IsNullableMember(Called) && CanThrow(Called))
+                if (Node is InvocationExpressionSyntax && Model.GetSymbolInfo(Node).Symbol is IMethodSymbol Called && !MemberRules.IsFunctionInvoke(Called) && !LinqRules.IsLinqMethod(Called) && !MemberRules.IsDebugAssert(Called) && !TaskRules.IsTaskMember(Called) && !GuardRules.IsArgumentGuard(Called) && !MemberRules.IsHasFlag(Called) && !MemberRules.IsEnumIsDefined(Called) && !MemberRules.IsNullableMember(Called) && CanThrow(Called))
                     return true;
 
                 if (Node is IdentifierNameSyntax or MemberAccessExpressionSyntax && Model.GetOperation(Node) is IPropertyReferenceOperation Property && PropertyAccessCanThrow(Property))
@@ -149,7 +149,7 @@ internal sealed partial class TranslationSession
     {
         IPropertySymbol Property = property.Property;
 
-        if (IsArrayMember(Property) || IsNullableMember(Property) || IsTaskMember(Property))
+        if (MemberRules.IsArrayMember(Property) || MemberRules.IsNullableMember(Property) || TaskRules.IsTaskMember(Property))
             return false;
 
         bool IsAssigned = property.Parent is IAssignmentOperation Assignment && Assignment.Target == property;
@@ -271,7 +271,7 @@ internal sealed partial class TranslationSession
             // Asynchronous code is translated as synchronous code, and async is ignored where it is supported.
             if (Modifier.IsKind(SyntaxKind.AsyncKeyword))
             {
-                CheckAsyncModifier(Modifier, member);
+                TaskRules.CheckAsyncModifier(Modifier, member);
                 continue;
             }
 

@@ -195,7 +195,7 @@ internal sealed partial class TranslationSession
         ITypeSymbol SourceType = OperationRules.GetDeclaredType(Source);
         Location SourceLocation = source.Syntax.GetLocation();
         bool IsArray = SourceType is IArrayTypeSymbol { Rank: 1 };
-        ITypeSymbol ElementType = (IsLinqChain(Source) ? TypeRules.GetEnumerableElementType(Source.Type ?? SourceType) : TypeRules.GetEnumerableElementType(SourceType)) ?? add.Parameters[0].Type;
+        ITypeSymbol ElementType = (LinqRules.IsLinqChain(Source) ? TypeRules.GetEnumerableElementType(Source.Type ?? SourceType) : TypeRules.GetEnumerableElementType(SourceType)) ?? add.Parameters[0].Type;
         string Suffix = (++context.ForeachCount).ToString(CultureInfo.InvariantCulture);
         string Sequence = $"q_{Suffix}";
         string Index = $"j_{Suffix}";

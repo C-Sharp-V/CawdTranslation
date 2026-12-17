@@ -28,25 +28,25 @@ internal sealed partial class TranslationSession
 
     private bool IsFunctionExcludedPart(IOperation operation)
         => operation is IAssignmentOperation or IIncrementOrDecrementOperation ||
-           (operation is IInvocationOperation Linq && IsLinqMethod(Linq.TargetMethod) && GetLinqLambdas(Linq).Any(IsStatefulLambda));
+           (operation is IInvocationOperation Linq && LinqRules.IsLinqMethod(Linq.TargetMethod) && LinqRules.GetLinqLambdas(Linq).Any(IsStatefulLambda));
 
     // A call or a creation that is hoisted, unless it is in a direct position: not a call of a framework function or of a pure method, or a creation whose
     // constructor is a framework function, nor a read of a pure getter.
     private bool IsHoistedCall(IOperation operation)
         => operation switch
         {
-            IInvocationOperation Invocation => IsLinqMethod(Invocation.TargetMethod)
-                ? (IsLinqMaterialization(Invocation) && Invocation.Type?.TypeKind != TypeKind.Struct) || IsStatefulLinqCall(Invocation)
-                : !IsTaskMember(Invocation.TargetMethod) && !IsFrameworkFunction(Invocation.TargetMethod) && !IsFunctionInvoke(Invocation.TargetMethod) && !IsHasFlag(Invocation.TargetMethod) && !IsEnumIsDefined(Invocation.TargetMethod) && !IsNullableMember(Invocation.TargetMethod) && !IsRecordEqualsCall(Invocation.TargetMethod) && !IsPureMethod(Invocation.TargetMethod),
-            IAwaitOperation Await => IsHoistedAwait(Await),
+            IInvocationOperation Invocation => LinqRules.IsLinqMethod(Invocation.TargetMethod)
+                ? (LinqRules.IsLinqMaterialization(Invocation) && Invocation.Type?.TypeKind != TypeKind.Struct) || IsStatefulLinqCall(Invocation)
+                : !TaskRules.IsTaskMember(Invocation.TargetMethod) && !IsFrameworkFunction(Invocation.TargetMethod) && !MemberRules.IsFunctionInvoke(Invocation.TargetMethod) && !MemberRules.IsHasFlag(Invocation.TargetMethod) && !MemberRules.IsEnumIsDefined(Invocation.TargetMethod) && !MemberRules.IsNullableMember(Invocation.TargetMethod) && !MemberRules.IsRecordEqualsCall(Invocation.TargetMethod) && !IsPureMethod(Invocation.TargetMethod),
+            IAwaitOperation Await => TaskRules.IsHoistedAwait(Await),
             IDelegateCreationOperation Creation => TypeRules.IsClosureType(Creation.Type),
-            IObjectCreationOperation Creation => (Creation.Constructor is not IMethodSymbol Constructor || !IsFrameworkFunction(Constructor)) && !IsExternalValueStringCreation(Creation),
+            IObjectCreationOperation Creation => (Creation.Constructor is not IMethodSymbol Constructor || !IsFrameworkFunction(Constructor)) && !MemberRules.IsExternalValueStringCreation(Creation),
             IArrayCreationOperation => true,
             ICollectionExpressionOperation Collection => Collection.Type?.TypeKind != TypeKind.Struct || TypeRules.IsWritableSpan(Collection.Type),
             IWithOperation With => With.Type?.TypeKind != TypeKind.Struct || HasBypassedPreconditions(With),
             IArrayElementReferenceOperation Element => Element.Indices[0] is IRangeOperation,
             IOperation StackAlloc when OperationRules.IsStackAlloc(StackAlloc) => true,
-            IPropertyReferenceOperation { Property.GetMethod: IMethodSymbol Getter } Property => !IsTaskMember(Property.Property) && !IsArrayMember(Property.Property) && !IsNullableMember(Property.Property) && !Property.Property.IsIndexer && !IsPureGetterRead(Getter) && !IsAssignmentTarget(Property),
+            IPropertyReferenceOperation { Property.GetMethod: IMethodSymbol Getter } Property => !TaskRules.IsTaskMember(Property.Property) && !MemberRules.IsArrayMember(Property.Property) && !MemberRules.IsNullableMember(Property.Property) && !Property.Property.IsIndexer && !IsPureGetterRead(Getter) && !IsAssignmentTarget(Property),
             _ => false,
         };
 
@@ -129,7 +129,7 @@ internal sealed partial class TranslationSession
         BodyContext Context = GetCurrentBody(binary);
         DafnyWriter Main = Context.Writer;
         Counterpart WholeCounterpart = Counterpart.Of(binary.Syntax);
-        bool IsImpliesOperator = IsImplies(binary.OperatorKind);
+        bool IsImpliesOperator = OperatorRules.IsImplies(binary.OperatorKind);
         DafnyWriter Left = new();
 
         if (IsImpliesOperator)

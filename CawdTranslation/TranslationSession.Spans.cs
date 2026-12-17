@@ -33,10 +33,6 @@ internal sealed partial class TranslationSession
     /// </summary>
     public static ImmutableArray<string> WritableSpanModelNames { get; } = ["Valid", "Objects", FromArrayName, AsReadOnlyName, SetItemName];
 
-    // The indexer of a writable span, whose element is written with SetItem.
-    private static bool IsWritableSpanElement(IPropertySymbol property)
-        => property.IsIndexer && TypeRules.IsWritableSpan(property.ContainingType);
-
     // The scoped modifier of a parameter of a span type, which only restricts where C# lets the span escape.
     private static bool IsScopedSpan(IParameterSymbol parameter)
         => parameter.ScopedKind == ScopedKind.ScopedValue && TypeRules.IsSpan(parameter.Type);

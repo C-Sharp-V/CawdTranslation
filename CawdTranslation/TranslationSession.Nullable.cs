@@ -13,9 +13,6 @@ internal sealed partial class TranslationSession
     private const string HasValueName = "HasValue";
     private const string GetValueOrDefaultName = "GetValueOrDefault";
 
-    private static bool IsNullableMember(ISymbol member)
-        => member.ContainingType?.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T;
-
     // HasValue(<<value>>), for an implicit conversion from the underlying type.
     private void WriteHasValue(DafnyWriter writer, IOperation operand, Counterpart counterpart)
     {
@@ -71,14 +68,14 @@ internal sealed partial class TranslationSession
             return false;
 
         WriteValue(writer, Value);
-        writer.WriteText(binary.OperatorKind == BinaryOperatorKind.Equals ? ".NoValue?" : ".HasValue?", GetOperatorCounterpart(binary));
+        writer.WriteText(binary.OperatorKind == BinaryOperatorKind.Equals ? ".NoValue?" : ".HasValue?", OperatorRules.GetOperatorCounterpart(binary));
         return true;
     }
 
     // The operators lifted to nullable value types: the operation on the values if both operands have one, and NoValue otherwise.
     private void WriteLiftedBinary(DafnyWriter writer, IBinaryOperation binary)
     {
-        Counterpart OperatorCounterpart = GetOperatorCounterpart(binary);
+        Counterpart OperatorCounterpart = OperatorRules.GetOperatorCounterpart(binary);
         Location BinaryLocation = binary.Syntax.GetLocation();
         ITypeSymbol OperandType = TypeRules.GetNullableUnderlyingType(binary.LeftOperand.Type ?? throw new InvalidOperationException($"The operand of {binary.Syntax} has no type."));
         DafnyWriter Left = new();
@@ -103,7 +100,7 @@ internal sealed partial class TranslationSession
         }
 
         Action<DafnyWriter> Operation = GetLiftedOperation(binary, OperandType, Left, Right, OperatorCounterpart);
-        bool IsComparison = ComparisonOperatorTable.ContainsKey(binary.OperatorKind);
+        bool IsComparison = OperatorRules.ComparisonOperatorTable.ContainsKey(binary.OperatorKind);
 
         writer.WriteText(IsComparison ? "(" : "(if ", OperatorCounterpart);
         writer.Append(Left);
@@ -117,7 +114,7 @@ internal sealed partial class TranslationSession
     // (if <<x>>.HasValue? then HasValue(<<operator>><<x>>.Value) else NoValue)
     private void WriteLiftedUnary(DafnyWriter writer, IUnaryOperation unary)
     {
-        Counterpart OperatorCounterpart = GetOperatorCounterpart(unary);
+        Counterpart OperatorCounterpart = OperatorRules.GetOperatorCounterpart(unary);
         ITypeSymbol OperandType = TypeRules.GetNullableUnderlyingType(unary.Operand.Type ?? throw new InvalidOperationException($"The operand of {unary.Syntax} has no type."));
         DafnyWriter Value = new();
 

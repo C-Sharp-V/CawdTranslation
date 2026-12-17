@@ -15,63 +15,29 @@ internal sealed partial class TranslationSession
 
     private IOperation? AllowedTaskCall;
 
-    // A member of a task type, such as ConfigureAwait or Task.FromResult, is translated by the rules of task expressions, not as a call.
-    private static bool IsTaskMember(ISymbol member)
-        => TypeRules.IsTaskType(member.ContainingType);
-
-    private static bool IsTaskMember(ISymbol member, string name)
-        => member.Name == name && IsTaskMember(member);
-
-    // The modifiers async of a method or a local function that returns a value or a task is ignored; on another member, it is not supported.
-    private static void CheckAsyncModifier(SyntaxToken modifier, ISymbol member)
-    {
-        if (member is IMethodSymbol { MethodKind: MethodKind.AnonymousFunction })
-            throw UnsupportedException.Create(UnsupportedCode.AsynchronousCode, "An async lambda is not supported.", modifier.GetLocation());
-
-        if (member is not IMethodSymbol { MethodKind: MethodKind.Ordinary or MethodKind.LocalFunction, ReturnsVoid: false })
-            throw UnsupportedException.Create(UnsupportedCode.AsynchronousCode, $"The async method {member.ToDisplayString()} returns void.", modifier.GetLocation());
-    }
-
     // A call of a method that returns a task is translated only as a task expression, in the positions that the Asynchronous Code section lists.
     private void CheckTaskCall(IInvocationOperation invocation)
     {
-        if (IsTaskMember(invocation.TargetMethod))
+        if (TaskRules.IsTaskMember(invocation.TargetMethod))
             throw UnsupportedException.Create(UnsupportedCode.AsynchronousCode, $"The member {invocation.TargetMethod.ToDisplayString()} of a task type is not supported here.", invocation.Syntax.GetLocation());
 
         if (TypeRules.IsTaskType(invocation.TargetMethod.ReturnType) && invocation != AllowedTaskCall)
             throw UnsupportedException.Create(UnsupportedCode.AsynchronousCode, $"The task of {invocation.Syntax} is not awaited, returned or stored in a task variable.", invocation.Syntax.GetLocation());
     }
 
-    private static UnsupportedException CreateNotTaskExpression(IOperation operation)
-        => UnsupportedException.Create(UnsupportedCode.AsynchronousCode, $"The expression {operation.Syntax} is not a supported task expression.", operation.Syntax.GetLocation());
-
-    // The direct position of an await or of a returned task is the call of the task, without ConfigureAwait.
-    private static IOperation StripTaskWrappers(IOperation operation)
-        => operation switch
-        {
-            IAwaitOperation Await => StripTaskWrappers(Await.Operation),
-            IInvocationOperation { Instance: IOperation Instance } Configure when IsTaskMember(Configure.TargetMethod, nameof(System.Threading.Tasks.Task.ConfigureAwait)) => StripTaskWrappers(Instance),
-            IConversionOperation { IsImplicit: true } Conversion when TypeRules.IsTaskType(Conversion.Type) && TypeRules.IsTaskType(Conversion.Operand.Type) => StripTaskWrappers(Conversion.Operand),
-            _ => operation,
-        };
-
-    // An await is hoisted, unless it is the await of a call, which is hoisted as the call is.
-    private static bool IsHoistedAwait(IAwaitOperation await)
-        => StripTaskWrappers(await.Operation) is not IInvocationOperation Call || IsTaskMember(Call.TargetMethod);
-
     // await <<task>>: the value of the task, or Interleave(); for Task.Delay and Task.Yield.
     private void WriteAwait(DafnyWriter writer, IAwaitOperation await)
     {
         Counterpart AwaitCounterpart = Counterpart.Of(await.Syntax);
 
-        if (await.Operation is IInvocationOperation Pause && (IsTaskMember(Pause.TargetMethod, nameof(System.Threading.Tasks.Task.Delay)) || IsTaskMember(Pause.TargetMethod, nameof(System.Threading.Tasks.Task.Yield))))
+        if (await.Operation is IInvocationOperation Pause && (TaskRules.IsTaskMember(Pause.TargetMethod, nameof(System.Threading.Tasks.Task.Delay)) || TaskRules.IsTaskMember(Pause.TargetMethod, nameof(System.Threading.Tasks.Task.Yield))))
         {
             CheckNotHoisted(Pause.Arguments.Select(p => p.Value), Pause);
             WriteInterleave(GetCurrentBody(await), AwaitCounterpart);
             return;
         }
 
-        if (await.Operation is IInvocationOperation WhenAll && IsTaskMember(WhenAll.TargetMethod, nameof(System.Threading.Tasks.Task.WhenAll)))
+        if (await.Operation is IInvocationOperation WhenAll && TaskRules.IsTaskMember(WhenAll.TargetMethod, nameof(System.Threading.Tasks.Task.WhenAll)))
         {
             if (await.Parent is not IExpressionStatementOperation)
                 throw UnsupportedException.Create(UnsupportedCode.AsynchronousCode, $"The await of {WhenAll.Syntax} is not an expression statement.", await.Syntax.GetLocation());
@@ -109,23 +75,23 @@ internal sealed partial class TranslationSession
             case IConversionOperation { IsImplicit: true } Conversion when TypeRules.IsTaskType(Conversion.Type) && TypeRules.IsTaskType(Conversion.Operand.Type):
                 WriteConvertedTaskValue(writer, Conversion, counterpart);
                 break;
-            case IInvocationOperation { Instance: IOperation Instance } Configure when IsTaskMember(Configure.TargetMethod, nameof(System.Threading.Tasks.Task.ConfigureAwait)):
+            case IInvocationOperation { Instance: IOperation Instance } Configure when TaskRules.IsTaskMember(Configure.TargetMethod, nameof(System.Threading.Tasks.Task.ConfigureAwait)):
                 CheckNotHoisted(Configure.Arguments.Select(p => p.Value), Configure);
                 WriteTaskValue(writer, Instance, counterpart);
                 break;
-            case IInvocationOperation { Arguments: [IArgumentOperation Argument] } FromResult when IsTaskMember(FromResult.TargetMethod, nameof(System.Threading.Tasks.Task.FromResult)):
+            case IInvocationOperation { Arguments: [IArgumentOperation Argument] } FromResult when TaskRules.IsTaskMember(FromResult.TargetMethod, nameof(System.Threading.Tasks.Task.FromResult)):
                 WriteValue(writer, Argument.Value);
                 break;
-            case IPropertyReferenceOperation Completed when IsTaskMember(Completed.Property, nameof(System.Threading.Tasks.Task.CompletedTask)):
+            case IPropertyReferenceOperation Completed when TaskRules.IsTaskMember(Completed.Property, nameof(System.Threading.Tasks.Task.CompletedTask)):
                 break;
             case ILocalReferenceOperation Local when GetCurrentBody(task).TaskVariableTable.TryGetValue(Local.Local, out IMethodSymbol? Method):
                 WriteTaskAwaitStep(writer, GetCurrentBody(task), GetLocalName(Local.Local), Method, TypeRules.GetTaskResultType(Local.Local.Type) is not null, counterpart);
                 break;
-            case IInvocationOperation Call when !IsTaskMember(Call.TargetMethod):
+            case IInvocationOperation Call when !TaskRules.IsTaskMember(Call.TargetMethod):
                 WriteAllowedTaskCall(writer, Call);
                 break;
             default:
-                throw CreateNotTaskExpression(task);
+                throw TaskRules.CreateNotTaskExpression(task);
         }
     }
 
@@ -210,7 +176,7 @@ internal sealed partial class TranslationSession
     {
         Counterpart DeclaratorCounterpart = Counterpart.Of(declarator);
 
-        if (declarator.Initializer is not EqualsValueClauseSyntax Initializer || StripTaskWrappers(GetOperation<IVariableInitializerOperation>(Initializer).Value) is not IInvocationOperation Call || IsTaskMember(Call.TargetMethod))
+        if (declarator.Initializer is not EqualsValueClauseSyntax Initializer || TaskRules.StripTaskWrappers(GetOperation<IVariableInitializerOperation>(Initializer).Value) is not IInvocationOperation Call || TaskRules.IsTaskMember(Call.TargetMethod))
             throw UnsupportedException.Create(UnsupportedCode.AsynchronousCode, $"The task variable {local.Name} is not initialized with the call of a method that returns a task.", declarator.GetLocation());
 
         IMethodSymbol Method = WriteTaskCreation(context, Call, GetLocalName(local), DeclaratorCounterpart);
@@ -278,17 +244,17 @@ internal sealed partial class TranslationSession
         List<(string Name, IMethodSymbol Method)> TaskList = [];
 
         if (whenAll.Syntax is not InvocationExpressionSyntax { ArgumentList.Arguments: SeparatedSyntaxList<ArgumentSyntax> Arguments })
-            throw CreateNotTaskExpression(whenAll);
+            throw TaskRules.CreateNotTaskExpression(whenAll);
 
         foreach (ArgumentSyntax Argument in Arguments)
         {
-            IOperation Task = Model.GetOperation(Argument.Expression) is IOperation Operation ? StripTaskWrappers(Operation) : throw CreateNotTaskExpression(whenAll);
+            IOperation Task = Model.GetOperation(Argument.Expression) is IOperation Operation ? TaskRules.StripTaskWrappers(Operation) : throw TaskRules.CreateNotTaskExpression(whenAll);
 
             if (Task is ILocalReferenceOperation Local && context.TaskVariableTable.TryGetValue(Local.Local, out IMethodSymbol? Method))
             {
                 TaskList.Add((GetLocalName(Local.Local), Method));
             }
-            else if (Task is IInvocationOperation Call && TypeRules.IsTaskType(Call.Type) && !IsTaskMember(Call.TargetMethod))
+            else if (Task is IInvocationOperation Call && TypeRules.IsTaskType(Call.Type) && !TaskRules.IsTaskMember(Call.TargetMethod))
             {
                 string Temporary = context.CreateTemporary();
 
@@ -296,7 +262,7 @@ internal sealed partial class TranslationSession
             }
             else
             {
-                throw CreateNotTaskExpression(Task);
+                throw TaskRules.CreateNotTaskExpression(Task);
             }
         }
 
@@ -318,14 +284,4 @@ internal sealed partial class TranslationSession
     // The value of a return statement in a method that returns a task and is not async is a task expression.
     private static bool IsTaskReturn(BodyContext context)
         => TypeRules.IsTaskType(context.Method.ReturnType) && !context.Method.IsAsync;
-
-    // The text of the result type of a method whose return type is written Task<<<type>>> or ValueTask<<<type>>>, or null for Task and ValueTask.
-    private static string? GetTaskResultText(TypeSyntax returnType)
-        => returnType switch
-        {
-            GenericNameSyntax { TypeArgumentList.Arguments: [TypeSyntax Result] } => Result.ToString(),
-            QualifiedNameSyntax { Right: GenericNameSyntax { TypeArgumentList.Arguments: [TypeSyntax Result] } } => Result.ToString(),
-            AliasQualifiedNameSyntax { Name: GenericNameSyntax { TypeArgumentList.Arguments: [TypeSyntax Result] } } => Result.ToString(),
-            _ => null,
-        };
 }

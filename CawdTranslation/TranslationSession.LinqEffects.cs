@@ -24,22 +24,7 @@ internal sealed partial class TranslationSession
     /// <param name="invocation">The LINQ call.</param>
     /// <returns><see langword="true"/> if the call is translated to a loop; otherwise, <see langword="false"/>.</returns>
     private bool IsStatefulLinqCall(IInvocationOperation invocation)
-        => CurrentBody is not null && PureLambdaDepth == 0 && GetLinqLambdas(invocation).Any(IsStatefulLambda);
-
-    // The lambdas given to a LINQ call, to the chains of its source, and to the chains of its arguments.
-    private static IEnumerable<IAnonymousFunctionOperation> GetLinqLambdas(IInvocationOperation invocation)
-    {
-        foreach (IArgumentOperation Argument in invocation.Arguments)
-        {
-            IOperation Value = OperationRules.StripImplicitConversion(Argument.Value);
-
-            if (Value is IDelegateCreationOperation { Target: IAnonymousFunctionOperation Lambda })
-                yield return Lambda;
-            else if (Value is IInvocationOperation Chain && IsLinqChain(Chain))
-                foreach (IAnonymousFunctionOperation Nested in GetLinqLambdas(Chain))
-                    yield return Nested;
-        }
-    }
+        => CurrentBody is not null && PureLambdaDepth == 0 && LinqRules.GetLinqLambdas(invocation).Any(IsStatefulLambda);
 
     // A lambda whose body is not a single expression that reads no mutable state and has no effect.
     private bool IsStatefulLambda(IAnonymousFunctionOperation lambda)
@@ -54,8 +39,8 @@ internal sealed partial class TranslationSession
     private DafnyWriter WriteStatefulLinqCall(IInvocationOperation call)
     {
         BodyContext Context = GetCurrentBody(call);
-        Counterpart NameCounterpart = GetLinqCounterpart(call);
-        bool IsQuery = !IsLinqChain(call);
+        Counterpart NameCounterpart = LinqRules.GetLinqCounterpart(call);
+        bool IsQuery = !LinqRules.IsLinqChain(call);
         List<IInvocationOperation> StageList = GetStatefulStages(call, IsQuery, out IOperation Source);
         ITypeSymbol ElementType = (StageList.Count > 0 ? StageList[0] : call).TargetMethod.TypeArguments[0];
 
@@ -94,7 +79,7 @@ internal sealed partial class TranslationSession
     {
         if (isQuery &&
             call.TargetMethod.Name == "MaxBy" &&
-            OperationRules.StripImplicitConversion(GetRequiredLinqArgument(call, 1)) is IDelegateCreationOperation { Target: IAnonymousFunctionOperation Key } &&
+            OperationRules.StripImplicitConversion(LinqRules.GetRequiredLinqArgument(call, 1)) is IDelegateCreationOperation { Target: IAnonymousFunctionOperation Key } &&
             IsStatefulLambda(Key))
         {
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedLinqCall, $"The key {Key.Syntax} of {call.Syntax} reads mutable state or has effects.", Key.Syntax.GetLocation());
@@ -107,13 +92,13 @@ internal sealed partial class TranslationSession
         if (!isQuery || call.TargetMethod.Name != "Aggregate")
             return;
 
-        int ParameterCount = GetAggregateParameterCount(call);
+        int ParameterCount = LinqRules.GetAggregateParameterCount(call);
 
         if (ParameterCount == 2)
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedLinqCall, $"The LINQ query Aggregate without a seed in {call.Syntax} is not supported with a lambda that reads mutable state or has effects.", call.Syntax.GetLocation());
 
         if (ParameterCount == 4 &&
-            OperationRules.StripImplicitConversion(GetRequiredLinqArgument(call, 3)) is IDelegateCreationOperation { Target: IAnonymousFunctionOperation Selector } &&
+            OperationRules.StripImplicitConversion(LinqRules.GetRequiredLinqArgument(call, 3)) is IDelegateCreationOperation { Target: IAnonymousFunctionOperation Selector } &&
             IsStatefulLambda(Selector))
         {
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedLinqCall, $"The result selector {Selector.Syntax} of {call.Syntax} reads mutable state or has effects.", Selector.Syntax.GetLocation());
@@ -138,7 +123,7 @@ internal sealed partial class TranslationSession
                 break;
             case "MaxBy":
                 {
-                    IOperation Key = GetRequiredLinqArgument(call, 1);
+                    IOperation Key = LinqRules.GetRequiredLinqArgument(call, 1);
                     DafnyWriter KeyValue = functionTable.TryGetValue(Key, out string? Function) ? Text(Function, counterpart) : TranslateLinqArgument(call, 1);
 
                     WriteLinqMaxBy(Value, call, Text(result, counterpart), KeyValue, counterpart);
@@ -165,17 +150,17 @@ internal sealed partial class TranslationSession
     private static List<IInvocationOperation> GetStatefulStages(IInvocationOperation call, bool isQuery, out IOperation source)
     {
         List<IInvocationOperation> StageList = [];
-        IOperation Current = isQuery ? OperationRules.StripImplicitConversion(GetRequiredLinqArgument(call, 0)) : call;
+        IOperation Current = isQuery ? OperationRules.StripImplicitConversion(LinqRules.GetRequiredLinqArgument(call, 0)) : call;
 
-        while (Current is IInvocationOperation Chain && IsLinqChain(Chain))
+        while (Current is IInvocationOperation Chain && LinqRules.IsLinqChain(Chain))
         {
-            CheckLinqCall(Chain);
+            LinqRules.CheckLinqCall(Chain);
 
             if (Chain.TargetMethod.Name is not ("Where" or "Select"))
                 throw UnsupportedException.Create(UnsupportedCode.UnsupportedLinqCall, $"The LINQ chain {Chain.TargetMethod.Name} in {Chain.Syntax} is not supported with a lambda that reads mutable state or has effects.", Chain.Syntax.GetLocation());
 
             StageList.Insert(0, Chain);
-            Current = OperationRules.StripImplicitConversion(GetRequiredLinqArgument(Chain, 0));
+            Current = OperationRules.StripImplicitConversion(LinqRules.GetRequiredLinqArgument(Chain, 0));
         }
 
         source = Current;
@@ -207,7 +192,7 @@ internal sealed partial class TranslationSession
 
         foreach (IInvocationOperation Call in query is null ? stageList : [.. stageList, query])
         {
-            if (GetLinqArgument(Call, 1) is not IOperation Argument || !TypeRules.IsFuncType(Argument.Type) || OperationRules.StripImplicitConversion(Argument) is IDelegateCreationOperation { Target: IAnonymousFunctionOperation })
+            if (LinqRules.GetLinqArgument(Call, 1) is not IOperation Argument || !TypeRules.IsFuncType(Argument.Type) || OperationRules.StripImplicitConversion(Argument) is IDelegateCreationOperation { Target: IAnonymousFunctionOperation })
                 continue;
 
             string Temporary = context.CreateTemporary();
@@ -224,7 +209,7 @@ internal sealed partial class TranslationSession
     private string WriteContainedValue(BodyContext context, IInvocationOperation query, ITypeSymbol elementType, Counterpart counterpart)
     {
         string Temporary = context.CreateTemporary();
-        IOperation Argument = GetRequiredLinqArgument(query, 1);
+        IOperation Argument = LinqRules.GetRequiredLinqArgument(query, 1);
 
         WriteTemporary(context, Temporary, p => WriteType(p, elementType, counterpart, Location.None), TranslateValue(context, Argument), counterpart);
         return Temporary;
@@ -352,7 +337,7 @@ internal sealed partial class TranslationSession
         }
 
         IInvocationOperation Stage = stageList[position];
-        Counterpart StageCounterpart = GetLinqCounterpart(Stage);
+        Counterpart StageCounterpart = LinqRules.GetLinqCounterpart(Stage);
         DafnyWriter Applied = ApplyLinqFunction(context, Stage, functionTable, element);
 
         if (Stage.TargetMethod.Name == "Where")
@@ -387,7 +372,7 @@ internal sealed partial class TranslationSession
     private void WriteLastStage(BodyContext context, IInvocationOperation call, bool isQuery, Dictionary<IOperation, string> functionTable, string? contained, string element, ITypeSymbol elementType, string result, Counterpart counterpart)
     {
         DafnyWriter Main = context.Writer;
-        bool HasArgument = isQuery && GetLinqArgument(call, 1) is not null;
+        bool HasArgument = isQuery && LinqRules.GetLinqArgument(call, 1) is not null;
 
         if (!isQuery)
         {
@@ -480,7 +465,7 @@ internal sealed partial class TranslationSession
     // A Func value is applied as a function.
     private DafnyWriter ApplyLinqFunction(BodyContext context, IInvocationOperation call, Dictionary<IOperation, string> functionTable, string element)
     {
-        IOperation Argument = GetRequiredLinqArgument(call, 1);
+        IOperation Argument = LinqRules.GetRequiredLinqArgument(call, 1);
         Counterpart ArgumentCounterpart = Counterpart.Of(Argument.Syntax);
 
         if (functionTable.TryGetValue(Argument, out string? Function))
@@ -500,7 +485,7 @@ internal sealed partial class TranslationSession
     // expression, and the value of the expression, or a Func value applied as a function.
     private DafnyWriter ApplyAggregateFunction(BodyContext context, IInvocationOperation call, string result, string element)
     {
-        IOperation Argument = GetRequiredLinqArgument(call, 2);
+        IOperation Argument = LinqRules.GetRequiredLinqArgument(call, 2);
 
         if (OperationRules.StripImplicitConversion(Argument) is not IDelegateCreationOperation { Target: IAnonymousFunctionOperation Lambda })
         {
@@ -529,10 +514,4 @@ internal sealed partial class TranslationSession
         context.Writer.WriteText($" := {value};", ParameterCounterpart);
         context.Writer.WriteLine();
     }
-
-    // A lambda given to a LINQ call is translated with the call, and can throw: its body is analyzed with the body that contains it.
-    private static bool IsLinqLambda(SyntaxNode node, SemanticModel model)
-        => node is AnonymousFunctionExpressionSyntax &&
-           model.GetOperation(node) is IAnonymousFunctionOperation { Parent: IDelegateCreationOperation { Parent: IArgumentOperation { Parent: IInvocationOperation Invocation } } } &&
-           IsLinqMethod(Invocation.TargetMethod);
 }

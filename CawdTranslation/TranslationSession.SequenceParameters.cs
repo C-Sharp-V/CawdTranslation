@@ -62,7 +62,7 @@ internal sealed partial class TranslationSession
         // The lambdas of a chain are not checked by FindStatefulPart, and a chain with lambdas that read mutable state or have effects is evaluated by a loop.
         bool IsStateful = !IsStateFreeLinqSource(Source) ||
                           FindStatefulPart(Source, Caller) is not null ||
-                          (Source is IInvocationOperation Chain && IsLinqChain(Chain) && IsStatefulLinqCall(Chain));
+                          (Source is IInvocationOperation Chain && LinqRules.IsLinqChain(Chain) && IsStatefulLinqCall(Chain));
 
         if (IsStateful || !TryWriteSequence(writer, Source, Counterpart.Of(argument.Value.Syntax)))
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedLinqCall, $"The argument {argument.Value.Syntax} of the sequence parameter {parameter.Name} is not an immutable collection, a LINQ chain on one or a sequence parameter that reads no mutable state.", ArgumentLocation);

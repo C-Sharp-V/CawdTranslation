@@ -14,7 +14,6 @@ using Microsoft.CodeAnalysis.Operations;
 /// </content>
 internal sealed partial class TranslationSession
 {
-    private const string ItemPrefix = "Item";
     private const string KeyValuePairName = "System.Collections.Generic.KeyValuePair`2";
 
     private static readonly ImmutableArray<string> KeyValuePairPropertyNameList = ["Key", "Value"];
@@ -40,24 +39,13 @@ internal sealed partial class TranslationSession
         writer.Write(")", TupleCounterpart);
     }
 
-    private static bool IsTupleElement(IFieldSymbol field)
-        => field.ContainingType.IsTupleType;
-
-    // The position of an element in its tuple, from 0, given by the name ItemN of the field that corresponds to it.
-    private static int GetTupleIndex(IFieldSymbol field)
-    {
-        IFieldSymbol Item = field.CorrespondingTupleField ?? field;
-
-        return int.Parse(Item.Name[ItemPrefix.Length..], CultureInfo.InvariantCulture) - 1;
-    }
-
     // <<tuple>>.<<i - 1>>
     private void WriteTupleElement(DafnyWriter writer, IFieldReferenceOperation field)
     {
         Counterpart NameCounterpart = field.Syntax is MemberAccessExpressionSyntax Access ? Counterpart.Of(Access.Name) : Counterpart.Of(field.Syntax);
 
         WriteValue(writer, field.Instance ?? throw new InvalidOperationException($"The tuple element {field.Syntax} has no tuple."));
-        writer.WriteText($".{GetTupleIndex(field.Field).ToString(CultureInfo.InvariantCulture)}", NameCounterpart);
+        writer.WriteText($".{MemberRules.GetTupleIndex(field.Field).ToString(CultureInfo.InvariantCulture)}", NameCounterpart);
     }
 
     // The comparison of the elements one by one, preceded by ! for !=.

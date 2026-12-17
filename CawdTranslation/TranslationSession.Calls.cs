@@ -41,14 +41,6 @@ internal sealed partial class TranslationSession
             throw UnsupportedException.Create(UnsupportedCode.TypeParameterReceiver, $"The method {invocation.TargetMethod.ToDisplayString()} is called on a value of the type parameter {TypeParameter.Name}, through a type that is not one of its bounds.", invocation.Syntax.GetLocation());
     }
 
-    // Equals(<<record>>) of a record of the compilation, generated or declared, is translated as its equality function.
-    private static bool IsRecordEqualsCall(IMethodSymbol method)
-        => method.ContainingType is { IsRecord: true } Record &&
-           !Record.DeclaringSyntaxReferences.IsEmpty &&
-           method.Name == nameof(Equals) &&
-           method.Parameters.Length == 1 &&
-           method.Parameters[0].Type.Equals(Record, SymbolEqualityComparer.Default);
-
     // The other methods that C# generates for a record, such as ToString, and the GetHashCode method that a record declares, are not translated.
     private static bool IsUntranslatedRecordMember(IMethodSymbol method)
         => method.ContainingType is { IsRecord: true } Record &&
@@ -76,11 +68,11 @@ internal sealed partial class TranslationSession
             : TryResolveInCompilations(method.ContainingType, out INamedTypeSymbol? SourceType) &&
               SourceType.GetMembers(method.Name).OfType<IMethodSymbol>().FirstOrDefault(p => Identifiers.GetMemberId(p) == Identifiers.GetMemberId(method.OriginalDefinition)) is IMethodSymbol Source
                 ? Source
-                : IsArrayMember(method)
-                    ? throw UnsupportedException.Create(UnsupportedCode.UnsupportedArrayMember, $"The member {method.Name} of an array is not supported.", location)
-                    : IsExternalValueMember(method)
-                        ? throw CreateExternalValueMemberException(method, location)
-                        : throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The member {method.ToDisplayString()} has no source, and is not declared in the CAWD framework.", location, method);
+                : MemberRules.IsArrayMember(method)
+                                ? throw UnsupportedException.Create(UnsupportedCode.UnsupportedArrayMember, $"The member {method.Name} of an array is not supported.", location)
+                                : MemberRules.IsExternalValueMember(method)
+                                                ? throw MemberRules.CreateExternalValueMemberException(method, location)
+                                                : throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The member {method.ToDisplayString()} has no source, and is not declared in the CAWD framework.", location, method);
 
     // A call of a framework function is translated in place. A call of a method that can throw is hoisted with its exception exit, and another call is
     // translated in place in a direct position, and hoisted elsewhere.
@@ -88,44 +80,44 @@ internal sealed partial class TranslationSession
     {
         Location CallLocation = invocation.Syntax.GetLocation();
 
-        if (IsFunctionInvoke(invocation.TargetMethod))
+        if (MemberRules.IsFunctionInvoke(invocation.TargetMethod))
         {
             WriteFunctionInvocation(writer, invocation);
             return;
         }
 
-        if (IsFrozenCreation(invocation.TargetMethod))
+        if (LinqRules.IsFrozenCreation(invocation.TargetMethod))
         {
             WriteFrozenCreation(writer, invocation);
             return;
         }
 
-        if (IsLinqMethod(invocation.TargetMethod))
+        if (LinqRules.IsLinqMethod(invocation.TargetMethod))
         {
             WriteLinqCall(writer, invocation);
             return;
         }
 
-        if (IsHasFlag(invocation.TargetMethod))
+        if (MemberRules.IsHasFlag(invocation.TargetMethod))
         {
             WriteHasFlag(writer, invocation);
             return;
         }
 
-        if (IsEnumIsDefined(invocation.TargetMethod))
+        if (MemberRules.IsEnumIsDefined(invocation.TargetMethod))
         {
             WriteIsDefined(writer, invocation);
             return;
         }
 
-        if (IsNullableMember(invocation.TargetMethod))
+        if (MemberRules.IsNullableMember(invocation.TargetMethod))
         {
             WriteGetValueOrDefault(writer, invocation);
             return;
         }
 
         // <<left>>.Equals(<<right>>) of a record is a call of its equality function, as ==.
-        if (IsRecordEqualsCall(invocation.TargetMethod) && invocation.Instance is IOperation Instance)
+        if (MemberRules.IsRecordEqualsCall(invocation.TargetMethod) && invocation.Instance is IOperation Instance)
         {
             WriteEquality(writer, invocation.TargetMethod.ContainingType, p => WriteValue(p, Instance), p => WriteValue(p, invocation.Arguments[0].Value), Counterpart.Of(invocation.Syntax), CallLocation);
             return;
@@ -624,7 +616,7 @@ internal sealed partial class TranslationSession
     {
         Location ReadLocation = property.Syntax.GetLocation();
 
-        if (IsTaskMember(property.Property))
+        if (TaskRules.IsTaskMember(property.Property))
             throw UnsupportedException.Create(UnsupportedCode.AsynchronousCode, $"The member {property.Property.ToDisplayString()} of a task type is not supported here.", ReadLocation);
 
         if (DeclarationRules.IsExtensionMember(property.Property))
@@ -639,13 +631,13 @@ internal sealed partial class TranslationSession
             return;
         }
 
-        if (IsArrayMember(property.Property))
+        if (MemberRules.IsArrayMember(property.Property))
         {
             WriteRead(writer, property, p => WriteArrayLength(p, property));
             return;
         }
 
-        if (IsNullableMember(property.Property))
+        if (MemberRules.IsNullableMember(property.Property))
         {
             WriteNullableProperty(writer, property);
             return;

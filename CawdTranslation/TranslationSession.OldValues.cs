@@ -1,6 +1,5 @@
 namespace CSharpV.Cawd.Translation;
 
-using System;
 using System.Collections.Generic;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Operations;
@@ -10,10 +9,6 @@ using Microsoft.CodeAnalysis.Operations;
 /// </content>
 internal sealed partial class TranslationSession
 {
-    // The name of the C#V old operator. Its operator kind is not declared by the Roslyn assemblies that the library is built against, but by those of the C#V
-    // compiler, which the caller uses to create the compilation.
-    private const string OldName = "Old";
-
     // The incoming values of the ref parameters of the code member, which replace the parameters of the synthetic method in the operand of an old value.
     private readonly Dictionary<IParameterSymbol, DafnyWriter> OldValueParameterTable = new(SymbolEqualityComparer.Default);
 
@@ -22,9 +17,6 @@ internal sealed partial class TranslationSession
 
     // Whether the postconditions being written are those of a function, which has no old state.
     private bool IsWritingFunctionContract;
-
-    private static bool IsOld(UnaryOperatorKind kind)
-        => string.Equals(kind.ToString(), OldName, StringComparison.Ordinal);
 
     // old(<<operand>>) if the operand reads mutable state, and <<operand>> otherwise, since Dafny warns about old applied to an expression that doesn't read the
     // heap. In a function, the state on entry is the state on exit.
@@ -42,7 +34,7 @@ internal sealed partial class TranslationSession
             return;
         }
 
-        Counterpart OperatorCounterpart = GetOperatorCounterpart(old);
+        Counterpart OperatorCounterpart = OperatorRules.GetOperatorCounterpart(old);
 
         writer.Write("old", OperatorCounterpart);
         writer.Write("(", OperatorCounterpart);

@@ -33,13 +33,9 @@ internal sealed partial class TranslationSession
     private static bool IsGeneratedCandidate(IMethodSymbol method, bool isCollection, bool isInternalVisible)
         => IsCandidateAccessibility(method.DeclaredAccessibility, isInternalVisible) &&
            !method.IsImplicitlyDeclared &&
-           ((method.MethodKind == MethodKind.Ordinary && method.CanBeReferencedByName) || IsRecordClone(method) || method.MethodKind == MethodKind.DelegateInvoke ||
+           ((method.MethodKind == MethodKind.Ordinary && method.CanBeReferencedByName) || MemberRules.IsRecordClone(method) || method.MethodKind == MethodKind.DelegateInvoke ||
             method.MethodKind is MethodKind.Constructor or MethodKind.UserDefinedOperator or MethodKind.Conversion or MethodKind.ExplicitInterfaceImplementation ||
             (method.MethodKind is MethodKind.PropertyGet or MethodKind.PropertySet && IsGeneratedAccessor(method, isCollection, isInternalVisible)));
-
-    // The clone method of a class record, which C# calls for a with expression, with a name that cannot be referenced in C#.
-    private static bool IsRecordClone(IMethodSymbol method)
-        => method is { MethodKind: MethodKind.Ordinary, Name: RecordCloneName, Parameters.IsEmpty: true, ContainingType: { IsRecord: true, TypeKind: TypeKind.Class } };
 
     // A public member, or an internal or protected internal one if it is visible.
     private static bool IsCandidateAccessibility(Accessibility accessibility, bool isInternalVisible)

@@ -259,7 +259,7 @@ internal sealed partial class TranslationSession
         }
         else if (inputType.SpecialType == SpecialType.System_String)
         {
-            WriteStringFunction(writer, (INamedTypeSymbol)inputType, EqualityOperatorName, p => p.Append(value), p => WriteValue(p, constant), counterpart, location, constant.Syntax.ToString());
+            WriteStringFunction(writer, (INamedTypeSymbol)inputType, OperatorRules.EqualityOperatorName, p => p.Append(value), p => WriteValue(p, constant), counterpart, location, constant.Syntax.ToString());
         }
         else if (IsNull && TypeRules.IsExternalValueType(inputType) && TypeRules.CanBeNull(inputType))
         {
@@ -311,13 +311,13 @@ internal sealed partial class TranslationSession
     // (<<value>> <<operator>> <<constant>>), for an integer type, char or an enum, or the comparison function of the model for float and double.
     private void WriteRelationalCondition(DafnyWriter writer, ITypeSymbol inputType, DafnyWriter value, IRelationalPatternOperation relational, Counterpart counterpart)
     {
-        if (TypeRules.IsFloatType(inputType) && FloatComparisonTable.TryGetValue(relational.OperatorKind, out string? Function))
+        if (TypeRules.IsFloatType(inputType) && OperatorRules.FloatComparisonTable.TryGetValue(relational.OperatorKind, out string? Function))
         {
             WriteFloatFunction(writer, relational, Function, p => p.Append(value), p => WriteValue(p, relational.Value));
             return;
         }
 
-        if (!(TypeRules.IsIntegerType(inputType) || inputType.SpecialType == SpecialType.System_Char || inputType.TypeKind == TypeKind.Enum) || !ComparisonOperatorTable.TryGetValue(relational.OperatorKind, out string? Operator))
+        if (!(TypeRules.IsIntegerType(inputType) || inputType.SpecialType == SpecialType.System_Char || inputType.TypeKind == TypeKind.Enum) || !OperatorRules.ComparisonOperatorTable.TryGetValue(relational.OperatorKind, out string? Operator))
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedPattern, $"The pattern {relational.Syntax} is not supported.", relational.Syntax.GetLocation());
 
         writer.Write("(", counterpart);

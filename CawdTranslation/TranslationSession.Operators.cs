@@ -21,8 +21,8 @@ internal sealed partial class TranslationSession
     {
         Location OperationLocation = operation.Syntax.GetLocation();
 
-        if (!IsFrameworkOperator(method) && IsExternalValueMember(method))
-            throw CreateExternalValueMemberException(method, OperationLocation);
+        if (!IsFrameworkOperator(method) && MemberRules.IsExternalValueMember(method))
+            throw MemberRules.CreateExternalValueMemberException(method, OperationLocation);
 
         if (!IsFrameworkOperator(method))
             throw UnsupportedException.Create(UnsupportedCode.UserDefinedOperator, $"The operator {method.Name} of {method.ContainingType.ToDisplayString()} in {operation.Syntax} is not supported: only the operators of framework types that the framework declares as framework functions are.", OperationLocation);
@@ -65,7 +65,7 @@ internal sealed partial class TranslationSession
         if (binary.OperatorMethod is IMethodSymbol Method)
             return p => WriteOperatorFunction(p, binary, Method, [LeftValue, RightValue], counterpart);
 
-        if (GetBitwiseFunction(binary.OperatorKind) is string Function)
+        if (OperatorRules.GetBitwiseFunction(binary.OperatorKind) is string Function)
         {
             if (TypeRules.IsIntegerType(operandType))
             {
@@ -89,13 +89,13 @@ internal sealed partial class TranslationSession
             }
         }
 
-        if (operandType.TypeKind == TypeKind.Enum && !ComparisonOperatorTable.ContainsKey(binary.OperatorKind))
+        if (operandType.TypeKind == TypeKind.Enum && !OperatorRules.ComparisonOperatorTable.ContainsKey(binary.OperatorKind))
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedOperator, $"The lifted operator of {binary.Syntax} on the enum {operandType.ToDisplayString()} is not supported.", BinaryLocation);
 
-        if (GetDafnyOperator(binary.OperatorKind, operandType) is not string Operator)
+        if (OperatorRules.GetDafnyOperator(binary.OperatorKind, operandType) is not string Operator)
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedOperator, $"The operator of {binary.Syntax} is not supported.", BinaryLocation);
 
-        CheckDivision(binary.OperatorKind, operandType, BinaryLocation);
+        OperatorRules.CheckDivision(binary.OperatorKind, operandType, BinaryLocation);
 
         return p =>
         {
