@@ -108,10 +108,10 @@ internal sealed partial class FrameworkBuilder
         AllowedSet.UnionWith(Members.Concat(Functions).Concat(Inherited).Select(session.Names.GetFrameworkMemberName));
 
         if (GetId(type) == TypeRules.ReadOnlySpanId)
-            AllowedSet.UnionWith(TranslationSession.SpanModelNames);
+            AllowedSet.UnionWith(SpanWriter.SpanModelNames);
 
         if (GetId(type) == TypeRules.WritableSpanId)
-            AllowedSet.UnionWith(TranslationSession.WritableSpanModelNames);
+            AllowedSet.UnionWith(SpanWriter.WritableSpanModelNames);
 
         return AllowedSet;
     }

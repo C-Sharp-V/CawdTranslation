@@ -51,6 +51,11 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
         Operators = new(Analysis, Types, Hoister, Conversions, Parts, FloatingPoint, this);
         Nullables = new(Types, Hoister, Defaults, Equalities, Blocks, Operators, this);
         SwitchExpressions = new(Analysis, Types, Hoister, Recovery, Patterns, Blocks, this);
+        Sequences = new(framework, Sources, Names, Analysis, Types, Hoister, Defaults, Equalities, State, this);
+        Arrays = new(framework, Names, Types, Hoister, Recovery, State, this);
+        Spans = new(Sources, Names, Types, Hoister, Dependencies, Arrays, this);
+        InterpolatedStrings = new(Equalities, Recovery, this);
+        FrozenCollections = new(Hoister, Parts, Sequences);
     }
     #endregion
 
@@ -84,6 +89,11 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
     private readonly OperatorWriter Operators;
     private readonly NullableWriter Nullables;
     private readonly SwitchExpressionWriter SwitchExpressions;
+    private readonly SequenceWriter Sequences;
+    private readonly ArrayWriter Arrays;
+    private readonly SpanWriter Spans;
+    private readonly InterpolatedStringWriter InterpolatedStrings;
+    private readonly FrozenCollectionWriter FrozenCollections;
     private readonly TranslationState State = new();
 
     #region Properties

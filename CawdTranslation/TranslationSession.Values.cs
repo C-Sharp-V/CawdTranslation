@@ -11,9 +11,6 @@ using Microsoft.CodeAnalysis.Operations;
 /// </content>
 internal sealed partial class TranslationSession
 {
-    private const string StringLiteralName = "StringLiteral";
-    private const string IntegerTextName = "IntegerText";
-
     /// <inheritdoc/>
     public void WriteValue(DafnyWriter writer, IOperation operation)
     {
@@ -50,7 +47,7 @@ internal sealed partial class TranslationSession
 
             // A sequence parameter is written as a source by TryWriteSequence, and has no other use.
             case IParameterReferenceOperation Parameter when Analysis.IsSequenceParameter(Parameter.Parameter):
-                throw CreateSequenceParameterUse(Parameter);
+                throw SequenceWriter.CreateSequenceParameterUse(Parameter);
             case IParameterReferenceOperation Parameter when State.ParameterSubstitutionTable.TryGetValue(Parameter.Parameter, out DafnyWriter? Substitute):
                 writer.Append(Substitute);
                 break;
@@ -104,13 +101,13 @@ internal sealed partial class TranslationSession
                 Operators.WriteAs(writer, As);
                 break;
             case IArrayElementReferenceOperation Element when Element.Indices[0] is IRangeOperation:
-                WriteArrayIndexOrRange(writer, Element);
+                Arrays.WriteArrayIndexOrRange(writer, Element);
                 break;
             case IArrayElementReferenceOperation Element when OperationRules.IsIndexFromEnd(Element.Indices[0]):
-                Hoister.WriteRead(writer, Element, p => WriteArrayIndexOrRange(p, Element));
+                Hoister.WriteRead(writer, Element, p => Arrays.WriteArrayIndexOrRange(p, Element));
                 break;
             case IImplicitIndexerReferenceOperation Indexer:
-                Hoister.WriteRead(writer, Indexer, p => WriteImplicitIndexer(p, Indexer));
+                Hoister.WriteRead(writer, Indexer, p => Arrays.WriteImplicitIndexer(p, Indexer));
                 break;
             case IConditionalAccessOperation ConditionalAccess:
                 WriteConditionalAccess(writer, ConditionalAccess);
@@ -119,7 +116,7 @@ internal sealed partial class TranslationSession
                 WriteConditionalReceiver(writer, ConditionalInstance);
                 break;
             case IInterpolatedStringOperation Interpolated:
-                WriteInterpolatedString(writer, Interpolated);
+                InterpolatedStrings.WriteInterpolatedString(writer, Interpolated);
                 break;
             case IWithOperation With:
                 WriteWith(writer, With);
@@ -128,10 +125,10 @@ internal sealed partial class TranslationSession
                 WriteDelegateCreation(writer, Creation);
                 break;
             case IArrayElementReferenceOperation Element:
-                Hoister.WriteRead(writer, Element, p => WriteArrayElement(p, Element));
+                Hoister.WriteRead(writer, Element, p => Arrays.WriteArrayElement(p, Element));
                 break;
             case IArrayCreationOperation ArrayCreation:
-                WriteArrayCreation(writer, ArrayCreation);
+                Arrays.WriteArrayCreation(writer, ArrayCreation);
                 break;
             case ICollectionExpressionOperation Collection:
                 WriteCollectionExpression(writer, Collection);
@@ -171,7 +168,7 @@ internal sealed partial class TranslationSession
                 Tasks.WriteAwait(writer, Await);
                 break;
             case IOperation StackAlloc when OperationRules.IsStackAlloc(StackAlloc):
-                WriteStackAlloc(writer, StackAlloc);
+                Spans.WriteStackAlloc(writer, StackAlloc);
                 break;
             default:
                 throw UnsupportedException.Create(UnsupportedCode.UnsupportedExpression, $"The expression {operation.Syntax} is not supported.", operation.Syntax.GetLocation());
@@ -316,9 +313,9 @@ internal sealed partial class TranslationSession
         {
             Conversions.WriteNumericConversion(writer, p => WriteValue(p, conversion.Operand), Source, Destination, Counterpart.Of(conversion.Operand.Syntax));
         }
-        else if (IsSpanConversion(conversion))
+        else if (SpanWriter.IsSpanConversion(conversion))
         {
-            WriteSpanConversion(writer, conversion);
+            Spans.WriteSpanConversion(writer, conversion);
         }
         else
         {

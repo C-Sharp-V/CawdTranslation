@@ -8,22 +8,15 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Operations;
 
 /// <content>
-/// Translates the LINQ calls whose lambdas read mutable state or have effects to loops over the elements of their source (see the LINQ Calls With Effects
-/// section of the specification).
+/// Translates the LINQ calls whose lambdas read mutable state or have effects to loops over the elements of their source (see the LINQ Calls With Effects section of the specification).
 /// </content>
-internal sealed partial class TranslationSession
+internal sealed partial class SequenceWriter
 {
     private static readonly string[] StatefulQueryNames = ["Any", "All", "Count", "Contains", "FirstOrDefault", "Sum", "MaxBy", "Aggregate"];
 
-    /// <summary>
-    /// Writes the loop of a stateful LINQ call before the statement that contains it, and returns its value: the result of a query, or the sequence of a chain.
-    /// </summary>
-    /// <param name="call">The query, or the chain whose sequence is materialized or spread.</param>
-    /// <returns>The value.</returns>
-    /// <exception cref="UnsupportedException">The call is not supported.</exception>
     private DafnyWriter WriteStatefulLinqCall(IInvocationOperation call)
     {
-        BodyContext Context = Hoister.GetCurrentBody(call);
+        BodyContext Context = hoister.GetCurrentBody(call);
         Counterpart NameCounterpart = LinqRules.GetLinqCounterpart(call);
         bool IsQuery = !LinqRules.IsLinqChain(call);
         List<IInvocationOperation> StageList = GetStatefulStages(call, IsQuery, out IOperation Source);
@@ -44,7 +37,7 @@ internal sealed partial class TranslationSession
 
         string Sequence = Context.CreateTemporary();
 
-        BodyText.WriteTemporary(Context, Sequence, p => Types.WriteSequenceType(p, ElementType, NameCounterpart, Location.None), SourceSequence, NameCounterpart);
+        BodyText.WriteTemporary(Context, Sequence, p => types.WriteSequenceType(p, ElementType, NameCounterpart, Location.None), SourceSequence, NameCounterpart);
 
         // The Func values that are not lambdas are evaluated once, as the arguments of the calls, before the elements.
         Dictionary<IOperation, string> FunctionTable = WriteFunctionArguments(Context, StageList, IsQuery ? call : null, NameCounterpart);
@@ -57,78 +50,6 @@ internal sealed partial class TranslationSession
         WriteStatefulLoop(Context, call, IsQuery, StageList, FunctionTable, Contained, Sequence, Index, Result, ElementType, NameCounterpart);
 
         return WriteStatefulValue(call, IsQuery, FunctionTable, Result, NameCounterpart);
-    }
-
-    // The key of MaxBy is applied to the collected elements as a function, after the loop, so it must not be stateful.
-    private void CheckMaxByKey(IInvocationOperation call, bool isQuery)
-    {
-        if (isQuery &&
-            call.TargetMethod.Name == "MaxBy" &&
-            OperationRules.StripImplicitConversion(LinqRules.GetRequiredLinqArgument(call, 1)) is IDelegateCreationOperation { Target: IAnonymousFunctionOperation Key } &&
-            Analysis.IsStatefulLambda(Key))
-        {
-            throw UnsupportedException.Create(UnsupportedCode.UnsupportedLinqCall, $"The key {Key.Syntax} of {call.Syntax} reads mutable state or has effects.", Key.Syntax.GetLocation());
-        }
-    }
-
-    // Aggregate needs a seed to initialize the accumulator before the loop, and its result selector is applied after the loop, as a function.
-    private void CheckStatefulAggregate(IInvocationOperation call, bool isQuery)
-    {
-        if (!isQuery || call.TargetMethod.Name != "Aggregate")
-            return;
-
-        int ParameterCount = LinqRules.GetAggregateParameterCount(call);
-
-        if (ParameterCount == 2)
-            throw UnsupportedException.Create(UnsupportedCode.UnsupportedLinqCall, $"The LINQ query Aggregate without a seed in {call.Syntax} is not supported with a lambda that reads mutable state or has effects.", call.Syntax.GetLocation());
-
-        if (ParameterCount == 4 &&
-            OperationRules.StripImplicitConversion(LinqRules.GetRequiredLinqArgument(call, 3)) is IDelegateCreationOperation { Target: IAnonymousFunctionOperation Selector } &&
-            Analysis.IsStatefulLambda(Selector))
-        {
-            throw UnsupportedException.Create(UnsupportedCode.UnsupportedLinqCall, $"The result selector {Selector.Syntax} of {call.Syntax} reads mutable state or has effects.", Selector.Syntax.GetLocation());
-        }
-    }
-
-    // The value of a stateful LINQ call: the result, converted for Count, or the function of Sum or MaxBy applied to the collected elements.
-    private DafnyWriter WriteStatefulValue(IInvocationOperation call, bool isQuery, Dictionary<IOperation, string> functionTable, string result, Counterpart counterpart)
-    {
-        DafnyWriter Value = new();
-
-        switch (isQuery ? call.TargetMethod.Name : null)
-        {
-            case "Count":
-                Value.WriteText($"({result} as int32)", counterpart);
-                break;
-            case "Sum":
-                ValueText.WriteLinqSum(Value, call, Text(result, counterpart), counterpart);
-                break;
-            case "Aggregate":
-                WriteAggregateResult(Value, call, Text(result, counterpart), counterpart);
-                break;
-            case "MaxBy":
-                {
-                    IOperation Key = LinqRules.GetRequiredLinqArgument(call, 1);
-                    DafnyWriter KeyValue = functionTable.TryGetValue(Key, out string? Function) ? Text(Function, counterpart) : TranslateLinqArgument(call, 1);
-
-                    WriteLinqMaxBy(Value, call, Text(result, counterpart), KeyValue, counterpart);
-                    break;
-                }
-
-            default:
-                Value.WriteText(result, counterpart);
-                break;
-        }
-
-        return Value;
-    }
-
-    private static DafnyWriter Text(string text, Counterpart counterpart)
-    {
-        DafnyWriter Writer = new();
-
-        Writer.WriteText(text, counterpart);
-        return Writer;
     }
 
     // The Where and Select calls of the chain, from the source, and the source of the first one, an array or a framework collection.
@@ -170,6 +91,37 @@ internal sealed partial class TranslationSession
         }
     }
 
+    // The key of MaxBy is applied to the collected elements as a function, after the loop, so it must not be stateful.
+    private void CheckMaxByKey(IInvocationOperation call, bool isQuery)
+    {
+        if (isQuery &&
+            call.TargetMethod.Name == "MaxBy" &&
+            OperationRules.StripImplicitConversion(LinqRules.GetRequiredLinqArgument(call, 1)) is IDelegateCreationOperation { Target: IAnonymousFunctionOperation Key } &&
+            analysis.IsStatefulLambda(Key))
+        {
+            throw UnsupportedException.Create(UnsupportedCode.UnsupportedLinqCall, $"The key {Key.Syntax} of {call.Syntax} reads mutable state or has effects.", Key.Syntax.GetLocation());
+        }
+    }
+
+    // Aggregate needs a seed to initialize the accumulator before the loop, and its result selector is applied after the loop, as a function.
+    private void CheckStatefulAggregate(IInvocationOperation call, bool isQuery)
+    {
+        if (!isQuery || call.TargetMethod.Name != "Aggregate")
+            return;
+
+        int ParameterCount = LinqRules.GetAggregateParameterCount(call);
+
+        if (ParameterCount == 2)
+            throw UnsupportedException.Create(UnsupportedCode.UnsupportedLinqCall, $"The LINQ query Aggregate without a seed in {call.Syntax} is not supported with a lambda that reads mutable state or has effects.", call.Syntax.GetLocation());
+
+        if (ParameterCount == 4 &&
+            OperationRules.StripImplicitConversion(LinqRules.GetRequiredLinqArgument(call, 3)) is IDelegateCreationOperation { Target: IAnonymousFunctionOperation Selector } &&
+            analysis.IsStatefulLambda(Selector))
+        {
+            throw UnsupportedException.Create(UnsupportedCode.UnsupportedLinqCall, $"The result selector {Selector.Syntax} of {call.Syntax} reads mutable state or has effects.", Selector.Syntax.GetLocation());
+        }
+    }
+
     // var <<temporary>>: <<type>> := <<function>>; for each Func value that is not a lambda.
     private Dictionary<IOperation, string> WriteFunctionArguments(BodyContext context, List<IInvocationOperation> stageList, IInvocationOperation? query, Counterpart counterpart)
     {
@@ -181,9 +133,9 @@ internal sealed partial class TranslationSession
                 continue;
 
             string Temporary = context.CreateTemporary();
-            DafnyWriter Value = Hoister.TranslateValue(context, Argument);
+            DafnyWriter Value = hoister.TranslateValue(context, Argument);
 
-            BodyText.WriteTemporary(context, Temporary, p => Types.WriteType(p, Argument.Type ?? throw new InvalidOperationException($"The argument {Argument.Syntax} has no type."), counterpart, Location.None), Value, counterpart);
+            BodyText.WriteTemporary(context, Temporary, p => types.WriteType(p, Argument.Type ?? throw new InvalidOperationException($"The argument {Argument.Syntax} has no type."), counterpart, Location.None), Value, counterpart);
             FunctionTable[Argument] = Temporary;
         }
 
@@ -196,7 +148,7 @@ internal sealed partial class TranslationSession
         string Temporary = context.CreateTemporary();
         IOperation Argument = LinqRules.GetRequiredLinqArgument(query, 1);
 
-        BodyText.WriteTemporary(context, Temporary, p => Types.WriteType(p, elementType, counterpart, Location.None), Hoister.TranslateValue(context, Argument), counterpart);
+        BodyText.WriteTemporary(context, Temporary, p => types.WriteType(p, elementType, counterpart, Location.None), hoister.TranslateValue(context, Argument), counterpart);
         return Temporary;
     }
 
@@ -212,19 +164,19 @@ internal sealed partial class TranslationSession
                 writer.Write("int", counterpart);
                 break;
             case "FirstOrDefault":
-                Types.WriteType(writer, call.Type ?? throw new InvalidOperationException($"The LINQ call {call.Syntax} has no type."), counterpart, Location.None);
+                types.WriteType(writer, call.Type ?? throw new InvalidOperationException($"The LINQ call {call.Syntax} has no type."), counterpart, Location.None);
                 break;
             case "Sum":
-                Types.WriteSequenceType(writer, call.TargetMethod.ReturnType, counterpart, Location.None);
+                types.WriteSequenceType(writer, call.TargetMethod.ReturnType, counterpart, Location.None);
                 break;
             case "MaxBy":
-                Types.WriteSequenceType(writer, call.TargetMethod.TypeArguments[0], counterpart, Location.None);
+                types.WriteSequenceType(writer, call.TargetMethod.TypeArguments[0], counterpart, Location.None);
                 break;
             case "Aggregate":
-                Types.WriteType(writer, call.TargetMethod.TypeArguments[1], counterpart, Location.None);
+                types.WriteType(writer, call.TargetMethod.TypeArguments[1], counterpart, Location.None);
                 break;
             default:
-                Types.WriteSequenceType(writer, call.TargetMethod.TypeArguments[^1], counterpart, Location.None);
+                types.WriteSequenceType(writer, call.TargetMethod.TypeArguments[^1], counterpart, Location.None);
                 break;
         }
     }
@@ -245,7 +197,7 @@ internal sealed partial class TranslationSession
                 Value.WriteText("0", counterpart);
                 break;
             case "FirstOrDefault":
-                Defaults.WriteDefaultValue(Value, call.Type, call);
+                defaults.WriteDefaultValue(Value, call.Type, call);
                 break;
             case "Aggregate":
                 Value.Append(TranslateLinqArgument(call, 1));
@@ -293,7 +245,7 @@ internal sealed partial class TranslationSession
         try
         {
             Main.WriteText($"var {Element}: ", counterpart);
-            Types.WriteType(Main, elementType, counterpart, Location.None);
+            types.WriteType(Main, elementType, counterpart, Location.None);
             Main.WriteText($" := {sequence}[{index}];", counterpart);
             Main.WriteLine();
             Main.WriteText($"{index} := {index} + 1;", counterpart);
@@ -308,6 +260,39 @@ internal sealed partial class TranslationSession
         Main.Unindent();
         Main.Write("}", counterpart);
         Main.WriteLine();
+    }
+
+    // The value of a stateful LINQ call: the result, converted for Count, or the function of Sum or MaxBy applied to the collected elements.
+    private DafnyWriter WriteStatefulValue(IInvocationOperation call, bool isQuery, Dictionary<IOperation, string> functionTable, string result, Counterpart counterpart)
+    {
+        DafnyWriter Value = new();
+
+        switch (isQuery ? call.TargetMethod.Name : null)
+        {
+            case "Count":
+                Value.WriteText($"({result} as int32)", counterpart);
+                break;
+            case "Sum":
+                ValueText.WriteLinqSum(Value, call, Text(result, counterpart), counterpart);
+                break;
+            case "Aggregate":
+                WriteAggregateResult(Value, call, Text(result, counterpart), counterpart);
+                break;
+            case "MaxBy":
+                {
+                    IOperation Key = LinqRules.GetRequiredLinqArgument(call, 1);
+                    DafnyWriter KeyValue = functionTable.TryGetValue(Key, out string? Function) ? Text(Function, counterpart) : TranslateLinqArgument(call, 1);
+
+                    WriteLinqMaxBy(Value, call, Text(result, counterpart), KeyValue, counterpart);
+                    break;
+                }
+
+            default:
+                Value.WriteText(result, counterpart);
+                break;
+        }
+
+        return Value;
     }
 
     // The stage at the position, applied to the element, followed by the next stages, or the query once all the stages are applied.
@@ -334,23 +319,8 @@ internal sealed partial class TranslationSession
         string Next = context.CreateTemporary();
         ITypeSymbol NextType = Stage.TargetMethod.TypeArguments[^1];
 
-        BodyText.WriteTemporary(context, Next, p => Types.WriteType(p, NextType, StageCounterpart, Location.None), Applied, StageCounterpart);
+        BodyText.WriteTemporary(context, Next, p => types.WriteType(p, NextType, StageCounterpart, Location.None), Applied, StageCounterpart);
         WriteStages(context, call, isQuery, stageList, position + 1, functionTable, contained, Next, NextType, result, counterpart);
-    }
-
-    // if <<condition>> { <<body>> }
-    private static void WriteInLinqBlock(DafnyWriter main, DafnyWriter condition, Counterpart counterpart, Action writeBody)
-    {
-        main.WriteText("if ", counterpart);
-        main.Append(condition);
-        main.WriteLine();
-        main.Write("{", counterpart);
-        main.WriteLine();
-        main.Indent();
-        writeBody();
-        main.Unindent();
-        main.Write("}", counterpart);
-        main.WriteLine();
     }
 
     // The step of the query on the element, or its addition to the sequence of a chain.
@@ -417,7 +387,7 @@ internal sealed partial class TranslationSession
         {
             DafnyWriter Equal = new();
 
-            Equalities.WriteEquality(Equal, elementType, p => p.WriteText(element, counterpart), p => p.WriteText(contained ?? string.Empty, counterpart), counterpart, call.Syntax.GetLocation());
+            equalities.WriteEquality(Equal, elementType, p => p.WriteText(element, counterpart), p => p.WriteText(contained ?? string.Empty, counterpart), counterpart, call.Syntax.GetLocation());
             WriteInLinqBlock(Main, Equal, counterpart, WriteStep);
             return;
         }
@@ -463,7 +433,30 @@ internal sealed partial class TranslationSession
             throw UnsupportedException.Create(UnsupportedCode.LambdaWithState, $"The body of the lambda {Lambda.Syntax} is not an expression or a block with only a return statement.", Lambda.Syntax.GetLocation());
 
         WriteLambdaParameter(context, Lambda.Symbol.Parameters[0], element);
-        return Hoister.TranslateValue(context, Expression);
+        return hoister.TranslateValue(context, Expression);
+    }
+
+    // if <<condition>> { <<body>> }
+    private static void WriteInLinqBlock(DafnyWriter main, DafnyWriter condition, Counterpart counterpart, Action writeBody)
+    {
+        main.WriteText("if ", counterpart);
+        main.Append(condition);
+        main.WriteLine();
+        main.Write("{", counterpart);
+        main.WriteLine();
+        main.Indent();
+        writeBody();
+        main.Unindent();
+        main.Write("}", counterpart);
+        main.WriteLine();
+    }
+
+    private static DafnyWriter Text(string text, Counterpart counterpart)
+    {
+        DafnyWriter Writer = new();
+
+        Writer.WriteText(text, counterpart);
+        return Writer;
     }
 
     // The function of Aggregate applied to the accumulator and the element: the declarations of the parameters of the lambda, the hoisted parts of its
@@ -485,7 +478,7 @@ internal sealed partial class TranslationSession
 
         WriteLambdaParameter(context, Lambda.Symbol.Parameters[0], result);
         WriteLambdaParameter(context, Lambda.Symbol.Parameters[1], element);
-        return Hoister.TranslateValue(context, Expression);
+        return hoister.TranslateValue(context, Expression);
     }
 
     // var <<#parameter>>: <<type>> := <<value>>;
@@ -494,8 +487,8 @@ internal sealed partial class TranslationSession
         Counterpart ParameterCounterpart = CounterpartRules.CounterpartOf(parameter);
 
         SupportRules.CheckLambdaParameter(parameter);
-        context.Writer.WriteText($"var {Names.GetParameterName(parameter)}: ", ParameterCounterpart);
-        Types.WriteType(context.Writer, parameter.Type, ParameterCounterpart, DeclarationRules.GetLocation(parameter));
+        context.Writer.WriteText($"var {names.GetParameterName(parameter)}: ", ParameterCounterpart);
+        types.WriteType(context.Writer, parameter.Type, ParameterCounterpart, DeclarationRules.GetLocation(parameter));
         context.Writer.WriteText($" := {value};", ParameterCounterpart);
         context.Writer.WriteLine();
     }

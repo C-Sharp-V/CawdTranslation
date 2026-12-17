@@ -71,7 +71,7 @@ internal sealed partial class TranslationSession
         // The trait of a class that derives only from System.Object extends the Dafny object type, rather than the trait of System.Object.
         for (INamedTypeSymbol? Base = frameworkBase; Base is not null && Base.SpecialType != SpecialType.System_Object && Framework.TryGetType(Base.OriginalDefinition, out ManifestType? DeclaredType); Base = Base.BaseType)
         {
-            if (DeclaredType.IsCollection && WrittenSet.Add(ElementsName))
+            if (DeclaredType.IsCollection && WrittenSet.Add(SequenceWriter.ElementsName))
                 WriteElementsRedeclaration(writer, Base, DeclaredType, counterpart, ref isFirst);
 
             foreach (IMethodSymbol Method in Base.GetMembers().OfType<IMethodSymbol>().Where(p => !overriddenSet.Contains(p.OriginalDefinition)))
@@ -117,7 +117,7 @@ internal sealed partial class TranslationSession
         ITypeSymbol ElementType = TypeRules.GetEnumerableElementType(collection) ?? throw new InvalidOperationException($"The collection {collection.ToDisplayString()} has no element type.");
 
         BodyText.WriteSeparator(writer, ref isFirst);
-        writer.WriteText($"function {{:axiom}} {ElementsName}(): {BoundedSequenceName}<", counterpart);
+        writer.WriteText($"function {{:axiom}} {SequenceWriter.ElementsName}(): {BoundedSequenceName}<", counterpart);
         Types.WriteType(writer, ElementType, counterpart, Location.None);
         writer.Write(">", counterpart);
         writer.WriteLine();

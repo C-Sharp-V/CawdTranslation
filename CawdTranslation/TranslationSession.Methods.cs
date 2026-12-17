@@ -191,7 +191,7 @@ internal sealed partial class TranslationSession
             SupportRules.CheckAttributes(parameter, AttributeTarget.Parameter);
 
         // An out parameter is implicitly scoped. The scoped modifier of a span only restricts where the span escapes, and is ignored.
-        if ((parameter.ScopedKind != ScopedKind.None && parameter.RefKind != RefKind.Out && !IsScopedSpan(parameter)) || (parameter.IsParams && !TypeRules.IsSupportedParamsType(parameter.Type)))
+        if ((parameter.ScopedKind != ScopedKind.None && parameter.RefKind != RefKind.Out && !SpanWriter.IsScopedSpan(parameter)) || (parameter.IsParams && !TypeRules.IsSupportedParamsType(parameter.Type)))
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedParameterModifier, $"The modifier of the parameter {parameter.Name} is not supported.", ParameterLocation);
 
         if (method.MethodKind == MethodKind.Constructor && DeclarationRules.IsReferenceParameter(parameter))
@@ -210,7 +210,7 @@ internal sealed partial class TranslationSession
 
         // A sequence parameter is the sequence of its argument, evaluated at the call.
         if (Analysis.IsSequenceParameter(parameter) && type is INamedTypeSymbol { TypeArguments: [ITypeSymbol ElementType] })
-            WriteSequenceParameterType(writer, ElementType, TypeCounterpart, DeclarationRules.GetLocation(parameter));
+            Sequences.WriteSequenceParameterType(writer, ElementType, TypeCounterpart, DeclarationRules.GetLocation(parameter));
         else
             Types.WriteType(writer, type, TypeCounterpart, DeclarationRules.GetLocation(parameter));
     }

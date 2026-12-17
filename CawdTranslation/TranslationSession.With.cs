@@ -88,7 +88,7 @@ internal sealed partial class TranslationSession
         }
 
         Creation.Write(")", WithCounterpart);
-        WriteCreationResult(writer, with, Creation, Type);
+        Arrays.WriteCreationResult(writer, with, Creation, Type);
     }
 
     // var <<copy>>: <<type>> := <<receiver>>.<<#clone>>(); followed by <<copy>>.<<#init>>(<<value>>); for each member, as C# executes a with expression on

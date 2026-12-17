@@ -35,7 +35,7 @@ internal sealed partial class TranslationSession
 
         if (LinqRules.IsFrozenCreation(invocation.TargetMethod))
         {
-            WriteFrozenCreation(writer, invocation);
+            FrozenCollections.WriteFrozenCreation(writer, invocation);
             return;
         }
 
@@ -323,7 +323,7 @@ internal sealed partial class TranslationSession
         if (hoistedTable.TryGetValue(argument, out DafnyWriter? Hoisted))
             writer.Append(Hoisted);
         else if (argument.Parameter is IParameterSymbol Parameter && Analysis.IsSequenceParameter(Parameter.OriginalDefinition))
-            WriteSequenceArgument(writer, argument, Parameter);
+            Sequences.WriteSequenceArgument(writer, argument, Parameter);
         else if (IsWidenedArrayArgument(argument.Value, out IArrayTypeSymbol? Destination))
             WriteWidenedArrayArgument(writer, argument, Destination);
         else
@@ -503,7 +503,7 @@ internal sealed partial class TranslationSession
 
         if (MemberRules.IsArrayMember(property.Property))
         {
-            Hoister.WriteRead(writer, property, p => WriteArrayLength(p, property));
+            Hoister.WriteRead(writer, property, p => Arrays.WriteArrayLength(p, property));
             return;
         }
 

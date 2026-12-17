@@ -166,7 +166,7 @@ internal sealed partial class TranslationSession
                 prefix = TranslatePropertyPrefix(context, Property);
                 return null;
             case IArrayElementReferenceOperation Element:
-                return TranslateArrayElementTarget(context, Element);
+                return Arrays.TranslateArrayElementTarget(context, Element);
             default:
                 throw UnsupportedException.Create(UnsupportedCode.UnsupportedAssignmentTarget, $"The target {target.Syntax} is not supported.", TargetLocation);
         }
@@ -223,7 +223,7 @@ internal sealed partial class TranslationSession
 
         // The index of an element access is evaluated after the collection, and once, as an array index.
         if (Property.IsIndexer)
-            IndexerArgumentTable[Prefix] = TranslateTargetPart(context, property.Arguments[0].Value);
+            IndexerArgumentTable[Prefix] = Arrays.TranslateTargetPart(context, property.Arguments[0].Value);
 
         return Prefix;
     }
@@ -306,7 +306,7 @@ internal sealed partial class TranslationSession
         if (property is not null && MemberRules.IsWritableSpanElement(property))
         {
             Call.Append(prefix);
-            Call.Write(SetItemName, operatorCounterpart);
+            Call.Write(SpanWriter.SetItemName, operatorCounterpart);
             WriteAccessorArguments(Call, prefix, value, operatorCounterpart);
             Writer.Append(Call);
             BodyText.EndStatement(Writer, semicolon);

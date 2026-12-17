@@ -27,7 +27,7 @@ internal sealed partial class TranslationSession
     /// <exception cref="UnsupportedException">The type is not supported, or a source is not an array, a framework collection or a LINQ chain.</exception>
     private void WriteCollection(DafnyWriter writer, IOperation creation, ITypeSymbol? type, List<(IOperation Value, bool IsSpread, Counterpart Counterpart)> partList, Counterpart counterpart)
     {
-        if (type is INamedTypeSymbol { TypeKind: TypeKind.Struct } Structure && IsFrameworkCollection(Structure))
+        if (type is INamedTypeSymbol { TypeKind: TypeKind.Struct } Structure && Sequences.IsFrameworkCollection(Structure))
         {
             WriteStructureCollection(writer, creation, Structure, partList, counterpart);
             return;
@@ -100,7 +100,7 @@ internal sealed partial class TranslationSession
                 WriteValue(writer, Value);
                 writer.Write("]", counterpart);
             }
-            else if (!TryWriteSequence(writer, Value, PartCounterpart))
+            else if (!Sequences.TryWriteSequence(writer, Value, PartCounterpart))
             {
                 throw UnsupportedException.Create(UnsupportedCode.SpreadElement, $"The source {Value.Syntax} of a spread element is not an array, a framework collection or a LINQ chain.", Value.Syntax.GetLocation());
             }
@@ -203,7 +203,7 @@ internal sealed partial class TranslationSession
 
         if (IsArray)
             WriteValue(Value, Source);
-        else if (!TryWriteSequence(Value, Source, counterpart))
+        else if (!Sequences.TryWriteSequence(Value, Source, counterpart))
             throw UnsupportedException.Create(UnsupportedCode.SpreadElement, $"The source {source.Syntax} of a spread element is not an array, a framework collection or a LINQ chain.", SourceLocation);
 
         Writer.Write("{", counterpart);
