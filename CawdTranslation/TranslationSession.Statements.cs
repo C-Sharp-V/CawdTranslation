@@ -54,7 +54,7 @@ internal sealed partial class TranslationSession
                 WriteContinue(context, Continue);
                 break;
             case ThrowStatementSyntax Throw:
-                WriteThrow(context, Throw.Expression, Counterpart.Of(Throw.ThrowKeyword));
+                Blocks.WriteThrow(context, Throw.Expression, Counterpart.Of(Throw.ThrowKeyword));
                 break;
             case GotoStatementSyntax { RawKind: (int)SyntaxKind.GotoCaseStatement or (int)SyntaxKind.GotoDefaultStatement }:
                 throw UnsupportedException.Create(UnsupportedCode.GotoCase, $"The statement {statement} is not supported.", statement.GetLocation());
@@ -495,7 +495,7 @@ internal sealed partial class TranslationSession
 
         if (expressionBody.Expression is ThrowExpressionSyntax Throw)
         {
-            WriteThrow(context, Throw.Expression, Counterpart.Of(Throw.ThrowKeyword));
+            Blocks.WriteThrow(context, Throw.Expression, Counterpart.Of(Throw.ThrowKeyword));
             return;
         }
 

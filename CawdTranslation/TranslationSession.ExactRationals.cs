@@ -21,7 +21,7 @@ internal sealed partial class TranslationSession
     // HasValue(<<value>>) where null is allowed, and <<value>>.Value elsewhere, whose precondition Dafny proves, where C# would throw NullReferenceException.
     private bool TryWriteExternalValueForm(DafnyWriter writer, IOperation operation)
     {
-        if (!TypeRules.IsExternalValueType(operation.Type) || GetExpectedExternalNullability(operation) is not bool IsNullableExpected || IsNullableExternalValue(operation) == IsNullableExpected)
+        if (!TypeRules.IsExternalValueType(operation.Type) || GetExpectedExternalNullability(operation) is not bool IsNullableExpected || NullableWriter.IsNullableExternalValue(operation) == IsNullableExpected)
             return false;
 
         Counterpart ValueCounterpart = Counterpart.Of(operation.Syntax);
@@ -52,46 +52,9 @@ internal sealed partial class TranslationSession
             IUnaryOperation { OperatorMethod: IMethodSymbol Method } => TypeRules.CanBeNull(Method.Parameters[0].Type),
             IConversionOperation { OperatorMethod: IMethodSymbol Method } => TypeRules.CanBeNull(Method.Parameters[0].Type),
             ICompoundAssignmentOperation { OperatorMethod: IMethodSymbol Method } Compound when Compound.Value == operation => TypeRules.CanBeNull(Method.Parameters[1].Type),
-            IConditionalOperation Conditional when Conditional.Condition != operation => IsNullableExternalValue(Conditional),
+            IConditionalOperation Conditional when Conditional.Condition != operation => NullableWriter.IsNullableExternalValue(Conditional),
             _ => OperationRules.GetTargetType(operation) is ITypeSymbol Target && TypeRules.IsExternalValueType(Target) ? TypeRules.CanBeNull(Target) : null,
         };
-
-    // Whether the translation of a value of mpq_t or mpz_t is a Nullable value: from the declared type of what it reads, since the type of the operation follows
-    // the null state that C# computes.
-    private static bool IsNullableExternalValue(IOperation operation)
-        => operation switch
-        {
-            { ConstantValue: { HasValue: true, Value: null } } => true,
-            IParameterReferenceOperation Parameter => TypeRules.CanBeNull(Parameter.Parameter.Type),
-            ILocalReferenceOperation Local => TypeRules.CanBeNull(Local.Local.Type),
-            IFieldReferenceOperation Field => TypeRules.CanBeNull(Field.Field.Type),
-            IPropertyReferenceOperation Property => TypeRules.CanBeNull(Property.Property.Type),
-            IInvocationOperation Invocation => TypeRules.CanBeNull(Invocation.TargetMethod.ReturnType),
-            IObjectCreationOperation or IThrowOperation or IConditionalAccessInstanceOperation => false,
-            IBinaryOperation { OperatorMethod: IMethodSymbol Method } => TypeRules.CanBeNull(Method.ReturnType),
-            IUnaryOperation { OperatorMethod: IMethodSymbol Method } => TypeRules.CanBeNull(Method.ReturnType),
-            IConversionOperation { OperatorMethod: IMethodSymbol Method } => TypeRules.CanBeNull(Method.ReturnType),
-            IConversionOperation Conversion => IsNullableExternalValue(Conversion.Operand),
-            ICoalesceOperation Coalesce => IsNullableExternalValue(Coalesce.WhenNull),
-            IConditionalOperation { WhenFalse: IOperation WhenFalse } Conditional => IsNullableExternalValue(Conditional.WhenTrue) || IsNullableExternalValue(WhenFalse),
-            IArrayElementReferenceOperation { ArrayReference.Type: IArrayTypeSymbol Array } => TypeRules.CanBeNull(Array.ElementType),
-            IDefaultValueOperation => true,
-            _ => operation.Type is null || TypeRules.CanBeNull(operation.Type),
-        };
-
-    // x ?? y on mpq_t or mpz_t: (if <<x>>.HasValue? then <<x>>.Value else <<y>>), or <<x>> if x cannot be null.
-    private bool TryWriteExternalValueCoalesce(DafnyWriter writer, ICoalesceOperation coalesce, ITypeSymbol leftType, Counterpart counterpart)
-    {
-        if (!TypeRules.IsExternalValueType(leftType))
-            return false;
-
-        if (IsNullableExternalValue(coalesce.Value))
-            WriteNullableCoalesce(writer, coalesce, counterpart);
-        else
-            WriteValue(writer, coalesce.Value);
-
-        return true;
-    }
 
     // A creation of mpq_t or mpz_t: the constant of a constructor from a string, or a call of the static function of the constructor, unless the constructor is
     // not declared.
@@ -190,7 +153,7 @@ internal sealed partial class TranslationSession
         if (IsWrapped)
             NewValue.WriteText("HasValue(", OperatorCounterpart);
 
-        WriteOperatorFunction(NewValue, operation, method, OperandList, OperatorCounterpart);
+        Operators.WriteOperatorFunction(NewValue, operation, method, OperandList, OperatorCounterpart);
 
         if (IsWrapped)
             NewValue.Write(")", OperatorCounterpart);

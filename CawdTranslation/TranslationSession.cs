@@ -47,6 +47,10 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
         ReferenceCalls = new(Names, Analysis, Types, Boxed, Hoister);
         Tasks = new(Sources, Names, Analysis, Types, Hoister, Parts, this);
         TypeOfs = new(framework, Externals, Types, Recovery, Dependencies);
+        Blocks = new(Sources, Types, Hoister, Conversions, this);
+        Operators = new(Analysis, Types, Hoister, Conversions, Parts, FloatingPoint, this);
+        Nullables = new(Types, Hoister, Defaults, Equalities, Blocks, Operators, this);
+        SwitchExpressions = new(Analysis, Types, Hoister, Recovery, Patterns, Blocks, this);
     }
     #endregion
 
@@ -76,6 +80,10 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
     private readonly ReferenceArgumentWriter ReferenceCalls;
     private readonly TaskWriter Tasks;
     private readonly TypeOfWriter TypeOfs;
+    private readonly HoistedBlockWriter Blocks;
+    private readonly OperatorWriter Operators;
+    private readonly NullableWriter Nullables;
+    private readonly SwitchExpressionWriter SwitchExpressions;
     private readonly TranslationState State = new();
 
     #region Properties

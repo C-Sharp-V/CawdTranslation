@@ -14,43 +14,6 @@ internal sealed partial class TranslationSession
 {
     private const string ExceptionName = "System.Exception";
 
-    // A throw of an argument exception is translated to assert false;, and its exception is not evaluated. Another exception is evaluated into a temporary
-    // variable, followed by an exception exit, and throw; in a catch block is an exception exit with the handled exception.
-    private void WriteThrow(BodyContext context, ExpressionSyntax? exception, Counterpart keyword)
-    {
-        if (exception is null)
-        {
-            TryRegion Region = context.TryRegionStack.First(p => p.IsCatch);
-
-            BodyText.WriteExceptionExit(context, $"r_{Region.Number.ToString(CultureInfo.InvariantCulture)}", keyword);
-            return;
-        }
-
-        IOperation Exception = Sources.GetOperation<IOperation>(exception);
-
-        if (TypeRules.IsArgumentException(Exception.Type))
-        {
-            context.Writer.WriteText("assert false;", keyword);
-            context.Writer.WriteLine();
-            return;
-        }
-
-        INamedTypeSymbol Type = Exception.Type as INamedTypeSymbol ?? throw new InvalidOperationException($"The exception {exception} has no type.");
-        DafnyWriter Value = Hoister.TranslateValue(context, Exception, isDirect: true);
-        string Temporary = context.CreateTemporary();
-
-        BodyText.WriteTemporary(context, Temporary, p => Conversions.WriteNonNullTypeName(p, Type, keyword, exception.GetLocation()), Value, keyword);
-        BodyText.WriteExceptionExit(context, Temporary, keyword);
-    }
-
-    // A throw expression in a branch of a hoisted operator is translated as a throw statement in the block of its branch.
-    private void WriteThrowOperation(BodyContext context, IThrowOperation throwOperation)
-    {
-        Counterpart Keyword = throwOperation.Syntax is ThrowExpressionSyntax Syntax ? Counterpart.Of(Syntax.ThrowKeyword) : Counterpart.Of(throwOperation.Syntax);
-
-        WriteThrow(context, (throwOperation.Syntax as ThrowExpressionSyntax)?.Expression, Keyword);
-    }
-
     // var e_k: <<#exception>>? := null; label l_k: { <<block>> } label d_k: { <<catchClauses>> } <<finally>> if e_k != null { <<exit>> } if w_k { <<returnExit>> }
     private void WriteTry(BodyContext context, TryStatementSyntax statement)
     {
@@ -271,70 +234,5 @@ internal sealed partial class TranslationSession
 
         Conversions.WriteNonNullTypeName(Name, type, Counterpart.Of(clause.CatchKeyword), clause.GetLocation());
         return Name.ToFile(string.Empty).Content;
-    }
-
-    // left, if it cannot be null; (if left != null then left else right) otherwise, or the hoisted operator if right contains a hoisted part or is a throw expression.
-    private void WriteCoalesce(DafnyWriter writer, ICoalesceOperation coalesce)
-    {
-        Counterpart OperatorCounterpart = coalesce.Syntax is BinaryExpressionSyntax Syntax ? Counterpart.Of(Syntax.OperatorToken) : Counterpart.Of(coalesce.Syntax);
-        ITypeSymbol LeftType = OperationRules.GetDeclaredType(coalesce.Value);
-
-        if (TypeRules.IsNullableValueType(LeftType))
-        {
-            WriteNullableCoalesce(writer, coalesce, OperatorCounterpart);
-            return;
-        }
-
-        if (TryWriteExternalValueCoalesce(writer, coalesce, LeftType, OperatorCounterpart))
-            return;
-
-        if (LeftType.TypeKind is not (TypeKind.Class or TypeKind.Interface or TypeKind.Array))
-            throw UnsupportedException.Create(UnsupportedCode.NullCoalescingOperand, $"The left operand {coalesce.Value.Syntax} of ?? has a type that is not supported.", coalesce.Syntax.GetLocation());
-
-        if (!TypeRules.CanBeNull(LeftType))
-        {
-            WriteValue(writer, coalesce.Value);
-            return;
-        }
-
-        DafnyWriter Left = new();
-        WriteValue(Left, coalesce.Value);
-
-        if (Hoister.IsHoistedOperand(coalesce.WhenNull))
-        {
-            BodyContext Context = Hoister.GetCurrentBody(coalesce);
-            DafnyWriter Main = Context.Writer;
-            ITypeSymbol Type = coalesce.Type ?? LeftType;
-            string Temporary = Context.CreateTemporary();
-
-            BodyText.WriteTemporary(Context, Temporary, p => Types.WriteType(p, Type, OperatorCounterpart, coalesce.Syntax.GetLocation()), value: null, OperatorCounterpart);
-            Main.WriteText("if ", OperatorCounterpart);
-            Main.Append(Left);
-            Main.WriteText(" != null", OperatorCounterpart);
-            Main.WriteLine();
-            Main.Write("{", OperatorCounterpart);
-            Main.WriteLine();
-            Main.Indent();
-            Main.WriteText($"{Temporary} := ", OperatorCounterpart);
-            Main.Append(Left);
-            Main.Write(";", OperatorCounterpart);
-            Main.WriteLine();
-            Main.Unindent();
-            Main.Write("}", OperatorCounterpart);
-            Main.WriteLine();
-            Main.Write("else", OperatorCounterpart);
-            Main.WriteLine();
-            WriteHoistedAssignmentBlock(Main, Temporary, coalesce.WhenNull, OperatorCounterpart);
-            writer.Write(Temporary, OperatorCounterpart);
-            return;
-        }
-
-        writer.WriteText("(if ", OperatorCounterpart);
-        writer.Append(Left);
-        writer.WriteText(" != null then ", OperatorCounterpart);
-        writer.Append(Left);
-        writer.WriteText(" else ", OperatorCounterpart);
-        WriteValue(writer, coalesce.WhenNull);
-        writer.Write(")", OperatorCounterpart);
     }
 }

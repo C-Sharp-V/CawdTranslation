@@ -47,19 +47,19 @@ internal sealed partial class TranslationSession
 
         if (MemberRules.IsHasFlag(invocation.TargetMethod))
         {
-            WriteHasFlag(writer, invocation);
+            Operators.WriteHasFlag(writer, invocation);
             return;
         }
 
         if (MemberRules.IsEnumIsDefined(invocation.TargetMethod))
         {
-            WriteIsDefined(writer, invocation);
+            Operators.WriteIsDefined(writer, invocation);
             return;
         }
 
         if (MemberRules.IsNullableMember(invocation.TargetMethod))
         {
-            WriteGetValueOrDefault(writer, invocation);
+            Nullables.WriteGetValueOrDefault(writer, invocation);
             return;
         }
 
@@ -509,7 +509,7 @@ internal sealed partial class TranslationSession
 
         if (MemberRules.IsNullableMember(property.Property))
         {
-            WriteNullableProperty(writer, property);
+            Nullables.WriteNullableProperty(writer, property);
             return;
         }
 

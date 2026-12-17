@@ -434,7 +434,7 @@ internal sealed partial class TranslationSession
     {
         if (function is not null)
         {
-            WriteEnumBitwise(writer, function, enumType, p => p.Append(read), p => p.Append(value), counterpart);
+            Operators.WriteEnumBitwise(writer, function, enumType, p => p.Append(read), p => p.Append(value), counterpart);
             return;
         }
 

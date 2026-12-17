@@ -70,7 +70,7 @@ internal sealed partial class TranslationSession
         DafnyWriter? Test = GetConditionalTest(Receiver, ReceiverType, Question, out DafnyWriter Target);
         ITypeSymbol Type = access.Type ?? throw new InvalidOperationException($"The expression {access.Syntax} has no type.");
         bool IsExternal = TypeRules.IsExternalValueType(Type);
-        bool IsWrapped = (TypeRules.IsNullableValueType(Type) && !TypeRules.IsNullableValueType(access.WhenNotNull.Type)) || (IsExternal && !IsNullableExternalValue(access.WhenNotNull));
+        bool IsWrapped = (TypeRules.IsNullableValueType(Type) && !TypeRules.IsNullableValueType(access.WhenNotNull.Type)) || (IsExternal && !NullableWriter.IsNullableExternalValue(access.WhenNotNull));
 
         if (Test is null)
         {

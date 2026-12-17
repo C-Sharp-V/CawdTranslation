@@ -101,7 +101,7 @@ internal sealed partial class TranslationSession
                 Defaults.WriteDefaultValue(writer, Default.Type, Default);
                 break;
             case IConversionOperation { IsTryCast: true } As:
-                WriteAs(writer, As);
+                Operators.WriteAs(writer, As);
                 break;
             case IArrayElementReferenceOperation Element when Element.Indices[0] is IRangeOperation:
                 WriteArrayIndexOrRange(writer, Element);
@@ -143,7 +143,7 @@ internal sealed partial class TranslationSession
                 WriteConversion(writer, Conversion);
                 break;
             case ICoalesceOperation Coalesce:
-                WriteCoalesce(writer, Coalesce);
+                Nullables.WriteCoalesce(writer, Coalesce);
                 break;
             case ITupleOperation Tuple:
                 Tuples.WriteTupleLiteral(writer, Tuple);
@@ -152,7 +152,7 @@ internal sealed partial class TranslationSession
                 Tuples.WriteTupleBinary(writer, TupleBinary);
                 break;
             case ISwitchExpressionOperation SwitchExpression:
-                WriteSwitchExpression(writer, SwitchExpression);
+                SwitchExpressions.WriteSwitchExpression(writer, SwitchExpression);
                 break;
             case IIsTypeOperation IsType:
                 Patterns.WriteIsType(writer, IsType);
@@ -264,13 +264,13 @@ internal sealed partial class TranslationSession
 
         if (conversion.OperatorMethod is IMethodSymbol ConversionMethod)
         {
-            WriteOperatorCall(writer, conversion, ConversionMethod, [conversion.Operand], Counterpart.Of(conversion.Syntax));
+            Operators.WriteOperatorCall(writer, conversion, ConversionMethod, [conversion.Operand], Counterpart.Of(conversion.Syntax));
             return;
         }
 
         if (!conversion.IsImplicit)
         {
-            WriteCast(writer, conversion);
+            Operators.WriteCast(writer, conversion);
             return;
         }
 
@@ -306,7 +306,7 @@ internal sealed partial class TranslationSession
         }
         else if (Conversion.IsNullable && Source is not null && Destination is not null && TypeRules.IsNullableOf(Destination, Source))
         {
-            WriteHasValue(writer, conversion.Operand, Counterpart.Of(conversion.Syntax));
+            Nullables.WriteHasValue(writer, conversion.Operand, Counterpart.Of(conversion.Syntax));
         }
         else if (Conversion.IsNumeric && Source is not null && Destination is not null && TypeRules.IsFloatType(Destination) && (TypeRules.IsNumericSource(Source) || TypeRules.IsFloatType(Source)))
         {
@@ -371,13 +371,13 @@ internal sealed partial class TranslationSession
 
         if (unary.IsLifted)
         {
-            WriteLiftedUnary(writer, unary);
+            Nullables.WriteLiftedUnary(writer, unary);
             return;
         }
 
         if (unary.OperatorMethod is IMethodSymbol UnaryMethod)
         {
-            WriteOperatorCall(writer, unary, UnaryMethod, [unary.Operand], OperatorCounterpart);
+            Operators.WriteOperatorCall(writer, unary, UnaryMethod, [unary.Operand], OperatorCounterpart);
             return;
         }
 
@@ -386,7 +386,7 @@ internal sealed partial class TranslationSession
 
         if (unary.OperatorKind == UnaryOperatorKind.BitwiseNegation)
         {
-            WriteBitNot(writer, unary);
+            Operators.WriteBitNot(writer, unary);
             return;
         }
 
@@ -413,13 +413,13 @@ internal sealed partial class TranslationSession
 
         if ((binary.OperatorKind is BinaryOperatorKind.ConditionalAnd or BinaryOperatorKind.ConditionalOr || OperatorRules.IsImplies(binary.OperatorKind)) && Hoister.IsHoistedOperand(binary.RightOperand))
         {
-            WriteHoistedLogical(writer, binary);
+            Blocks.WriteHoistedLogical(writer, binary);
             return;
         }
 
         if (binary.IsLifted)
         {
-            WriteLiftedBinary(writer, binary);
+            Nullables.WriteLiftedBinary(writer, binary);
             return;
         }
 
@@ -429,7 +429,7 @@ internal sealed partial class TranslationSession
         // The comparisons of mpq_t and mpz_t are their operators, with the order of null of MpfrDotNet, and the overload that C# chooses.
         if (binary.OperatorMethod is IMethodSymbol ExternalMethod && MemberRules.IsExternalValueMember(ExternalMethod))
         {
-            WriteOperatorCall(writer, binary, ExternalMethod, [binary.LeftOperand, binary.RightOperand], OperatorRules.GetOperatorCounterpart(binary));
+            Operators.WriteOperatorCall(writer, binary, ExternalMethod, [binary.LeftOperand, binary.RightOperand], OperatorRules.GetOperatorCounterpart(binary));
             return;
         }
 
@@ -447,11 +447,11 @@ internal sealed partial class TranslationSession
 
         if (binary.OperatorMethod is IMethodSymbol BinaryMethod)
         {
-            WriteOperatorCall(writer, binary, BinaryMethod, [binary.LeftOperand, binary.RightOperand], OperatorRules.GetOperatorCounterpart(binary));
+            Operators.WriteOperatorCall(writer, binary, BinaryMethod, [binary.LeftOperand, binary.RightOperand], OperatorRules.GetOperatorCounterpart(binary));
             return;
         }
 
-        if (TryWriteBitwiseOrEnum(writer, binary))
+        if (Operators.TryWriteBitwiseOrEnum(writer, binary))
             return;
 
         if (OperatorRules.GetDafnyOperator(binary.OperatorKind, Type) is not string Operator)
@@ -475,7 +475,7 @@ internal sealed partial class TranslationSession
         if (IsActionComparison(binary))
             throw UnsupportedException.Create(UnsupportedCode.FunctionComparison, $"The operator of {binary.Syntax} compares two action values.", binary.Syntax.GetLocation());
 
-        if (TryWriteNullableNullComparison(writer, binary) || TryWriteConditionNullComparison(writer, binary))
+        if (Nullables.TryWriteNullableNullComparison(writer, binary) || TryWriteConditionNullComparison(writer, binary))
             return;
 
         Location BinaryLocation = binary.Syntax.GetLocation();
@@ -582,7 +582,7 @@ internal sealed partial class TranslationSession
 
         if (Hoister.IsHoistedOperand(conditional.WhenTrue) || Hoister.IsHoistedOperand(conditional.WhenFalse))
         {
-            WriteHoistedConditional(writer, conditional, Syntax);
+            Blocks.WriteHoistedConditional(writer, conditional, Syntax);
             return;
         }
 
