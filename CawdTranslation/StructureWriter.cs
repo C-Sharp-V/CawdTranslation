@@ -8,12 +8,39 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Operations;
 
-/// <content>
-/// Translates readonly structures, including readonly record structures, to Dafny datatypes (see the Readonly Structures section of the specification).
-/// </content>
-internal sealed partial class TranslationSession
+/// <summary>
+/// Translates readonly structures to datatypes (see the Structures section of the specification).
+/// </summary>
+/// <param name="sources">The compilations of the translation.</param>
+/// <param name="names">The names of the translation.</param>
+/// <param name="invariants">The invariants of the types.</param>
+/// <param name="types">Writes the types.</param>
+/// <param name="hoister">Hoists the parts of expressions.</param>
+/// <param name="defaults">The default values of types.</param>
+/// <param name="parts">Writes the parts of calls.</param>
+/// <param name="recovery">Collects the unsupported features.</param>
+/// <param name="typeParameters">Writes type parameters.</param>
+/// <param name="invariantClauses">Translates the invariants of types.</param>
+/// <param name="contracts">Translates contracts to clauses.</param>
+/// <param name="parameterLists">Translates parameters.</param>
+/// <param name="argumentLists">Translates the arguments of calls.</param>
+/// <param name="closures">Translates closures to classes.</param>
+/// <param name="methodParts">Translates the parts of methods.</param>
+/// <param name="staticState">Translates static members.</param>
+/// <param name="chains">Finds the chains of constructors.</param>
+/// <param name="constructors">Translates constructors.</param>
+/// <param name="fileList">The Dafny files of the translation.</param>
+/// <param name="baseTypes">Translates the base lists of types, and checks their bases.</param>
+/// <param name="records">Translates the members that C# generates for records: the properties of positional parameters, the equality and the copy of <see langword="with"/> expressions.</param>
+/// <param name="typeMembers">Checks and translates the members of types, in the order of their declaration.</param>
+internal sealed class StructureWriter(SourceCompilations sources, DafnyNames names, InvariantConditions invariants, TypeWriter types, ValueHoister hoister, DefaultValues defaults, CallParts parts, ErrorRecovery recovery, TypeParameterWriter typeParameters, InvariantWriter invariantClauses, ContractWriter contracts, ParameterWriter parameterLists, ArgumentWriter argumentLists, ClosureWriter closures, MethodPartWriter methodParts, StaticStateWriter staticState, ConstructorChains chains, ConstructorWriter constructors, List<DafnyFile> fileList, BaseWriter baseTypes, RecordWriter records, TypeMemberWriter typeMembers)
 {
-    private void TranslateStructure(INamedTypeSymbol type)
+    /// <summary>
+    /// Translates a structure.
+    /// </summary>
+    /// <param name="type">The structure.</param>
+    /// <exception cref="UnsupportedException">The structure is not supported.</exception>
+    public void TranslateStructure(INamedTypeSymbol type)
     {
         List<TypeDeclarationSyntax> Parts = DeclarationRules.GetDeclarations<TypeDeclarationSyntax>(type);
         Location TypeLocation = Parts[0].Identifier.GetLocation();
@@ -25,18 +52,18 @@ internal sealed partial class TranslationSession
         SupportRules.CheckAttributes(type, AttributeTarget.Other);
         CheckStructureBases(type, TypeLocation);
         CheckStructureConstraints(type);
-        CheckClassMembers(type);
+        typeMembers.CheckClassMembers(type);
 
-        Closures.ResetClosures();
+        closures.ResetClosures();
         DafnyWriter Writer = new();
-        string Name = Names.GetTypeName(type, IdentifierKind.Datatype, TypeLocation);
-        string ConstructorName = Names.GetTypeName(type, IdentifierKind.DatatypeConstructor, TypeLocation);
+        string Name = names.GetTypeName(type, IdentifierKind.Datatype, TypeLocation);
+        string ConstructorName = names.GetTypeName(type, IdentifierKind.DatatypeConstructor, TypeLocation);
         List<InstanceField> FieldList = DeclarationRules.GetInstanceFields(type);
 
         Writer.Write("datatype", NameCounterpart);
         Writer.WriteSpace();
         Writer.Write(Name, NameCounterpart);
-        TypeParameters.WriteTypeParameters(Writer, type, NameCounterpart);
+        typeParameters.WriteTypeParameters(Writer, type, NameCounterpart);
         Writer.WriteText(" = ", NameCounterpart);
         Writer.Write(ConstructorName, NameCounterpart);
         Writer.Write("(", NameCounterpart);
@@ -48,9 +75,9 @@ internal sealed partial class TranslationSession
 
             Counterpart FieldCounterpart = Counterpart.Of(FieldList[i].Identifier);
 
-            Writer.Write(Names.GetFieldName(FieldList[i].Member), FieldCounterpart);
+            Writer.Write(names.GetFieldName(FieldList[i].Member), FieldCounterpart);
             Writer.WriteText(": ", FieldCounterpart);
-            Types.WriteType(Writer, FieldList[i].Type, FieldCounterpart, FieldList[i].Identifier.GetLocation());
+            types.WriteType(Writer, FieldList[i].Type, FieldCounterpart, FieldList[i].Identifier.GetLocation());
         }
 
         Writer.Write(")", NameCounterpart);
@@ -61,40 +88,40 @@ internal sealed partial class TranslationSession
 
         bool IsFirst = true;
 
-        WritePositionalProperties(Writer, type, ref IsFirst);
+        records.WritePositionalProperties(Writer, type, ref IsFirst);
 
         foreach (IMethodSymbol Constructor in type.InstanceConstructors.Where(p => !p.IsImplicitlyDeclared))
         {
             BodyText.WriteSeparator(Writer, ref IsFirst);
-            _ = Recovery.Recover(() => WriteStructureConstructor(Writer, type, Constructor, Name, ConstructorName, FieldList));
+            _ = recovery.Recover(() => WriteStructureConstructor(Writer, type, Constructor, Name, ConstructorName, FieldList));
         }
 
-        WriteMembers(Writer, type, [.. Parts], ref IsFirst);
+        typeMembers.WriteMembers(Writer, type, [.. Parts], ref IsFirst);
 
         if (type.IsRecord)
-            WriteEqualityFunction(Writer, type, NameCounterpart, TypeLocation, ref IsFirst);
+            records.WriteEqualityFunction(Writer, type, NameCounterpart, TypeLocation, ref IsFirst);
 
         Writer.Unindent();
         Writer.Write("}", NameCounterpart);
         Writer.WriteLine();
-        InvariantClauses.WriteInvariantDeclarations(Writer, type, NameCounterpart);
+        invariantClauses.WriteInvariantDeclarations(Writer, type, NameCounterpart);
 
         List<InstanceField> StaticFields = DeclarationRules.GetStaticFields(type);
 
-        StaticState.CheckConstFields(type);
+        staticState.CheckConstFields(type);
 
         if (StaticFields.Count > 0)
-            StaticState.WriteStaticState(Writer, type, StaticFields, NameCounterpart, TypeLocation);
+            staticState.WriteStaticState(Writer, type, StaticFields, NameCounterpart, TypeLocation);
 
-        StaticState.WriteStaticInitializer(Writer, type, StaticFields, NameCounterpart, TypeLocation);
-        Closures.WriteClosures(Writer);
-        FileList.Add(Writer.ToFile($"{Name}.dfy"));
+        staticState.WriteStaticInitializer(Writer, type, StaticFields, NameCounterpart, TypeLocation);
+        closures.WriteClosures(Writer);
+        fileList.Add(Writer.ToFile($"{Name}.dfy"));
     }
 
     // A structure that implements an interface is not supported, except the IEquatable<T> interface that C# adds to a readonly record structure.
     private void CheckStructureBases(INamedTypeSymbol type, Location location)
     {
-        foreach (INamedTypeSymbol Interface in type.Interfaces.Where(p => !IsGeneratedRecordInterface(type, p)))
+        foreach (INamedTypeSymbol Interface in type.Interfaces.Where(p => !baseTypes.IsGeneratedRecordInterface(type, p)))
             throw UnsupportedException.Create(UnsupportedCode.StructureWithBases, $"The structure {type.ToDisplayString()} implements the interface {Interface.ToDisplayString()}.", location);
     }
 
@@ -121,23 +148,23 @@ internal sealed partial class TranslationSession
         }
 
         writer.WriteText("static method ", NameCounterpart);
-        writer.Write(Names.GetName(IdentifierKind.Constructor, Identifiers.GetMemberId(constructor), type.Name, NameLocation), NameCounterpart);
-        ParameterLists.WriteParameters(writer, constructor, Link.ParameterList);
+        writer.Write(names.GetName(IdentifierKind.Constructor, Identifiers.GetMemberId(constructor), type.Name, NameLocation), NameCounterpart);
+        parameterLists.WriteParameters(writer, constructor, Link.ParameterList);
 
         // The static method of a structure with invariants returns its subset type, and Dafny proves the invariant at its return.
         writer.WriteText(" returns (result: ", NameCounterpart);
-        writer.Write(Invariants.HasInvariants(type) ? Names.GetTypeName(type, IdentifierKind.InvariantSubset, NameLocation) : name, NameCounterpart);
-        Types.WriteOwnTypeArguments(writer, type, NameCounterpart);
+        writer.Write(invariants.HasInvariants(type) ? names.GetTypeName(type, IdentifierKind.InvariantSubset, NameLocation) : name, NameCounterpart);
+        types.WriteOwnTypeArguments(writer, type, NameCounterpart);
         writer.Write(")", NameCounterpart);
         writer.WriteLine();
-        Contracts.WriteRequiresClauses(writer, constructor);
+        contracts.WriteRequiresClauses(writer, constructor);
         BodyText.WriteFrame(writer, NameCounterpart);
 
         // In a postcondition, this is the created value.
-        Contracts.WriteEnsuresClauses(writer, constructor, isThrowing: false, thisReplacement: ContractConditions.ResultKeyword);
+        contracts.WriteEnsuresClauses(writer, constructor, isThrowing: false, thisReplacement: ContractConditions.ResultKeyword);
 
         // A constructor of a structure cannot throw.
-        MethodParts.WriteBody(writer, constructor, Syntax?.Body, Syntax?.Body?.Statements ?? [], Syntax?.ExpressionBody, NameCounterpart, isThrowing: false, prologue: p => WriteStructureLocals(p, type, constructorName, Link, fieldList));
+        methodParts.WriteBody(writer, constructor, Syntax?.Body, Syntax?.Body?.Statements ?? [], Syntax?.ExpressionBody, NameCounterpart, isThrowing: false, prologue: p => WriteStructureLocals(p, type, constructorName, Link, fieldList));
     }
 
     // var <<#field>>: <<type>> := <<initial>>; for each field, or the call of the constructor of a this initializer, followed by the assignments of a primary
@@ -147,7 +174,7 @@ internal sealed partial class TranslationSession
         DafnyWriter Writer = context.Writer;
 
         context.StructureMembers = new(fieldList.Select(p => p.Member), SymbolEqualityComparer.Default);
-        context.StructureValue = $"{constructorName}({string.Join(", ", fieldList.Select(p => Names.GetFieldName(p.Member)))})";
+        context.StructureValue = $"{constructorName}({string.Join(", ", fieldList.Select(p => names.GetFieldName(p.Member)))})";
 
         if (link.Syntax?.Initializer is ConstructorInitializerSyntax Initializer)
         {
@@ -158,22 +185,22 @@ internal sealed partial class TranslationSession
         foreach (InstanceField Field in fieldList)
         {
             Counterpart FieldCounterpart = Counterpart.Of(Field.Identifier);
-            DafnyWriter? Value = Field.Initializer is EqualsValueClauseSyntax FieldInitializer ? Hoister.TranslateExpression(FieldInitializer.Value) : null;
+            DafnyWriter? Value = Field.Initializer is EqualsValueClauseSyntax FieldInitializer ? hoister.TranslateExpression(FieldInitializer.Value) : null;
 
             Writer.WriteText("var ", FieldCounterpart);
-            Writer.Write(Names.GetFieldName(Field.Member), FieldCounterpart);
+            Writer.Write(names.GetFieldName(Field.Member), FieldCounterpart);
             Writer.WriteText(": ", FieldCounterpart);
-            Types.WriteType(Writer, Field.Type, FieldCounterpart, Field.Identifier.GetLocation());
+            types.WriteType(Writer, Field.Type, FieldCounterpart, Field.Identifier.GetLocation());
 
             if (Value is not null)
             {
                 Writer.WriteText(" := ", FieldCounterpart);
                 Writer.Append(Value);
             }
-            else if (Defaults.HasDefault(Field.Type))
+            else if (defaults.HasDefault(Field.Type))
             {
                 Writer.WriteText(" := ", FieldCounterpart);
-                Defaults.WriteDefault(Writer, Field.Type, FieldCounterpart);
+                defaults.WriteDefault(Writer, Field.Type, FieldCounterpart);
             }
 
             Writer.Write(";", FieldCounterpart);
@@ -182,7 +209,7 @@ internal sealed partial class TranslationSession
 
         foreach ((InstanceField Field, Action<DafnyWriter> Value, Counterpart AssignmentCounterpart) in GetPrimaryAssignments(link, fieldList))
         {
-            Writer.Write(Names.GetFieldName(Field.Member), AssignmentCounterpart);
+            Writer.Write(names.GetFieldName(Field.Member), AssignmentCounterpart);
             Writer.WriteText(" := ", AssignmentCounterpart);
             Value(Writer);
             Writer.Write(";", AssignmentCounterpart);
@@ -198,24 +225,24 @@ internal sealed partial class TranslationSession
         DafnyWriter Writer = context.Writer;
         Counterpart InitializerCounterpart = Counterpart.Of(initializer);
         Location InitializerLocation = initializer.GetLocation();
-        IInvocationOperation Call = Sources.GetOperation<IInvocationOperation>(initializer);
+        IInvocationOperation Call = sources.GetOperation<IInvocationOperation>(initializer);
         DafnyWriter Creation = new();
 
         if (Call.TargetMethod.IsImplicitlyDeclared)
         {
-            Defaults.WriteStructureDefault(Creation, type, InitializerCounterpart);
+            defaults.WriteStructureDefault(Creation, type, InitializerCounterpart);
         }
         else
         {
-            Parts.WriteStaticPrefix(Creation, type, InitializerCounterpart, InitializerLocation);
-            Creation.Write(Names.GetName(IdentifierKind.Constructor, Identifiers.GetMemberId(Call.TargetMethod.OriginalDefinition), type.Name, InitializerLocation), InitializerCounterpart);
-            ArgumentLists.WriteArguments(Creation, Call.Arguments, InitializerCounterpart);
+            parts.WriteStaticPrefix(Creation, type, InitializerCounterpart, InitializerLocation);
+            Creation.Write(names.GetName(IdentifierKind.Constructor, Identifiers.GetMemberId(Call.TargetMethod.OriginalDefinition), type.Name, InitializerLocation), InitializerCounterpart);
+            argumentLists.WriteArguments(Creation, Call.Arguments, InitializerCounterpart);
         }
 
         string Temporary = context.CreateTemporary();
 
         Writer.WriteText($"var {Temporary}: ", InitializerCounterpart);
-        Types.WriteType(Writer, type, InitializerCounterpart, InitializerLocation);
+        types.WriteType(Writer, type, InitializerCounterpart, InitializerLocation);
         Writer.WriteText(" := ", InitializerCounterpart);
         Writer.Append(Creation);
         Writer.Write(";", InitializerCounterpart);
@@ -224,12 +251,12 @@ internal sealed partial class TranslationSession
         foreach (InstanceField Field in fieldList)
         {
             Counterpart FieldCounterpart = Counterpart.Of(Field.Identifier);
-            string FieldName = Names.GetFieldName(Field.Member);
+            string FieldName = names.GetFieldName(Field.Member);
 
             Writer.WriteText("var ", InitializerCounterpart);
             Writer.Write(FieldName, FieldCounterpart);
             Writer.WriteText(": ", InitializerCounterpart);
-            Types.WriteType(Writer, Field.Type, FieldCounterpart, Field.Identifier.GetLocation());
+            types.WriteType(Writer, Field.Type, FieldCounterpart, Field.Identifier.GetLocation());
             Writer.WriteText($" := {Temporary}.{FieldName};", InitializerCounterpart);
             Writer.WriteLine();
         }
@@ -243,12 +270,12 @@ internal sealed partial class TranslationSession
         if (link.Primary is null)
             return AssignmentList;
 
-        foreach (PhaseOneAssignment Assignment in Chains.GetPhaseOneAssignments(link, out _))
-            AssignmentList.Add((Assignment.Field, p => Constructors.WriteAssignedValue(p, Assignment), Counterpart.Of(Assignment.Statement)));
+        foreach (PhaseOneAssignment Assignment in chains.GetPhaseOneAssignments(link, out _))
+            AssignmentList.Add((Assignment.Field, p => constructors.WriteAssignedValue(p, Assignment), Counterpart.Of(Assignment.Statement)));
 
         foreach (InstanceField Field in fieldList)
             if (Field.Member is IParameterSymbol Captured)
-                AssignmentList.Add((Field, p => p.Write(Names.GetParameterName(Captured), Counterpart.Of(Field.Identifier)), Counterpart.Of(Field.Identifier)));
+                AssignmentList.Add((Field, p => p.Write(names.GetParameterName(Captured), Counterpart.Of(Field.Identifier)), Counterpart.Of(Field.Identifier)));
 
         return AssignmentList;
     }

@@ -53,7 +53,7 @@ internal sealed partial class FrameworkBuilder
             if (Declared.IsModeled)
             {
                 ImmutableArray<string> TypeNames = Session.Names.GetFrameworkTypeNames(Symbol);
-                ImmutableArray<IMethodSymbol> Members = Session.GetFrameworkMembers(Symbol);
+                ImmutableArray<IMethodSymbol> Members = Session.FrameworkTypes.GetFrameworkMembers(Symbol);
 
                 CheckModelNames(Session, framework, Symbol, TypeNames, [.. ModeledList.Where(p => Session.Names.GetFrameworkTypeNames(p).Intersect(TypeNames, StringComparer.Ordinal).Any())]);
 
@@ -63,7 +63,7 @@ internal sealed partial class FrameworkBuilder
                 continue;
             }
 
-            string Content = Session.GenerateFrameworkType(Symbol, out string FileName, out ImmutableArray<ExcludedMember> ExcludedMembers);
+            string Content = Session.FrameworkTypes.GenerateFrameworkType(Symbol, out string FileName, out ImmutableArray<ExcludedMember> ExcludedMembers);
 
             foreach (ExcludedMember Member in ExcludedMembers)
             {
@@ -97,11 +97,11 @@ internal sealed partial class FrameworkBuilder
     // ReadOnlySpan<T> or Span<T>.
     private static HashSet<string> GetAllowedNames(TranslationSession session, FrameworkDescription framework, INamedTypeSymbol type)
     {
-        ImmutableArray<IMethodSymbol> Members = session.GetFrameworkMembers(type);
+        ImmutableArray<IMethodSymbol> Members = session.FrameworkTypes.GetFrameworkMembers(type);
         IEnumerable<IMethodSymbol> Functions = type.GetMembers().OfType<IMethodSymbol>().Where(p => framework.IsFunction(p, out _));
         IEnumerable<IMethodSymbol> Inherited = TypeRules.GetNetBases(type)
                                                                  .Where(p => framework.IsFollowed(type, p) && framework.TryGetType(p, out _))
-                                                                 .SelectMany(p => session.GetFrameworkMembers(p).Concat(p.GetMembers().OfType<IMethodSymbol>().Where(q => framework.IsFunction(q, out _))))
+                                                                 .SelectMany(p => session.FrameworkTypes.GetFrameworkMembers(p).Concat(p.GetMembers().OfType<IMethodSymbol>().Where(q => framework.IsFunction(q, out _))))
                                                                  .Where(p => !p.IsStatic && p.MethodKind != MethodKind.Constructor);
         HashSet<string> AllowedSet = new(StringComparer.Ordinal) { ElementsName, FromElementsName };
 

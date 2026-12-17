@@ -5,14 +5,21 @@ using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
-/// <content>
-/// Translates the delegate types declared in a compilation of the list to traits, whose values are closures (see the Delegate Types section of the
-/// specification).
-/// </content>
-internal sealed partial class TranslationSession
+/// <summary>
+/// Translates the delegate types declared in a compilation to traits, whose values are closures (see the Delegate Types section of the specification).
+/// </summary>
+/// <param name="names">The names of the translation.</param>
+/// <param name="typeParameters">Writes type parameters.</param>
+/// <param name="closures">Translates closures to classes.</param>
+/// <param name="fileList">The Dafny files of the translation.</param>
+internal sealed class DelegateWriter(DafnyNames names, TypeParameterWriter typeParameters, ClosureWriter closures, List<DafnyFile> fileList)
 {
-    // trait <<#name>><<typeParameters>> extends object { <<invoke>> }, where invoke is the Invoke method, with the frame clause of all methods.
-    private void TranslateDelegate(INamedTypeSymbol type)
+    /// <summary>
+    /// Translates a delegate type.
+    /// </summary>
+    /// <param name="type">The delegate type.</param>
+    /// <exception cref="UnsupportedException">The delegate type is not supported.</exception>
+    public void TranslateDelegate(INamedTypeSymbol type)
     {
         DelegateDeclarationSyntax Declaration = DeclarationRules.GetDeclarations<DelegateDeclarationSyntax>(type)[0];
         Location TypeLocation = Declaration.Identifier.GetLocation();
@@ -23,7 +30,7 @@ internal sealed partial class TranslationSession
         CheckDelegateSignature(type, Declaration);
 
         DafnyWriter Writer = new();
-        string Name = Names.GetTypeName(type, IdentifierKind.Trait, TypeLocation);
+        string Name = names.GetTypeName(type, IdentifierKind.Trait, TypeLocation);
         List<ITypeParameterSymbol> TypeParameterList = TypeRules.GetAllTypeParameters(type);
 
         Writer.WriteText($"trait {Name}", NameCounterpart);
@@ -37,7 +44,7 @@ internal sealed partial class TranslationSession
                 if (i > 0)
                     Writer.WriteText(", ", NameCounterpart);
 
-                TypeParameters.WriteTypeParameter(Writer, TypeParameterList[i], TypeParameterList[i].ContainingSymbol.Equals(type, SymbolEqualityComparer.Default) ? null : NameCounterpart);
+                typeParameters.WriteTypeParameter(Writer, TypeParameterList[i], TypeParameterList[i].ContainingSymbol.Equals(type, SymbolEqualityComparer.Default) ? null : NameCounterpart);
             }
 
             Writer.Write(">", NameCounterpart);
@@ -48,12 +55,12 @@ internal sealed partial class TranslationSession
         Writer.Write("{", NameCounterpart);
         Writer.WriteLine();
         Writer.Indent();
-        Closures.WriteClosureInvokeHeader(Writer, type, NameCounterpart);
+        closures.WriteClosureInvokeHeader(Writer, type, NameCounterpart);
         Writer.Unindent();
         Writer.Write("}", NameCounterpart);
         Writer.WriteLine();
 
-        FileList.Add(Writer.ToFile($"{Name}.dfy"));
+        fileList.Add(Writer.ToFile($"{Name}.dfy"));
     }
 
     // A delegate type has no variant type parameter, and its Invoke method has no ref, out or in parameter and doesn't return by reference.

@@ -6,12 +6,13 @@ using System.Collections.Immutable;
 using System.Linq;
 using Microsoft.CodeAnalysis;
 
-/// <content>
-/// The services that the framework builder uses to generate the declarations of the framework, with the rules of this library (see the Translation Library
-/// Services section of the framework specification). The session is created with the framework description of the builder and no compilation, to build
-/// the framework.
-/// </content>
-internal sealed partial class TranslationSession
+/// <summary>
+/// Generates the declarations of the framework for the framework builder, with the rules of this library (see the Translation Library Services section of the framework specification).
+/// </summary>
+/// <param name="framework">The description of the CAWD framework.</param>
+/// <param name="names">The names of the translation.</param>
+/// <param name="generatedDeclarations">Generates the declarations, without body, of the types and members whose code is not translated: those of the framework, of external assemblies and of code generators.</param>
+internal sealed class FrameworkTypeGenerator(FrameworkDescription framework, DafnyNames names, GeneratedDeclarationWriter generatedDeclarations)
 {
     /// <summary>
     /// Gets the public methods, constructors and accessors of a type declared in the framework that the framework declares, generated or in a Dafny model, in
@@ -22,8 +23,8 @@ internal sealed partial class TranslationSession
     /// <returns>The members.</returns>
     /// <exception cref="ArgumentException">The type is not declared in the framework.</exception>
     public ImmutableArray<IMethodSymbol> GetFrameworkMembers(INamedTypeSymbol type)
-        => Framework.TryGetType(type, out ManifestType? DeclaredType)
-            ? [.. GetSortedMembers(type.OriginalDefinition).Where(p => MemberResolver.IsGeneratedCandidate(p, DeclaredType.IsCollection, isInternalVisible: false))]
+        => framework.TryGetType(type, out ManifestType? DeclaredType)
+            ? [.. GeneratedDeclarationWriter.GetSortedMembers(type.OriginalDefinition).Where(p => MemberResolver.IsGeneratedCandidate(p, DeclaredType.IsCollection, isInternalVisible: false))]
             : throw new ArgumentException($"The type {type.ToDisplayString()} is not declared in the framework.", nameof(type));
 
     /// <summary>
@@ -40,13 +41,13 @@ internal sealed partial class TranslationSession
     {
         INamedTypeSymbol Type = type.OriginalDefinition;
 
-        if (!Framework.TryGetType(Type, out ManifestType? DeclaredType) || Type.TypeKind is not (TypeKind.Class or TypeKind.Interface))
+        if (!framework.TryGetType(Type, out ManifestType? DeclaredType) || Type.TypeKind is not (TypeKind.Class or TypeKind.Interface))
             throw new ArgumentException($"The type {Type.ToDisplayString()} is not a class or an interface declared in the framework.", nameof(type));
 
         List<ExcludedMember> ExcludedList = [];
 
-        foreach (IMethodSymbol Member in GetFrameworkMembers(Type).Where(p => !Framework.IsFunction(p, out _)))
-            if (GetGenerationFailure(Member) is Unsupported Feature)
+        foreach (IMethodSymbol Member in GetFrameworkMembers(Type).Where(p => !framework.IsFunction(p, out _)))
+            if (generatedDeclarations.GetDeclarationFailure(Member) is Unsupported Feature)
                 ExcludedList.Add(new ExcludedMember(Member.GetDocumentationCommentId() ?? Member.Name, Feature));
 
         bool IsDeclared(IMethodSymbol method)
@@ -56,31 +57,20 @@ internal sealed partial class TranslationSession
 
         DafnyWriter Writer = new();
         bool IsInterface = Type.TypeKind == TypeKind.Interface;
-        string TraitName = Names.GetTypeName(Type, IsInterface ? IdentifierKind.Interface : IdentifierKind.Trait, Location.None);
+        string TraitName = names.GetTypeName(Type, IsInterface ? IdentifierKind.Interface : IdentifierKind.Trait, Location.None);
 
-        WriteGeneratedTrait(Writer, Type, TraitName, GetDeclaredBases(Type, DeclaredType), IsDeclared);
+        generatedDeclarations.WriteGeneratedTrait(Writer, Type, TraitName, GetDeclaredBases(Type, DeclaredType), IsDeclared);
 
         if (!IsInterface && !Type.IsAbstract && !Type.IsStatic)
         {
             Writer.WriteLine();
-            WriteGeneratedClass(Writer, Type, Names.GetTypeName(Type, IdentifierKind.Class, Location.None), TraitName, GetFollowedBases(Type), IsDeclared, IsInheritedFrameworkMethod);
+            generatedDeclarations.WriteGeneratedClass(Writer, Type, names.GetTypeName(Type, IdentifierKind.Class, Location.None), TraitName, GetFollowedBases(Type), IsDeclared, IsInheritedFrameworkMethod);
         }
 
         fileName = $"{TraitName}.dfy";
         excludedMembers = [.. ExcludedList];
         return Writer.ToFile(fileName).Content;
     }
-
-    // A member of a type declared in the framework that is generated: not a framework function, and whose declaration can be generated.
-    private bool IsFrameworkGenerated(IMethodSymbol method, bool isCollection)
-        => MemberResolver.IsGeneratedCandidate(method.OriginalDefinition, isCollection, isInternalVisible: false) && !Framework.IsFunction(method, out _) && GetGenerationFailure(method) is null;
-
-    // A generated method of a base type that is not modeled. The methods of a Dafny model are not redeclared.
-    private bool IsInheritedFrameworkMethod(IMethodSymbol method)
-        => method.MethodKind is MethodKind.Ordinary or MethodKind.PropertyGet or MethodKind.PropertySet &&
-           Framework.TryGetType(method.ContainingType, out ManifestType? DeclaredType) &&
-           !DeclaredType.IsModeled &&
-           IsFrameworkGenerated(method, DeclaredType.IsCollection);
 
     // The bases of the type in .NET that the manifest declares for it: its base class, then its interfaces, in the order of the manifest.
     private static List<INamedTypeSymbol> GetDeclaredBases(INamedTypeSymbol type, ManifestType declaredType)
@@ -93,5 +83,16 @@ internal sealed partial class TranslationSession
 
     // The bases of the type in .NET that the framework follows from it, directly or through the declared types, which are declared types.
     private List<INamedTypeSymbol> GetFollowedBases(INamedTypeSymbol type)
-        => [.. TypeRules.GetNetBases(type).Where(p => Framework.IsFollowed(type, p) && Framework.TryGetType(p, out _))];
+        => [.. TypeRules.GetNetBases(type).Where(p => framework.IsFollowed(type, p) && framework.TryGetType(p, out _))];
+
+    // A generated method of a base type that is not modeled. The methods of a Dafny model are not redeclared.
+    private bool IsInheritedFrameworkMethod(IMethodSymbol method)
+        => method.MethodKind is MethodKind.Ordinary or MethodKind.PropertyGet or MethodKind.PropertySet &&
+           framework.TryGetType(method.ContainingType, out ManifestType? DeclaredType) &&
+           !DeclaredType.IsModeled &&
+           IsFrameworkGenerated(method, DeclaredType.IsCollection);
+
+    // A member of a type declared in the framework that is generated: not a framework function, and whose declaration can be generated.
+    private bool IsFrameworkGenerated(IMethodSymbol method, bool isCollection)
+        => MemberResolver.IsGeneratedCandidate(method.OriginalDefinition, isCollection, isInternalVisible: false) && !framework.IsFunction(method, out _) && generatedDeclarations.GetDeclarationFailure(method) is null;
 }

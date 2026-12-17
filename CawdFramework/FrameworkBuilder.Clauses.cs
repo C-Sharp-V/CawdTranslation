@@ -74,7 +74,7 @@ internal sealed partial class FrameworkBuilder
                 continue;
 
             List<string> ModelTypeParameterNames = GetListNames(Text, Trait.Index + Trait.Length, isTypeParameterList: true, out _);
-            IEnumerable<IMethodSymbol> Members = session.GetFrameworkMembers(type)
+            IEnumerable<IMethodSymbol> Members = session.FrameworkTypes.GetFrameworkMembers(type)
                                                         .Concat(type.GetMembers().OfType<IMethodSymbol>().Where(p => framework.IsFunction(p, out _)))
                                                         .Where(p => !p.IsStatic && p.MethodKind != MethodKind.Constructor)
                                                         .Distinct<IMethodSymbol>(SymbolEqualityComparer.Default);
@@ -120,7 +120,7 @@ internal sealed partial class FrameworkBuilder
 
             List<string> ModelTypeParameterNames = GetListNames(Text, Class.Index + Class.Length, isTypeParameterList: true, out _);
 
-            foreach (IMethodSymbol Constructor in session.GetFrameworkMembers(type).Where(p => p.MethodKind == MethodKind.Constructor))
+            foreach (IMethodSymbol Constructor in session.FrameworkTypes.GetFrameworkMembers(type).Where(p => p.MethodKind == MethodKind.Constructor))
             {
                 string Name = session.Names.GetFrameworkMemberName(Constructor);
 

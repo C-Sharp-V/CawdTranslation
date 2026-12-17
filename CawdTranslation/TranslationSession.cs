@@ -88,6 +88,18 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
         Chains = new(framework, Sources, Defaults);
         Redeclarations = new(framework, Sources, Excluded, Names, Catalog, Types, Recovery, ParameterLists, MethodParts, Chains);
         Constructors = new(Sources, Names, Types, Hoister, Defaults, Recovery, InvariantClauses, Contracts, Normalizations, ParameterLists, InitializerConstructors, Statements, MethodParts, Chains, Redeclarations);
+        GeneratedDeclarations = new(framework, Externals, Excluded, Names, Catalog, Analysis, Types, Recovery, Dependencies, Contracts, MethodParts);
+        ExternalDeclarations = new(framework, Externals, Names, Members, Types, FileList, GeneratedDeclarations);
+        FrameworkTypes = new(framework, Names, GeneratedDeclarations);
+        BaseTypes = new(framework, Sources, Members, Types);
+        Records = new(Names, Analysis, Invariants, Types, Equalities, State, Functions, this);
+        TypeMembers = new(Sources, Excluded, Members, Invariants, Recovery, Progress, Properties, Methods, ExtensionBlocks, GeneratedDeclarations);
+        Enums = new(Names, Types, FileList);
+        Interfaces = new(Names, Invariants, Recovery, TypeParameters, FileList, BaseTypes, TypeMembers);
+        Classes = new(framework, Externals, Excluded, Names, Types, Recovery, TypeParameters, InvariantClauses, InitializerConstructors, Closures, FieldDeclarations, StaticState, Properties, Redeclarations, Constructors, FileList, BaseTypes, Records, TypeMembers);
+        Structures = new(Sources, Names, Invariants, Types, Hoister, Defaults, Parts, Recovery, TypeParameters, InvariantClauses, Contracts, ParameterLists, ArgumentLists, Closures, MethodParts, StaticState, Chains, Constructors, FileList, BaseTypes, Records, TypeMembers);
+        Delegates = new(Names, TypeParameters, Closures, FileList);
+        GeneratedTypes = new(Externals, Names, Members, FileList, GeneratedDeclarations, ExternalDeclarations, Enums);
     }
     #endregion
 
@@ -157,6 +169,17 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
     private readonly ExtensionWriter ExtensionBlocks;
     private readonly ConstructorChains Chains;
     private readonly ConstructorWriter Constructors;
+    private readonly GeneratedDeclarationWriter GeneratedDeclarations;
+    private readonly ExternalTypeWriter ExternalDeclarations;
+    private readonly BaseWriter BaseTypes;
+    private readonly RecordWriter Records;
+    private readonly TypeMemberWriter TypeMembers;
+    private readonly EnumWriter Enums;
+    private readonly InterfaceWriter Interfaces;
+    private readonly ClassWriter Classes;
+    private readonly StructureWriter Structures;
+    private readonly DelegateWriter Delegates;
+    private readonly GeneratedTypeWriter GeneratedTypes;
     private readonly TranslationState State = new();
 
     #region Properties
@@ -179,6 +202,11 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
     /// Gets the analysis of the methods and of their expressions.
     /// </summary>
     public MethodAnalysis Analysis { get; }
+
+    /// <summary>
+    /// Gets the generator of the declarations of the framework.
+    /// </summary>
+    public FrameworkTypeGenerator FrameworkTypes { get; }
 
     /// <summary>
     /// Gets the writer of the redeclarations of framework members.
@@ -277,7 +305,7 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
 
         if (Excluded.IsExcludedType(type))
         {
-            TranslateGeneratedType(type);
+            GeneratedTypes.TranslateGeneratedType(type);
             return;
         }
 
@@ -289,24 +317,24 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
 
         if (type.TypeKind == TypeKind.Enum)
         {
-            TranslateEnum(type);
+            Enums.TranslateEnum(type);
         }
         else if (type.TypeKind == TypeKind.Interface)
         {
-            TranslateInterface(type);
+            Interfaces.TranslateInterface(type);
         }
         else if (type.TypeKind == TypeKind.Class)
         {
-            TranslateClass(type);
+            Classes.TranslateClass(type);
         }
         else if (type.TypeKind == TypeKind.Struct)
         {
             CheckStructure(type);
-            TranslateStructure(type);
+            Structures.TranslateStructure(type);
         }
         else if (type.TypeKind == TypeKind.Delegate)
         {
-            TranslateDelegate(type);
+            Delegates.TranslateDelegate(type);
         }
         else
         {
@@ -330,7 +358,7 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
         if (!Externals.IsExternalType(type))
             throw Externals.CreateUnresolvedTypeException(type, Location.None);
 
-        TranslateExternalType(type);
+        ExternalDeclarations.TranslateExternalType(type);
     }
 
     private static void CheckStructure(INamedTypeSymbol type)
@@ -340,6 +368,10 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
         if (type.TypeKind == TypeKind.Struct && !type.IsReadOnly)
             throw UnsupportedException.Create(UnsupportedCode.MutableStructure, $"The structure {type.ToDisplayString()} is not readonly.", DeclarationRules.GetLocation(type));
     }
+
+    /// <inheritdoc/>
+    public Unsupported? GetGenerationFailure(IMethodSymbol method)
+        => GeneratedDeclarations.GetDeclarationFailure(method);
 
     /// <inheritdoc/>
     public void WriteValue(DafnyWriter writer, IOperation operation)

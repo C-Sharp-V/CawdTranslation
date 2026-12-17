@@ -78,8 +78,8 @@ internal class GeneratedDeclarationTest
         INamedTypeSymbol Type = (INamedTypeSymbol)(DocumentationCommentId.GetFirstSymbolForDeclarationId("T:System.Text.StringBuilder", References) ?? throw new AssertionException("No type."));
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(() => Session.GetFrameworkMembers(Type), Throws.ArgumentException.With.Message.StartWith("The type System.Text.StringBuilder is not declared in the framework."));
-        Assert.That(() => Session.GenerateFrameworkType(Type, out _, out _), Throws.ArgumentException.With.Message.StartWith("The type System.Text.StringBuilder is not a class or an interface declared in the framework."));
+        Assert.That(() => Session.FrameworkTypes.GetFrameworkMembers(Type), Throws.ArgumentException.With.Message.StartWith("The type System.Text.StringBuilder is not declared in the framework."));
+        Assert.That(() => Session.FrameworkTypes.GenerateFrameworkType(Type, out _, out _), Throws.ArgumentException.With.Message.StartWith("The type System.Text.StringBuilder is not a class or an interface declared in the framework."));
     }
 
     private static string Generate(string id, out string fileName, out ImmutableArray<ExcludedMember> excluded)
@@ -88,7 +88,7 @@ internal class GeneratedDeclarationTest
         using TranslationSession Session = new(new TranslatorOptions(), CreateDescription(References), [], isBuildingFramework: true);
         INamedTypeSymbol Type = (INamedTypeSymbol)(DocumentationCommentId.GetFirstSymbolForDeclarationId(id, References) ?? throw new AssertionException($"No type {id}."));
 
-        return Session.GenerateFrameworkType(Type, out fileName, out excluded);
+        return Session.FrameworkTypes.GenerateFrameworkType(Type, out fileName, out excluded);
     }
 
     private static CSharpCompilation LoadReferences()
