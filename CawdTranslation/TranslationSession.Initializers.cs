@@ -167,7 +167,7 @@ internal sealed partial class TranslationSession
         Creation.Write("new", CreationCounterpart);
         Creation.WriteSpace();
         Creation.Write(Names.GetTypeName(type, IdentifierKind.Class, CreationLocation), TypeCounterpart);
-        WriteTypeArguments(Creation, type, TypeCounterpart, CreationLocation);
+        Types.WriteTypeArguments(Creation, type, TypeCounterpart, CreationLocation);
         Creation.Write(".", TypeCounterpart);
         Creation.Write(Names.GetName(IdentifierKind.Constructor, GetConstructorId(constructor.OriginalDefinition, InitMembers), type.Name, CreationLocation), TypeCounterpart);
         WriteArguments(Creation, creation.Arguments, TypeCounterpart, InitValues, InitNames);
@@ -197,7 +197,7 @@ internal sealed partial class TranslationSession
 
         string Name = context.CreateTemporary();
 
-        BodyText.WriteTemporary(context, Name, p => WriteType(p, Type, ValueCounterpart, ValueLocation), Value, ValueCounterpart);
+        BodyText.WriteTemporary(context, Name, p => Types.WriteType(p, Type, ValueCounterpart, ValueLocation), Value, ValueCounterpart);
         return Name;
     }
 

@@ -17,7 +17,7 @@ internal sealed partial class TranslationSession
 
         writer.WriteText(method.IsStatic ? "static function " : "function ", Counterpart.Approximate);
         writer.WriteText(IsAxiom ? $"{{:axiom}} {Name}(): " : $"{Name}(): ", Counterpart.Approximate);
-        WriteType(writer, signature.ReturnType, Counterpart.Approximate, Location.None);
+        Types.WriteType(writer, signature.ReturnType, Counterpart.Approximate, Location.None);
         writer.WriteLine();
 
         if (MethodAnalysis.IsStateFreeAccessor(method))

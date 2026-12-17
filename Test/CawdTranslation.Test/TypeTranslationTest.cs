@@ -161,7 +161,7 @@ internal class TypeTranslationTest
         using TranslationSession Session = new(new TranslatorOptions { NativeIntegerSize = nativeIntegerSize }, TestFramework.CreateDescription(), [Compilation]);
         DafnyWriter Writer = new();
 
-        Session.WriteType(Writer, type, Counterpart.Approximate, Location.None);
+        Session.Types.WriteType(Writer, type, Counterpart.Approximate, Location.None);
 
         return Writer.ToFile("Test.dfy").Content;
     }

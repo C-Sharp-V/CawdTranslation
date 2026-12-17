@@ -118,7 +118,7 @@ internal sealed partial class TranslationSession
 
         BodyText.WriteSeparator(writer, ref isFirst);
         writer.WriteText($"function {{:axiom}} {ElementsName}(): {BoundedSequenceName}<", counterpart);
-        WriteType(writer, ElementType, counterpart, Location.None);
+        Types.WriteType(writer, ElementType, counterpart, Location.None);
         writer.Write(">", counterpart);
         writer.WriteLine();
         WriteReadsThis(writer, declaredType.ElementsReadsNoState, counterpart);
@@ -130,7 +130,7 @@ internal sealed partial class TranslationSession
         writer.WriteText("method {:axiom} ", counterpart);
         writer.Write(name, counterpart);
         WriteMethodTypeParameters(writer, method, syntax: null, counterpart);
-        WithNullableFormContext(method, p =>
+        Types.WithNullableFormContext(method, p =>
         {
             WriteParameters(writer, p, syntax: null);
             WriteReturns(writer, TypeRules.GetResultType(p), DeclarationRules.GetReferenceParameters(p), counterpart, Location.None, Catalog.FrameworkMethodCanThrow(method));
@@ -145,11 +145,11 @@ internal sealed partial class TranslationSession
         writer.WriteText("function {:axiom} ", counterpart);
         writer.Write(name, counterpart);
         WriteMethodTypeParameters(writer, method, syntax: null, counterpart);
-        WithNullableFormContext(method, p =>
+        Types.WithNullableFormContext(method, p =>
         {
             WriteParameters(writer, p, syntax: null);
             writer.WriteText(": ", counterpart);
-            WriteType(writer, p.ReturnType, counterpart, Location.None);
+            Types.WriteType(writer, p.ReturnType, counterpart, Location.None);
         });
         writer.WriteLine();
         WriteReadsThis(writer, readsNoState, counterpart);
@@ -215,7 +215,7 @@ internal sealed partial class TranslationSession
         {
             DafnyWriter ArgumentWriter = new();
 
-            WriteType(ArgumentWriter, ArgumentList[i], counterpart, Location.None);
+            Types.WriteType(ArgumentWriter, ArgumentList[i], counterpart, Location.None);
             ArgumentTable[Names.GetTypeParameterName(ParameterList[i], Location.None)] = ArgumentWriter.Text;
         }
 

@@ -201,7 +201,7 @@ internal sealed partial class TranslationSession
             if (i > 0)
                 writer.WriteText(", ", counterpart);
 
-            WriteType(writer, TypeArgumentList[i], counterpart, location);
+            Types.WriteType(writer, TypeArgumentList[i], counterpart, location);
         }
 
         writer.Write(">", counterpart);

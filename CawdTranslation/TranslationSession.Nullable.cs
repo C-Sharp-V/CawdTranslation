@@ -150,7 +150,7 @@ internal sealed partial class TranslationSession
             ITypeSymbol Type = coalesce.Type ?? throw new InvalidOperationException($"The expression {coalesce.Syntax} has no type.");
             string Temporary = Context.CreateTemporary();
 
-            BodyText.WriteTemporary(Context, Temporary, p => WriteType(p, Type, counterpart, coalesce.Syntax.GetLocation()), value: null, counterpart);
+            BodyText.WriteTemporary(Context, Temporary, p => Types.WriteType(p, Type, counterpart, coalesce.Syntax.GetLocation()), value: null, counterpart);
             Main.WriteText("if ", counterpart);
             Main.Append(Left);
             Main.WriteText(".HasValue?", counterpart);

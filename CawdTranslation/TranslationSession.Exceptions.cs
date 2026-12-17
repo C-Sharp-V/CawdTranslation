@@ -206,13 +206,13 @@ internal sealed partial class TranslationSession
             Writer.Write(Names.GetLocalName(Local), NameCounterpart);
 
             // The variable of an exception class with invariants has its subset type, and the converted value.
-            if (!IsAll && Type is not null && HasInvariants(Type))
+            if (!IsAll && Type is not null && Invariants.HasInvariants(Type))
             {
                 DafnyWriter Exception = new();
 
                 Exception.WriteText($"e_{suffix}", NameCounterpart);
                 Writer.WriteText(": ", NameCounterpart);
-                WriteType(Writer, Type.WithNullableAnnotation(NullableAnnotation.NotAnnotated), NameCounterpart, clause.GetLocation());
+                Types.WriteType(Writer, Type.WithNullableAnnotation(NullableAnnotation.NotAnnotated), NameCounterpart, clause.GetLocation());
                 Writer.WriteText(" := ", NameCounterpart);
                 WriteConvertedValue(Writer, Exception, Type, NameCounterpart, clause.GetLocation());
                 Writer.Write(";", NameCounterpart);
@@ -307,7 +307,7 @@ internal sealed partial class TranslationSession
             ITypeSymbol Type = coalesce.Type ?? LeftType;
             string Temporary = Context.CreateTemporary();
 
-            BodyText.WriteTemporary(Context, Temporary, p => WriteType(p, Type, OperatorCounterpart, coalesce.Syntax.GetLocation()), value: null, OperatorCounterpart);
+            BodyText.WriteTemporary(Context, Temporary, p => Types.WriteType(p, Type, OperatorCounterpart, coalesce.Syntax.GetLocation()), value: null, OperatorCounterpart);
             Main.WriteText("if ", OperatorCounterpart);
             Main.Append(Left);
             Main.WriteText(" != null", OperatorCounterpart);

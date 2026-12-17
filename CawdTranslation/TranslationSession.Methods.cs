@@ -175,7 +175,7 @@ internal sealed partial class TranslationSession
             IsFirst = false;
             writer.Write(Name, Counterpart);
             writer.WriteText(": ", Counterpart);
-            WriteType(writer, Type, Counterpart, Location.None);
+            Types.WriteType(writer, Type, Counterpart, Location.None);
         }
 
         writer.Write(")", syntax is null ? ListCounterpart : Counterpart.Of(syntax.CloseParenToken));
@@ -212,7 +212,7 @@ internal sealed partial class TranslationSession
         if (Analysis.IsSequenceParameter(parameter) && type is INamedTypeSymbol { TypeArguments: [ITypeSymbol ElementType] })
             WriteSequenceParameterType(writer, ElementType, TypeCounterpart, DeclarationRules.GetLocation(parameter));
         else
-            WriteType(writer, type, TypeCounterpart, DeclarationRules.GetLocation(parameter));
+            Types.WriteType(writer, type, TypeCounterpart, DeclarationRules.GetLocation(parameter));
     }
 
     // A method that can throw returns an Outcome, of () if the C# method returns void, or of a tuple with the values of its out and ref parameters.
@@ -245,12 +245,12 @@ internal sealed partial class TranslationSession
         if (returnType is null)
             writer.WriteText("()", counterpart);
         else
-            WriteType(writer, returnType, counterpart, location);
+            Types.WriteType(writer, returnType, counterpart, location);
 
         foreach (IParameterSymbol Parameter in referenceParameters)
         {
             writer.WriteText(", ", counterpart);
-            WriteType(writer, Parameter.Type, CounterpartRules.CounterpartOf(Parameter), DeclarationRules.GetLocation(Parameter));
+            Types.WriteType(writer, Parameter.Type, CounterpartRules.CounterpartOf(Parameter), DeclarationRules.GetLocation(Parameter));
         }
 
         if (IsTuple)
@@ -266,7 +266,7 @@ internal sealed partial class TranslationSession
         if (returnType is not null)
         {
             writer.WriteText("result: ", counterpart);
-            WriteType(writer, returnType, counterpart, location);
+            Types.WriteType(writer, returnType, counterpart, location);
             IsFirst = false;
         }
 
@@ -280,7 +280,7 @@ internal sealed partial class TranslationSession
             IsFirst = false;
             writer.Write(Names.GetParameterName(Parameter), ParameterCounterpart);
             writer.WriteText(": ", ParameterCounterpart);
-            WriteType(writer, Parameter.Type, ParameterCounterpart, DeclarationRules.GetLocation(Parameter));
+            Types.WriteType(writer, Parameter.Type, ParameterCounterpart, DeclarationRules.GetLocation(Parameter));
         }
     }
 
@@ -419,7 +419,7 @@ internal sealed partial class TranslationSession
             if (isThrowing)
             {
                 writer.WriteText(": ", ParameterCounterpart);
-                WriteType(writer, Parameter.Type, ParameterCounterpart, DeclarationRules.GetLocation(Parameter));
+                Types.WriteType(writer, Parameter.Type, ParameterCounterpart, DeclarationRules.GetLocation(Parameter));
             }
 
             if (IsRef)

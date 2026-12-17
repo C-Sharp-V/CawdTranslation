@@ -103,7 +103,7 @@ internal sealed partial class TranslationSession
 
             Creation.Write("new", CreationCounterpart);
             Creation.WriteSpace();
-            WriteType(Creation, Type.ElementType, CreationCounterpart, CreationLocation);
+            Types.WriteType(Creation, Type.ElementType, CreationCounterpart, CreationLocation);
             Creation.Write("[", CreationCounterpart);
             WriteValue(Creation, creation.DimensionSizes[0]);
             Creation.Write("]", CreationCounterpart);
@@ -117,7 +117,7 @@ internal sealed partial class TranslationSession
     {
         writer.Write("new", counterpart);
         writer.WriteSpace();
-        WriteType(writer, type.ElementType, counterpart, location);
+        Types.WriteType(writer, type.ElementType, counterpart, location);
         writer.WriteText($"[{elements.Count.ToString(CultureInfo.InvariantCulture)}]", counterpart);
 
         if (elements.Count == 0)
@@ -225,19 +225,12 @@ internal sealed partial class TranslationSession
         string Temporary = Context.CreateTemporary();
         DafnyWriter Creation = new();
 
-        BodyText.WriteTemporary(Context, Temporary, p => WriteSequenceType(p, type.ElementType, counterpart, CreationLocation), sequence, counterpart);
+        BodyText.WriteTemporary(Context, Temporary, p => Types.WriteSequenceType(p, type.ElementType, counterpart, CreationLocation), sequence, counterpart);
         Creation.Write("new", counterpart);
         Creation.WriteSpace();
-        WriteType(Creation, type.ElementType, counterpart, CreationLocation);
+        Types.WriteType(Creation, type.ElementType, counterpart, CreationLocation);
         Creation.WriteText($"[|{Temporary}|](i requires 0 <= i < |{Temporary}| => {Temporary}[i])", counterpart);
         return Creation;
-    }
-
-    private void WriteSequenceType(DafnyWriter writer, ITypeSymbol elementType, Counterpart counterpart, Location location)
-    {
-        writer.WriteText("seq<", counterpart);
-        WriteType(writer, elementType, counterpart, location);
-        writer.Write(">", counterpart);
     }
 
     // [<<element>>] for an element, <<source>>[..] for a spread array, and <<source>>.Elements() for a spread framework collection.

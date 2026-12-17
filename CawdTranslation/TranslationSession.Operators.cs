@@ -63,7 +63,7 @@ internal sealed partial class TranslationSession
         {
             if (TypeRules.IsIntegerType(operandType))
             {
-                string ResultName = GetNumericName(TypeRules.GetNullableUnderlyingType(binary.Type ?? throw new InvalidOperationException($"The operation {binary.Syntax} has no type.")));
+                string ResultName = Types.GetNumericName(TypeRules.GetNullableUnderlyingType(binary.Type ?? throw new InvalidOperationException($"The operation {binary.Syntax} has no type.")));
 
                 return p =>
                 {
@@ -122,7 +122,7 @@ internal sealed partial class TranslationSession
         {
             return p =>
             {
-                p.WriteText($"BitNot_{GetNumericName(operandType)}(", counterpart);
+                p.WriteText($"BitNot_{Types.GetNumericName(operandType)}(", counterpart);
                 Value(p);
                 p.Write(")", counterpart);
             };

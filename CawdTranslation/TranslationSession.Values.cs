@@ -70,7 +70,7 @@ internal sealed partial class TranslationSession
                 break;
 
             // In a type with invariants, this has the type of the trait or the datatype, which is converted to the subset type.
-            case IInstanceReferenceOperation { Type: INamedTypeSymbol ThisType } when HasInvariants(ThisType):
+            case IInstanceReferenceOperation { Type: INamedTypeSymbol ThisType } when Invariants.HasInvariants(ThisType):
                 WriteInvariantConversion(writer, ThisType, ValueCounterpart, p => p.Write("this", ValueCounterpart));
                 break;
             case IInstanceReferenceOperation:
@@ -240,7 +240,7 @@ internal sealed partial class TranslationSession
                 WriteValue(writer, Instance);
                 writer.WriteText(" as ", InstanceCounterpart);
                 writer.Write(Names.GetTypeName(Field.ContainingType, IdentifierKind.Trait, Instance.Syntax.GetLocation()), InstanceCounterpart);
-                WriteTypeArguments(writer, field.Field.ContainingType, InstanceCounterpart, Instance.Syntax.GetLocation());
+                Types.WriteTypeArguments(writer, field.Field.ContainingType, InstanceCounterpart, Instance.Syntax.GetLocation());
                 writer.Write(")", InstanceCounterpart);
                 writer.Write(".", NameCounterpart);
                 break;
@@ -379,7 +379,7 @@ internal sealed partial class TranslationSession
     {
         DafnyWriter Writer = new();
 
-        WriteType(Writer, type, Counterpart.Approximate, location);
+        Types.WriteType(Writer, type, Counterpart.Approximate, location);
         return Writer.Text;
     }
 
@@ -395,7 +395,7 @@ internal sealed partial class TranslationSession
     {
         Location NoLocation = Location.None;
 
-        if (TryGetSpecialTypeName(source, NoLocation, out string? SourceName) && TryGetSpecialTypeName(destination, NoLocation, out string? DestinationName) && SourceName == DestinationName)
+        if (Types.TryGetSpecialTypeName(source, NoLocation, out string? SourceName) && Types.TryGetSpecialTypeName(destination, NoLocation, out string? DestinationName) && SourceName == DestinationName)
         {
             value(writer);
             return;
@@ -404,7 +404,7 @@ internal sealed partial class TranslationSession
         writer.Write("(", counterpart);
         value(writer);
         writer.WriteText(" as ", counterpart);
-        WriteType(writer, destination, counterpart, NoLocation);
+        Types.WriteType(writer, destination, counterpart, NoLocation);
         writer.Write(")", counterpart);
     }
 

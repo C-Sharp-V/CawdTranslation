@@ -1,7 +1,6 @@
 namespace CSharpV.Cawd.Translation;
 
 using System;
-using System.Collections.Immutable;
 using System.Globalization;
 using System.Linq;
 using System.Numerics;
@@ -17,48 +16,6 @@ using Microsoft.CodeAnalysis.Operations;
 internal sealed partial class TranslationSession
 {
     private const string RationalTypeId = "T:MpirDotNet.mpq_t";
-    private const string NullableName = "Nullable";
-
-    // rational or integer, once the version of the assembly of the type is checked.
-    private string GetExternalValueTypeName(INamedTypeSymbol type, Location location)
-    {
-        CheckExternalAssemblyVersion(type.ContainingAssembly, location);
-        return TypeRules.ExternalValueTypeNameTable[Identifiers.GetTypeId(type)];
-    }
-
-    // The declarations of the framework are valid only for the versions of an external assembly that the manifest lists.
-    private void CheckExternalAssemblyVersion(IAssemblySymbol assembly, Location location)
-    {
-        Version ReferencedVersion = assembly.Identity.Version;
-
-        if (!Framework.TryGetExternalAssemblyVersions(assembly.Name, out ImmutableArray<Version> VersionList))
-            throw UnsupportedException.Create(UnsupportedCode.ExternalAssemblyVersion, $"The assembly {assembly.Name} is not an external assembly of the CAWD framework.", location);
-
-        if (!VersionList.Contains(ReferencedVersion))
-        {
-            string ListedVersions = string.Join(", ", VersionList.Select(p => p.ToString()));
-
-            throw UnsupportedException.Create(UnsupportedCode.ExternalAssemblyVersion, $"Version {ReferencedVersion} of the assembly {assembly.Name} is referenced, but the CAWD framework declares its types for version {ListedVersions} only.", location);
-        }
-    }
-
-    // rational or integer, or Nullable<rational> or Nullable<integer> for a type that can be null.
-    private void WriteExternalValueType(DafnyWriter writer, INamedTypeSymbol type, Counterpart counterpart, Location location)
-    {
-        string Name = GetExternalValueTypeName(type, location);
-
-        if (TypeRules.CanBeNull(type))
-        {
-            writer.Write(NullableName, counterpart);
-            writer.Write("<", counterpart);
-            writer.Write(Name, counterpart);
-            writer.Write(">", counterpart);
-        }
-        else
-        {
-            writer.Write(Name, counterpart);
-        }
-    }
 
     // rational. or integer., the newtype that declares the static members of the type.
     private bool TryWriteExternalValueStaticPrefix(DafnyWriter writer, INamedTypeSymbol type, Counterpart counterpart, Location location)
@@ -66,7 +23,7 @@ internal sealed partial class TranslationSession
         if (!TypeRules.IsExternalValueType(type))
             return false;
 
-        writer.Write(GetExternalValueTypeName(type, location), counterpart);
+        writer.Write(Types.GetExternalValueTypeName(type, location), counterpart);
         writer.Write(".", counterpart);
         return true;
     }
@@ -158,7 +115,7 @@ internal sealed partial class TranslationSession
 
         if (MemberRules.IsExternalValueStringCreation(creation))
         {
-            string Name = GetExternalValueTypeName(type, CreationLocation);
+            string Name = Types.GetExternalValueTypeName(type, CreationLocation);
             bool IsRational = Identifiers.GetTypeId(type) == RationalTypeId;
 
             ParseExternalValueText(creation, IsRational, out BigInteger Numerator, out BigInteger Denominator);

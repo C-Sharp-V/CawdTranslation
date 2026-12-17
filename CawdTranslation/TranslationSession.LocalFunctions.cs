@@ -182,7 +182,7 @@ internal sealed partial class TranslationSession
                 if (i > 0 || EnclosingList.Count > 0)
                     writer.WriteText(", ", NameCounterpart);
 
-                WriteType(writer, localFunction.TypeArguments[i], NameCounterpart, CallLocation);
+                Types.WriteType(writer, localFunction.TypeArguments[i], NameCounterpart, CallLocation);
             }
 
             writer.Write(">", NameCounterpart);

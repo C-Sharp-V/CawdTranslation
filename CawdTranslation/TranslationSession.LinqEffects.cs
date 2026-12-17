@@ -44,7 +44,7 @@ internal sealed partial class TranslationSession
 
         string Sequence = Context.CreateTemporary();
 
-        BodyText.WriteTemporary(Context, Sequence, p => WriteSequenceType(p, ElementType, NameCounterpart, Location.None), SourceSequence, NameCounterpart);
+        BodyText.WriteTemporary(Context, Sequence, p => Types.WriteSequenceType(p, ElementType, NameCounterpart, Location.None), SourceSequence, NameCounterpart);
 
         // The Func values that are not lambdas are evaluated once, as the arguments of the calls, before the elements.
         Dictionary<IOperation, string> FunctionTable = WriteFunctionArguments(Context, StageList, IsQuery ? call : null, NameCounterpart);
@@ -183,7 +183,7 @@ internal sealed partial class TranslationSession
             string Temporary = context.CreateTemporary();
             DafnyWriter Value = TranslateValue(context, Argument);
 
-            BodyText.WriteTemporary(context, Temporary, p => WriteType(p, Argument.Type ?? throw new InvalidOperationException($"The argument {Argument.Syntax} has no type."), counterpart, Location.None), Value, counterpart);
+            BodyText.WriteTemporary(context, Temporary, p => Types.WriteType(p, Argument.Type ?? throw new InvalidOperationException($"The argument {Argument.Syntax} has no type."), counterpart, Location.None), Value, counterpart);
             FunctionTable[Argument] = Temporary;
         }
 
@@ -196,7 +196,7 @@ internal sealed partial class TranslationSession
         string Temporary = context.CreateTemporary();
         IOperation Argument = LinqRules.GetRequiredLinqArgument(query, 1);
 
-        BodyText.WriteTemporary(context, Temporary, p => WriteType(p, elementType, counterpart, Location.None), TranslateValue(context, Argument), counterpart);
+        BodyText.WriteTemporary(context, Temporary, p => Types.WriteType(p, elementType, counterpart, Location.None), TranslateValue(context, Argument), counterpart);
         return Temporary;
     }
 
@@ -212,19 +212,19 @@ internal sealed partial class TranslationSession
                 writer.Write("int", counterpart);
                 break;
             case "FirstOrDefault":
-                WriteType(writer, call.Type ?? throw new InvalidOperationException($"The LINQ call {call.Syntax} has no type."), counterpart, Location.None);
+                Types.WriteType(writer, call.Type ?? throw new InvalidOperationException($"The LINQ call {call.Syntax} has no type."), counterpart, Location.None);
                 break;
             case "Sum":
-                WriteSequenceType(writer, call.TargetMethod.ReturnType, counterpart, Location.None);
+                Types.WriteSequenceType(writer, call.TargetMethod.ReturnType, counterpart, Location.None);
                 break;
             case "MaxBy":
-                WriteSequenceType(writer, call.TargetMethod.TypeArguments[0], counterpart, Location.None);
+                Types.WriteSequenceType(writer, call.TargetMethod.TypeArguments[0], counterpart, Location.None);
                 break;
             case "Aggregate":
-                WriteType(writer, call.TargetMethod.TypeArguments[1], counterpart, Location.None);
+                Types.WriteType(writer, call.TargetMethod.TypeArguments[1], counterpart, Location.None);
                 break;
             default:
-                WriteSequenceType(writer, call.TargetMethod.TypeArguments[^1], counterpart, Location.None);
+                Types.WriteSequenceType(writer, call.TargetMethod.TypeArguments[^1], counterpart, Location.None);
                 break;
         }
     }
@@ -293,7 +293,7 @@ internal sealed partial class TranslationSession
         try
         {
             Main.WriteText($"var {Element}: ", counterpart);
-            WriteType(Main, elementType, counterpart, Location.None);
+            Types.WriteType(Main, elementType, counterpart, Location.None);
             Main.WriteText($" := {sequence}[{index}];", counterpart);
             Main.WriteLine();
             Main.WriteText($"{index} := {index} + 1;", counterpart);
@@ -334,7 +334,7 @@ internal sealed partial class TranslationSession
         string Next = context.CreateTemporary();
         ITypeSymbol NextType = Stage.TargetMethod.TypeArguments[^1];
 
-        BodyText.WriteTemporary(context, Next, p => WriteType(p, NextType, StageCounterpart, Location.None), Applied, StageCounterpart);
+        BodyText.WriteTemporary(context, Next, p => Types.WriteType(p, NextType, StageCounterpart, Location.None), Applied, StageCounterpart);
         WriteStages(context, call, isQuery, stageList, position + 1, functionTable, contained, Next, NextType, result, counterpart);
     }
 
@@ -495,7 +495,7 @@ internal sealed partial class TranslationSession
 
         SupportRules.CheckLambdaParameter(parameter);
         context.Writer.WriteText($"var {Names.GetParameterName(parameter)}: ", ParameterCounterpart);
-        WriteType(context.Writer, parameter.Type, ParameterCounterpart, DeclarationRules.GetLocation(parameter));
+        Types.WriteType(context.Writer, parameter.Type, ParameterCounterpart, DeclarationRules.GetLocation(parameter));
         context.Writer.WriteText($" := {value};", ParameterCounterpart);
         context.Writer.WriteLine();
     }

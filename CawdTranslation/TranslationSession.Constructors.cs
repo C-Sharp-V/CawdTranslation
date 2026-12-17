@@ -99,7 +99,7 @@ internal sealed partial class TranslationSession
         writer.Write(Names.GetFieldName(field.Member), NameCounterpart);
         writer.Write(":", NameCounterpart);
         writer.WriteSpace();
-        WriteType(writer, field.Type, TypeSyntax is null ? NameCounterpart : Counterpart.Of(TypeSyntax), NameLocation);
+        Types.WriteType(writer, field.Type, TypeSyntax is null ? NameCounterpart : Counterpart.Of(TypeSyntax), NameLocation);
         writeValue?.Invoke(writer);
         writer.WriteLine();
     }
@@ -517,7 +517,7 @@ internal sealed partial class TranslationSession
             writer.Write(Names.GetParameterName(Parameter), ArgumentCounterpart);
             writer.Write(":", ArgumentCounterpart);
             writer.WriteSpace();
-            WriteType(writer, Parameter.Type, ArgumentCounterpart, Syntax.GetLocation());
+            Types.WriteType(writer, Parameter.Type, ArgumentCounterpart, Syntax.GetLocation());
             writer.WriteText(" := ", ArgumentCounterpart);
             writer.Append(Value);
             writer.Write(";", ArgumentCounterpart);

@@ -1,14 +1,21 @@
 namespace CSharpV.Cawd.Translation;
 
+using System;
 using System.Collections.Generic;
-using System.Collections.Immutable;
 using System.Linq;
 using Microsoft.CodeAnalysis;
 
-/// <content>
+/// <summary>
 /// Translates types (see the Types section of the specification).
-/// </content>
-internal sealed partial class TranslationSession
+/// </summary>
+/// <param name="options">The options of the translation.</param>
+/// <param name="framework">The description of the CAWD framework.</param>
+/// <param name="sources">The compilations of the translation.</param>
+/// <param name="names">The names of the translation.</param>
+/// <param name="analysis">The analysis of methods and expressions.</param>
+/// <param name="invariants">The invariants of the types.</param>
+/// <param name="dependencies">Records the types that the translated code depends on.</param>
+internal sealed partial class TypeWriter(TranslatorOptions options, FrameworkDescription framework, SourceCompilations sources, DafnyNames names, MethodAnalysis analysis, InvariantConditions invariants, DependencyTracker dependencies)
 {
     /// <summary>
     /// Writes the translation of a type. All its tokens have the same counterpart.
@@ -63,26 +70,59 @@ internal sealed partial class TranslationSession
             WriteTypeList(writer, "<", ArgumentList, ">", counterpart, location);
     }
 
-    private bool TryGetSpecialTypeName(ITypeSymbol type, Location location, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? name)
+    /// <summary>
+    /// Writes the trait of a class, or the datatype of a structure, instead of the subset type of a type with invariants, as in an extends clause.
+    /// </summary>
+    /// <param name="writer">The writer.</param>
+    /// <param name="type">The type.</param>
+    /// <param name="counterpart">The counterpart of the tokens.</param>
+    /// <param name="location">The location for errors.</param>
+    /// <exception cref="UnsupportedException">The type is not supported.</exception>
+    public void WriteTraitType(DafnyWriter writer, ITypeSymbol type, Counterpart counterpart, Location location)
     {
-        if (type.SpecialType is SpecialType.System_Single or SpecialType.System_Double)
-        {
-            name = type.SpecialType == SpecialType.System_Single ? "float32" : "float64";
-            return true;
-        }
+        if (type is INamedTypeSymbol Named)
+            WriteDeclaredType(writer, Named, counterpart, location, isTrait: true);
+        else
+            WriteType(writer, type, counterpart, location);
+    }
 
-        if (type.SpecialType == SpecialType.System_Decimal)
-            throw UnsupportedException.Create(UnsupportedCode.DecimalType, "The type decimal is not supported.", location, type);
+    /// <summary>
+    /// Writes the type arguments that a type declaration passes to its trait: the names of all its type parameters, or nothing if it has none.
+    /// </summary>
+    /// <param name="writer">The writer.</param>
+    /// <param name="type">The declared type.</param>
+    /// <param name="counterpart">The counterpart of the tokens.</param>
+    public void WriteOwnTypeArguments(DafnyWriter writer, INamedTypeSymbol type, Counterpart counterpart)
+        => WriteTypeArguments(writer, type, counterpart, DeclarationRules.GetLocation(type));
 
-        if (type.SpecialType == SpecialType.System_Object)
-            throw UnsupportedException.Create(UnsupportedCode.UnsupportedType, "The type object is not supported.", location, type);
+    /// <summary>
+    /// Writes the type of a sequence, <c>seq&lt;&lt;&lt;elementType&gt;&gt;&gt;</c>.
+    /// </summary>
+    /// <param name="writer">The writer.</param>
+    /// <param name="elementType">The type of the elements.</param>
+    /// <param name="counterpart">The counterpart of the tokens.</param>
+    /// <param name="location">The location for errors.</param>
+    /// <exception cref="UnsupportedException">The type of the elements is not supported.</exception>
+    public void WriteSequenceType(DafnyWriter writer, ITypeSymbol elementType, Counterpart counterpart, Location location)
+    {
+        writer.WriteText("seq<", counterpart);
+        WriteType(writer, elementType, counterpart, location);
+        writer.Write(">", counterpart);
+    }
 
-        // nint and nuint have the size given by the options.
-        name = type.SpecialType is SpecialType.System_IntPtr or SpecialType.System_UIntPtr
-            ? $"{(type.SpecialType == SpecialType.System_UIntPtr ? "u" : string.Empty)}int{(Options.NativeIntegerSize == NativeIntegerSize.Bits32 ? "32" : "64")}"
-            : TypeRules.SpecialTypeNameTable.GetValueOrDefault(type.SpecialType);
-
-        return name is not null;
+    /// <summary>
+    /// Checks that a closure type is declared in the framework, as the action types, <see cref="Predicate{T}"/> and <see cref="Comparison{T}"/>, or in a compilation of the translation.
+    /// </summary>
+    /// <param name="type">The closure type.</param>
+    /// <param name="location">The location for errors.</param>
+    /// <exception cref="UnsupportedException">The closure type is not declared there.</exception>
+    /// <remarks>
+    /// A closure type must be declared in the framework, as the action types, Predicate&lt;T&gt; and Comparison&lt;T&gt;, or in a compilation of the list.
+    /// </remarks>
+    public void CheckClosureType(INamedTypeSymbol type, Location location)
+    {
+        if (!framework.TryGetType(type.OriginalDefinition, out _) && type.DeclaringSyntaxReferences.IsEmpty && !sources.TryResolve(type, out _))
+            throw UnsupportedException.Create(UnsupportedCode.UnsupportedDelegateType, $"The delegate type {type.ToDisplayString()} is not supported: only Func types, and the delegate types declared in the framework or in the compilation are.", location);
     }
 
     private void WriteArrayType(DafnyWriter writer, IArrayTypeSymbol type, Counterpart counterpart, Location location)
@@ -104,7 +144,7 @@ internal sealed partial class TranslationSession
             return;
 
         if (type.NullableAnnotation != NullableAnnotation.Annotated)
-            writer.Write(Names.GetTypeParameterName(type, location), counterpart);
+            writer.Write(names.GetTypeParameterName(type, location), counterpart);
         else if (!TryWriteNullableForm(writer, type, counterpart, location))
             throw UnsupportedException.Create(UnsupportedCode.NullableTypeParameter, $"The nullable type parameter {type.ToDisplayString()} is not supported.", location);
     }
@@ -154,15 +194,6 @@ internal sealed partial class TranslationSession
         WriteTypeList(writer, "<", [Underlying], ">", counterpart, location);
     }
 
-    // A closure type, a delegate type other than a Func type, is written as the trait of a class.
-    private void WriteDeclaredOrClosureType(DafnyWriter writer, INamedTypeSymbol type, Counterpart counterpart, Location location)
-    {
-        if (TypeRules.IsClosureType(type))
-            CheckClosureType(type, location);
-
-        WriteDeclaredType(writer, type, counterpart, location);
-    }
-
     private void WriteFunctionType(DafnyWriter writer, INamedTypeSymbol type, Counterpart counterpart, Location location)
     {
         if (TypeRules.CanBeNull(type))
@@ -181,29 +212,13 @@ internal sealed partial class TranslationSession
         WriteArrowOperand(writer, type.TypeArguments[^1], counterpart, location);
     }
 
-    // A parameter type or a result type that is itself an arrow type is enclosed in parentheses.
-    private void WriteArrowOperand(DafnyWriter writer, ITypeSymbol type, Counterpart counterpart, Location location)
+    // A closure type, a delegate type other than a Func type, is written as the trait of a class.
+    private void WriteDeclaredOrClosureType(DafnyWriter writer, INamedTypeSymbol type, Counterpart counterpart, Location location)
     {
-        if (TypeRules.IsFuncType(type))
-            WriteTypeList(writer, "(", [type], ")", counterpart, location);
-        else
-            WriteType(writer, type, counterpart, location);
-    }
+        if (TypeRules.IsClosureType(type))
+            CheckClosureType(type, location);
 
-    /// <summary>
-    /// Writes the trait of a class, or the datatype of a structure, instead of the subset type of a type with invariants, as in an extends clause.
-    /// </summary>
-    /// <param name="writer">The writer.</param>
-    /// <param name="type">The type.</param>
-    /// <param name="counterpart">The counterpart of the tokens.</param>
-    /// <param name="location">The location for errors.</param>
-    /// <exception cref="UnsupportedException">The type is not supported.</exception>
-    private void WriteTraitType(DafnyWriter writer, ITypeSymbol type, Counterpart counterpart, Location location)
-    {
-        if (type is INamedTypeSymbol Named)
-            WriteDeclaredType(writer, Named, counterpart, location, isTrait: true);
-        else
-            WriteType(writer, type, counterpart, location);
+        WriteDeclaredType(writer, type, counterpart, location);
     }
 
     // A class or a structure with invariants, and a span, is its subset type, e_<<#name>>, or d_<<#name>> if it can be null, unless the trait itself is written.
@@ -222,23 +237,32 @@ internal sealed partial class TranslationSession
         if (Kind == IdentifierKind.Datatype && !type.IsReadOnly)
             throw UnsupportedException.Create(UnsupportedCode.MutableStructure, $"The structure {type.ToDisplayString()} is not readonly.", location);
 
-        Dependencies.RequireType(type);
+        dependencies.RequireType(type);
 
-        if (!isTrait && Kind is IdentifierKind.Trait or IdentifierKind.Datatype && (HasInvariants(type) || TypeRules.IsSpan(type)))
+        if (!isTrait && Kind is IdentifierKind.Trait or IdentifierKind.Datatype && (invariants.HasInvariants(type) || TypeRules.IsSpan(type)))
         {
             IdentifierKind SubsetKind = Kind == IdentifierKind.Trait && TypeRules.CanBeNull(type) ? IdentifierKind.NullableInvariantSubset : IdentifierKind.InvariantSubset;
 
-            writer.Write(Names.GetTypeName(type, SubsetKind, location), counterpart);
+            writer.Write(names.GetTypeName(type, SubsetKind, location), counterpart);
             WriteTypeArguments(writer, type, counterpart, location);
             return;
         }
 
-        writer.Write(Names.GetTypeName(type, Kind, location), counterpart);
+        writer.Write(names.GetTypeName(type, Kind, location), counterpart);
 
         if (Kind is IdentifierKind.Trait or IdentifierKind.Interface && TypeRules.CanBeNull(type))
             writer.Write("?", counterpart);
 
         WriteTypeArguments(writer, type, counterpart, location);
+    }
+
+    // A parameter type or a result type that is itself an arrow type is enclosed in parentheses.
+    private void WriteArrowOperand(DafnyWriter writer, ITypeSymbol type, Counterpart counterpart, Location location)
+    {
+        if (TypeRules.IsFuncType(type))
+            WriteTypeList(writer, "(", [type], ")", counterpart, location);
+        else
+            WriteType(writer, type, counterpart, location);
     }
 
     private void WriteTypeList(DafnyWriter writer, string open, List<ITypeSymbol> typeList, string close, Counterpart counterpart, Location location)

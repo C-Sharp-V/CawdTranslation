@@ -67,7 +67,7 @@ internal sealed partial class TranslationSession
                 writer.WriteText(", ", GroupCounterpart);
 
             writer.WriteText($"{NameList[i]}: ", GroupCounterpart);
-            WriteType(writer, Invoke.Parameters[i].Type, GroupCounterpart, GroupLocation);
+            Types.WriteType(writer, Invoke.Parameters[i].Type, GroupCounterpart, GroupLocation);
         }
 
         writer.WriteText(") => ", GroupCounterpart);

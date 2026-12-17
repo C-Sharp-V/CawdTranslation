@@ -27,7 +27,7 @@ internal sealed partial class TranslationSession
         if (!HasSharedTranslation(Operand) && CanWriteType(Operand, TypeOfLocation))
         {
             writer.WriteText("TypeOf<", TypeOfCounterpart);
-            WriteType(writer, Operand, TypeOfCounterpart, TypeOfLocation);
+            Types.WriteType(writer, Operand, TypeOfCounterpart, TypeOfLocation);
             writer.WriteText(">()", TypeOfCounterpart);
             return;
         }
@@ -54,7 +54,7 @@ internal sealed partial class TranslationSession
 
         try
         {
-            Dependencies.RunDeferred(DependencyList, () => Recovery.RunTentatively(() => WriteType(new DafnyWriter(), type, Counterpart.Approximate, location)));
+            Dependencies.RunDeferred(DependencyList, () => Recovery.RunTentatively(() => Types.WriteType(new DafnyWriter(), type, Counterpart.Approximate, location)));
             return DependencyList.All(Externals.IsResolvedType);
         }
         catch (UnsupportedException)

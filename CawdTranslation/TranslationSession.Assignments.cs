@@ -393,14 +393,14 @@ internal sealed partial class TranslationSession
     // <<target>> <<operator>> (<<value>>), or <<function>>_<<t>>(<<target>>, <<value>>), with the conversions of the target before and after the operation.
     private void WriteIntegerCompound(DafnyWriter writer, ITypeSymbol targetType, ITypeSymbol operatorType, string? function, string? dafnyOperator, DafnyWriter read, DafnyWriter value, Counterpart counterpart, Location location)
     {
-        bool HasOutConversion = !HasSameDafnyType(targetType, operatorType);
+        bool HasOutConversion = !Types.HasSameDafnyType(targetType, operatorType);
 
         if (HasOutConversion)
             writer.Write("(", counterpart);
 
         if (function is not null)
         {
-            writer.WriteText($"{function}_{GetNumericName(operatorType)}(", counterpart);
+            writer.WriteText($"{function}_{Types.GetNumericName(operatorType)}(", counterpart);
             WriteNumericConversion(writer, p => p.Append(read), targetType, operatorType, counterpart);
             writer.WriteText(", ", counterpart);
             writer.Append(value);
@@ -424,7 +424,7 @@ internal sealed partial class TranslationSession
         if (HasOutConversion)
         {
             writer.WriteText(" as ", counterpart);
-            WriteType(writer, targetType, counterpart, location);
+            Types.WriteType(writer, targetType, counterpart, location);
             writer.Write(")", counterpart);
         }
     }
@@ -451,7 +451,7 @@ internal sealed partial class TranslationSession
             writer.Write("(", counterpart);
             writer.Append(value);
             writer.WriteText(" as ", counterpart);
-            WriteType(writer, enumType, counterpart, Location.None);
+            Types.WriteType(writer, enumType, counterpart, Location.None);
             writer.Write(")", counterpart);
         }
 

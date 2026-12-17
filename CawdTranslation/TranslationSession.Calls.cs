@@ -177,7 +177,7 @@ internal sealed partial class TranslationSession
         if (returnType is null)
             writer.WriteText("()", counterpart);
         else
-            WriteType(writer, returnType, counterpart, Location.None);
+            Types.WriteType(writer, returnType, counterpart, Location.None);
 
         writer.Write(">", counterpart);
     }
@@ -240,10 +240,10 @@ internal sealed partial class TranslationSession
                 if (i > 0)
                     writer.WriteText(", ", NameCounterpart);
 
-                WriteType(writer, method.TypeArguments[i], NameCounterpart, CallLocation);
+                Types.WriteType(writer, method.TypeArguments[i], NameCounterpart, CallLocation);
             }
 
-            WriteNullableTypeArguments(writer, method, FormList, NameCounterpart, CallLocation);
+            Types.WriteNullableTypeArguments(writer, method, FormList, NameCounterpart, CallLocation);
             writer.Write(">", NameCounterpart);
         }
 
@@ -276,7 +276,7 @@ internal sealed partial class TranslationSession
 
         Dependencies.RequireType(type);
         writer.Write(Names.GetTypeName(type, Kind, location), counterpart);
-        WriteTypeArguments(writer, type, counterpart, location);
+        Types.WriteTypeArguments(writer, type, counterpart, location);
         writer.Write(".", counterpart);
     }
 
@@ -439,7 +439,7 @@ internal sealed partial class TranslationSession
         DafnyWriter Copy = new();
 
         Copy.WriteText("new ", ValueCounterpart);
-        WriteType(Copy, destination.ElementType, ValueCounterpart, ValueLocation);
+        Types.WriteType(Copy, destination.ElementType, ValueCounterpart, ValueLocation);
         Copy.WriteText("[", ValueCounterpart);
         Copy.Append(Source);
         Copy.WriteText(".Length](i requires 0 <= i < ", ValueCounterpart);
@@ -532,7 +532,7 @@ internal sealed partial class TranslationSession
             Creation.Write("new", Counterpart.Of(creation.Syntax));
             Creation.WriteSpace();
             Creation.Write(Names.GetTypeName(Type, IdentifierKind.Class, CreationLocation), TypeCounterpart);
-            WriteTypeArguments(Creation, Type, TypeCounterpart, CreationLocation);
+            Types.WriteTypeArguments(Creation, Type, TypeCounterpart, CreationLocation);
             Creation.Write(".", TypeCounterpart);
         }
 

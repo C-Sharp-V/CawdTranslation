@@ -64,7 +64,7 @@ internal sealed partial class TranslationSession
 
             Creation.Write("new", StackAllocCounterpart);
             Creation.WriteSpace();
-            WriteType(Creation, ArrayType.ElementType, StackAllocCounterpart, StackAllocLocation);
+            Types.WriteType(Creation, ArrayType.ElementType, StackAllocCounterpart, StackAllocLocation);
             Creation.Write("[", StackAllocCounterpart);
             WriteValue(Creation, PartList[0]);
             Creation.Write("]", StackAllocCounterpart);
@@ -89,7 +89,7 @@ internal sealed partial class TranslationSession
 
         Dependencies.RequireType(spanType);
         writer.Write(Names.GetTypeName(spanType, IdentifierKind.Datatype, CreationLocation), counterpart);
-        WriteTypeArguments(writer, spanType, counterpart, CreationLocation);
+        Types.WriteTypeArguments(writer, spanType, counterpart, CreationLocation);
         writer.Write(".", counterpart);
         writer.Write(FromArrayName, counterpart);
         writer.Write("(", counterpart);
@@ -132,7 +132,7 @@ internal sealed partial class TranslationSession
 
         Dependencies.RequireType(Destination);
         writer.Write(Names.GetTypeName(Destination, IdentifierKind.Datatype, ConversionLocation), ValueCounterpart);
-        WriteTypeArguments(writer, Destination, ValueCounterpart, ConversionLocation);
+        Types.WriteTypeArguments(writer, Destination, ValueCounterpart, ConversionLocation);
         writer.Write(".", ValueCounterpart);
         writer.Write(FunctionName, ValueCounterpart);
         writer.Write("(", ValueCounterpart);

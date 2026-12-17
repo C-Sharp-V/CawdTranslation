@@ -125,12 +125,12 @@ internal sealed partial class TranslationSession
         if (returnType is null)
             writer.WriteText("()", counterpart);
         else
-            WriteType(writer, returnType, counterpart, Location.None);
+            Types.WriteType(writer, returnType, counterpart, Location.None);
 
         foreach (IArgumentOperation Argument in referenceArguments)
         {
             writer.WriteText(", ", counterpart);
-            WriteType(writer, Argument.Parameter?.Type ?? throw new InvalidOperationException($"The argument {Argument.Syntax} has no parameter."), counterpart, Location.None);
+            Types.WriteType(writer, Argument.Parameter?.Type ?? throw new InvalidOperationException($"The argument {Argument.Syntax} has no parameter."), counterpart, Location.None);
         }
 
         writer.WriteText(")>", counterpart);
@@ -157,7 +157,7 @@ internal sealed partial class TranslationSession
             if (!context.IsReassigning)
             {
                 Main.WriteText(": ", counterpart);
-                WriteType(Main, temporaryList[i].Type, counterpart, location);
+                Types.WriteType(Main, temporaryList[i].Type, counterpart, location);
             }
         }
 

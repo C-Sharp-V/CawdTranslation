@@ -143,7 +143,7 @@ internal sealed partial class TranslationSession
         foreach (IFieldSymbol Field in type.GetMembers().OfType<IFieldSymbol>().Where(p => p.IsConst && !p.IsImplicitlyDeclared))
         {
             SupportRules.CheckAttributes(Field, AttributeTarget.Other);
-            WriteType(new DafnyWriter(), Field.Type, Counterpart.Approximate, DeclarationRules.GetLocation(Field));
+            Types.WriteType(new DafnyWriter(), Field.Type, Counterpart.Approximate, DeclarationRules.GetLocation(Field));
         }
     }
 

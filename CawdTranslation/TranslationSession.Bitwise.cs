@@ -14,10 +14,6 @@ using Microsoft.CodeAnalysis.Operations;
 /// </content>
 internal sealed partial class TranslationSession
 {
-    // The Dafny name of an integer type or char, such as int32, used in the names of the functions of the framework.
-    private string GetNumericName(ITypeSymbol type)
-        => TryGetSpecialTypeName(type, Location.None, out string? Name) ? Name : throw new InvalidOperationException($"The type {type.ToDisplayString()} is not an integer type.");
-
     private static ITypeSymbol GetUnderlyingType(ITypeSymbol enumType)
         => ((INamedTypeSymbol)enumType).EnumUnderlyingType ?? throw new InvalidOperationException($"The enum {enumType.ToDisplayString()} has no underlying type.");
 
@@ -45,7 +41,7 @@ internal sealed partial class TranslationSession
         if (OperationRules.IsUnchecked(conversion.Syntax))
         {
             bool IsEnum = Destination.TypeKind == TypeKind.Enum;
-            string Target = GetNumericName(IsEnum ? GetUnderlyingType(Destination) : Destination);
+            string Target = Types.GetNumericName(IsEnum ? GetUnderlyingType(Destination) : Destination);
 
             if (IsEnum)
                 writer.Write("(", WholeCounterpart);
@@ -57,14 +53,14 @@ internal sealed partial class TranslationSession
             if (IsEnum)
             {
                 writer.WriteText(" as ", WholeCounterpart);
-                WriteType(writer, Destination, TypeCounterpart, CastLocation);
+                Types.WriteType(writer, Destination, TypeCounterpart, CastLocation);
                 writer.Write(")", WholeCounterpart);
             }
 
             return;
         }
 
-        if (HasSameDafnyType(Source, Destination))
+        if (Types.HasSameDafnyType(Source, Destination))
         {
             WriteValue(writer, conversion.Operand);
             return;
@@ -73,14 +69,9 @@ internal sealed partial class TranslationSession
         writer.Write("(", WholeCounterpart);
         WriteValue(writer, conversion.Operand);
         writer.WriteText(" as ", TypeCounterpart);
-        WriteType(writer, Destination, TypeCounterpart, CastLocation);
+        Types.WriteType(writer, Destination, TypeCounterpart, CastLocation);
         writer.Write(")", WholeCounterpart);
     }
-
-    // Two types have the same Dafny type if they are the same type, or integer types or char translated to the same name, such as int and nint.
-    private bool HasSameDafnyType(ITypeSymbol source, ITypeSymbol destination)
-        => source.Equals(destination, SymbolEqualityComparer.Default) ||
-           (TryGetSpecialTypeName(source, Location.None, out string? SourceName) && TryGetSpecialTypeName(destination, Location.None, out string? DestinationName) && SourceName == DestinationName);
 
     // <<expression>> for a type it converts to, and (if <<expression>> != null && <<expression>> is <<type>> then <<expression>> as <<type>> else null) for a derived type.
     private void WriteAs(DafnyWriter writer, IConversionOperation conversion)
@@ -136,7 +127,7 @@ internal sealed partial class TranslationSession
 
         if (Function is not null && TypeRules.IsIntegerType(Left))
         {
-            writer.WriteText($"{Function}_{GetNumericName(binary.Type ?? Left)}(", OperatorCounterpart);
+            writer.WriteText($"{Function}_{Types.GetNumericName(binary.Type ?? Left)}(", OperatorCounterpart);
             WriteValue(writer, binary.LeftOperand);
             writer.WriteText(", ", OperatorCounterpart);
             WriteValue(writer, binary.RightOperand);
@@ -166,7 +157,7 @@ internal sealed partial class TranslationSession
     // (BitAnd_<<u>>(<<x>> as <<u>>, <<y>> as <<u>>) as <<#enum>>), or BitNot_<<u>> with one operand.
     private void WriteEnumBitwise(DafnyWriter writer, string function, ITypeSymbol enumType, Action<DafnyWriter> left, Action<DafnyWriter>? right, Counterpart counterpart)
     {
-        string Underlying = GetNumericName(GetUnderlyingType(enumType));
+        string Underlying = Types.GetNumericName(GetUnderlyingType(enumType));
 
         writer.WriteText($"({function}_{Underlying}(", counterpart);
         left(writer);
@@ -180,7 +171,7 @@ internal sealed partial class TranslationSession
         }
 
         writer.WriteText(") as ", counterpart);
-        WriteType(writer, enumType, counterpart, Location.None);
+        Types.WriteType(writer, enumType, counterpart, Location.None);
         writer.Write(")", counterpart);
     }
 
@@ -195,7 +186,7 @@ internal sealed partial class TranslationSession
             writer.Write("(", WholeCounterpart);
             ValueText.WriteBinaryOperation(writer, binary, p => WriteValue(p, binary.LeftOperand), Operator, p => WriteValue(p, binary.RightOperand));
             writer.WriteText(" as ", counterpart);
-            WriteType(writer, GetUnderlyingType(left), counterpart, Location.None);
+            Types.WriteType(writer, GetUnderlyingType(left), counterpart, Location.None);
             writer.Write(")", WholeCounterpart);
             return;
         }
@@ -217,7 +208,7 @@ internal sealed partial class TranslationSession
         writer.Write("(", counterpart);
         WriteValue(writer, operand);
         writer.WriteText(" as ", counterpart);
-        WriteType(writer, enumType, counterpart, Location.None);
+        Types.WriteType(writer, enumType, counterpart, Location.None);
         writer.Write(")", counterpart);
     }
 
@@ -229,7 +220,7 @@ internal sealed partial class TranslationSession
 
         if (Type is not null && TypeRules.IsIntegerType(Type))
         {
-            writer.WriteText($"BitNot_{GetNumericName(Type)}(", OperatorCounterpart);
+            writer.WriteText($"BitNot_{Types.GetNumericName(Type)}(", OperatorCounterpart);
             WriteValue(writer, unary.Operand);
             writer.Write(")", OperatorCounterpart);
             return;
@@ -293,7 +284,7 @@ internal sealed partial class TranslationSession
         if (X.Type is not ITypeSymbol EnumType || !TypeRules.IsFlagsEnum(EnumType) || !EnumType.Equals(Y.Type, SymbolEqualityComparer.Default))
             throw UnsupportedException.Create(UnsupportedCode.BitwiseOperator, $"HasFlag in {invocation.Syntax} is not called on an enum with the Flags attribute, with an argument of the same type.", invocation.Syntax.GetLocation());
 
-        string Underlying = GetNumericName(GetUnderlyingType(EnumType));
+        string Underlying = Types.GetNumericName(GetUnderlyingType(EnumType));
         DafnyWriter Flag = new();
 
         WriteValue(Flag, Y);

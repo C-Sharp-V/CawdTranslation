@@ -23,13 +23,6 @@ internal sealed partial class TranslationSession
     private readonly Dictionary<ILocalSymbol, bool> BoxedTable = new(SymbolEqualityComparer.Default);
     private readonly List<DafnyWriter> ClosureList = [];
 
-    // A closure type must be declared in the framework, as the action types, Predicate<T> and Comparison<T>, or in a compilation of the list.
-    private void CheckClosureType(INamedTypeSymbol type, Location location)
-    {
-        if (!Framework.TryGetType(type.OriginalDefinition, out _) && type.DeclaringSyntaxReferences.IsEmpty && !Sources.TryResolve(type, out _))
-            throw UnsupportedException.Create(UnsupportedCode.UnsupportedDelegateType, $"The delegate type {type.ToDisplayString()} is not supported: only Func types, and the delegate types declared in the framework or in the compilation are.", location);
-    }
-
     // Writes the classes of the closures of the type just translated after its declarations, and forgets them.
     private void WriteClosures(DafnyWriter writer)
     {
@@ -49,7 +42,7 @@ internal sealed partial class TranslationSession
         INamedTypeSymbol ActionType = (INamedTypeSymbol)(creation.Type ?? throw new System.InvalidOperationException($"The conversion {creation.Syntax} has no type."));
         Counterpart CreationCounterpart = Counterpart.Of(creation.Syntax);
         Location CreationLocation = creation.Syntax.GetLocation();
-        CheckClosureType(ActionType, CreationLocation);
+        Types.CheckClosureType(ActionType, CreationLocation);
 
         IMethodSymbol Enclosing = GetEnclosingMethod(creation);
         List<ITypeParameterSymbol> TypeParameterList = GetClosureTypeParameters(Enclosing);
@@ -189,7 +182,7 @@ internal sealed partial class TranslationSession
         }
 
         writer.WriteText(" extends ", counterpart);
-        WriteTraitType(writer, actionType.WithNullableAnnotation(NullableAnnotation.NotAnnotated), counterpart, Location.None);
+        Types.WriteTraitType(writer, actionType.WithNullableAnnotation(NullableAnnotation.NotAnnotated), counterpart, Location.None);
         writer.WriteLine();
         writer.Write("{", counterpart);
         writer.WriteLine();
@@ -202,7 +195,7 @@ internal sealed partial class TranslationSession
         List<(string Name, System.Action<DafnyWriter> WriteType)> FieldList = [.. capturedList.Select(p => (Names.GetVariableName(p), (System.Action<DafnyWriter>)(q => WriteCapturedType(q, p, counterpart))))];
 
         if (receiverType is not null)
-            FieldList.Add((ReceiverName, p => WriteType(p, receiverType.WithNullableAnnotation(NullableAnnotation.NotAnnotated), counterpart, Location.None)));
+            FieldList.Add((ReceiverName, p => Types.WriteType(p, receiverType.WithNullableAnnotation(NullableAnnotation.NotAnnotated), counterpart, Location.None)));
 
         foreach ((string Name, System.Action<DafnyWriter> WriteFieldType) in FieldList)
         {
@@ -252,13 +245,13 @@ internal sealed partial class TranslationSession
             return;
         }
 
-        WriteType(writer, variable is ILocalSymbol Copied ? Copied.Type : ((IParameterSymbol)variable).Type, counterpart, DeclarationRules.GetLocation(variable));
+        Types.WriteType(writer, variable is ILocalSymbol Copied ? Copied.Type : ((IParameterSymbol)variable).Type, counterpart, DeclarationRules.GetLocation(variable));
     }
 
     private void WriteCellType(DafnyWriter writer, ITypeSymbol type, Counterpart counterpart)
     {
         writer.WriteText($"{CellName}<", counterpart);
-        WriteType(writer, type, counterpart, Location.None);
+        Types.WriteType(writer, type, counterpart, Location.None);
         writer.Write(">", counterpart);
     }
 
@@ -275,7 +268,7 @@ internal sealed partial class TranslationSession
                 writer.WriteText(", ", counterpart);
 
             writer.WriteText($"{Names.GetParameterName(Invoke.OriginalDefinition.Parameters[i])}: ", counterpart);
-            WriteType(writer, Invoke.Parameters[i].Type, counterpart, Location.None);
+            Types.WriteType(writer, Invoke.Parameters[i].Type, counterpart, Location.None);
         }
 
         writer.Write(")", counterpart);
@@ -284,7 +277,7 @@ internal sealed partial class TranslationSession
         if (!Invoke.ReturnsVoid)
         {
             writer.WriteText($" returns ({ResultName}: ", counterpart);
-            WriteType(writer, Invoke.ReturnType, counterpart, Location.None);
+            Types.WriteType(writer, Invoke.ReturnType, counterpart, Location.None);
             writer.Write(")", counterpart);
         }
 
@@ -309,7 +302,7 @@ internal sealed partial class TranslationSession
             IParameterSymbol Parameter = lambda.Symbol.Parameters[i];
 
             writer.WriteText($"var {Names.GetParameterName(Parameter)}: ", counterpart);
-            WriteType(writer, Parameter.Type, counterpart, DeclarationRules.GetLocation(Parameter));
+            Types.WriteType(writer, Parameter.Type, counterpart, DeclarationRules.GetLocation(Parameter));
             writer.WriteText($" := {Names.GetParameterName(Invoke.OriginalDefinition.Parameters[i])};", counterpart);
             writer.WriteLine();
         }

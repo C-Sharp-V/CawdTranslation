@@ -36,7 +36,7 @@ internal sealed partial class TranslationSession
         Writer.WriteSpace();
         Writer.Write("=", NameCounterpart);
         Writer.WriteSpace();
-        WriteType(Writer, Underlying, UnderlyingSyntax is null ? NameCounterpart : Counterpart.Of(UnderlyingSyntax), TypeLocation);
+        Types.WriteType(Writer, Underlying, UnderlyingSyntax is null ? NameCounterpart : Counterpart.Of(UnderlyingSyntax), TypeLocation);
         Writer.WriteLine();
 
         FileList.Add(Writer.ToFile($"{Name}.dfy"));
@@ -52,7 +52,7 @@ internal sealed partial class TranslationSession
             SupportRules.CheckModifiers(Part.Modifiers, [], type);
 
         // An interface has no invariants: a tag is reported.
-        _ = GetOwnInvariants(type);
+        _ = Invariants.GetOwnInvariants(type);
 
         SupportRules.CheckAttributes(type, AttributeTarget.Other);
         CheckBases(type, TypeLocation);
@@ -121,7 +121,7 @@ internal sealed partial class TranslationSession
 
             writer.Write(",", BaseCounterpart);
             writer.WriteSpace();
-            WriteTraitType(writer, Base.WithNullableAnnotation(NullableAnnotation.NotAnnotated), BaseCounterpart, BaseLocation);
+            Types.WriteTraitType(writer, Base.WithNullableAnnotation(NullableAnnotation.NotAnnotated), BaseCounterpart, BaseLocation);
         }
     }
 

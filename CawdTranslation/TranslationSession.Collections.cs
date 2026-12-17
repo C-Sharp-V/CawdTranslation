@@ -129,7 +129,7 @@ internal sealed partial class TranslationSession
         Creation.Write("new", counterpart);
         Creation.WriteSpace();
         Creation.Write(Names.GetTypeName(type, IdentifierKind.Class, CreationLocation), counterpart);
-        WriteTypeArguments(Creation, type, counterpart, CreationLocation);
+        Types.WriteTypeArguments(Creation, type, counterpart, CreationLocation);
         Creation.Write(".", counterpart);
         Creation.Write(Names.GetName(IdentifierKind.Constructor, Identifiers.GetMemberId(Constructor.OriginalDefinition), type.Name, CreationLocation), counterpart);
         Creation.WriteText("()", counterpart);
@@ -212,9 +212,9 @@ internal sealed partial class TranslationSession
         Writer.WriteText($"var {Sequence}: ", counterpart);
 
         if (IsArray)
-            WriteType(Writer, SourceType, counterpart, SourceLocation);
+            Types.WriteType(Writer, SourceType, counterpart, SourceLocation);
         else
-            WriteSequenceType(Writer, ElementType, counterpart, SourceLocation);
+            Types.WriteSequenceType(Writer, ElementType, counterpart, SourceLocation);
 
         Writer.WriteText(" := ", counterpart);
         Writer.Append(Value);
@@ -230,7 +230,7 @@ internal sealed partial class TranslationSession
             DafnyWriter ItemValue = new();
 
             Writer.WriteText($"var {Item}: ", counterpart);
-            WriteType(Writer, ElementType, counterpart, SourceLocation);
+            Types.WriteType(Writer, ElementType, counterpart, SourceLocation);
             Writer.WriteText($" := {Sequence}[{Index}];", counterpart);
             Writer.WriteLine();
             Writer.WriteText($"{Index} := {Index} + 1;", counterpart);

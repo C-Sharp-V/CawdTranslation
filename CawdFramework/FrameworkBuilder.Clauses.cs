@@ -49,7 +49,7 @@ internal sealed partial class FrameworkBuilder
             bool IsFirst = true;
 
             Session.WriteInheritedFrameworkMembers(Redeclarations, Symbol, new HashSet<ISymbol>(SymbolEqualityComparer.Default), Counterpart.Approximate, ref IsFirst);
-            Session.WriteOwnTypeArguments(TypeArguments, Symbol, Counterpart.Approximate);
+            Session.Types.WriteOwnTypeArguments(TypeArguments, Symbol, Counterpart.Approximate);
 
             List<string> TypeParameterNames = GetListNames(TypeArguments.Text, 0, isTypeParameterList: true, out _);
 

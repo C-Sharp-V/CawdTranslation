@@ -237,7 +237,7 @@ internal sealed partial class TranslationSession
         if (HasPostconditions)
             writer.WriteText($"({ContractConditions.ResultKeyword}: ", nameCounterpart);
 
-        WriteType(writer, type, typeCounterpart, location);
+        Types.WriteType(writer, type, typeCounterpart, location);
 
         if (HasPostconditions)
             writer.Write(")", nameCounterpart);

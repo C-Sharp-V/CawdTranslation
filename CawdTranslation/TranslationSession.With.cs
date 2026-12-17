@@ -65,7 +65,7 @@ internal sealed partial class TranslationSession
         Creation.Write("new", WithCounterpart);
         Creation.WriteSpace();
         Creation.Write(Names.GetTypeName(Type, IdentifierKind.Class, WithLocation), WithCounterpart);
-        WriteTypeArguments(Creation, Type, WithCounterpart, WithLocation);
+        Types.WriteTypeArguments(Creation, Type, WithCounterpart, WithLocation);
         Creation.Write(".", WithCounterpart);
         Creation.Write(Names.GetName(IdentifierKind.Constructor, Identifiers.GetMemberId(CopyConstructor), Type.Name, WithLocation), WithCounterpart);
         Creation.Write("(", WithCounterpart);

@@ -39,7 +39,7 @@ internal sealed partial class TranslationSession
         Writer.Write(Names.GetLocalName(local), counterpart);
         Writer.Write(":", counterpart);
         Writer.WriteSpace();
-        WriteType(Writer, local.Type, counterpart, DeclarationRules.GetLocation(local));
+        Types.WriteType(Writer, local.Type, counterpart, DeclarationRules.GetLocation(local));
         Writer.Write(";", counterpart);
         Writer.WriteLine();
     }
@@ -227,7 +227,7 @@ internal sealed partial class TranslationSession
             WriteNonNullTypeName(p, type, counterpart, location);
         }
 
-        if (HasInvariants(type))
+        if (Invariants.HasInvariants(type))
             WriteInvariantConversion(writer, type, counterpart, WriteAs);
         else
             WriteAs(writer);
@@ -238,7 +238,7 @@ internal sealed partial class TranslationSession
     {
         Dependencies.RequireType(type);
         writer.Write(Names.GetTypeName(type, type.TypeKind == TypeKind.Interface ? IdentifierKind.Interface : IdentifierKind.Trait, location), counterpart);
-        WriteTypeArguments(writer, type, counterpart, location);
+        Types.WriteTypeArguments(writer, type, counterpart, location);
     }
 
     // The translation of <<value>> == <<constant>>.

@@ -97,7 +97,7 @@ internal sealed partial class TranslationSession
 
         string Result = Context.CreateTemporary();
 
-        BodyText.WriteTemporary(Context, Result, p => WriteType(p, Type, SwitchCounterpart, SwitchLocation), value: null, SwitchCounterpart);
+        BodyText.WriteTemporary(Context, Result, p => Types.WriteType(p, Type, SwitchCounterpart, SwitchLocation), value: null, SwitchCounterpart);
         WriteSwitchArms(Context, switchExpression, 0, Value, inputType, Result);
         writer.Write(Result, SwitchCounterpart);
     }

@@ -31,6 +31,8 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
         Conditions = new(Sources, Recovery);
         Members = new(framework, Sources, Externals, Excluded, this);
         Analysis = new(framework, Sources, Externals, Excluded, Names, Catalog, Conditions, Members, State);
+        Invariants = new(Sources, Analysis);
+        Types = new(options, framework, Sources, Names, Analysis, Invariants, Dependencies);
     }
     #endregion
 
@@ -45,6 +47,7 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
     private readonly DependencyTracker Dependencies;
     private readonly ContractConditions Conditions;
     private readonly MemberResolver Members;
+    private readonly InvariantConditions Invariants;
     private readonly TranslationState State = new();
 
     #region Properties
@@ -67,6 +70,11 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
     /// Gets the analysis of the methods and of their expressions.
     /// </summary>
     public MethodAnalysis Analysis { get; }
+
+    /// <summary>
+    /// Gets the writer of types.
+    /// </summary>
+    public TypeWriter Types { get; }
     #endregion
 
     /// <summary>

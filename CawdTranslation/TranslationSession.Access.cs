@@ -86,7 +86,7 @@ internal sealed partial class TranslationSession
             DafnyWriter Main = Context.Writer;
             string Temporary = Context.CreateTemporary();
 
-            BodyText.WriteTemporary(Context, Temporary, p => WriteType(p, Type, Question, access.Syntax.GetLocation()), value: null, Question);
+            BodyText.WriteTemporary(Context, Temporary, p => Types.WriteType(p, Type, Question, access.Syntax.GetLocation()), value: null, Question);
             Main.WriteText("if ", Question);
             Main.Append(Test);
             Main.WriteLine();
@@ -292,10 +292,10 @@ internal sealed partial class TranslationSession
         string Temporary = Context.CreateTemporary();
         DafnyWriter Creation = new();
 
-        BodyText.WriteTemporary(Context, Temporary, p => WriteSequenceType(p, ElementType, IndexCounterpart, ElementLocation), Slice, IndexCounterpart);
+        BodyText.WriteTemporary(Context, Temporary, p => Types.WriteSequenceType(p, ElementType, IndexCounterpart, ElementLocation), Slice, IndexCounterpart);
         Creation.Write("new", IndexCounterpart);
         Creation.WriteSpace();
-        WriteType(Creation, ElementType, IndexCounterpart, ElementLocation);
+        Types.WriteType(Creation, ElementType, IndexCounterpart, ElementLocation);
         Creation.WriteText($"[|{Temporary}|](i requires 0 <= i < |{Temporary}| => {Temporary}[i])", IndexCounterpart);
         WriteCreationResult(writer, element, Creation, ArrayType);
     }

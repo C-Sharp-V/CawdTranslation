@@ -23,7 +23,7 @@ internal sealed partial class TranslationSession
         if (Kind is not null)
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedUnverifiedMember, $"The unverified {Kind} {member.ToDisplayString()} of {type.ToDisplayString()} is not supported in a verified type.", DeclarationRules.GetLocation(member), member);
 
-        if (HasInvariants(type))
+        if (Invariants.HasInvariants(type))
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedUnverifiedMember, $"The unverified member {member.ToDisplayString()} of {type.ToDisplayString()} is not supported, since the type has invariants.", DeclarationRules.GetLocation(member), member);
     }
 }

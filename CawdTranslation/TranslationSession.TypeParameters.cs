@@ -42,15 +42,6 @@ internal sealed partial class TranslationSession
         writer.Write(">", OwnList is null ? nameCounterpart : Counterpart.Of(OwnList.GreaterThanToken));
     }
 
-    /// <summary>
-    /// Writes the type arguments that a type declaration passes to its trait: the names of all its type parameters, or nothing if it has none.
-    /// </summary>
-    /// <param name="writer">The writer.</param>
-    /// <param name="type">The declared type.</param>
-    /// <param name="counterpart">The counterpart of the tokens.</param>
-    public void WriteOwnTypeArguments(DafnyWriter writer, INamedTypeSymbol type, Counterpart counterpart)
-        => WriteTypeArguments(writer, type, counterpart, DeclarationRules.GetLocation(type));
-
     private static TypeParameterListSyntax? GetTypeParameterList(INamedTypeSymbol type)
         => type.DeclaringSyntaxReferences.Select(p => p.GetSyntax()).OfType<TypeDeclarationSyntax>().Select(p => p.TypeParameterList).FirstOrDefault(p => p is not null);
 
@@ -93,7 +84,7 @@ internal sealed partial class TranslationSession
         if (constraint is not INamedTypeSymbol Named || Named.TypeKind is not (TypeKind.Class or TypeKind.Interface) || annotation == NullableAnnotation.Annotated)
             throw UnsupportedConstraint(typeParameter, constraint.ToDisplayString(), location);
 
-        if (HasInvariants(Named))
+        if (Invariants.HasInvariants(Named))
             throw UnsupportedException.Create(UnsupportedCode.InvariantTypeAsBound, $"The constraint {constraint.ToDisplayString()} of the type parameter {typeParameter.Name} is a class with invariants.", location);
 
         if (HasBases(Named))
@@ -102,7 +93,7 @@ internal sealed partial class TranslationSession
         writer.WriteSpace();
         writer.Write("extends", counterpart);
         writer.WriteSpace();
-        WriteType(writer, Named.WithNullableAnnotation(NullableAnnotation.NotAnnotated), counterpart, location);
+        Types.WriteType(writer, Named.WithNullableAnnotation(NullableAnnotation.NotAnnotated), counterpart, location);
     }
 
     // A class used as a constraint must have no base class other than object and no interface, and an interface no base interface,

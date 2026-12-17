@@ -224,7 +224,7 @@ internal sealed partial class TranslationSession
         }
         else if (ResultType is not null)
         {
-            BodyText.WriteTemporary(context, name, p => WriteType(p, ResultType, counterpart, call.Syntax.GetLocation()), Call, counterpart);
+            BodyText.WriteTemporary(context, name, p => Types.WriteType(p, ResultType, counterpart, call.Syntax.GetLocation()), Call, counterpart);
         }
         else
         {

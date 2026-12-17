@@ -51,7 +51,7 @@ internal sealed partial class TranslationSession
 
             Writer.Write(Names.GetFieldName(FieldList[i].Member), FieldCounterpart);
             Writer.WriteText(": ", FieldCounterpart);
-            WriteType(Writer, FieldList[i].Type, FieldCounterpart, FieldList[i].Identifier.GetLocation());
+            Types.WriteType(Writer, FieldList[i].Type, FieldCounterpart, FieldList[i].Identifier.GetLocation());
         }
 
         Writer.Write(")", NameCounterpart);
@@ -127,8 +127,8 @@ internal sealed partial class TranslationSession
 
         // The static method of a structure with invariants returns its subset type, and Dafny proves the invariant at its return.
         writer.WriteText(" returns (result: ", NameCounterpart);
-        writer.Write(HasInvariants(type) ? Names.GetTypeName(type, IdentifierKind.InvariantSubset, NameLocation) : name, NameCounterpart);
-        WriteOwnTypeArguments(writer, type, NameCounterpart);
+        writer.Write(Invariants.HasInvariants(type) ? Names.GetTypeName(type, IdentifierKind.InvariantSubset, NameLocation) : name, NameCounterpart);
+        Types.WriteOwnTypeArguments(writer, type, NameCounterpart);
         writer.Write(")", NameCounterpart);
         writer.WriteLine();
         WriteRequiresClauses(writer, constructor);
@@ -164,7 +164,7 @@ internal sealed partial class TranslationSession
             Writer.WriteText("var ", FieldCounterpart);
             Writer.Write(Names.GetFieldName(Field.Member), FieldCounterpart);
             Writer.WriteText(": ", FieldCounterpart);
-            WriteType(Writer, Field.Type, FieldCounterpart, Field.Identifier.GetLocation());
+            Types.WriteType(Writer, Field.Type, FieldCounterpart, Field.Identifier.GetLocation());
 
             if (Value is not null)
             {
@@ -216,7 +216,7 @@ internal sealed partial class TranslationSession
         string Temporary = context.CreateTemporary();
 
         Writer.WriteText($"var {Temporary}: ", InitializerCounterpart);
-        WriteType(Writer, type, InitializerCounterpart, InitializerLocation);
+        Types.WriteType(Writer, type, InitializerCounterpart, InitializerLocation);
         Writer.WriteText(" := ", InitializerCounterpart);
         Writer.Append(Creation);
         Writer.Write(";", InitializerCounterpart);
@@ -230,7 +230,7 @@ internal sealed partial class TranslationSession
             Writer.WriteText("var ", InitializerCounterpart);
             Writer.Write(FieldName, FieldCounterpart);
             Writer.WriteText(": ", InitializerCounterpart);
-            WriteType(Writer, Field.Type, FieldCounterpart, Field.Identifier.GetLocation());
+            Types.WriteType(Writer, Field.Type, FieldCounterpart, Field.Identifier.GetLocation());
             Writer.WriteText($" := {Temporary}.{FieldName};", InitializerCounterpart);
             Writer.WriteLine();
         }
@@ -275,7 +275,7 @@ internal sealed partial class TranslationSession
         if (type.DeclaringSyntaxReferences.IsEmpty)
         {
             writer.Write(Names.GetTypeName(type, IdentifierKind.Datatype, Location.None), counterpart);
-            WriteTypeArguments(writer, type, counterpart, Location.None);
+            Types.WriteTypeArguments(writer, type, counterpart, Location.None);
             writer.Write(".", counterpart);
             writer.Write(Names.GetTypeName(type, IdentifierKind.DatatypeConstructor, Location.None), counterpart);
             return;

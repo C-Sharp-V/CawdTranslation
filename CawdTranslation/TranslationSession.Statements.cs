@@ -216,7 +216,7 @@ internal sealed partial class TranslationSession
         Writer.Write(Names.GetLocalName(Local), Counterpart.Of(declarator.Identifier));
         Writer.Write(":", TypeCounterpart);
         Writer.WriteSpace();
-        WriteType(Writer, Local.Type, TypeCounterpart, declaration.Type.GetLocation());
+        Types.WriteType(Writer, Local.Type, TypeCounterpart, declaration.Type.GetLocation());
 
         if (Value is not null && declarator.Initializer is EqualsValueClauseSyntax Equals)
         {

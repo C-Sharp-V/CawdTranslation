@@ -71,9 +71,9 @@ internal sealed partial class TranslationSession
         Writer.WriteText($"var {Sequence}: ", CollectionCounterpart);
 
         if (IsIndexed)
-            WriteType(Writer, CollectionType, CollectionCounterpart, CollectionLocation);
+            Types.WriteType(Writer, CollectionType, CollectionCounterpart, CollectionLocation);
         else
-            WriteSequenceType(Writer, ElementType, CollectionCounterpart, CollectionLocation);
+            Types.WriteSequenceType(Writer, ElementType, CollectionCounterpart, CollectionLocation);
 
         Writer.WriteText(" := ", CollectionCounterpart);
         Writer.Append(Value);
@@ -105,7 +105,7 @@ internal sealed partial class TranslationSession
                 Writer.WriteSpace();
                 Writer.Write(Names.GetLocalName(Local), NameCounterpart);
                 Writer.WriteText(": ", NameCounterpart);
-                WriteType(Writer, Local.Type, NameCounterpart, Declared.Identifier.GetLocation());
+                Types.WriteType(Writer, Local.Type, NameCounterpart, Declared.Identifier.GetLocation());
                 Writer.WriteText(" := ", NameCounterpart);
                 WriteElementConversion(Writer, Element, Info.ElementConversion, ElementType, Local.Type, InCounterpart, Declared.Identifier.GetLocation());
                 Writer.Write(";", NameCounterpart);

@@ -100,7 +100,7 @@ internal sealed partial class TranslationSession
 
         if (OperationRules.IsUnchecked(conversion.Syntax))
         {
-            writer.WriteText($"Saturate{TypeRules.GetFloatSize(source)}_{GetNumericName(destination)}(", WholeCounterpart);
+            writer.WriteText($"Saturate{TypeRules.GetFloatSize(source)}_{Types.GetNumericName(destination)}(", WholeCounterpart);
             WriteValue(writer, conversion.Operand);
             writer.Write(")", WholeCounterpart);
             return true;
@@ -109,7 +109,7 @@ internal sealed partial class TranslationSession
         writer.WriteText("(FloatTruncate(", WholeCounterpart);
         WriteValue(writer, conversion.Operand);
         writer.WriteText(") as ", WholeCounterpart);
-        WriteType(writer, destination, WholeCounterpart, CastLocation);
+        Types.WriteType(writer, destination, WholeCounterpart, CastLocation);
         writer.Write(")", WholeCounterpart);
         return true;
     }

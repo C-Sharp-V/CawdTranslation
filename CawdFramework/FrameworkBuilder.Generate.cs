@@ -202,9 +202,9 @@ internal sealed partial class FrameworkBuilder
 
             Number++;
             Writer.WriteText($"class Probe{Number}", Counterpart.Approximate);
-            Session.WriteOwnTypeArguments(Writer, Symbol, Counterpart.Approximate);
+            Session.Types.WriteOwnTypeArguments(Writer, Symbol, Counterpart.Approximate);
             Writer.WriteText($" extends {Session.Names.GetFrameworkTypeNames(Symbol)[0]}", Counterpart.Approximate);
-            Session.WriteOwnTypeArguments(Writer, Symbol, Counterpart.Approximate);
+            Session.Types.WriteOwnTypeArguments(Writer, Symbol, Counterpart.Approximate);
             Writer.WriteLine();
             Writer.Write("{", Counterpart.Approximate);
             Writer.WriteLine();

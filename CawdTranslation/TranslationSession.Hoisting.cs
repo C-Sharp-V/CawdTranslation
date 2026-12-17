@@ -33,7 +33,7 @@ internal sealed partial class TranslationSession
     {
         string Temporary = context.CreateTemporary();
 
-        BodyText.WriteTemporary(context, Temporary, p => WriteType(p, type, counterpart, location), value, counterpart);
+        BodyText.WriteTemporary(context, Temporary, p => Types.WriteType(p, type, counterpart, location), value, counterpart);
 
         DafnyWriter Fragment = new();
         Fragment.Write(Temporary, counterpart);
@@ -108,7 +108,7 @@ internal sealed partial class TranslationSession
 
         string Temporary = Context.CreateTemporary();
 
-        BodyText.WriteTemporary(Context, Temporary, p => WriteType(p, Type, WholeCounterpart, syntax.GetLocation()), value: null, WholeCounterpart);
+        BodyText.WriteTemporary(Context, Temporary, p => Types.WriteType(p, Type, WholeCounterpart, syntax.GetLocation()), value: null, WholeCounterpart);
         Main.WriteText("if ", WholeCounterpart);
         Main.Append(Condition);
         Main.WriteLine();

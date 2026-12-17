@@ -115,7 +115,7 @@ internal sealed partial class TranslationSession
         writer.WriteText(": ", nameCounterpart);
 
         // The parameters of a type with invariants have its subset type, as any value of the type, so that the comparison can rely on the invariant.
-        if (HasInvariants(type))
+        if (Invariants.HasInvariants(type))
         {
             writer.Write(Names.GetTypeName(type, isStructure ? IdentifierKind.InvariantSubset : IdentifierKind.NullableInvariantSubset, location), nameCounterpart);
         }
@@ -127,7 +127,7 @@ internal sealed partial class TranslationSession
                 writer.Write("?", nameCounterpart);
         }
 
-        WriteTypeArguments(writer, type, nameCounterpart, location);
+        Types.WriteTypeArguments(writer, type, nameCounterpart, location);
     }
 
     // The constructor of with expressions assigns all the instance fields of the record from its parameters.
@@ -150,7 +150,7 @@ internal sealed partial class TranslationSession
 
             writer.Write(ParameterNameList[i], nameCounterpart);
             writer.WriteText(": ", nameCounterpart);
-            WriteType(writer, FieldList[i].Type, nameCounterpart, FieldList[i].Identifier.GetLocation());
+            Types.WriteType(writer, FieldList[i].Type, nameCounterpart, FieldList[i].Identifier.GetLocation());
         }
 
         writer.Write(")", nameCounterpart);
@@ -158,7 +158,7 @@ internal sealed partial class TranslationSession
         BodyText.WriteFrame(writer, nameCounterpart);
 
         // The constructor of a with expression on a record with invariants cannot prove the invariant: it states the values of the fields instead.
-        if (HasInvariants(type))
+        if (Invariants.HasInvariants(type))
         {
             writer.Indent();
 

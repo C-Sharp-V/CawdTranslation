@@ -70,7 +70,7 @@ internal sealed partial class TranslationSession
         foreach (INamedTypeSymbol Base in bases)
         {
             writer.WriteText(", ", Counterpart.Approximate);
-            WriteTraitType(writer, Base.WithNullableAnnotation(NullableAnnotation.NotAnnotated), Counterpart.Approximate, Location.None);
+            Types.WriteTraitType(writer, Base.WithNullableAnnotation(NullableAnnotation.NotAnnotated), Counterpart.Approximate, Location.None);
         }
 
         writer.WriteLine();
@@ -102,7 +102,7 @@ internal sealed partial class TranslationSession
         writer.WriteText($"class {name}", Counterpart.Approximate);
         WriteGeneratedTypeParameters(writer, [.. TypeRules.GetAllTypeParameters(type)]);
         writer.WriteText($" extends {traitName}", Counterpart.Approximate);
-        WriteOwnTypeArguments(writer, type, Counterpart.Approximate);
+        Types.WriteOwnTypeArguments(writer, type, Counterpart.Approximate);
         writer.WriteLine();
         writer.Write("{", Counterpart.Approximate);
         writer.WriteLine();
@@ -177,7 +177,7 @@ internal sealed partial class TranslationSession
         }
 
         WriteGeneratedTypeParameters(writer, method.TypeParameters, IsConstructor ? null : Analysis.GetNullableForms(method, Location.None));
-        WithNullableFormContext(signature, p =>
+        Types.WithNullableFormContext(signature, p =>
         {
             WriteGeneratedParameters(writer, method, p);
 
@@ -185,7 +185,7 @@ internal sealed partial class TranslationSession
             {
                 writer.WriteText($" returns ({ContractConditions.ResultKeyword}: ", Counterpart.Approximate);
                 writer.Write(Names.GetTypeName(Type, IdentifierKind.Datatype, Location.None), Counterpart.Approximate);
-                WriteOwnTypeArguments(writer, Type, Counterpart.Approximate);
+                Types.WriteOwnTypeArguments(writer, Type, Counterpart.Approximate);
                 writer.Write(")", Counterpart.Approximate);
             }
             else if (!IsConstructor)
@@ -249,7 +249,7 @@ internal sealed partial class TranslationSession
 
             IsFirst = false;
             writer.WriteText($"{(Parameter.RefKind == RefKind.Ref ? Names.GetIncomingName(Parameter) : Names.GetParameterName(Parameter))}: ", Counterpart.Approximate);
-            WriteType(writer, signature.Parameters[i].Type, Counterpart.Approximate, Location.None);
+            Types.WriteType(writer, signature.Parameters[i].Type, Counterpart.Approximate, Location.None);
         }
 
         writer.Write(")", Counterpart.Approximate);

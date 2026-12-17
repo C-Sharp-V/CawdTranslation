@@ -166,7 +166,7 @@ internal sealed partial class TranslationSession
         WriteTypeParameters(writer, type, nameCounterpart);
         writer.WriteText(" extends ", nameCounterpart);
         writer.Write(traitName, nameCounterpart);
-        WriteOwnTypeArguments(writer, type, nameCounterpart);
+        Types.WriteOwnTypeArguments(writer, type, nameCounterpart);
         writer.WriteLine();
         writer.Write("{", nameCounterpart);
         writer.WriteLine();

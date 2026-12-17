@@ -14,7 +14,7 @@ internal sealed partial class TranslationSession
     private void WriteSequenceParameterType(DafnyWriter writer, ITypeSymbol elementType, Counterpart counterpart, Location location)
     {
         writer.WriteText("BoundedSeq<", counterpart);
-        WriteType(writer, elementType, counterpart, location);
+        Types.WriteType(writer, elementType, counterpart, location);
         writer.Write(">", counterpart);
     }
 

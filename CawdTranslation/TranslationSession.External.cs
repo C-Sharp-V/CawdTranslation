@@ -44,7 +44,7 @@ internal sealed partial class TranslationSession
         {
             Name = Names.GetTypeName(type, IdentifierKind.Enum, Location.None);
             Writer.WriteText($"newtype {Name} = ", Counterpart.Approximate);
-            WriteType(Writer, type.EnumUnderlyingType ?? throw SupportRules.UnsupportedKind(type), Counterpart.Approximate, Location.None);
+            Types.WriteType(Writer, type.EnumUnderlyingType ?? throw SupportRules.UnsupportedKind(type), Counterpart.Approximate, Location.None);
             Writer.WriteLine();
         }
         else if (type.TypeKind == TypeKind.Struct)
