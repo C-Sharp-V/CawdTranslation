@@ -84,6 +84,8 @@ before_test:
 # The whole test suite runs for more than an hour, the time limit of a job. CI runs a selection instead: one test of
 # each fixture and, in a fixture that has both, one test that runs Dafny and one that doesn't. The filter is too long
 # for a cmd command line, so the tests are run from PowerShell.
+# The projects run one after another, with at most two tests in parallel (see appveyor.runsettings): Dafny uses several
+# cores, and a proof can exceed its time limit on a busy machine.
 test_script:
   - ps: |
       if ($env:APPVEYOR_REPO_BRANCH -ne 'master') { return }
@@ -193,7 +195,7 @@ test_script:
       }
       $filter = ($selection.GetEnumerator() | ForEach-Object { $namespace = $_.Key; $_.Value | ForEach-Object { "FullyQualifiedName=$namespace.$_" } }) -join '|'
       Write-Host "************************************************************** Starting Tests.."
-      dotnet test -c $env:CONFIGURATION --output Detailed --results-directory . --coverage --coverage-output-format cobertura --coverage-output "Coverage-$env:APPVEYOR_PROJECT_NAME.xml" --filter $filter
+      dotnet test -c $env:CONFIGURATION --output Detailed --max-parallel-test-modules 1 --settings "$env:APPVEYOR_BUILD_FOLDER\Test\appveyor.runsettings" --results-directory . --coverage --coverage-output-format cobertura --coverage-output "Coverage-$env:APPVEYOR_PROJECT_NAME.xml" --filter $filter
       if ($LastExitCode -ne 0) { throw "The tests failed with exit code $LastExitCode." }
 
 after_test:

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The settings of the tests on AppVeyor. NumberOfTestWorkers replaces the LevelOfParallelism attribute of the test projects. -->
+<RunSettings>
+    <NUnit>
+        <NumberOfTestWorkers>2</NumberOfTestWorkers>
+    </NUnit>
+</RunSettings>
