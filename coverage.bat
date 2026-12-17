@@ -52,8 +52,11 @@ if errorlevel 1 goto error_tests_failed
 
 %REPORTGENERATOR_EXE% -reports:%REPORTS% -targetdir:.\CoverageReports -reporttypes:Html;TextSummary "-assemblyfilters:+CSharpV.Cawd.Translation;+CSharpV.Cawd.Translation.*" "-filefilters:-*.g.cs"
 
+rem Stryker runs in the folder of each test project: in the folder of the solution, it would run the tests of all projects, including those that run Dafny.
 for %%T in (%TESTPROJECTNAMES%) do (
-    dotnet stryker --test-project ".\Test\%%T\%%T.csproj" --config-file ".\Test\%%T\stryker-config.json" --configuration:%CONFIGURATION% --reporter progress --reporter html --reporter json --output ".\Test\%%T"
+    pushd ".\Test\%%T"
+    dotnet stryker --config-file stryker-config.json --configuration:%CONFIGURATION% --reporter progress --reporter html --reporter json --output .
+    popd
     if exist .\Test\%%T\.gitignore del .\Test\%%T\.gitignore
 )
 
