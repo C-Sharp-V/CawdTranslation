@@ -15,7 +15,8 @@ Dafny verifies what C# cannot: preconditions and postconditions, invariants, and
 | ------- | ------- |
 | `CawdTranslation` | The translation library, `CSharpV.Cawd.Translation`, packaged as `C-Sharp-V.CawdTranslation`. It translates Roslyn compilations to Dafny files, and embeds the CAWD framework. |
 | `CawdFramework` | The framework builder, `CSharpV.Cawd.Framework`, a .NET 10 tool that builds the CAWD framework. It is not packaged. |
-| `Test/CawdTranslation.Test` | The tests of the translation library. |
+| `Test/CawdTranslation.Test` | The tests of the translation library that don't run Dafny. |
+| `Test/CawdTranslation.Dafny.Test` | The tests that verify the translated code with Dafny, without the framework. |
 | `Test/CawdFramework.Test` | The tests of the framework builder, and the end-to-end tests. |
 | `Test/CawdTranslation.CSharpV.Test` | The tests of the C#V extensions, such as the `implies` operator, with the Roslyn assemblies of the C#V compiler in place of the stock ones. |
 | `Tools/PublicDocumentation.cs` | A file-based program, run after each build of the translation library, that removes the internal members from the documentation files copied to `nuget` and `nuget-debug`. |

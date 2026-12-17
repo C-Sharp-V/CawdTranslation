@@ -516,6 +516,7 @@ internal class FrameworkBuilderTest
     }
 
     [Test]
+    [NonParallelizable]
     public void TestUsage()
     {
         TextWriter Previous = Console.Error;
@@ -561,6 +562,7 @@ internal class FrameworkBuilderTest
     }
 
     [Test]
+    [NonParallelizable]
     public void TestReferenceDirectory()
     {
         const string PackageRoot = @"C:\packages";

@@ -1,6 +1,13 @@
 @echo off
+rem Measures the coverage of the translation library, then its mutation score with Stryker.
+rem   coverage.bat        runs the fast tests only, those of the project given to Stryker.
+rem   coverage.bat all    runs the tests of the solution, including those that run Dafny, and merges their coverage.
 
 setlocal
+
+set SCOPE=%~1
+if "%SCOPE%"=="" set SCOPE=fast
+if /I not "%SCOPE%"=="fast" if /I not "%SCOPE%"=="all" goto error_usage
 
 set PROJECTNAME=CawdTranslation
 set TESTPROJECTNAME=%PROJECTNAME%.Test
@@ -9,6 +16,7 @@ set CONFIGURATION=Debug
 set FRAMEWORK=net10.0
 set RESULTFILENAME=Coverage-%PROJECTNAME%.xml
 set RESULTFILEPATH="%~dp0Test\%TESTPROJECTNAME%\bin\%PLATFORM%\%CONFIGURATION%\%FRAMEWORK%\%RESULTFILENAME%"
+set RESULTDIRECTORY=.\TestResults\Coverage
 
 set REPORTGENERATOR_VERSION=5.4.1
 set REPORTGENERATOR=ReportGenerator.%REPORTGENERATOR_VERSION%
@@ -26,10 +34,23 @@ dotnet build ./Test/%TESTPROJECTNAME% /p:Platform=%PLATFORM% -c %CONFIGURATION% 
 if exist .\Test\%TESTPROJECTNAME%\*.log del .\Test\%TESTPROJECTNAME%\*.log
 if exist %RESULTFILEPATH% del %RESULTFILEPATH%
 
-dotnet test --output Detailed --coverage --coverage-output-format cobertura --coverage-output %RESULTFILEPATH%
-if errorlevel 1 goto error_tests_failed
+if /I "%SCOPE%"=="all" goto test_all
 
-%REPORTGENERATOR_EXE% -reports:%RESULTFILEPATH% -targetdir:.\CoverageReports -reporttypes:Html;TextSummary "-assemblyfilters:+CSharpV.Cawd.Translation" "-filefilters:-*.g.cs"
+dotnet test --project ./Test/%TESTPROJECTNAME% -c %CONFIGURATION% -p:Platform=%PLATFORM% --output Detailed --coverage --coverage-output-format cobertura --coverage-output %RESULTFILEPATH%
+if errorlevel 1 goto error_tests_failed
+set REPORTS=%RESULTFILEPATH%
+goto report
+
+:test_all
+rem The limit on the number of tests that run in parallel applies to each project, so the projects run one after another. Each one writes its own report.
+if exist %RESULTDIRECTORY% rd /S /Q %RESULTDIRECTORY%
+dotnet test -c %CONFIGURATION% --output Detailed --max-parallel-test-modules 1 --results-directory %RESULTDIRECTORY% --coverage --coverage-output-format cobertura
+if errorlevel 1 goto error_tests_failed
+set REPORTS="%RESULTDIRECTORY%\*.cobertura.xml"
+
+:report
+
+%REPORTGENERATOR_EXE% -reports:%REPORTS% -targetdir:.\CoverageReports -reporttypes:Html;TextSummary "-assemblyfilters:+CSharpV.Cawd.Translation" "-filefilters:-*.g.cs"
 
 dotnet stryker --test-project ".\Test\%TESTPROJECTNAME%\%TESTPROJECTNAME%.csproj" --config-file ".\Test\%TESTPROJECTNAME%\stryker-config.json" --configuration:%CONFIGURATION% --reporter progress --reporter html --reporter json --output ".\Test\%TESTPROJECTNAME%"
 if exist .\Test\%TESTPROJECTNAME%\.gitignore del .\Test\%TESTPROJECTNAME%\.gitignore
@@ -41,6 +62,10 @@ echo Mutation Score:
 rem The score is printed once all runs are over, since the output of the runs is too long to find them. Errors and ignored mutants are not part of the score.
 powershell -NoProfile -Command "foreach ($Name in @('\')) { $Path = '.\Test\%TESTPROJECTNAME%' + $Name + 'reports\mutation-report.json'; if (-not (Test-Path $Path)) { Write-Host ('  %PROJECTNAME%: no mutation report'); continue }; $Count = @{}; foreach ($File in (Get-Content -Raw $Path | ConvertFrom-Json).files.PSObject.Properties) { foreach ($Mutant in $File.Value.mutants) { $Count[$Mutant.status] = 1 + $Count[$Mutant.status] } }; $Detected = [int]$Count['Killed'] + [int]$Count['Timeout']; $Total = $Detected + [int]$Count['Survived'] + [int]$Count['NoCoverage']; $Score = if ($Total -gt 0) { (100 * $Detected / $Total).ToString('F2') + '%%' } else { 'n/a' }; Write-Host ('  {0}: {1} ({2} killed, {3} timeout, {4} survived, {5} no coverage)' -f $Score, '%PROJECTNAME%', [int]$Count['Killed'], [int]$Count['Timeout'], [int]$Count['Survived'], [int]$Count['NoCoverage']) }"
 
+goto end
+
+:error_usage
+echo ERROR: Unknown argument '%SCOPE%'. Usage: coverage.bat [fast^|all]
 goto end
 
 :error_package_not_found
