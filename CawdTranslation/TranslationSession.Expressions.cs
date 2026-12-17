@@ -1,7 +1,5 @@
 namespace CSharpV.Cawd.Translation;
 
-using System;
-using System.Globalization;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
@@ -10,61 +8,6 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 /// </content>
 internal sealed partial class TranslationSession
 {
-    /// <summary>
-    /// Writes the translation of an expression.
-    /// </summary>
-    /// <param name="writer">The writer.</param>
-    /// <param name="expression">The expression.</param>
-    /// <exception cref="UnsupportedException">The expression is not supported.</exception>
-    /// <exception cref="InvalidOperationException">The expression has hoisted parts, outside a body.</exception>
-    public void WriteExpression(DafnyWriter writer, ExpressionSyntax expression)
-    {
-        SemanticModel Model = Sources.GetSemanticModel(expression.SyntaxTree);
-        Counterpart ExpressionCounterpart = Counterpart.Of(expression);
-
-        if (TryWriteConstant(writer, expression, Model, ExpressionCounterpart))
-            return;
-
-        if (expression is IdentifierNameSyntax && Model.GetSymbolInfo(expression).Symbol is IParameterSymbol Parameter)
-        {
-            writer.Write(Names.GetParameterName(Parameter), ExpressionCounterpart);
-            return;
-        }
-
-        if (Model.GetOperation(expression) is IOperation Operation && OperationRules.GetConvertedOperation(Operation) is IOperation Converted && !Analysis.NeedsHoisting(Converted))
-        {
-            WriteValue(writer, Converted);
-            return;
-        }
-
-        throw new InvalidOperationException($"The expression {expression} has hoisted parts, but is not in a body.");
-    }
-
-    /// <summary>
-    /// Translates an expression into a fragment. In a body, such as the first phase of a constructor, its calls and creations are hoisted into temporary
-    /// variables, written to the body first.
-    /// </summary>
-    /// <param name="expression">The expression.</param>
-    /// <returns>The fragment.</returns>
-    /// <exception cref="UnsupportedException">The expression is not supported.</exception>
-    /// <exception cref="InvalidOperationException">The expression has hoisted parts, outside a body.</exception>
-    private DafnyWriter TranslateExpression(ExpressionSyntax expression)
-    {
-        if (State.CurrentBody is BodyContext Context &&
-            Sources.GetSemanticModel(expression.SyntaxTree).GetOperation(expression) is IOperation Operation &&
-            OperationRules.GetConvertedOperation(Operation) is IOperation Converted &&
-            Analysis.NeedsHoisting(Converted))
-        {
-            // Dafny doesn't allow the result of a method call to be assigned to a field before new;, so calls are always hoisted into temporary variables.
-            return TranslateValue(Context, Converted, isDirect: false);
-        }
-
-        DafnyWriter Fragment = new();
-
-        WriteExpression(Fragment, expression);
-        return Fragment;
-    }
-
     /// <summary>
     /// Gets whether an expression is a constant or a parameter, which are the values of phase one facts.
     /// </summary>
@@ -76,22 +19,5 @@ internal sealed partial class TranslationSession
 
         return Model.GetConstantValue(expression).HasValue ||
                (expression is IdentifierNameSyntax && Model.GetSymbolInfo(expression).Symbol is IParameterSymbol);
-    }
-
-    private static bool TryWriteConstant(DafnyWriter writer, ExpressionSyntax expression, SemanticModel model, Counterpart counterpart)
-    {
-        Optional<object?> Constant = model.GetConstantValue(expression);
-
-        if (!Constant.HasValue)
-            return false;
-
-        // A constant converted to float or double, such as 1 in double d = 1;, has the value of the converted type.
-        ITypeSymbol? ConvertedType = model.GetTypeInfo(expression).ConvertedType;
-        object? Value = Constant.Value is not null and not string and not bool && ConvertedType?.SpecialType is SpecialType.System_Single or SpecialType.System_Double
-            ? (ConvertedType.SpecialType == SpecialType.System_Single ? Convert.ToSingle(Constant.Value, CultureInfo.InvariantCulture) : Convert.ToDouble(Constant.Value, CultureInfo.InvariantCulture))
-            : Constant.Value;
-
-        writer.WriteText(Value is null && TypeRules.IsExternalValueType(ConvertedType) ? "NoValue" : ValueText.FormatConstant(Value), counterpart);
-        return true;
     }
 }

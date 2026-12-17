@@ -168,7 +168,7 @@ internal sealed partial class TranslationSession
 
         if (Analysis.IsPureMethod(invocation.TargetMethod))
         {
-            WriteRead(writer, invocation, p => p.Append(Call));
+            Hoister.WriteRead(writer, invocation, p => p.Append(Call));
             return;
         }
 
@@ -219,7 +219,7 @@ internal sealed partial class TranslationSession
         WriteArguments(Call, [], NameCounterpart, leadingValue: property.Instance);
 
         if (Analysis.IsPureGetterRead(Getter))
-            WriteRead(writer, property, p => p.Append(Call));
+            Hoister.WriteRead(writer, property, p => p.Append(Call));
         else
             WriteMethodCallResult(writer, property, Getter.OriginalDefinition, Call);
     }
@@ -237,8 +237,8 @@ internal sealed partial class TranslationSession
         if (property.Instance is IOperation Instance)
         {
             DafnyWriter Receiver = Instance is IParameterReferenceOperation or ILocalReferenceOperation
-                ? TranslateValue(context, Instance)
-                : WriteValueTemporary(context, TranslateValue(context, Instance, isDirect: true), OperationRules.GetDeclaredType(Instance), Counterpart.Of(Instance.Syntax), TargetLocation);
+                ? Hoister.TranslateValue(context, Instance)
+                : Hoister.WriteValueTemporary(context, Hoister.TranslateValue(context, Instance, isDirect: true), OperationRules.GetDeclaredType(Instance), Counterpart.Of(Instance.Syntax), TargetLocation);
 
             ExtensionReceiverTable[Prefix] = Receiver;
         }

@@ -26,7 +26,7 @@ internal sealed partial class TranslationSession
             return;
         }
 
-        IOperation Exception = GetOperation<IOperation>(exception);
+        IOperation Exception = Sources.GetOperation<IOperation>(exception);
 
         if (TypeRules.IsArgumentException(Exception.Type))
         {
@@ -36,7 +36,7 @@ internal sealed partial class TranslationSession
         }
 
         INamedTypeSymbol Type = Exception.Type as INamedTypeSymbol ?? throw new InvalidOperationException($"The exception {exception} has no type.");
-        DafnyWriter Value = TranslateValue(context, Exception, isDirect: true);
+        DafnyWriter Value = Hoister.TranslateValue(context, Exception, isDirect: true);
         string Temporary = context.CreateTemporary();
 
         BodyText.WriteTemporary(context, Temporary, p => WriteNonNullTypeName(p, Type, keyword, exception.GetLocation()), Value, keyword);
@@ -229,12 +229,12 @@ internal sealed partial class TranslationSession
 
         if (clause.Filter is CatchFilterClauseSyntax Filter)
         {
-            IOperation Condition = GetOperation<IOperation>(Filter.FilterExpression);
+            IOperation Condition = Sources.GetOperation<IOperation>(Filter.FilterExpression);
 
             if (Condition.DescendantsAndSelf().Any(p => p is IThrowOperation || (p is IInvocationOperation Invocation && !Members.IsFrameworkFunction(Invocation.TargetMethod) && Analysis.CanThrow(Members.ResolveMember(Invocation.TargetMethod, Invocation.Syntax.GetLocation())))))
                 throw UnsupportedException.Create(UnsupportedCode.ExceptionFilter, $"The exception filter {Filter.FilterExpression} calls a method that can throw, or contains a throw expression.", Filter.GetLocation());
 
-            DafnyWriter Value = TranslateValue(context, Condition);
+            DafnyWriter Value = Hoister.TranslateValue(context, Condition);
 
             Writer.Write("if", Counterpart.Of(Filter.WhenKeyword));
             Writer.WriteSpace();
@@ -300,9 +300,9 @@ internal sealed partial class TranslationSession
         DafnyWriter Left = new();
         WriteValue(Left, coalesce.Value);
 
-        if (IsHoistedOperand(coalesce.WhenNull))
+        if (Hoister.IsHoistedOperand(coalesce.WhenNull))
         {
-            BodyContext Context = GetCurrentBody(coalesce);
+            BodyContext Context = Hoister.GetCurrentBody(coalesce);
             DafnyWriter Main = Context.Writer;
             ITypeSymbol Type = coalesce.Type ?? LeftType;
             string Temporary = Context.CreateTemporary();

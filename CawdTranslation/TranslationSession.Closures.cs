@@ -19,8 +19,6 @@ internal sealed partial class TranslationSession
     private const string CellName = "Cell";
     private const string CellValueName = "Value";
     private const string ResultName = "result";
-
-    private readonly Dictionary<ILocalSymbol, bool> BoxedTable = new(SymbolEqualityComparer.Default);
     private readonly List<DafnyWriter> ClosureList = [];
 
     // Writes the classes of the closures of the type just translated after its declarations, and forgets them.
@@ -38,7 +36,7 @@ internal sealed partial class TranslationSession
     // The conversion of a lambda or a method group to a closure type: the creation of an instance of the class of its closure, hoisted.
     private void WriteClosureCreation(DafnyWriter writer, IDelegateCreationOperation creation)
     {
-        BodyContext Context = GetCurrentBody(creation);
+        BodyContext Context = Hoister.GetCurrentBody(creation);
         INamedTypeSymbol ActionType = (INamedTypeSymbol)(creation.Type ?? throw new System.InvalidOperationException($"The conversion {creation.Syntax} has no type."));
         Counterpart CreationCounterpart = Counterpart.Of(creation.Syntax);
         Location CreationLocation = creation.Syntax.GetLocation();
@@ -71,7 +69,7 @@ internal sealed partial class TranslationSession
         New.Write("(", CreationCounterpart);
         New.Append(Arguments);
         New.Write(")", CreationCounterpart);
-        writer.Append(WriteValueTemporary(Context, New, ActionType, CreationCounterpart, CreationLocation));
+        writer.Append(Hoister.WriteValueTemporary(Context, New, ActionType, CreationCounterpart, CreationLocation));
     }
 
     // The method, local function or lambda whose body contains an operation.
@@ -239,7 +237,7 @@ internal sealed partial class TranslationSession
     // The type of a captured variable, or Cell<<<type>>> for a boxed local variable.
     private void WriteCapturedType(DafnyWriter writer, ISymbol variable, Counterpart counterpart)
     {
-        if (variable is ILocalSymbol Local && IsBoxed(Local))
+        if (variable is ILocalSymbol Local && Boxed.IsBoxed(Local))
         {
             WriteCellType(writer, Local.Type, counterpart);
             return;
@@ -352,7 +350,7 @@ internal sealed partial class TranslationSession
     // result := <<value>>;
     private void WriteResultAssignment(BodyContext context, IOperation value, Counterpart counterpart)
     {
-        DafnyWriter Value = TranslateValue(context, value);
+        DafnyWriter Value = Hoister.TranslateValue(context, value);
 
         context.Writer.WriteText($"{ResultName} := ", counterpart);
         context.Writer.Append(Value);
@@ -454,59 +452,13 @@ internal sealed partial class TranslationSession
             : Resolved;
     }
 
-    /// <summary>
-    /// Gets whether a local variable is boxed: a lambda converted to a closure type captures it, and it is assigned after its declaration.
-    /// </summary>
-    /// <param name="local">The local variable.</param>
-    /// <returns><see langword="true"/> if the variable is boxed; otherwise, <see langword="false"/>.</returns>
-    /// <exception cref="UnsupportedException">The variable must be boxed, and cannot be.</exception>
-    private bool IsBoxed(ILocalSymbol local)
-    {
-        if (BoxedTable.TryGetValue(local, out bool IsCached))
-            return IsCached;
-
-        bool Result = false;
-
-        if (local.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax() is SyntaxNode Declaration &&
-            Declaration.Ancestors().FirstOrDefault(p => p is MemberDeclarationSyntax or AccessorDeclarationSyntax) is SyntaxNode Member)
-        {
-            SemanticModel Model = Sources.GetSemanticModel(Declaration.SyntaxTree);
-            List<IOperation> ReferenceList = [.. Member.DescendantNodes().Select(p => Model.GetOperation(p)).OfType<ILocalReferenceOperation>().Where(p => p.Local.Equals(local, SymbolEqualityComparer.Default))];
-
-            Result = ReferenceList.Any(OperationRules.IsWrittenReference) && ReferenceList.Any(p => IsCapturedByClosure(p, Declaration));
-
-            if (Result)
-                CheckBoxedDeclaration(local, Declaration);
-        }
-
-        BoxedTable[local] = Result;
-        return Result;
-    }
-
-    // A reference inside a lambda converted to a closure type, which doesn't contain the declaration of the variable.
-    private static bool IsCapturedByClosure(IOperation reference, SyntaxNode declaration)
-    {
-        for (IOperation? Current = reference.Parent; Current is not null; Current = Current.Parent)
-            if (Current is IAnonymousFunctionOperation Lambda && Lambda.Parent is IDelegateCreationOperation Creation && TypeRules.IsClosureType(Creation.Type) && !Lambda.Syntax.Span.Contains(declaration.Span))
-                return true;
-
-        return false;
-    }
-
-    // A boxed variable is declared by a local declaration statement, with an initializer.
-    private static void CheckBoxedDeclaration(ILocalSymbol local, SyntaxNode declaration)
-    {
-        if (declaration is not VariableDeclaratorSyntax { Initializer: not null, Parent.Parent: LocalDeclarationStatementSyntax { UsingKeyword.RawKind: 0 } })
-            throw UnsupportedException.Create(UnsupportedCode.UnsupportedCapture, $"The variable {local.Name} is captured by a closure and assigned, and is not declared by a local declaration with an initializer.", declaration.GetLocation());
-    }
-
     // var <<#name>>: Cell<<<type>>> := new Cell<<<type>>>(<<value>>);
     private void WriteBoxedDeclarator(BodyContext context, VariableDeclarationSyntax declaration, VariableDeclaratorSyntax declarator, ILocalSymbol local)
     {
         DafnyWriter Writer = context.Writer;
         Counterpart TypeCounterpart = Counterpart.Of(declaration.Type);
         EqualsValueClauseSyntax Initializer = declarator.Initializer ?? throw new System.InvalidOperationException($"The boxed variable {local.Name} has no initializer.");
-        DafnyWriter Value = TranslateValue(context, GetOperation<IVariableInitializerOperation>(Initializer).Value);
+        DafnyWriter Value = Hoister.TranslateValue(context, Sources.GetOperation<IVariableInitializerOperation>(Initializer).Value);
 
         Writer.Write("var", TypeCounterpart);
         Writer.WriteSpace();

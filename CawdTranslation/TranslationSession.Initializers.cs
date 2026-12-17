@@ -124,7 +124,7 @@ internal sealed partial class TranslationSession
     // members are assigned in order.
     private void WriteInitializedCreation(DafnyWriter writer, IObjectCreationOperation creation, INamedTypeSymbol type, IMethodSymbol constructor, IObjectOrCollectionInitializerOperation initializer)
     {
-        BodyContext Context = GetCurrentBody(creation);
+        BodyContext Context = Hoister.GetCurrentBody(creation);
         Location CreationLocation = creation.Syntax.GetLocation();
         Counterpart CreationCounterpart = Counterpart.Of(creation.Syntax);
         Counterpart TypeCounterpart = creation.Syntax is ObjectCreationExpressionSyntax Syntax ? Counterpart.Of(Syntax.Type) : CreationCounterpart;
@@ -172,7 +172,7 @@ internal sealed partial class TranslationSession
         Creation.Write(Names.GetName(IdentifierKind.Constructor, GetConstructorId(constructor.OriginalDefinition, InitMembers), type.Name, CreationLocation), TypeCounterpart);
         WriteArguments(Creation, creation.Arguments, TypeCounterpart, InitValues, InitNames);
 
-        DafnyWriter Temporary = WriteValueTemporary(Context, Creation, type, CreationCounterpart, CreationLocation);
+        DafnyWriter Temporary = Hoister.WriteValueTemporary(Context, Creation, type, CreationCounterpart, CreationLocation);
 
         foreach (IOperation Item in initializer.Initializers)
         {
@@ -278,7 +278,7 @@ internal sealed partial class TranslationSession
     // <<temporary>>.(<<#field1>> := <<value1>>, ..., <<#fieldK>> := <<valueK>>).
     private void WriteInitializedStructure(DafnyWriter writer, IObjectCreationOperation creation, INamedTypeSymbol type, IMethodSymbol constructor, IObjectOrCollectionInitializerOperation initializer)
     {
-        BodyContext Context = GetCurrentBody(creation);
+        BodyContext Context = Hoister.GetCurrentBody(creation);
         Location CreationLocation = creation.Syntax.GetLocation();
         Counterpart CreationCounterpart = Counterpart.Of(creation.Syntax);
         Counterpart TypeCounterpart = creation.Syntax is ObjectCreationExpressionSyntax Syntax ? Counterpart.Of(Syntax.Type) : CreationCounterpart;
@@ -306,7 +306,7 @@ internal sealed partial class TranslationSession
             WriteArguments(Creation, creation.Arguments, TypeCounterpart);
         }
 
-        DafnyWriter Temporary = WriteValueTemporary(Context, Creation, type, CreationCounterpart, CreationLocation);
+        DafnyWriter Temporary = Hoister.WriteValueTemporary(Context, Creation, type, CreationCounterpart, CreationLocation);
         Counterpart InitializerCounterpart = Counterpart.Of(initializer.Syntax);
 
         writer.Append(Temporary);
@@ -341,11 +341,11 @@ internal sealed partial class TranslationSession
 
             Variable.Append(Prefix);
             Variable.Write(Names.GetFieldName(Field.OriginalDefinition), MemberCounterpart);
-            WriteStore(context, Variable, Prefix, property: null, TranslateValue(context, assignment.Value, isDirect: true), MemberCounterpart, MemberCounterpart);
+            WriteStore(context, Variable, Prefix, property: null, Hoister.TranslateValue(context, assignment.Value, isDirect: true), MemberCounterpart, MemberCounterpart);
         }
         else
         {
-            WriteStore(context, variable: null, Prefix, (IPropertySymbol)Member, TranslateValue(context, assignment.Value), MemberCounterpart, MemberCounterpart);
+            WriteStore(context, variable: null, Prefix, (IPropertySymbol)Member, Hoister.TranslateValue(context, assignment.Value), MemberCounterpart, MemberCounterpart);
         }
     }
 }

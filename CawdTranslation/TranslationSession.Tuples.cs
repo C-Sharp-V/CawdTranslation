@@ -154,7 +154,7 @@ internal sealed partial class TranslationSession
     private void WriteDeconstruction(BodyContext context, IDeconstructionAssignmentOperation deconstruction)
     {
         ITypeSymbol Type = OperationRules.GetDeclaredType(deconstruction.Value);
-        DafnyWriter Value = WriteValueTemporary(context, TranslateValue(context, deconstruction.Value, isDirect: true), Type, Counterpart.Of(deconstruction.Value.Syntax), deconstruction.Syntax.GetLocation());
+        DafnyWriter Value = Hoister.WriteValueTemporary(context, Hoister.TranslateValue(context, deconstruction.Value, isDirect: true), Type, Counterpart.Of(deconstruction.Value.Syntax), deconstruction.Syntax.GetLocation());
 
         WriteDeconstructionTargets(context, OperationRules.GetTargetTuple(deconstruction.Target), Value, Type);
     }
@@ -182,7 +182,7 @@ internal sealed partial class TranslationSession
                 case IDiscardOperation or IDeclarationExpressionOperation { Expression: IDiscardOperation }:
                     break;
                 case ITupleOperation or IDeclarationExpressionOperation { Expression: ITupleOperation }:
-                    WriteDeconstructionTargets(context, OperationRules.GetTargetTuple(Target), WriteValueTemporary(context, Element, ElementType, TargetCounterpart, Target.Syntax.GetLocation()), ElementType);
+                    WriteDeconstructionTargets(context, OperationRules.GetTargetTuple(Target), Hoister.WriteValueTemporary(context, Element, ElementType, TargetCounterpart, Target.Syntax.GetLocation()), ElementType);
                     break;
                 case ILocalReferenceOperation Declared when Declared.IsDeclaration:
                     BodyText.WriteTemporary(context, Names.GetLocalName(Declared.Local), p => Types.WriteType(p, Declared.Local.Type, TargetCounterpart, Target.Syntax.GetLocation()), Element, TargetCounterpart);

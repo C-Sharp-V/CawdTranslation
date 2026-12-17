@@ -41,8 +41,8 @@ internal sealed partial class TranslationSession
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedArgumentGuard, $"The throw helper {GuardRules.GetGuardClass(Method).Name}.{Method.Name} is not supported with these arguments.", CallLocation);
         }
 
-        DafnyWriter Left = TranslateValue(context, X);
-        DafnyWriter? Right = Guard.Constant is null ? TranslateValue(context, OperationRules.StripImplicitConversion(GetArgument(invocation, 1))) : null;
+        DafnyWriter Left = Hoister.TranslateValue(context, X);
+        DafnyWriter? Right = Guard.Constant is null ? Hoister.TranslateValue(context, OperationRules.StripImplicitConversion(GetArgument(invocation, 1))) : null;
         DafnyWriter Writer = context.Writer;
 
         Writer.WriteText("assert (", CallCounterpart);
@@ -65,7 +65,7 @@ internal sealed partial class TranslationSession
         if (statement.Else is not null || GuardRules.GetGuardThrow(statement.Statement) is null)
             return false;
 
-        IOperation? Tested = GetOperation<IOperation>(statement.Condition) switch
+        IOperation? Tested = Sources.GetOperation<IOperation>(statement.Condition) switch
         {
             IIsPatternOperation { Pattern: IConstantPatternOperation { Value.ConstantValue: { HasValue: true, Value: null } } } IsPattern => IsPattern.Value,
             IBinaryOperation { OperatorKind: BinaryOperatorKind.Equals } Binary when Binary.RightOperand.ConstantValue is { HasValue: true, Value: null } => Binary.LeftOperand,
@@ -95,7 +95,7 @@ internal sealed partial class TranslationSession
         if (Function is null || !Framework.IsFunction(Function, out _))
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedArgumentGuard, $"The throw helper needs the framework function {FunctionName} of System.String.", location);
 
-        DafnyWriter Value = TranslateValue(context, x);
+        DafnyWriter Value = Hoister.TranslateValue(context, x);
         DafnyWriter Writer = context.Writer;
         string Name = Names.GetName(IdentifierKind.Method, Identifiers.GetSignature(Names.GetRootMethod(Function)), Function.Name, location);
 
@@ -138,7 +138,7 @@ internal sealed partial class TranslationSession
         if (TypeRules.IsFuncType(Type) || (!IsNullableValue && !TypeRules.CanBeNull(Type)))
             return false;
 
-        DafnyWriter Value = TranslateValue(context, x);
+        DafnyWriter Value = Hoister.TranslateValue(context, x);
         DafnyWriter Writer = context.Writer;
 
         Writer.WriteText("assert ", counterpart);

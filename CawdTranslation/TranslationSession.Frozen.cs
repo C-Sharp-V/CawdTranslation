@@ -28,14 +28,14 @@ internal sealed partial class TranslationSession
         if (Method.Parameters[ComparerOrdinal].Type is not INamedTypeSymbol { Name: "IEqualityComparer" } || !IsUntranslatedComparer(LinqRules.GetLinqArgument(invocation, ComparerOrdinal)))
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedLinqCall, $"The comparer of {invocation.Syntax} is not omitted, null or a property of StringComparer.", CreationLocation);
 
-        BodyContext Context = GetCurrentBody(invocation);
+        BodyContext Context = Hoister.GetCurrentBody(invocation);
         DafnyWriter Source = TranslateLinqSource(invocation);
         DafnyWriter Call = new();
 
         if (Method.Name == LinqRules.ToFrozenSetName)
         {
             ValueText.WriteParts(Call, NameCounterpart, "FrozenSetOf(", Source, ")");
-            writer.Append(Context.DirectOperation == invocation ? Call : WriteValueTemporary(Context, Call, Type, NameCounterpart, CreationLocation));
+            writer.Append(Context.DirectOperation == invocation ? Call : Hoister.WriteValueTemporary(Context, Call, Type, NameCounterpart, CreationLocation));
             return;
         }
 

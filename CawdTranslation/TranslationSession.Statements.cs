@@ -27,10 +27,10 @@ internal sealed partial class TranslationSession
                 WriteLocalDeclaration(context, Declaration);
                 break;
             case ExpressionStatementSyntax Expression:
-                WriteExpressionStatement(context, GetOperation<IExpressionStatementOperation>(Expression).Operation, Counterpart.Of(Expression.SemicolonToken));
+                WriteExpressionStatement(context, Sources.GetOperation<IExpressionStatementOperation>(Expression).Operation, Counterpart.Of(Expression.SemicolonToken));
                 break;
             case ReturnStatementSyntax Return:
-                WriteReturn(context, GetOperation<IReturnOperation>(Return).ReturnedValue, Counterpart.Of(Return.ReturnKeyword), Counterpart.Of(Return.SemicolonToken));
+                WriteReturn(context, Sources.GetOperation<IReturnOperation>(Return).ReturnedValue, Counterpart.Of(Return.ReturnKeyword), Counterpart.Of(Return.SemicolonToken));
                 break;
             case IfStatementSyntax If:
                 WriteIf(context, If);
@@ -80,10 +80,6 @@ internal sealed partial class TranslationSession
         }
     }
 
-    private TOperation GetOperation<TOperation>(SyntaxNode node)
-        where TOperation : class, IOperation
-        => Sources.GetSemanticModel(node.SyntaxTree).GetOperation(node) as TOperation ?? throw new InvalidOperationException($"The node {node} has no operation of the expected kind.");
-
     // { <<statements>> }
     private void WriteBlock(BodyContext context, IEnumerable<StatementSyntax> statements, Counterpart open, Counterpart close)
     {
@@ -111,60 +107,6 @@ internal sealed partial class TranslationSession
 
     private static List<StatementSyntax> GetStatements(StatementSyntax statement)
         => statement is BlockSyntax Block ? [.. Block.Statements] : [statement];
-
-    /// <summary>
-    /// Translates the value of an expression into a fragment. The statements of its hoisted parts are written to the body first.
-    /// </summary>
-    /// <param name="context">The context of the body.</param>
-    /// <param name="operation">The operation of the expression.</param>
-    /// <param name="isDirect">Whether the expression is in a direct position, where a call or a creation is translated in place.</param>
-    /// <param name="write">Writes the expression, or <see langword="null"/> to write its value.</param>
-    /// <returns>The fragment.</returns>
-    private DafnyWriter TranslateValue(BodyContext context, IOperation operation, bool isDirect = false, Action<DafnyWriter>? write = null)
-    {
-        DafnyWriter Fragment = new();
-        IOperation? PreviousDirect = context.DirectOperation;
-        bool WasHoistingReads = context.IsHoistingReads;
-
-        IOperation? Direct = isDirect ? StripNoOpConversion(TaskRules.StripTaskWrappers(operation)) : null;
-
-        context.DirectOperation = Direct;
-        context.IsHoistingReads = operation.DescendantsAndSelf().Any(p => Analysis.IsHoistedCall(p) && !(p == Direct && !IsAlwaysHoisted(p)));
-
-        try
-        {
-            DeclarePatternVariables(context, operation);
-
-            if (write is null)
-                WriteValue(Fragment, operation);
-            else
-                write(Fragment);
-        }
-        finally
-        {
-            context.DirectOperation = PreviousDirect;
-            context.IsHoistingReads = WasHoistingReads;
-        }
-
-        return Fragment;
-    }
-
-    // A conversion to the type of its operand, such as that of a target-typed new(), doesn't change the value.
-    private static IOperation StripNoOpConversion(IOperation operation)
-        => operation is IConversionOperation Conversion && Conversion.Operand.Type is ITypeSymbol Type && Type.Equals(Conversion.Type, SymbolEqualityComparer.Default)
-            ? StripNoOpConversion(Conversion.Operand)
-            : operation;
-
-    // A call of a method that can throw is hoisted even in a direct position.
-    private bool IsAlwaysHoisted(IOperation operation)
-        => operation switch
-        {
-            IInvocationOperation Frozen when LinqRules.IsFrozenCreation(Frozen.TargetMethod) => Analysis.CanThrow(Frozen.TargetMethod),
-            IInvocationOperation Invocation => !Members.IsFrameworkFunction(Invocation.TargetMethod) && !MemberRules.IsFunctionInvoke(Invocation.TargetMethod) && !LinqRules.IsLinqMethod(Invocation.TargetMethod) && (OperationRules.HasReferenceArguments(Invocation) || Analysis.CanThrow(ResolveCalled(Invocation))),
-            IPropertyReferenceOperation { Property.GetMethod: IMethodSymbol Getter } Property => Analysis.CanThrow(Members.ResolveMember(Getter, Property.Syntax.GetLocation())),
-            IObjectCreationOperation { Initializer: not null } => true,
-            _ => false,
-        };
 
     // var <<#name>>: <<type>> := <<value>>; for each declarator. A local constant gives no statement.
     private void WriteLocalDeclaration(BodyContext context, LocalDeclarationStatementSyntax declaration)
@@ -203,13 +145,13 @@ internal sealed partial class TranslationSession
             return;
         }
 
-        if (IsBoxed(Local))
+        if (Boxed.IsBoxed(Local))
         {
             WriteBoxedDeclarator(context, declaration, declarator, Local);
             return;
         }
 
-        DafnyWriter? Value = declarator.Initializer is EqualsValueClauseSyntax Initializer ? TranslateValue(context, GetOperation<IVariableInitializerOperation>(Initializer).Value, isDirect: true) : null;
+        DafnyWriter? Value = declarator.Initializer is EqualsValueClauseSyntax Initializer ? Hoister.TranslateValue(context, Sources.GetOperation<IVariableInitializerOperation>(Initializer).Value, isDirect: true) : null;
 
         Writer.Write("var", TypeCounterpart);
         Writer.WriteSpace();
@@ -295,7 +237,7 @@ internal sealed partial class TranslationSession
             return;
 
         DafnyWriter Writer = context.Writer;
-        DafnyWriter Condition = TranslateValue(context, GetOperation<IOperation>(statement.Condition));
+        DafnyWriter Condition = Hoister.TranslateValue(context, Sources.GetOperation<IOperation>(statement.Condition));
 
         Writer.Write("if", Counterpart.Of(statement.IfKeyword));
         Writer.WriteSpace();
@@ -317,7 +259,7 @@ internal sealed partial class TranslationSession
     {
         firstTemporary = context.TemporaryCount;
 
-        DafnyWriter Condition = TranslateValue(context, GetOperation<IOperation>(condition));
+        DafnyWriter Condition = Hoister.TranslateValue(context, Sources.GetOperation<IOperation>(condition));
 
         isHoisted = context.TemporaryCount != firstTemporary;
         return Condition;
@@ -332,7 +274,7 @@ internal sealed partial class TranslationSession
 
         try
         {
-            _ = TranslateValue(context, GetOperation<IOperation>(condition));
+            _ = Hoister.TranslateValue(context, Sources.GetOperation<IOperation>(condition));
         }
         finally
         {
@@ -433,7 +375,7 @@ internal sealed partial class TranslationSession
         }
 
         foreach (ExpressionSyntax Initializer in statement.Initializers)
-            WriteExpressionStatement(context, GetOperation<IOperation>(Initializer), Counterpart.Of(statement.FirstSemicolonToken));
+            WriteExpressionStatement(context, Sources.GetOperation<IOperation>(Initializer), Counterpart.Of(statement.FirstSemicolonToken));
 
         DafnyWriter? Condition = statement.Condition is ExpressionSyntax ConditionSyntax ? TranslateLoopCondition(context, ConditionSyntax, out FirstTemporary, out IsHoisted) : null;
 
@@ -449,7 +391,7 @@ internal sealed partial class TranslationSession
         WriteLoopBody(context, statement.Statement, new JumpTarget(JumpTargetKind.ForLoop, 0, IsHoisted), ForCounterpart, ForCounterpart, () =>
         {
             foreach (ExpressionSyntax Incrementor in statement.Incrementors)
-                WriteExpressionStatement(context, GetOperation<IOperation>(Incrementor), Counterpart.Of(statement.SecondSemicolonToken));
+                WriteExpressionStatement(context, Sources.GetOperation<IOperation>(Incrementor), Counterpart.Of(statement.SecondSemicolonToken));
 
             if (IsHoisted && statement.Condition is ExpressionSyntax Again)
                 WriteConditionAgain(context, Again, FirstTemporary);
@@ -557,7 +499,7 @@ internal sealed partial class TranslationSession
             return;
         }
 
-        foreach (IOperation Operation in GetOperation<IBlockOperation>(expressionBody).Operations)
+        foreach (IOperation Operation in Sources.GetOperation<IBlockOperation>(expressionBody).Operations)
         {
             if (Operation is IReturnOperation Return)
                 Recovery.RecoverStatement(context, () => WriteReturn(context, Return.ReturnedValue, Arrow, Arrow));

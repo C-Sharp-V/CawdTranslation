@@ -25,7 +25,7 @@ internal sealed partial class TranslationSession
         {
             // In the static constructor, a readonly static field, or the backing field of a get-only static auto-property, is a const field: its value is only evaluated.
             case ISimpleAssignmentOperation Discard when Discard.Target is IDiscardOperation || (context.Method.MethodKind == MethodKind.StaticConstructor && IsConstStaticTarget(Discard.Target)):
-                DafnyWriter Value = TranslateValue(context, Discard.Value, isDirect: true);
+                DafnyWriter Value = Hoister.TranslateValue(context, Discard.Value, isDirect: true);
 
                 Writer.WriteText("var _ := ", Counterpart.Of(Discard.Syntax));
                 Writer.Append(Value);
@@ -79,7 +79,7 @@ internal sealed partial class TranslationSession
     // <<call>>; for a method that returns void, and var _ := <<call>>; otherwise. A call of a method that can throw and returns void gives only its hoisted statements.
     private void WriteCallStatement(BodyContext context, IOperation operation, Counterpart semicolon)
     {
-        DafnyWriter Value = TranslateValue(context, operation, isDirect: true);
+        DafnyWriter Value = Hoister.TranslateValue(context, operation, isDirect: true);
 
         if (Value.IsEmpty)
             return;
@@ -100,7 +100,7 @@ internal sealed partial class TranslationSession
         // preconditions of the accessor use it.
         ISymbol? Bypassed = assignment.Target is IPropertyReferenceOperation Local && IsStructureLocal(Local) ? Local.Property.OriginalDefinition : null;
         bool HasAsserts = Bypassed is not null && Conditions.GetBypassedPreconditions(Bypassed).Count > 0;
-        DafnyWriter Value = TranslateValue(context, assignment.Value, isDirect: Variable is not null && !HasAsserts);
+        DafnyWriter Value = Hoister.TranslateValue(context, assignment.Value, isDirect: Variable is not null && !HasAsserts);
 
         if (Bypassed is not null)
             WriteBypassedAsserts(context.Writer, Bypassed, Value);
@@ -127,10 +127,10 @@ internal sealed partial class TranslationSession
 
         switch (target)
         {
-            case ILocalReferenceOperation Boxed when IsBoxed(Boxed.Local):
+            case ILocalReferenceOperation BoxedLocal when Boxed.IsBoxed(BoxedLocal.Local):
                 DafnyWriter BoxedTarget = new();
 
-                WriteBoxedVariable(BoxedTarget, Boxed);
+                WriteBoxedVariable(BoxedTarget, BoxedLocal);
                 return BoxedTarget;
             case ILocalReferenceOperation:
                 break;
@@ -154,7 +154,7 @@ internal sealed partial class TranslationSession
             case IFieldReferenceOperation { Instance: null or IInstanceReferenceOperation or IParameterReferenceOperation or ILocalReferenceOperation }:
                 break;
             case IFieldReferenceOperation { Instance: IOperation Instance } Field:
-                DafnyWriter Receiver = WriteValueTemporary(context, TranslateValue(context, Instance, isDirect: true), Instance.Type ?? Field.Field.ContainingType, Counterpart.Of(Instance.Syntax), TargetLocation);
+                DafnyWriter Receiver = Hoister.WriteValueTemporary(context, Hoister.TranslateValue(context, Instance, isDirect: true), Instance.Type ?? Field.Field.ContainingType, Counterpart.Of(Instance.Syntax), TargetLocation);
                 DafnyWriter Hoisted = new();
 
                 Hoisted.Append(Receiver);
@@ -217,7 +217,7 @@ internal sealed partial class TranslationSession
         }
         else
         {
-            Prefix.Append(WriteValueTemporary(context, TranslateValue(context, property.Instance, isDirect: true), property.Instance.Type ?? Property.ContainingType, Counterpart.Of(property.Instance.Syntax), TargetLocation));
+            Prefix.Append(Hoister.WriteValueTemporary(context, Hoister.TranslateValue(context, property.Instance, isDirect: true), property.Instance.Type ?? Property.ContainingType, Counterpart.Of(property.Instance.Syntax), TargetLocation));
             Prefix.Write(".", NameCounterpart);
         }
 
@@ -283,7 +283,7 @@ internal sealed partial class TranslationSession
 
         return Analysis.CanThrow(Resolved)
             ? WriteThrowingCall(context, Getter.ReturnType, Read, counterpart)
-            : WriteValueTemporary(context, Read, Getter.ReturnType, counterpart, location);
+            : Hoister.WriteValueTemporary(context, Read, Getter.ReturnType, counterpart, location);
     }
 
     // <<variable>> := <<value>>;, or <<prefix>><<#setName>>(<<value>>); for a property, hoisted if the set accessor can throw.
@@ -369,7 +369,7 @@ internal sealed partial class TranslationSession
 
         DafnyWriter? Variable = TranslateTarget(context, compound.Target, out DafnyWriter Prefix, out IPropertySymbol? Property);
         DafnyWriter Read = ReadTarget(context, Variable, Prefix, Property, Counterpart.Of(compound.Target.Syntax), CompoundLocation);
-        DafnyWriter Value = TranslateValue(context, compound.Value);
+        DafnyWriter Value = Hoister.TranslateValue(context, compound.Value);
         DafnyWriter NewValue = new();
 
         if (IsString)
@@ -500,7 +500,7 @@ internal sealed partial class TranslationSession
         if (Analysis.NeedsHoisting(Condition))
             throw UnsupportedException.Create(UnsupportedCode.AssertionNeedsHoisting, $"The condition {Condition.Syntax} of an assertion contains a call, a creation, a pattern variable or a throw expression.", Condition.Syntax.GetLocation());
 
-        DafnyWriter Value = TranslateValue(context, Condition);
+        DafnyWriter Value = Hoister.TranslateValue(context, Condition);
 
         context.Writer.WriteText("assert ", Counterpart.Of(invocation.Syntax));
         context.Writer.Append(Value);

@@ -33,7 +33,7 @@ internal sealed partial class TranslationSession
         SemanticModel Model = Sources.GetSemanticModel(statement.SyntaxTree);
         ForEachStatementInfo Info = Model.GetForEachStatementInfo(statement);
         ILocalSymbol? Local = statement is ForEachStatementSyntax Simple ? Model.GetDeclaredSymbol(Simple) : null;
-        IOperation Collection = GetOperation<IOperation>(statement.Expression);
+        IOperation Collection = Sources.GetOperation<IOperation>(statement.Expression);
         ITypeSymbol CollectionType = OperationRules.GetDeclaredType(Collection);
         ITypeSymbol ElementType = Info.ElementType ?? throw new InvalidOperationException($"The foreach statement {statement} has no element type.");
         bool IsArray = CollectionType is IArrayTypeSymbol { Rank: 1 };
@@ -65,8 +65,8 @@ internal sealed partial class TranslationSession
 
         // The sequence of a chain is evaluated once, before the loop, as the elements of a framework collection.
         DafnyWriter Value = IsChain
-            ? TranslateValue(context, Collection, write: p => _ = TryWriteSequence(p, Collection, CollectionCounterpart))
-            : TranslateValue(context, Collection, isDirect: IsIndexed);
+            ? Hoister.TranslateValue(context, Collection, write: p => _ = TryWriteSequence(p, Collection, CollectionCounterpart))
+            : Hoister.TranslateValue(context, Collection, isDirect: IsIndexed);
 
         Writer.WriteText($"var {Sequence}: ", CollectionCounterpart);
 
@@ -116,11 +116,11 @@ internal sealed partial class TranslationSession
             else if (statement is ForEachVariableStatementSyntax Deconstructed)
             {
                 // The iteration variable is a temporary variable, deconstructed at the beginning of each iteration.
-                DafnyWriter Item = WriteValueTemporary(context, Element, ElementType, InCounterpart, statement.GetLocation());
+                DafnyWriter Item = Hoister.WriteValueTemporary(context, Element, ElementType, InCounterpart, statement.GetLocation());
 
                 Writer.WriteText($"{Index} := {Index} + 1;", ForeachCounterpart);
                 Writer.WriteLine();
-                WriteDeconstructionTargets(context, OperationRules.GetTargetTuple(GetOperation<IOperation>(Deconstructed.Variable)), Item, ElementType);
+                WriteDeconstructionTargets(context, OperationRules.GetTargetTuple(Sources.GetOperation<IOperation>(Deconstructed.Variable)), Item, ElementType);
             }
 
             BodyText.WriteJumpTargetBody(context, new JumpTarget(JumpTargetKind.Loop, 0, HasHoistedCondition: false), () => WriteStatements(context, GetStatements(statement.Statement)));
@@ -176,20 +176,20 @@ internal sealed partial class TranslationSession
             return;
         }
 
-        IOperation Resource = GetOperation<IOperation>(statement.Expression ?? throw new InvalidOperationException($"The using statement {statement} has no resource."));
+        IOperation Resource = Sources.GetOperation<IOperation>(statement.Expression ?? throw new InvalidOperationException($"The using statement {statement} has no resource."));
         ITypeSymbol Type = OperationRules.GetDeclaredType(Resource);
 
         // A resource of mpq_t or mpz_t is a value, and its disposal has no effect: only an expression that contains a hoisted part is evaluated.
         if (TypeRules.IsExternalValueType(Type))
         {
             if (Analysis.NeedsHoisting(Resource))
-                _ = WriteValueTemporary(context, TranslateValue(context, Resource, isDirect: true), Type, UsingCounterpart, statement.GetLocation());
+                _ = Hoister.WriteValueTemporary(context, Hoister.TranslateValue(context, Resource, isDirect: true), Type, UsingCounterpart, statement.GetLocation());
 
             BodyText.WriteInBlock(context.Writer, UsingCounterpart, () => WriteStatements(context, Body));
             return;
         }
 
-        DafnyWriter Value = WriteValueTemporary(context, TranslateValue(context, Resource, isDirect: true), Type, UsingCounterpart, statement.GetLocation());
+        DafnyWriter Value = Hoister.WriteValueTemporary(context, Hoister.TranslateValue(context, Resource, isDirect: true), Type, UsingCounterpart, statement.GetLocation());
 
         WriteTryStatement(context, UsingCounterpart, () => WriteStatements(context, Body), writeCatches: null, () => WriteDisposal(context, Value, Type, statement.AwaitKeyword != default, UsingCounterpart, statement.GetLocation()), statement.GetLocation());
     }
@@ -288,14 +288,14 @@ internal sealed partial class TranslationSession
     {
         Counterpart LockCounterpart = Counterpart.Of(statement.LockKeyword);
         Location LockLocation = statement.GetLocation();
-        IOperation Expression = GetOperation<IOperation>(statement.Expression);
+        IOperation Expression = Sources.GetOperation<IOperation>(statement.Expression);
         ITypeSymbol Type = OperationRules.GetDeclaredType(Expression);
         bool IsLock = Type is INamedTypeSymbol LockType && AttributeRules.GetFullName(LockType) == LockName;
 
         if (Type is not INamedTypeSymbol { TypeKind: TypeKind.Class or TypeKind.Interface } Named)
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedLockType, $"The lock on {statement.Expression} of type {Type.ToDisplayString()} is not supported.", LockLocation);
 
-        DafnyWriter Value = TranslateValue(context, Expression, isDirect: true);
+        DafnyWriter Value = Hoister.TranslateValue(context, Expression, isDirect: true);
         string Temporary = context.CreateTemporary();
         DafnyWriter Target = new();
 

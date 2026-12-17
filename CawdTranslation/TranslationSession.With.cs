@@ -44,7 +44,7 @@ internal sealed partial class TranslationSession
 
         DafnyWriter Receiver = new();
         WriteValue(Receiver, with.Operand);
-        Receiver = WriteValueTemporary(GetCurrentBody(with), Receiver, Type.WithNullableAnnotation(NullableAnnotation.NotAnnotated), Counterpart.Of(with.Operand.Syntax), WithLocation);
+        Receiver = Hoister.WriteValueTemporary(Hoister.GetCurrentBody(with), Receiver, Type.WithNullableAnnotation(NullableAnnotation.NotAnnotated), Counterpart.Of(with.Operand.Syntax), WithLocation);
 
         foreach (ISimpleAssignmentOperation Assignment in AssignmentList)
         {
@@ -53,7 +53,7 @@ internal sealed partial class TranslationSession
             ISymbol Member = Sources.ToSourceSymbol(((IMemberReferenceOperation)Assignment.Target).Member.OriginalDefinition);
 
             WriteValue(Argument, Assignment.Value);
-            WriteBypassedAsserts(GetCurrentBody(with).Writer, Member, Argument);
+            WriteBypassedAsserts(Hoister.GetCurrentBody(with).Writer, Member, Argument);
             WriteNormalizedValue(Value, Member, p => p.Append(Argument));
             ValueTable[Member] = Value;
         }
@@ -95,7 +95,7 @@ internal sealed partial class TranslationSession
     // an external record, whose fields are not declared: the clone method, then the init accessor of each member, in the order of the source.
     private void WriteExternalWith(DafnyWriter writer, IWithOperation with, INamedTypeSymbol type, List<ISimpleAssignmentOperation> assignmentList, Counterpart counterpart, Location location)
     {
-        BodyContext Context = GetCurrentBody(with);
+        BodyContext Context = Hoister.GetCurrentBody(with);
         IMethodSymbol Clone = type.OriginalDefinition.GetMembers(MemberRules.RecordCloneName).OfType<IMethodSymbol>().FirstOrDefault(MemberRules.IsRecordClone) ?? throw CreateUndeclaredCloneException(with, type, location);
 
         if (!Members.IsDeclaredExternalMethod(Clone) || !SymbolEqualityComparer.Default.Equals(Clone.ReturnType.OriginalDefinition, type.OriginalDefinition))
@@ -106,7 +106,7 @@ internal sealed partial class TranslationSession
 
         Dependencies.RequireType(type);
         WriteValue(Receiver, with.Operand);
-        Receiver = WriteValueTemporary(Context, Receiver, CopyType, Counterpart.Of(with.Operand.Syntax), location);
+        Receiver = Hoister.WriteValueTemporary(Context, Receiver, CopyType, Counterpart.Of(with.Operand.Syntax), location);
 
         DafnyWriter Copy = new();
 
@@ -114,7 +114,7 @@ internal sealed partial class TranslationSession
         Copy.Write(".", counterpart);
         Copy.Write(Names.GetFrameworkMemberName(Clone), counterpart);
         Copy.WriteText("()", counterpart);
-        Copy = WriteValueTemporary(Context, Copy, CopyType, counterpart, location);
+        Copy = Hoister.WriteValueTemporary(Context, Copy, CopyType, counterpart, location);
 
         foreach (ISimpleAssignmentOperation Assignment in assignmentList)
         {
@@ -161,7 +161,7 @@ internal sealed partial class TranslationSession
 
             // A with expression whose members have accessors with preconditions is hoisted, so that their asserts are written before it.
             if (Conditions.GetBypassedPreconditions(Member).Count > 0)
-                WriteBypassedAsserts(GetCurrentBody(with).Writer, Member, Argument);
+                WriteBypassedAsserts(Hoister.GetCurrentBody(with).Writer, Member, Argument);
 
             writer.Write(Names.GetFieldName(Member), Counterpart.Of(assignmentList[i].Target.Syntax));
             writer.WriteText(" := ", counterpart);

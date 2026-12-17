@@ -16,12 +16,12 @@ internal sealed partial class TranslationSession
     // var <<temporary>>: <<type>> := <<value>>; label sw_k: { <<tests>> }, where the default section is tested last.
     private void WriteSwitch(BodyContext context, SwitchStatementSyntax statement)
     {
-        ISwitchOperation Switch = GetOperation<ISwitchOperation>(statement);
+        ISwitchOperation Switch = Sources.GetOperation<ISwitchOperation>(statement);
         DafnyWriter Writer = context.Writer;
         Counterpart SwitchCounterpart = Counterpart.Of(statement.SwitchKeyword);
         ITypeSymbol Type = OperationRules.GetDeclaredType(Switch.Value);
         int Number = ++context.SwitchCount;
-        DafnyWriter Value = WriteValueTemporary(context, TranslateValue(context, Switch.Value, isDirect: true), Type, SwitchCounterpart, statement.Expression.GetLocation());
+        DafnyWriter Value = Hoister.WriteValueTemporary(context, Hoister.TranslateValue(context, Switch.Value, isDirect: true), Type, SwitchCounterpart, statement.Expression.GetLocation());
         List<ISwitchCaseOperation> CaseList = [.. Switch.Cases.Where(p => !IsDefaultCase(p)), .. Switch.Cases.Where(IsDefaultCase)];
 
         Writer.WriteText($"label sw_{Number.ToString(CultureInfo.InvariantCulture)}:", SwitchCounterpart);
@@ -67,12 +67,12 @@ internal sealed partial class TranslationSession
         if (SinglePattern is not null)
             foreach (IDeclarationPatternOperation Declaration in SinglePattern.DescendantsAndSelf().OfType<IDeclarationPatternOperation>())
                 if (Declaration.DeclaredSymbol is ILocalSymbol Local)
-                    DeclarePatternVariable(context, Local, Counterpart.Of(Declaration.Syntax));
+                    Hoister.DeclarePatternVariable(context, Local, Counterpart.Of(Declaration.Syntax));
 
         if (SinglePattern is not null)
             foreach (IRecursivePatternOperation Recursive in SinglePattern.DescendantsAndSelf().OfType<IRecursivePatternOperation>())
                 if (Recursive.DeclaredSymbol is ILocalSymbol Local)
-                    DeclarePatternVariable(context, Local, Counterpart.Of(Recursive.Syntax));
+                    Hoister.DeclarePatternVariable(context, Local, Counterpart.Of(Recursive.Syntax));
 
         string Test = context.CreateTemporary();
         DafnyWriter Condition = new();
@@ -96,7 +96,7 @@ internal sealed partial class TranslationSession
 
             if (Guard is not null)
             {
-                DafnyWriter GuardValue = TranslateValue(context, Guard);
+                DafnyWriter GuardValue = Hoister.TranslateValue(context, Guard);
 
                 Writer.WriteText($"{Test} := ", LabelCounterpart);
                 Writer.Append(GuardValue);

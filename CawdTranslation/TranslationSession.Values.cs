@@ -14,12 +14,7 @@ internal sealed partial class TranslationSession
     private const string StringLiteralName = "StringLiteral";
     private const string IntegerTextName = "IntegerText";
 
-    /// <summary>
-    /// Writes the translation of the operation of an expression.
-    /// </summary>
-    /// <param name="writer">The writer.</param>
-    /// <param name="operation">The operation.</param>
-    /// <exception cref="UnsupportedException">The expression is not supported.</exception>
+    /// <inheritdoc/>
     public void WriteValue(DafnyWriter writer, IOperation operation)
     {
         CheckImplicitAnnotationConversion(operation);
@@ -46,8 +41,8 @@ internal sealed partial class TranslationSession
                 break;
             case ILocalReferenceOperation Local when TypeRules.IsTaskType(Local.Local.Type):
                 throw TaskRules.CreateNotTaskExpression(operation);
-            case ILocalReferenceOperation Local when IsBoxed(Local.Local):
-                WriteRead(writer, Local, p => WriteBoxedVariable(p, Local));
+            case ILocalReferenceOperation Local when Boxed.IsBoxed(Local.Local):
+                Hoister.WriteRead(writer, Local, p => WriteBoxedVariable(p, Local));
                 break;
             case ILocalReferenceOperation Local:
                 writer.Write(Names.GetLocalName(Local.Local), ValueCounterpart);
@@ -112,10 +107,10 @@ internal sealed partial class TranslationSession
                 WriteArrayIndexOrRange(writer, Element);
                 break;
             case IArrayElementReferenceOperation Element when OperationRules.IsIndexFromEnd(Element.Indices[0]):
-                WriteRead(writer, Element, p => WriteArrayIndexOrRange(p, Element));
+                Hoister.WriteRead(writer, Element, p => WriteArrayIndexOrRange(p, Element));
                 break;
             case IImplicitIndexerReferenceOperation Indexer:
-                WriteRead(writer, Indexer, p => WriteImplicitIndexer(p, Indexer));
+                Hoister.WriteRead(writer, Indexer, p => WriteImplicitIndexer(p, Indexer));
                 break;
             case IConditionalAccessOperation ConditionalAccess:
                 WriteConditionalAccess(writer, ConditionalAccess);
@@ -133,7 +128,7 @@ internal sealed partial class TranslationSession
                 WriteDelegateCreation(writer, Creation);
                 break;
             case IArrayElementReferenceOperation Element:
-                WriteRead(writer, Element, p => WriteArrayElement(p, Element));
+                Hoister.WriteRead(writer, Element, p => WriteArrayElement(p, Element));
                 break;
             case IArrayCreationOperation ArrayCreation:
                 WriteArrayCreation(writer, ArrayCreation);
@@ -198,7 +193,7 @@ internal sealed partial class TranslationSession
             return;
         }
 
-        WriteRead(writer, field, p => WriteFieldReference(p, field));
+        Hoister.WriteRead(writer, field, p => WriteFieldReference(p, field));
     }
 
     // <<receiver>>.<<#name>>, or <<#name>> for a field of this, and <<#stateFunction>>().<<#name>> for a static field. A receiver of a type parameter type is
@@ -457,7 +452,7 @@ internal sealed partial class TranslationSession
         Location BinaryLocation = binary.Syntax.GetLocation();
         ITypeSymbol? Type = binary.LeftOperand.Type;
 
-        if ((binary.OperatorKind is BinaryOperatorKind.ConditionalAnd or BinaryOperatorKind.ConditionalOr || OperatorRules.IsImplies(binary.OperatorKind)) && IsHoistedOperand(binary.RightOperand))
+        if ((binary.OperatorKind is BinaryOperatorKind.ConditionalAnd or BinaryOperatorKind.ConditionalOr || OperatorRules.IsImplies(binary.OperatorKind)) && Hoister.IsHoistedOperand(binary.RightOperand))
         {
             WriteHoistedLogical(writer, binary);
             return;
@@ -683,7 +678,7 @@ internal sealed partial class TranslationSession
 
         Counterpart WholeCounterpart = Counterpart.Of(Syntax);
 
-        if (IsHoistedOperand(conditional.WhenTrue) || IsHoistedOperand(conditional.WhenFalse))
+        if (Hoister.IsHoistedOperand(conditional.WhenTrue) || Hoister.IsHoistedOperand(conditional.WhenFalse))
         {
             WriteHoistedConditional(writer, conditional, Syntax);
             return;

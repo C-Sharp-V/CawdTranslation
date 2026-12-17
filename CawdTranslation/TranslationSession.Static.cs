@@ -113,7 +113,7 @@ internal sealed partial class TranslationSession
         if (field.Initializer is EqualsValueClauseSyntax Initializer)
         {
             Counterpart InitializerCounterpart = Counterpart.Of(Initializer);
-            DafnyWriter Value = TranslateExpression(Initializer.Value);
+            DafnyWriter Value = Hoister.TranslateExpression(Initializer.Value);
 
             if (field.IsReadOnly)
                 writer.WriteText("var _", InitializerCounterpart);

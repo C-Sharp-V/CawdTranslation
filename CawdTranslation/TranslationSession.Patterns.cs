@@ -1,6 +1,5 @@
 namespace CSharpV.Cawd.Translation;
 
-using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Operations;
@@ -10,40 +9,6 @@ using Microsoft.CodeAnalysis.Operations;
 /// </content>
 internal sealed partial class TranslationSession
 {
-    // var <<#name>>: <<type>>; for each pattern variable and each out variable of an expression, written before the statement that contains it, since such a
-    // variable is in scope in the enclosing block. The pattern variables of switch sections are declared by the switch statement.
-    private void DeclarePatternVariables(BodyContext context, IOperation operation)
-    {
-        foreach (IDeclarationPatternOperation Pattern in operation.DescendantsAndSelf().OfType<IDeclarationPatternOperation>())
-            if (Pattern.DeclaredSymbol is ILocalSymbol Local)
-                DeclarePatternVariable(context, Local, Counterpart.Of(Pattern.Syntax));
-
-        foreach (IRecursivePatternOperation Pattern in operation.DescendantsAndSelf().OfType<IRecursivePatternOperation>())
-            if (Pattern.DeclaredSymbol is ILocalSymbol Local)
-                DeclarePatternVariable(context, Local, Counterpart.Of(Pattern.Syntax));
-
-        foreach (IDeclarationExpressionOperation Declaration in operation.DescendantsAndSelf().OfType<IDeclarationExpressionOperation>())
-            if (Declaration.Expression is ILocalReferenceOperation Reference && Declaration.Parent is IArgumentOperation)
-                DeclarePatternVariable(context, Reference.Local, Counterpart.Of(Declaration.Syntax));
-    }
-
-    private void DeclarePatternVariable(BodyContext context, ILocalSymbol local, Counterpart counterpart)
-    {
-        DafnyWriter Writer = context.Writer;
-
-        if (context.IsReassigning)
-            return;
-
-        Writer.Write("var", counterpart);
-        Writer.WriteSpace();
-        Writer.Write(Names.GetLocalName(local), counterpart);
-        Writer.Write(":", counterpart);
-        Writer.WriteSpace();
-        Types.WriteType(Writer, local.Type, counterpart, DeclarationRules.GetLocation(local));
-        Writer.Write(";", counterpart);
-        Writer.WriteLine();
-    }
-
     // The condition of the pattern, in place if the pattern has no variable. Otherwise, the condition is assigned to a temporary variable, followed by the bindings.
     private void WriteIsPattern(DafnyWriter writer, IIsPatternOperation isPattern)
     {
@@ -59,11 +24,11 @@ internal sealed partial class TranslationSession
             return;
         }
 
-        BodyContext Context = GetCurrentBody(isPattern);
+        BodyContext Context = Hoister.GetCurrentBody(isPattern);
         DafnyWriter Main = Context.Writer;
 
         if (isPattern.Value is not (ILocalReferenceOperation or IParameterReferenceOperation))
-            Value = WriteValueTemporary(Context, Value, InputType, Counterpart.Of(isPattern.Value.Syntax), isPattern.Syntax.GetLocation());
+            Value = Hoister.WriteValueTemporary(Context, Value, InputType, Counterpart.Of(isPattern.Value.Syntax), isPattern.Syntax.GetLocation());
 
         string Test = Context.CreateTemporary();
         DafnyWriter Condition = new();

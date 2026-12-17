@@ -168,7 +168,7 @@ internal sealed partial class TranslationSession
         if (invocation.Instance is not IOperation Instance || !Analysis.NeedsHoisting(Instance))
             return;
 
-        DafnyWriter Value = TranslateValue(context, Instance, isDirect: true);
+        DafnyWriter Value = Hoister.TranslateValue(context, Instance, isDirect: true);
 
         context.Writer.WriteText("var _ := ", Counterpart.Of(invocation.Syntax));
         context.Writer.Append(Value);
@@ -183,7 +183,7 @@ internal sealed partial class TranslationSession
         Counterpart OperatorCounterpart = OperatorRules.GetOperatorCounterpart(operation);
         DafnyWriter? Variable = TranslateTarget(context, Target, out DafnyWriter Prefix, out IPropertySymbol? Property);
         DafnyWriter Read = ReadTarget(context, Variable, Prefix, Property, Counterpart.Of(Target.Syntax), operation.Syntax.GetLocation());
-        DafnyWriter? Value = value is null ? null : TranslateValue(context, value);
+        DafnyWriter? Value = value is null ? null : Hoister.TranslateValue(context, value);
         bool IsNullableTarget = TypeRules.CanBeNull(Property?.Type ?? OperationRules.GetDeclaredType(Target));
         bool IsWrapped = IsNullableTarget && !TypeRules.CanBeNull(method.ReturnType);
         DafnyWriter NewValue = new();
@@ -249,7 +249,7 @@ internal sealed partial class TranslationSession
             throw new InvalidOperationException($"The field {field.Member.Name} has no initializer.");
 
         Counterpart InitializerCounterpart = Counterpart.Of(Initializer);
-        DafnyWriter Value = TranslateExpression(Initializer.Value);
+        DafnyWriter Value = Hoister.TranslateExpression(Initializer.Value);
 
         writer.WriteText(" := ", InitializerCounterpart);
         writer.Append(Value);

@@ -23,7 +23,7 @@ internal sealed partial class TranslationSession
     /// <exception cref="UnsupportedException">The call is not supported.</exception>
     private DafnyWriter WriteStatefulLinqCall(IInvocationOperation call)
     {
-        BodyContext Context = GetCurrentBody(call);
+        BodyContext Context = Hoister.GetCurrentBody(call);
         Counterpart NameCounterpart = LinqRules.GetLinqCounterpart(call);
         bool IsQuery = !LinqRules.IsLinqChain(call);
         List<IInvocationOperation> StageList = GetStatefulStages(call, IsQuery, out IOperation Source);
@@ -181,7 +181,7 @@ internal sealed partial class TranslationSession
                 continue;
 
             string Temporary = context.CreateTemporary();
-            DafnyWriter Value = TranslateValue(context, Argument);
+            DafnyWriter Value = Hoister.TranslateValue(context, Argument);
 
             BodyText.WriteTemporary(context, Temporary, p => Types.WriteType(p, Argument.Type ?? throw new InvalidOperationException($"The argument {Argument.Syntax} has no type."), counterpart, Location.None), Value, counterpart);
             FunctionTable[Argument] = Temporary;
@@ -196,7 +196,7 @@ internal sealed partial class TranslationSession
         string Temporary = context.CreateTemporary();
         IOperation Argument = LinqRules.GetRequiredLinqArgument(query, 1);
 
-        BodyText.WriteTemporary(context, Temporary, p => Types.WriteType(p, elementType, counterpart, Location.None), TranslateValue(context, Argument), counterpart);
+        BodyText.WriteTemporary(context, Temporary, p => Types.WriteType(p, elementType, counterpart, Location.None), Hoister.TranslateValue(context, Argument), counterpart);
         return Temporary;
     }
 
@@ -463,7 +463,7 @@ internal sealed partial class TranslationSession
             throw UnsupportedException.Create(UnsupportedCode.LambdaWithState, $"The body of the lambda {Lambda.Syntax} is not an expression or a block with only a return statement.", Lambda.Syntax.GetLocation());
 
         WriteLambdaParameter(context, Lambda.Symbol.Parameters[0], element);
-        return TranslateValue(context, Expression);
+        return Hoister.TranslateValue(context, Expression);
     }
 
     // The function of Aggregate applied to the accumulator and the element: the declarations of the parameters of the lambda, the hoisted parts of its
@@ -485,7 +485,7 @@ internal sealed partial class TranslationSession
 
         WriteLambdaParameter(context, Lambda.Symbol.Parameters[0], result);
         WriteLambdaParameter(context, Lambda.Symbol.Parameters[1], element);
-        return TranslateValue(context, Expression);
+        return Hoister.TranslateValue(context, Expression);
     }
 
     // var <<#parameter>>: <<type>> := <<value>>;

@@ -23,7 +23,7 @@ internal sealed partial class TranslationSession
             if (!TryGetReferenceTarget(Argument.Value, out ISymbol? Target))
                 throw UnsupportedException.Create(UnsupportedCode.RefArgumentTarget, $"The argument {Argument.Value.Syntax} of the parameter {Argument.Parameter?.Name} is not a local variable, a ref or out parameter, a declaration or a discard.", Argument.Value.Syntax.GetLocation());
 
-            if (Target is ILocalSymbol Local && IsBoxed(Local))
+            if (Target is ILocalSymbol Local && Boxed.IsBoxed(Local))
                 throw UnsupportedException.Create(UnsupportedCode.UnsupportedCapture, $"The variable {Local.Name} is captured by a closure and assigned, and is passed as a ref or out argument.", Argument.Value.Syntax.GetLocation());
 
             if (Target is not null && !TargetSet.Add(Target))
@@ -65,7 +65,7 @@ internal sealed partial class TranslationSession
     // throw, the Outcome of a tuple and the test of a thrown exception.
     private void WriteReferenceCallResult(DafnyWriter writer, IInvocationOperation invocation, IMethodSymbol method, DafnyWriter call, List<IArgumentOperation> referenceArguments)
     {
-        BodyContext Context = GetCurrentBody(invocation);
+        BodyContext Context = Hoister.GetCurrentBody(invocation);
         Counterpart CallCounterpart = Counterpart.Of(invocation.Syntax);
         ITypeSymbol? ReturnType = TypeRules.GetResultType(invocation.TargetMethod);
         DafnyWriter Result = new();

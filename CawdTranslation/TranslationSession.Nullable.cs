@@ -143,9 +143,9 @@ internal sealed partial class TranslationSession
         if (!IsNullableResult)
             Taken.WriteText(".Value", counterpart);
 
-        if (IsHoistedOperand(coalesce.WhenNull))
+        if (Hoister.IsHoistedOperand(coalesce.WhenNull))
         {
-            BodyContext Context = GetCurrentBody(coalesce);
+            BodyContext Context = Hoister.GetCurrentBody(coalesce);
             DafnyWriter Main = Context.Writer;
             ITypeSymbol Type = coalesce.Type ?? throw new InvalidOperationException($"The expression {coalesce.Syntax} has no type.");
             string Temporary = Context.CreateTemporary();

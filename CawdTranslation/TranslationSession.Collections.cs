@@ -113,7 +113,7 @@ internal sealed partial class TranslationSession
     // sources of the spread elements, as in a foreach statement.
     private void WriteClassCollection(DafnyWriter writer, IOperation creation, INamedTypeSymbol type, List<(IOperation Value, bool IsSpread, Counterpart Counterpart)> partList, Counterpart counterpart)
     {
-        BodyContext Context = GetCurrentBody(creation);
+        BodyContext Context = Hoister.GetCurrentBody(creation);
         Location CreationLocation = creation.Syntax.GetLocation();
         IMethodSymbol? Constructor = type.InstanceConstructors.FirstOrDefault(p => p.Parameters.IsEmpty);
 
@@ -134,7 +134,7 @@ internal sealed partial class TranslationSession
         Creation.Write(Names.GetName(IdentifierKind.Constructor, Identifiers.GetMemberId(Constructor.OriginalDefinition), type.Name, CreationLocation), counterpart);
         Creation.WriteText("()", counterpart);
 
-        DafnyWriter Temporary = WriteValueTemporary(Context, Creation, type.WithNullableAnnotation(NullableAnnotation.NotAnnotated), counterpart, CreationLocation);
+        DafnyWriter Temporary = Hoister.WriteValueTemporary(Context, Creation, type.WithNullableAnnotation(NullableAnnotation.NotAnnotated), counterpart, CreationLocation);
 
         foreach ((IOperation Value, bool IsSpread, Counterpart PartCounterpart) in partList)
         {

@@ -14,13 +14,6 @@ using Microsoft.CodeAnalysis.Operations;
 /// </content>
 internal sealed partial class TranslationSession
 {
-    // The method of a call, resolved as specified in the Referenced Assemblies section, after the check of its receiver.
-    private IMethodSymbol ResolveCalled(IInvocationOperation invocation)
-    {
-        SupportRules.CheckTypeParameterReceiver(invocation);
-        return Members.ResolveMember(invocation.TargetMethod, invocation.Syntax.GetLocation());
-    }
-
     // The other methods that C# generates for a record, such as ToString, and the GetHashCode method that a record declares, are not translated.
     private static bool IsUntranslatedRecordMember(IMethodSymbol method)
         => method.ContainingType is { IsRecord: true } Record &&
@@ -93,7 +86,7 @@ internal sealed partial class TranslationSession
 
         if (Members.IsFrameworkFunction(invocation.TargetMethod) || Analysis.IsPureMethod(Method))
         {
-            WriteRead(writer, invocation, p => WriteCall(p, invocation.Instance, invocation.TargetMethod, invocation.Arguments, invocation.Syntax));
+            Hoister.WriteRead(writer, invocation, p => WriteCall(p, invocation.Instance, invocation.TargetMethod, invocation.Arguments, invocation.Syntax));
             return;
         }
 
@@ -114,7 +107,7 @@ internal sealed partial class TranslationSession
     // The result of a call of a method that is not a function: in place in a direct position, in a temporary variable elsewhere, or in an Outcome.
     private void WriteMethodCallResult(DafnyWriter writer, IOperation call, IMethodSymbol method, DafnyWriter callFragment)
     {
-        BodyContext Context = GetCurrentBody(call);
+        BodyContext Context = Hoister.GetCurrentBody(call);
         Counterpart CallCounterpart = Counterpart.Of(call.Syntax);
         ITypeSymbol? ResultType = TypeRules.GetResultType(method);
 
@@ -134,7 +127,7 @@ internal sealed partial class TranslationSession
         }
         else
         {
-            writer.Append(WriteValueTemporary(Context, callFragment, ResultType, CallCounterpart, call.Syntax.GetLocation()));
+            writer.Append(Hoister.WriteValueTemporary(Context, callFragment, ResultType, CallCounterpart, call.Syntax.GetLocation()));
         }
     }
 
@@ -428,14 +421,14 @@ internal sealed partial class TranslationSession
     // reads <<source>> => <<source>>[i]);, and <<copy>> as the argument.
     private void WriteWidenedArrayArgument(DafnyWriter writer, IArgumentOperation argument, IArrayTypeSymbol destination)
     {
-        BodyContext Context = GetCurrentBody(argument);
+        BodyContext Context = Hoister.GetCurrentBody(argument);
         Counterpart ValueCounterpart = Counterpart.Of(argument.Value.Syntax);
         Location ValueLocation = argument.Value.Syntax.GetLocation();
         DafnyWriter Value = new();
 
         WriteValue(Value, argument.Value);
 
-        DafnyWriter Source = WriteValueTemporary(Context, Value, argument.Value.Type ?? destination, ValueCounterpart, ValueLocation);
+        DafnyWriter Source = Hoister.WriteValueTemporary(Context, Value, argument.Value.Type ?? destination, ValueCounterpart, ValueLocation);
         DafnyWriter Copy = new();
 
         Copy.WriteText("new ", ValueCounterpart);
@@ -449,7 +442,7 @@ internal sealed partial class TranslationSession
         Copy.WriteText(" => ", ValueCounterpart);
         Copy.Append(Source);
         Copy.WriteText("[i])", ValueCounterpart);
-        writer.Append(WriteValueTemporary(Context, Copy, destination, ValueCounterpart, ValueLocation));
+        writer.Append(Hoister.WriteValueTemporary(Context, Copy, destination, ValueCounterpart, ValueLocation));
     }
 
     private Dictionary<IArgumentOperation, DafnyWriter> HoistArgumentsOutOfOrder(ImmutableArray<IArgumentOperation> arguments)
@@ -461,14 +454,14 @@ internal sealed partial class TranslationSession
         if (FirstOutOfOrder < 0)
             return HoistedTable;
 
-        BodyContext Context = GetCurrentBody(WrittenList[FirstOutOfOrder]);
+        BodyContext Context = Hoister.GetCurrentBody(WrittenList[FirstOutOfOrder]);
 
         foreach (IArgumentOperation Argument in WrittenList.Skip(FirstOutOfOrder).Where(p => p.Parameter is IParameterSymbol { RefKind: RefKind.None or RefKind.In or RefKind.RefReadOnlyParameter }))
         {
             DafnyWriter Value = new();
 
             WriteValue(Value, Argument.Value);
-            HoistedTable[Argument] = WriteValueTemporary(Context, Value, Argument.Parameter?.Type ?? Argument.Value.Type ?? throw new InvalidOperationException($"The argument {Argument.Syntax} has no type."), Counterpart.Of(Argument.Syntax), Argument.Syntax.GetLocation());
+            HoistedTable[Argument] = Hoister.WriteValueTemporary(Context, Value, Argument.Parameter?.Type ?? Argument.Value.Type ?? throw new InvalidOperationException($"The argument {Argument.Syntax} has no type."), Counterpart.Of(Argument.Syntax), Argument.Syntax.GetLocation());
         }
 
         return HoistedTable;
@@ -511,7 +504,7 @@ internal sealed partial class TranslationSession
 
         if (Members.IsFrameworkFunction(Constructor))
         {
-            WriteRead(writer, creation, p => WriteFunctionCreation(p, creation, Type, ConstructorName, TypeCounterpart, CreationLocation));
+            Hoister.WriteRead(writer, creation, p => WriteFunctionCreation(p, creation, Type, ConstructorName, TypeCounterpart, CreationLocation));
             return;
         }
 
@@ -539,12 +532,12 @@ internal sealed partial class TranslationSession
         Creation.Write(ConstructorName, TypeCounterpart);
         WriteArguments(Creation, creation.Arguments, TypeCounterpart);
 
-        BodyContext Context = GetCurrentBody(creation);
+        BodyContext Context = Hoister.GetCurrentBody(creation);
 
         if (Context.DirectOperation == creation)
             writer.Append(Creation);
         else
-            writer.Append(WriteValueTemporary(Context, Creation, Type, Counterpart.Of(creation.Syntax), CreationLocation));
+            writer.Append(Hoister.WriteValueTemporary(Context, Creation, Type, Counterpart.Of(creation.Syntax), CreationLocation));
     }
 
     // <<#type>>.<<#constructor>>(<<arguments>>): a constructor that the framework declares as a framework function, such as that of a string, which has no
@@ -578,7 +571,7 @@ internal sealed partial class TranslationSession
 
         if (MemberRules.IsArrayMember(property.Property))
         {
-            WriteRead(writer, property, p => WriteArrayLength(p, property));
+            Hoister.WriteRead(writer, property, p => WriteArrayLength(p, property));
             return;
         }
 
@@ -595,7 +588,7 @@ internal sealed partial class TranslationSession
             if (!Members.IsFrameworkFunction(Getter))
                 throw UnsupportedException.Create(UnsupportedCode.UnsupportedElementAccess, $"The element access {property.Syntax} is not supported.", ReadLocation);
 
-            WriteRead(writer, property, p => WriteCall(p, property.Instance, Getter, property.Arguments, property.Syntax));
+            Hoister.WriteRead(writer, property, p => WriteCall(p, property.Instance, Getter, property.Arguments, property.Syntax));
             return;
         }
 
@@ -603,7 +596,7 @@ internal sealed partial class TranslationSession
 
         if (Analysis.IsPureGetterRead(Getter))
         {
-            WriteRead(writer, property, p => WriteCall(p, property.Instance, Getter, [], property.Syntax));
+            Hoister.WriteRead(writer, property, p => WriteCall(p, property.Instance, Getter, [], property.Syntax));
             return;
         }
 

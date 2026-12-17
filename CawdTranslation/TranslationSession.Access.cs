@@ -32,7 +32,7 @@ internal sealed partial class TranslationSession
 
         return access.Operation is ILocalReferenceOperation or IParameterReferenceOperation || access.Operation.ConstantValue.HasValue
             ? Receiver
-            : WriteValueTemporary(GetCurrentBody(access), Receiver, receiverType, Counterpart.Of(access.Operation.Syntax), access.Syntax.GetLocation());
+            : Hoister.WriteValueTemporary(Hoister.GetCurrentBody(access), Receiver, receiverType, Counterpart.Of(access.Operation.Syntax), access.Syntax.GetLocation());
     }
 
     private static Counterpart GetQuestionCounterpart(IConditionalAccessOperation access)
@@ -82,7 +82,7 @@ internal sealed partial class TranslationSession
 
         if (NeedsConditionalHoisting(access))
         {
-            BodyContext Context = GetCurrentBody(access);
+            BodyContext Context = Hoister.GetCurrentBody(access);
             DafnyWriter Main = Context.Writer;
             string Temporary = Context.CreateTemporary();
 
@@ -121,7 +121,7 @@ internal sealed partial class TranslationSession
     // The access is hoisted if it contains a hoisted part or a hoisted read, or a nested null-conditional operator whose receiver is evaluated into a temporary
     // variable, which must be evaluated only when the receiver of this operator is not null.
     private bool NeedsConditionalHoisting(IConditionalAccessOperation access)
-        => IsHoistedOperand(access.WhenNotNull) ||
+        => Hoister.IsHoistedOperand(access.WhenNotNull) ||
            access.WhenNotNull.DescendantsAndSelf().OfType<IConditionalAccessOperation>().Any(p => p.Operation is not (ILocalReferenceOperation or IParameterReferenceOperation) && !p.Operation.ConstantValue.HasValue);
 
     // The access applied to the receiver, converted to the nullable value type of the expression if needed.
@@ -199,7 +199,7 @@ internal sealed partial class TranslationSession
 
         return IsInExpression || receiver is ILocalReferenceOperation or IParameterReferenceOperation || receiver.ConstantValue.HasValue
             ? Value
-            : WriteValueTemporary(GetCurrentBody(receiver), Value, OperationRules.GetDeclaredType(receiver), Counterpart.Of(receiver.Syntax), location);
+            : Hoister.WriteValueTemporary(Hoister.GetCurrentBody(receiver), Value, OperationRules.GetDeclaredType(receiver), Counterpart.Of(receiver.Syntax), location);
     }
 
     // ArrayLength(<<receiver>>) for an array, and the call of the framework function get_Length for a string or a span.
@@ -278,7 +278,7 @@ internal sealed partial class TranslationSession
             return;
         }
 
-        BodyContext Context = GetCurrentBody(element);
+        BodyContext Context = Hoister.GetCurrentBody(element);
         ITypeSymbol ElementType = ((IArrayTypeSymbol)ArrayType).ElementType;
         DafnyWriter Slice = new();
 

@@ -450,7 +450,7 @@ internal sealed partial class TranslationSession
     private void WriteAssignedValue(DafnyWriter writer, PhaseOneAssignment assignment)
     {
         if (assignment.Value is ExpressionSyntax Value)
-            writer.Append(TranslateExpression(Value));
+            writer.Append(Hoister.TranslateExpression(Value));
         else if (assignment.Parameter is IParameterSymbol Parameter)
             writer.Write(Names.GetParameterName(Parameter), Counterpart.Of(assignment.Target));
     }
@@ -472,7 +472,7 @@ internal sealed partial class TranslationSession
             if (Field.Initializer is EqualsValueClauseSyntax Initializer)
             {
                 Counterpart InitializerCounterpart = Counterpart.Of(Initializer);
-                DafnyWriter Value = TranslateExpression(Initializer.Value);
+                DafnyWriter Value = Hoister.TranslateExpression(Initializer.Value);
 
                 writer.Write(initSet.Contains(Field.Member) ? "var _" : Names.GetFieldName(Field.Member), InitializerCounterpart);
                 writer.WriteText(" := ", InitializerCounterpart);
@@ -497,8 +497,8 @@ internal sealed partial class TranslationSession
         if (OrdinalSet.Count == 0 || link.InitializerSyntax is not SyntaxNode Initializer)
             return;
 
-        BodyContext Context = GetCurrentBody(GetOperation<IOperation>(Initializer));
-        IInvocationOperation Call = GetOperation<IInvocationOperation>(Initializer);
+        BodyContext Context = Hoister.GetCurrentBody(Sources.GetOperation<IOperation>(Initializer));
+        IInvocationOperation Call = Sources.GetOperation<IInvocationOperation>(Initializer);
         List<IArgumentOperation> ArgumentList = [.. Call.Arguments.Where(p => OrdinalSet.Contains(p.Parameter?.Ordinal ?? 0))];
         List<int> OrdinalList = [.. ArgumentList.Select(p => p.Parameter?.Ordinal ?? 0)];
         bool IsInOrder = OrdinalList.SequenceEqual(OrdinalList.OrderBy(p => p));
@@ -506,7 +506,7 @@ internal sealed partial class TranslationSession
 
         // Arguments written out of the order of the parameters have their calls hoisted, so that they are evaluated in the order of the source.
         foreach (IArgumentOperation Argument in ArgumentList)
-            ValueTable[Argument.Parameter?.Ordinal ?? 0] = (TranslateValue(Context, Argument.Value, isDirect: IsInOrder), Argument.ArgumentKind == ArgumentKind.Explicit ? Argument.Syntax : Initializer);
+            ValueTable[Argument.Parameter?.Ordinal ?? 0] = (Hoister.TranslateValue(Context, Argument.Value, isDirect: IsInOrder), Argument.ArgumentKind == ArgumentKind.Explicit ? Argument.Syntax : Initializer);
 
         foreach (IParameterSymbol Parameter in next.Parameters.Where(p => OrdinalSet.Contains(p.Ordinal)))
         {

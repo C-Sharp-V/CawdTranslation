@@ -30,7 +30,7 @@ internal sealed partial class TranslationSession
     }
 
     private ILocalFunctionOperation GetLocalFunctionOperation(IMethodSymbol localFunction)
-        => GetOperation<ILocalFunctionOperation>(localFunction.DeclaringSyntaxReferences[0].GetSyntax());
+        => Sources.GetOperation<ILocalFunctionOperation>(localFunction.DeclaringSyntaxReferences[0].GetSyntax());
 
     /// <summary>
     /// Gets the variables of the containing member that a local function captures, directly or through the local functions it calls, in their order of declaration.

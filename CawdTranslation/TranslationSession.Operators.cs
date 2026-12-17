@@ -29,7 +29,7 @@ internal sealed partial class TranslationSession
     {
         Action<DafnyWriter>[] OperandList = Array.ConvertAll(operands, p => new Action<DafnyWriter>(q => WriteValue(q, p)));
 
-        WriteRead(writer, operation, p => WriteOperatorFunction(p, operation, method, OperandList, counterpart));
+        Hoister.WriteRead(writer, operation, p => WriteOperatorFunction(p, operation, method, OperandList, counterpart));
     }
 
     /// <summary>

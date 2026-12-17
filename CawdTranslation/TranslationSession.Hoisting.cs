@@ -1,7 +1,6 @@
 namespace CSharpV.Cawd.Translation;
 
 using System;
-using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Operations;
@@ -11,40 +10,11 @@ using Microsoft.CodeAnalysis.Operations;
 /// </content>
 internal sealed partial class TranslationSession
 {
-    // Whether an operand that is evaluated only under a condition, the right operand of &&, || or ??, a branch of ?: or the access of ?., is hoisted with its
-    // condition, in an if statement. It is when it contains a hoisted part, or a read that is hoisted because the expression contains a hoisted call: a read
-    // written before the statement would be evaluated even when the condition excludes it, such as text[0] in text.Length > 0 && text[0] != '0' && Call().
-    private bool IsHoistedOperand(IOperation operand)
-        => Analysis.NeedsHoisting(operand) || (State.CurrentBody is { IsHoistingReads: true } && operand.DescendantsAndSelf().Any(IsHoistedRead));
-
-    // An operation that WriteRead can hoist. Some of them, such as a read of a constant field, are never hoisted, which only gives an if statement where it is
-    // not needed.
-    private bool IsHoistedRead(IOperation operation)
-        => operation is IInvocationOperation or IObjectCreationOperation or IPropertyReferenceOperation or IFieldReferenceOperation or IArrayElementReferenceOperation or
-                        IImplicitIndexerReferenceOperation or IBinaryOperation { OperatorMethod: not null } or IUnaryOperation { OperatorMethod: not null } or
-                        IConversionOperation { OperatorMethod: not null } ||
-           (operation is ILocalReferenceOperation Local && IsBoxed(Local.Local));
-
-    private BodyContext GetCurrentBody(IOperation operation)
-        => State.CurrentBody ?? throw new InvalidOperationException($"The expression {operation.Syntax} is hoisted outside a body.");
-
-    // var <<temporary>>: <<type>> := <<value>>;, and a fragment with the temporary variable, which replaces the value.
-    private DafnyWriter WriteValueTemporary(BodyContext context, DafnyWriter value, ITypeSymbol type, Counterpart counterpart, Location location)
-    {
-        string Temporary = context.CreateTemporary();
-
-        BodyText.WriteTemporary(context, Temporary, p => Types.WriteType(p, type, counterpart, location), value, counterpart);
-
-        DafnyWriter Fragment = new();
-        Fragment.Write(Temporary, counterpart);
-        return Fragment;
-    }
-
     // var <<temporary>>: bool := <<left>>; if <<temporary>> { <<temporary>> := <<right>>; }, with !<<temporary>> for ||, and for implies, whose temporary starts
     // with !(<<left>>), so that a false left operand gives true without evaluating the right operand.
     private void WriteHoistedLogical(DafnyWriter writer, IBinaryOperation binary)
     {
-        BodyContext Context = GetCurrentBody(binary);
+        BodyContext Context = Hoister.GetCurrentBody(binary);
         DafnyWriter Main = Context.Writer;
         Counterpart WholeCounterpart = Counterpart.Of(binary.Syntax);
         bool IsImpliesOperator = OperatorRules.IsImplies(binary.OperatorKind);
@@ -76,7 +46,7 @@ internal sealed partial class TranslationSession
 
         if (OperationRules.StripImplicitConversion(value) is IThrowOperation Throw)
         {
-            WriteThrowOperation(GetCurrentBody(value), Throw);
+            WriteThrowOperation(Hoister.GetCurrentBody(value), Throw);
             main.Unindent();
             main.Write("}", counterpart);
             main.WriteLine();
@@ -98,7 +68,7 @@ internal sealed partial class TranslationSession
     // var <<temporary>>: <<type>>; if <<condition>> { <<temporary>> := <<whenTrue>>; } else { <<temporary>> := <<whenFalse>>; }
     private void WriteHoistedConditional(DafnyWriter writer, IConditionalOperation conditional, ConditionalExpressionSyntax syntax)
     {
-        BodyContext Context = GetCurrentBody(conditional);
+        BodyContext Context = Hoister.GetCurrentBody(conditional);
         DafnyWriter Main = Context.Writer;
         Counterpart WholeCounterpart = Counterpart.Of(syntax);
         ITypeSymbol Type = conditional.Type ?? throw new InvalidOperationException($"The conditional expression {syntax} has no type.");
@@ -117,21 +87,5 @@ internal sealed partial class TranslationSession
         Main.WriteLine();
         WriteHoistedAssignmentBlock(Main, Temporary, conditional.WhenFalse ?? throw new InvalidOperationException($"The conditional expression {syntax} has no else part."), Counterpart.Of(syntax.ColonToken));
         writer.Write(Temporary, WholeCounterpart);
-    }
-
-    // A field access, a read of a pure getter or a call of a framework function is hoisted when the expression contains a hoisted call or creation, since the call
-    // could modify what it reads.
-    private void WriteRead(DafnyWriter writer, IOperation operation, Action<DafnyWriter> write)
-    {
-        if (State.CurrentBody is not BodyContext Context || !Context.IsHoistingReads)
-        {
-            write(writer);
-            return;
-        }
-
-        DafnyWriter Read = new();
-        write(Read);
-
-        writer.Append(WriteValueTemporary(Context, Read, OperationRules.GetDeclaredType(operation), Counterpart.Of(operation.Syntax), operation.Syntax.GetLocation()));
     }
 }

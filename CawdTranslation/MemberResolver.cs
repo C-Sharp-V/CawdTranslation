@@ -2,6 +2,7 @@ namespace CSharpV.Cawd.Translation;
 
 using System.Linq;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.Operations;
 
 /// <summary>
 /// Resolves the members that translated code uses: a member with source, a member declared in the framework, or a declared member of an external, generated or unverified type.
@@ -125,4 +126,16 @@ internal sealed class MemberResolver(FrameworkDescription framework, SourceCompi
     // A public member, or an internal or protected internal one if it is visible.
     private static bool IsCandidateAccessibility(Accessibility accessibility, bool isInternalVisible)
         => accessibility == Accessibility.Public || (isInternalVisible && accessibility is Accessibility.Internal or Accessibility.ProtectedOrInternal);
+
+    /// <summary>
+    /// Gets the method of a call, resolved as specified in the Referenced Assemblies section of the specification, after the check of its receiver.
+    /// </summary>
+    /// <param name="invocation">The call.</param>
+    /// <returns>The method.</returns>
+    /// <exception cref="UnsupportedException">The method is not found, or the receiver is not supported.</exception>
+    public IMethodSymbol ResolveCalled(IInvocationOperation invocation)
+    {
+        SupportRules.CheckTypeParameterReceiver(invocation);
+        return ResolveMember(invocation.TargetMethod, invocation.Syntax.GetLocation());
+    }
 }

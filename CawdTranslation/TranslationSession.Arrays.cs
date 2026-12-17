@@ -78,7 +78,7 @@ internal sealed partial class TranslationSession
             return Fragment;
         }
 
-        return WriteValueTemporary(context, TranslateValue(context, part, isDirect: true), OperationRules.GetDeclaredType(part), Counterpart.Of(part.Syntax), part.Syntax.GetLocation());
+        return Hoister.WriteValueTemporary(context, Hoister.TranslateValue(context, part, isDirect: true), OperationRules.GetDeclaredType(part), Counterpart.Of(part.Syntax), part.Syntax.GetLocation());
     }
 
     // new <<elementType>>[<<size>>], or new <<elementType>>[<<count>>][<<elements>>] with an initializer, in place in a direct position and hoisted elsewhere.
@@ -145,12 +145,12 @@ internal sealed partial class TranslationSession
     // the creation has no nullable annotation, as for the implicit creation of a params array.
     private void WriteCreationResult(DafnyWriter writer, IOperation creation, DafnyWriter fragment, ITypeSymbol type)
     {
-        BodyContext Context = GetCurrentBody(creation);
+        BodyContext Context = Hoister.GetCurrentBody(creation);
 
         if (Context.DirectOperation == creation)
             writer.Append(fragment);
         else
-            writer.Append(WriteValueTemporary(Context, fragment, type.WithNullableAnnotation(NullableAnnotation.NotAnnotated), Counterpart.Of(creation.Syntax), creation.Syntax.GetLocation()));
+            writer.Append(Hoister.WriteValueTemporary(Context, fragment, type.WithNullableAnnotation(NullableAnnotation.NotAnnotated), Counterpart.Of(creation.Syntax), creation.Syntax.GetLocation()));
     }
 
     // A collection expression of an array type: an array display, or, with spread elements, the array created from the sequence of its parts.
@@ -220,7 +220,7 @@ internal sealed partial class TranslationSession
 
     private DafnyWriter TranslateArrayFromSequence(IOperation creation, IArrayTypeSymbol type, DafnyWriter sequence, Counterpart counterpart)
     {
-        BodyContext Context = GetCurrentBody(creation);
+        BodyContext Context = Hoister.GetCurrentBody(creation);
         Location CreationLocation = creation.Syntax.GetLocation();
         string Temporary = Context.CreateTemporary();
         DafnyWriter Creation = new();

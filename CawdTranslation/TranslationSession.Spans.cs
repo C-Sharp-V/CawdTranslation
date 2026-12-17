@@ -85,7 +85,7 @@ internal sealed partial class TranslationSession
     private void WriteSpanOverNewArray(DafnyWriter writer, IOperation creation, INamedTypeSymbol spanType, IArrayTypeSymbol arrayType, DafnyWriter arrayCreation, Counterpart counterpart)
     {
         Location CreationLocation = creation.Syntax.GetLocation();
-        DafnyWriter Array = WriteValueTemporary(GetCurrentBody(creation), arrayCreation, arrayType.WithNullableAnnotation(NullableAnnotation.NotAnnotated), counterpart, CreationLocation);
+        DafnyWriter Array = Hoister.WriteValueTemporary(Hoister.GetCurrentBody(creation), arrayCreation, arrayType.WithNullableAnnotation(NullableAnnotation.NotAnnotated), counterpart, CreationLocation);
 
         Dependencies.RequireType(spanType);
         writer.Write(Names.GetTypeName(spanType, IdentifierKind.Datatype, CreationLocation), counterpart);

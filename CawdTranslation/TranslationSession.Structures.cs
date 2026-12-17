@@ -159,7 +159,7 @@ internal sealed partial class TranslationSession
         foreach (InstanceField Field in fieldList)
         {
             Counterpart FieldCounterpart = Counterpart.Of(Field.Identifier);
-            DafnyWriter? Value = Field.Initializer is EqualsValueClauseSyntax FieldInitializer ? TranslateExpression(FieldInitializer.Value) : null;
+            DafnyWriter? Value = Field.Initializer is EqualsValueClauseSyntax FieldInitializer ? Hoister.TranslateExpression(FieldInitializer.Value) : null;
 
             Writer.WriteText("var ", FieldCounterpart);
             Writer.Write(Names.GetFieldName(Field.Member), FieldCounterpart);
@@ -199,7 +199,7 @@ internal sealed partial class TranslationSession
         DafnyWriter Writer = context.Writer;
         Counterpart InitializerCounterpart = Counterpart.Of(initializer);
         Location InitializerLocation = initializer.GetLocation();
-        IInvocationOperation Call = GetOperation<IInvocationOperation>(initializer);
+        IInvocationOperation Call = Sources.GetOperation<IInvocationOperation>(initializer);
         DafnyWriter Creation = new();
 
         if (Call.TargetMethod.IsImplicitlyDeclared)

@@ -33,7 +33,7 @@ internal sealed partial class TranslationSession
         if (await.Operation is IInvocationOperation Pause && (TaskRules.IsTaskMember(Pause.TargetMethod, nameof(System.Threading.Tasks.Task.Delay)) || TaskRules.IsTaskMember(Pause.TargetMethod, nameof(System.Threading.Tasks.Task.Yield))))
         {
             CheckNotHoisted(Pause.Arguments.Select(p => p.Value), Pause);
-            WriteInterleave(GetCurrentBody(await), AwaitCounterpart);
+            WriteInterleave(Hoister.GetCurrentBody(await), AwaitCounterpart);
             return;
         }
 
@@ -42,7 +42,7 @@ internal sealed partial class TranslationSession
             if (await.Parent is not IExpressionStatementOperation)
                 throw UnsupportedException.Create(UnsupportedCode.AsynchronousCode, $"The await of {WhenAll.Syntax} is not an expression statement.", await.Syntax.GetLocation());
 
-            WriteWhenAll(GetCurrentBody(await), WhenAll, AwaitCounterpart);
+            WriteWhenAll(Hoister.GetCurrentBody(await), WhenAll, AwaitCounterpart);
             return;
         }
 
@@ -84,8 +84,8 @@ internal sealed partial class TranslationSession
                 break;
             case IPropertyReferenceOperation Completed when TaskRules.IsTaskMember(Completed.Property, nameof(System.Threading.Tasks.Task.CompletedTask)):
                 break;
-            case ILocalReferenceOperation Local when GetCurrentBody(task).TaskVariableTable.TryGetValue(Local.Local, out IMethodSymbol? Method):
-                WriteTaskAwaitStep(writer, GetCurrentBody(task), Names.GetLocalName(Local.Local), Method, TypeRules.GetTaskResultType(Local.Local.Type) is not null, counterpart);
+            case ILocalReferenceOperation Local when Hoister.GetCurrentBody(task).TaskVariableTable.TryGetValue(Local.Local, out IMethodSymbol? Method):
+                WriteTaskAwaitStep(writer, Hoister.GetCurrentBody(task), Names.GetLocalName(Local.Local), Method, TypeRules.GetTaskResultType(Local.Local.Type) is not null, counterpart);
                 break;
             case IInvocationOperation Call when !TaskRules.IsTaskMember(Call.TargetMethod):
                 WriteAllowedTaskCall(writer, Call);
@@ -108,7 +108,7 @@ internal sealed partial class TranslationSession
         }
         else if (!Value.IsEmpty)
         {
-            DafnyWriter Main = GetCurrentBody(conversion).Writer;
+            DafnyWriter Main = Hoister.GetCurrentBody(conversion).Writer;
 
             Main.WriteText("var _ := ", counterpart);
             Main.Append(Value);
@@ -176,7 +176,7 @@ internal sealed partial class TranslationSession
     {
         Counterpart DeclaratorCounterpart = Counterpart.Of(declarator);
 
-        if (declarator.Initializer is not EqualsValueClauseSyntax Initializer || TaskRules.StripTaskWrappers(GetOperation<IVariableInitializerOperation>(Initializer).Value) is not IInvocationOperation Call || TaskRules.IsTaskMember(Call.TargetMethod))
+        if (declarator.Initializer is not EqualsValueClauseSyntax Initializer || TaskRules.StripTaskWrappers(Sources.GetOperation<IVariableInitializerOperation>(Initializer).Value) is not IInvocationOperation Call || TaskRules.IsTaskMember(Call.TargetMethod))
             throw UnsupportedException.Create(UnsupportedCode.AsynchronousCode, $"The task variable {local.Name} is not initialized with the call of a method that returns a task.", declarator.GetLocation());
 
         IMethodSymbol Method = WriteTaskCreation(context, Call, Names.GetLocalName(local), DeclaratorCounterpart);
@@ -206,7 +206,7 @@ internal sealed partial class TranslationSession
 
         try
         {
-            Call = TranslateValue(context, call, isDirect: true, write: p => WriteAllowedTaskCall(p, call));
+            Call = Hoister.TranslateValue(context, call, isDirect: true, write: p => WriteAllowedTaskCall(p, call));
             Method = context.DeferredMethod ?? throw UnsupportedException.Create(UnsupportedCode.AsynchronousCode, $"The call {call.Syntax} that creates a task is not supported.", call.Syntax.GetLocation());
         }
         finally
@@ -274,9 +274,9 @@ internal sealed partial class TranslationSession
     private DafnyWriter? TranslateReturnedValue(BodyContext context, IOperation value)
     {
         if (!IsTaskReturn(context))
-            return TranslateValue(context, value, isDirect: !context.IsThrowing);
+            return Hoister.TranslateValue(context, value, isDirect: !context.IsThrowing);
 
-        DafnyWriter Value = TranslateValue(context, value, isDirect: !context.IsThrowing, write: p => WriteTaskValue(p, value, Counterpart.Of(value.Syntax)));
+        DafnyWriter Value = Hoister.TranslateValue(context, value, isDirect: !context.IsThrowing, write: p => WriteTaskValue(p, value, Counterpart.Of(value.Syntax)));
 
         return Value.IsEmpty ? null : Value;
     }

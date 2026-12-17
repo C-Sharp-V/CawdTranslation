@@ -84,7 +84,7 @@ internal sealed partial class TranslationSession
     // temporary variable that replaces the expression. If no arm matches, the last else part is assert false;.
     private void WriteHoistedSwitch(DafnyWriter writer, ISwitchExpressionOperation switchExpression, ITypeSymbol inputType)
     {
-        BodyContext Context = GetCurrentBody(switchExpression);
+        BodyContext Context = Hoister.GetCurrentBody(switchExpression);
         Counterpart SwitchCounterpart = GetSwitchCounterpart(switchExpression);
         Location SwitchLocation = switchExpression.Syntax.GetLocation();
         ITypeSymbol Type = switchExpression.Type ?? throw new InvalidOperationException($"The switch expression {switchExpression.Syntax} has no type.");
@@ -93,7 +93,7 @@ internal sealed partial class TranslationSession
         WriteValue(Value, switchExpression.Value);
 
         if (switchExpression.Value is not (ILocalReferenceOperation or IParameterReferenceOperation))
-            Value = WriteValueTemporary(Context, Value, inputType, Counterpart.Of(switchExpression.Value.Syntax), SwitchLocation);
+            Value = Hoister.WriteValueTemporary(Context, Value, inputType, Counterpart.Of(switchExpression.Value.Syntax), SwitchLocation);
 
         string Result = Context.CreateTemporary();
 
