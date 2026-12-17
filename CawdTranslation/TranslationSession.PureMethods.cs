@@ -18,11 +18,11 @@ internal sealed partial class TranslationSession
         writer.WriteSpace();
         writer.Write(name, nameCounterpart);
         WriteMethodTypeParameters(writer, method, syntax.TypeParameterList, nameCounterpart);
-        WriteParameters(writer, method, syntax.ParameterList);
+        ParameterLists.WriteParameters(writer, method, syntax.ParameterList);
         writer.WriteText(": ", nameCounterpart);
         WriteFunctionResultType(writer, method.ReturnType, Counterpart.Of(syntax.ReturnType), syntax.ReturnType.GetLocation(), method, nameCounterpart);
         writer.WriteLine();
-        WriteRequiresClauses(writer, method);
+        Contracts.WriteRequiresClauses(writer, method);
         WriteFunctionTail(writer, method, Analysis.IsStateFreePureMethod(method), nameCounterpart);
         WritePureMethodBody(writer, method, nameCounterpart);
     }
@@ -38,7 +38,7 @@ internal sealed partial class TranslationSession
             writer.Unindent();
         }
 
-        WriteEnsuresClauses(writer, member, isThrowing: false, isFunction: true);
+        Contracts.WriteEnsuresClauses(writer, member, isThrowing: false, isFunction: true);
     }
 
     private void WritePureMethodBody(DafnyWriter writer, IMethodSymbol method, Counterpart nameCounterpart)

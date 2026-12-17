@@ -46,19 +46,6 @@ internal sealed partial class TranslationSession
         writer.WriteLine();
     }
 
-    /// <summary>
-    /// Writes the access to a field of the static state of a class: the call of the function of the static state, followed by the name of the field.
-    /// </summary>
-    /// <param name="writer">The writer.</param>
-    /// <param name="member">The static field, or the static auto-property.</param>
-    /// <param name="counterpart">The counterpart of the tokens.</param>
-    public void WriteStaticFieldAccess(DafnyWriter writer, ISymbol member, Counterpart counterpart)
-    {
-        writer.Write(Names.GetTypeName(member.ContainingType, IdentifierKind.StaticStateFunction, DeclarationRules.GetLocation(member)), counterpart);
-        writer.WriteText("().", counterpart);
-        writer.Write(Names.GetFieldName(member), counterpart);
-    }
-
     // The static initializer method verifies the initializers of the static fields and the static constructor. It is never called.
     private void WriteStaticInitializer(DafnyWriter writer, INamedTypeSymbol type, List<InstanceField> staticFields, Counterpart nameCounterpart, Location location)
     {
@@ -118,7 +105,7 @@ internal sealed partial class TranslationSession
             if (field.IsReadOnly)
                 writer.WriteText("var _", InitializerCounterpart);
             else
-                WriteStaticFieldAccess(writer, field.Member, InitializerCounterpart);
+                Fields.WriteStaticFieldAccess(writer, field.Member, InitializerCounterpart);
 
             writer.WriteText(" := ", InitializerCounterpart);
             writer.Append(Value);
@@ -129,7 +116,7 @@ internal sealed partial class TranslationSession
         {
             Counterpart FieldCounterpart = Counterpart.Of(field.Identifier);
 
-            WriteStaticFieldAccess(writer, field.Member, FieldCounterpart);
+            Fields.WriteStaticFieldAccess(writer, field.Member, FieldCounterpart);
             writer.WriteText(" := ", FieldCounterpart);
             Defaults.WriteDefault(writer, field.Type, FieldCounterpart);
             writer.Write(";", FieldCounterpart);
@@ -162,7 +149,7 @@ internal sealed partial class TranslationSession
             writer.Write("{", NameCounterpart);
             writer.WriteLine();
             writer.Indent();
-            WriteStaticFieldAccess(writer, property, NameCounterpart);
+            Fields.WriteStaticFieldAccess(writer, property, NameCounterpart);
             writer.WriteLine();
             writer.Unindent();
             writer.Write("}", NameCounterpart);
@@ -177,7 +164,7 @@ internal sealed partial class TranslationSession
             writer.Write("{", NameCounterpart);
             writer.WriteLine();
             writer.Indent();
-            WriteStaticFieldAccess(writer, property, NameCounterpart);
+            Fields.WriteStaticFieldAccess(writer, property, NameCounterpart);
             writer.WriteText(" := ", NameCounterpart);
             writer.Write(Names.GetParameterName(Setter.Parameters[0]), NameCounterpart);
             writer.Write(";", NameCounterpart);

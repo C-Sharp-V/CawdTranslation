@@ -56,6 +56,13 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
         Spans = new(Sources, Names, Types, Hoister, Dependencies, Arrays, this);
         InterpolatedStrings = new(Equalities, Recovery, this);
         FrozenCollections = new(Hoister, Parts, Sequences);
+        Captures = new(Sources, Analysis);
+        Fields = new(Sources, Names, Types, Hoister, Dependencies, State, Tuples, this);
+        InvariantClauses = new(Names, Invariants, Types, Recovery, State, TypeParameters, Captures, this);
+        Contracts = new(Names, Conditions, Analysis, Parts, Recovery, Dependencies, State, Fields, InvariantClauses, this);
+        Normalizations = new(Sources, Analysis, State, this);
+        AnnotationSignatures = new(framework, Members, Analysis, Conversions, Contracts);
+        ParameterLists = new(Names, Analysis, Types, Sequences);
     }
     #endregion
 
@@ -94,6 +101,13 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
     private readonly SpanWriter Spans;
     private readonly InterpolatedStringWriter InterpolatedStrings;
     private readonly FrozenCollectionWriter FrozenCollections;
+    private readonly LocalFunctionCaptures Captures;
+    private readonly FieldWriter Fields;
+    private readonly InvariantWriter InvariantClauses;
+    private readonly ContractWriter Contracts;
+    private readonly NormalizationWriter Normalizations;
+    private readonly AnnotationSignatures AnnotationSignatures;
+    private readonly ParameterWriter ParameterLists;
     private readonly TranslationState State = new();
 
     #region Properties

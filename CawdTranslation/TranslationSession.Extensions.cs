@@ -134,7 +134,7 @@ internal sealed partial class TranslationSession
             writer.Write(">", nameCounterpart);
         }
 
-        WriteParameters(writer, implementation, syntax: null);
+        ParameterLists.WriteParameters(writer, implementation, syntax: null);
 
         // A function is a pure getter, whose reads clause the caller writes before its ensures clauses.
         if (kind == "function")
@@ -142,13 +142,13 @@ internal sealed partial class TranslationSession
             writer.WriteText(": ", nameCounterpart);
             WriteFunctionResultType(writer, implementation.ReturnType, nameCounterpart, NameLocation, member, nameCounterpart);
             writer.WriteLine();
-            WriteRequiresClauses(writer, member);
+            Contracts.WriteRequiresClauses(writer, member);
             return;
         }
 
         WriteReturns(writer, TypeRules.GetResultType(implementation), DeclarationRules.GetReferenceParameters(implementation), nameCounterpart, NameLocation, isThrowing);
         writer.WriteLine();
-        WriteFrameWithContracts(writer, member, nameCounterpart, isThrowing);
+        Contracts.WriteFrameWithContracts(writer, member, nameCounterpart, isThrowing);
     }
 
     // A call of an extension method: <<#class>>.<<#name>>(<<receiver>>, <<arguments>>), with the implementation method, and the receiver as the first argument of

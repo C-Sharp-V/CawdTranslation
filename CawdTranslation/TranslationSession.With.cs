@@ -53,8 +53,8 @@ internal sealed partial class TranslationSession
             ISymbol Member = Sources.ToSourceSymbol(((IMemberReferenceOperation)Assignment.Target).Member.OriginalDefinition);
 
             WriteValue(Argument, Assignment.Value);
-            WriteBypassedAsserts(Hoister.GetCurrentBody(with).Writer, Member, Argument);
-            WriteNormalizedValue(Value, Member, p => p.Append(Argument));
+            Contracts.WriteBypassedAsserts(Hoister.GetCurrentBody(with).Writer, Member, Argument);
+            Normalizations.WriteNormalizedValue(Value, Member, p => p.Append(Argument));
             ValueTable[Member] = Value;
         }
 
@@ -161,11 +161,11 @@ internal sealed partial class TranslationSession
 
             // A with expression whose members have accessors with preconditions is hoisted, so that their asserts are written before it.
             if (Conditions.GetBypassedPreconditions(Member).Count > 0)
-                WriteBypassedAsserts(Hoister.GetCurrentBody(with).Writer, Member, Argument);
+                Contracts.WriteBypassedAsserts(Hoister.GetCurrentBody(with).Writer, Member, Argument);
 
             writer.Write(Names.GetFieldName(Member), Counterpart.Of(assignmentList[i].Target.Syntax));
             writer.WriteText(" := ", counterpart);
-            WriteNormalizedValue(writer, Member, p => p.Append(Argument));
+            Normalizations.WriteNormalizedValue(writer, Member, p => p.Append(Argument));
         }
 
         writer.Write(")", counterpart);

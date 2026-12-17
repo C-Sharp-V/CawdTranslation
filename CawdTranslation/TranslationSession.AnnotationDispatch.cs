@@ -1,6 +1,5 @@
 namespace CSharpV.Cawd.Translation;
 
-using System.Collections.Generic;
 using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -12,85 +11,6 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 internal sealed partial class TranslationSession
 {
     private const string DisallowNullName = "System.Diagnostics.CodeAnalysis.DisallowNullAttribute";
-
-    // The method whose types the dispatcher of a method takes, or null if the method has the types of the method that it overrides or implements.
-    private readonly Dictionary<IMethodSymbol, IMethodSymbol?> AnnotationSignatureTable = new(SymbolEqualityComparer.Default);
-
-    /// <summary>
-    /// Gets the method that a method of the compilation overrides or implements, constructed with the type arguments of its type, if their translated parameter
-    /// or return types differ in the annotation of the types themselves: the method then gets a dispatcher method with the types of that method.
-    /// </summary>
-    /// <param name="method">The method.</param>
-    /// <returns>The overridden or implemented method, or <see langword="null"/> if the types are the same.</returns>
-    /// <exception cref="UnsupportedException">The types differ in the annotations of their type arguments or elements, or the method cannot have a dispatcher.</exception>
-    private IMethodSymbol? GetAnnotationSignature(IMethodSymbol method)
-    {
-        IMethodSymbol Method = method.OriginalDefinition;
-
-        if (!AnnotationSignatureTable.TryGetValue(Method, out IMethodSymbol? Signature))
-        {
-            Signature = FindAnnotationSignature(Method);
-            AnnotationSignatureTable[Method] = Signature;
-        }
-
-        return Signature;
-    }
-
-    private IMethodSymbol? FindAnnotationSignature(IMethodSymbol method)
-    {
-        if (method.DeclaringSyntaxReferences.IsEmpty || Identifiers.GetFollowedMethods(method, Framework).ToList() is not [IMethodSymbol Implemented])
-            return null;
-
-        Location MethodLocation = DeclarationRules.GetLocation(method);
-        bool IsDifferent = false;
-
-        for (int i = 0; i < method.Parameters.Length; i++)
-            IsDifferent |= IsAnnotationDifferent(method, method.Parameters[i].Type, Implemented.Parameters[i].Type, MethodLocation);
-
-        // A task type is compared through its result type, which is the translated return type.
-        if (TypeRules.GetResultType(method) is ITypeSymbol ResultType && TypeRules.GetResultType(Implemented) is ITypeSymbol ImplementedResultType)
-            IsDifferent |= IsAnnotationDifferent(method, ResultType, ImplementedResultType, MethodLocation);
-
-        if (!IsDifferent)
-            return null;
-
-        // A dispatcher restates neither the contracts of the method, which apply to its own types, nor the values of its out and ref parameters. An init accessor
-        // has no method, and a virtual or overriding pure getter has its function in each Dafny class.
-        return method.IsAbstract || !IsDispatchedKind(method) || method.Parameters.Any(DeclarationRules.IsReferenceParameter) || HasContractClauses(method)
-            ? throw UnsupportedException.Create(UnsupportedCode.NullableAnnotationConversion, $"The method {method.ToDisplayString()} differs from {Implemented.ToDisplayString()} in the nullable annotations of its parameters or return value, and is abstract, an init accessor, a virtual or overriding pure getter, or has ref or out parameters or contracts.", MethodLocation)
-            : Implemented;
-    }
-
-    // An ordinary method, a set accessor, or a get accessor, unless it is a virtual or overriding pure getter.
-    private bool IsDispatchedKind(IMethodSymbol method)
-        => method.MethodKind == MethodKind.Ordinary ||
-           (method.MethodKind == MethodKind.PropertySet && !method.IsInitOnly) ||
-           (method.MethodKind == MethodKind.PropertyGet && (!(method.IsVirtual || method.IsOverride) || !Analysis.IsPureGetter(method)));
-
-    /// <summary>
-    /// Gets whether a call of a method, or of an accessor, through the type that declares it calls its implementation method: a method with a dispatcher that
-    /// has the types of the method it overrides or implements, and that cannot be overridden.
-    /// </summary>
-    /// <param name="method">The method.</param>
-    /// <returns><see langword="true"/> if the call calls the implementation method; otherwise, <see langword="false"/>.</returns>
-    private bool CallsAnnotationImplementation(IMethodSymbol method)
-        => !method.IsVirtual && !method.IsOverride && !method.IsAbstract && GetAnnotationSignature(Members.ResolveMember(method, Location.None)) is not null;
-
-    // Whether the translated types differ, in which case only the annotation of the type itself, and not those of its type arguments or elements, can differ.
-    private bool IsAnnotationDifferent(IMethodSymbol method, ITypeSymbol type, ITypeSymbol implementedType, Location location)
-        => Conversions.GetDafnyTypeText(type, location) != Conversions.GetDafnyTypeText(implementedType, location) &&
-           (Conversions.HasDifferentNestedAnnotations(type, implementedType, location)
-                           ? throw UnsupportedException.Create(UnsupportedCode.NullableAnnotationConversion, $"The method {method.ToDisplayString()} has the type {type.ToDisplayString()}, which differs from {implementedType.ToDisplayString()} in the method it overrides or implements, in the nullable annotations of its type arguments or elements.", location)
-                           : true);
-
-    private bool HasContractClauses(IMethodSymbol method)
-    {
-        DafnyWriter Clauses = new();
-
-        WriteRequiresClauses(Clauses, method);
-        WriteEnsuresClauses(Clauses, method, Analysis.CanThrow(method));
-        return !Clauses.IsEmpty;
-    }
 
     /// <summary>
     /// Writes the dispatcher method of a method whose types differ from those of the method it overrides or implements: it has the types of that method, and calls
@@ -111,7 +31,7 @@ internal sealed partial class TranslationSession
         writer.WriteSpace();
         writer.Write(name, nameCounterpart);
         WriteMethodTypeParameters(writer, method, syntax?.TypeParameterList, nameCounterpart);
-        WriteParameters(writer, method, syntax?.ParameterList, typeSource: signature);
+        ParameterLists.WriteParameters(writer, method, syntax?.ParameterList, typeSource: signature);
         WriteReturns(writer, TypeRules.GetResultType(signature), [], syntax is null ? nameCounterpart : Counterpart.Of(syntax.ReturnType), syntax?.ReturnType.GetLocation() ?? DeclarationRules.GetLocation(method), isThrowing);
         writer.WriteLine();
         BodyText.WriteFrame(writer, nameCounterpart);

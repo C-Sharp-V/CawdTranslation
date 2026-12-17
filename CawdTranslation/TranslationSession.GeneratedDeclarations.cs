@@ -199,7 +199,7 @@ internal sealed partial class TranslationSession
         // The contracts of an unverified member are trusted: its preconditions are checked at each call, and its postconditions assumed.
         if (Excluded.IsTrustedUnverifiedMember(method))
         {
-            WriteFrameWithContracts(writer, method, Counterpart.Approximate, IsThrowing);
+            Contracts.WriteFrameWithContracts(writer, method, Counterpart.Approximate, IsThrowing);
             return;
         }
 

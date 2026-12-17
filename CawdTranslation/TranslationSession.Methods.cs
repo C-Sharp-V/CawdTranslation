@@ -16,7 +16,7 @@ internal sealed partial class TranslationSession
     {
         CheckMethod(method, syntax);
 
-        IMethodSymbol? Signature = GetAnnotationSignature(method);
+        IMethodSymbol? Signature = AnnotationSignatures.GetAnnotationSignature(method);
 
         Counterpart NameCounterpart = Counterpart.Of(syntax.Identifier);
         Location NameLocation = syntax.Identifier.GetLocation();
@@ -96,10 +96,10 @@ internal sealed partial class TranslationSession
         writer.WriteSpace();
         writer.Write(name, nameCounterpart);
         WriteMethodTypeParameters(writer, method, syntax.TypeParameterList, nameCounterpart);
-        WriteParameters(writer, method, syntax.ParameterList);
+        ParameterLists.WriteParameters(writer, method, syntax.ParameterList);
         WriteReturns(writer, TypeRules.GetResultType(method), DeclarationRules.GetReferenceParameters(method), Counterpart.Of(syntax.ReturnType), syntax.ReturnType.GetLocation(), isThrowing);
         writer.WriteLine();
-        WriteFrameWithContracts(writer, method, nameCounterpart, isThrowing);
+        Contracts.WriteFrameWithContracts(writer, method, nameCounterpart, isThrowing);
     }
 
     private void WriteMethodTypeParameters(DafnyWriter writer, IMethodSymbol method, TypeParameterListSyntax? syntax, Counterpart nameCounterpart)
@@ -130,89 +130,6 @@ internal sealed partial class TranslationSession
 
         BodyText.WriteNullableForms(writer, FormList, nameCounterpart, isFirst: method.TypeParameters.IsEmpty);
         writer.Write(">", syntax is null ? nameCounterpart : Counterpart.Of(syntax.GreaterThanToken));
-    }
-
-    /// <summary>
-    /// Writes the parameters of a method or a constructor, in parentheses. An <see langword="out"/> parameter is left out, and a <see langword="ref"/> parameter is written with the name of its incoming value (see the Reference Parameters section).
-    /// </summary>
-    /// <param name="writer">The writer.</param>
-    /// <param name="method">The method or the constructor.</param>
-    /// <param name="syntax">The parameter list in the source, or <see langword="null"/> for an implicit constructor.</param>
-    /// <param name="extraParameters">The parameters added after those of the method, such as the members of an initializer constructor, if any.</param>
-    /// <param name="typeSource">The method whose parameter types are written instead of those of the method, such as the method that it implements, if any.</param>
-    /// <exception cref="UnsupportedException">A parameter has a modifier that is not supported.</exception>
-    private void WriteParameters(DafnyWriter writer, IMethodSymbol method, ParameterListSyntax? syntax, List<(string Name, ITypeSymbol Type, Counterpart Counterpart)>? extraParameters = null, IMethodSymbol? typeSource = null)
-    {
-        Counterpart ListCounterpart = syntax is null ? CounterpartRules.CounterpartOf(method.ContainingType) : Counterpart.Of(syntax.OpenParenToken);
-        bool IsFirst = true;
-
-        writer.Write("(", ListCounterpart);
-
-        for (int i = 0; i < method.Parameters.Length; i++)
-        {
-            IParameterSymbol Parameter = method.Parameters[i];
-
-            CheckParameter(method, Parameter);
-
-            if (Parameter.RefKind == RefKind.Out)
-                continue;
-
-            if (!IsFirst)
-            {
-                writer.Write(",", syntax is null ? ListCounterpart : Counterpart.Of(syntax.Parameters.GetSeparator(i - 1)));
-                writer.WriteSpace();
-            }
-
-            IsFirst = false;
-            WriteParameter(writer, Parameter, syntax?.Parameters[i], typeSource?.Parameters[i].Type ?? Parameter.Type);
-        }
-
-        foreach ((string Name, ITypeSymbol Type, Counterpart Counterpart) in extraParameters ?? [])
-        {
-            if (!IsFirst)
-                writer.WriteText(", ", Counterpart);
-
-            IsFirst = false;
-            writer.Write(Name, Counterpart);
-            writer.WriteText(": ", Counterpart);
-            Types.WriteType(writer, Type, Counterpart, Location.None);
-        }
-
-        writer.Write(")", syntax is null ? ListCounterpart : Counterpart.Of(syntax.CloseParenToken));
-    }
-
-    // A constructor cannot have out or ref parameters, since a Dafny constructor has no return values.
-    private static void CheckParameter(IMethodSymbol method, IParameterSymbol parameter)
-    {
-        Location ParameterLocation = DeclarationRules.GetLocation(parameter);
-
-        // The attributes of a parameter without source, such as those that the compiler emits for nullable annotations, are not written by the developer.
-        if (!parameter.DeclaringSyntaxReferences.IsEmpty)
-            SupportRules.CheckAttributes(parameter, AttributeTarget.Parameter);
-
-        // An out parameter is implicitly scoped. The scoped modifier of a span only restricts where the span escapes, and is ignored.
-        if ((parameter.ScopedKind != ScopedKind.None && parameter.RefKind != RefKind.Out && !SpanWriter.IsScopedSpan(parameter)) || (parameter.IsParams && !TypeRules.IsSupportedParamsType(parameter.Type)))
-            throw UnsupportedException.Create(UnsupportedCode.UnsupportedParameterModifier, $"The modifier of the parameter {parameter.Name} is not supported.", ParameterLocation);
-
-        if (method.MethodKind == MethodKind.Constructor && DeclarationRules.IsReferenceParameter(parameter))
-            throw UnsupportedException.Create(UnsupportedCode.UnsupportedParameterModifier, $"The {(parameter.RefKind == RefKind.Out ? "out" : "ref")} parameter {parameter.Name} of the constructor {method.ToDisplayString()} is not supported.", ParameterLocation);
-    }
-
-    private void WriteParameter(DafnyWriter writer, IParameterSymbol parameter, ParameterSyntax? syntax, ITypeSymbol type)
-    {
-        Counterpart NameCounterpart = syntax is null ? CounterpartRules.CounterpartOf(parameter) : Counterpart.Of(syntax.Identifier);
-
-        writer.Write(parameter.RefKind == RefKind.Ref ? Names.GetIncomingName(parameter) : Names.GetParameterName(parameter), NameCounterpart);
-        writer.Write(":", NameCounterpart);
-        writer.WriteSpace();
-
-        Counterpart TypeCounterpart = syntax?.Type is TypeSyntax Type ? Counterpart.Of(Type) : NameCounterpart;
-
-        // A sequence parameter is the sequence of its argument, evaluated at the call.
-        if (Analysis.IsSequenceParameter(parameter) && type is INamedTypeSymbol { TypeArguments: [ITypeSymbol ElementType] })
-            Sequences.WriteSequenceParameterType(writer, ElementType, TypeCounterpart, DeclarationRules.GetLocation(parameter));
-        else
-            Types.WriteType(writer, type, TypeCounterpart, DeclarationRules.GetLocation(parameter));
     }
 
     // A method that can throw returns an Outcome, of () if the C# method returns void, or of a tuple with the values of its out and ref parameters.

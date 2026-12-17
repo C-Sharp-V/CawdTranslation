@@ -98,12 +98,12 @@ internal sealed partial class TranslationSession
 
         // In a constructor of a structure, the assignment of an auto-property bypasses its accessor: the value is then not direct, since the asserts of the
         // preconditions of the accessor use it.
-        ISymbol? Bypassed = assignment.Target is IPropertyReferenceOperation Local && IsStructureLocal(Local) ? Local.Property.OriginalDefinition : null;
+        ISymbol? Bypassed = assignment.Target is IPropertyReferenceOperation Local && Fields.IsStructureLocal(Local) ? Local.Property.OriginalDefinition : null;
         bool HasAsserts = Bypassed is not null && Conditions.GetBypassedPreconditions(Bypassed).Count > 0;
         DafnyWriter Value = Hoister.TranslateValue(context, assignment.Value, isDirect: Variable is not null && !HasAsserts);
 
         if (Bypassed is not null)
-            WriteBypassedAsserts(context.Writer, Bypassed, Value);
+            Contracts.WriteBypassedAsserts(context.Writer, Bypassed, Value);
 
         WriteStore(context, Variable, Prefix, Property, Value, OperatorRules.GetOperatorCounterpart(assignment), semicolon);
     }
@@ -130,7 +130,7 @@ internal sealed partial class TranslationSession
             case ILocalReferenceOperation BoxedLocal when Boxed.IsBoxed(BoxedLocal.Local):
                 DafnyWriter BoxedTarget = new();
 
-                WriteBoxedVariable(BoxedTarget, BoxedLocal);
+                Fields.WriteBoxedVariable(BoxedTarget, BoxedLocal);
                 return BoxedTarget;
             case ILocalReferenceOperation:
                 break;
@@ -140,9 +140,9 @@ internal sealed partial class TranslationSession
                 break;
             case IFieldReferenceOperation Field when MemberRules.IsTupleElement(Field.Field):
                 throw UnsupportedException.Create(UnsupportedCode.TupleElementAssignment, $"The tuple element {target.Syntax} is assigned.", TargetLocation);
-            case IFieldReferenceOperation Field when IsStructureLocal(Field):
+            case IFieldReferenceOperation Field when Fields.IsStructureLocal(Field):
                 break;
-            case IPropertyReferenceOperation Property when IsStructureLocal(Property):
+            case IPropertyReferenceOperation Property when Fields.IsStructureLocal(Property):
                 DafnyWriter Local = new();
 
                 Local.Write(Names.GetFieldName(Property.Property.OriginalDefinition), TargetCounterpart);
@@ -174,7 +174,7 @@ internal sealed partial class TranslationSession
         DafnyWriter Fragment = new();
 
         if (target is IFieldReferenceOperation Reference)
-            WriteFieldReference(Fragment, Reference);
+            Fields.WriteFieldReference(Fragment, Reference);
         else
             WriteValue(Fragment, target);
 
@@ -232,7 +232,7 @@ internal sealed partial class TranslationSession
     // method otherwise.
     private string GetAccessorName(IMethodSymbol accessor, DafnyWriter prefix, Location location)
         => DeclarationRules.IsExtensionMember(accessor) ? Names.GetName(IdentifierKind.Method, Identifiers.GetSignature(DeclarationRules.GetExtensionImplementation(accessor)), accessor.Name, location) :
-           (BasePrefixSet.Contains(prefix) && (accessor.IsVirtual || accessor.IsOverride)) || CallsAnnotationImplementation(accessor) ? Names.GetName(IdentifierKind.ImplementationMethod, Identifiers.GetMemberId(accessor.OriginalDefinition), accessor.Name, location) :
+           (BasePrefixSet.Contains(prefix) && (accessor.IsVirtual || accessor.IsOverride)) || AnnotationSignatures.CallsAnnotationImplementation(accessor) ? Names.GetName(IdentifierKind.ImplementationMethod, Identifiers.GetMemberId(accessor.OriginalDefinition), accessor.Name, location) :
            Names.GetName(IdentifierKind.Method, Identifiers.GetSignature(Names.GetRootMethod(accessor.OriginalDefinition)), accessor.Name, location);
 
     // (<<value>>), preceded by the receiver of an extension property target, or by the index of an element access.

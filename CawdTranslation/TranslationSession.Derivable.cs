@@ -132,7 +132,7 @@ internal sealed partial class TranslationSession
         WriteMethodTypeParameters(writer, method, syntax: null, counterpart);
         Types.WithNullableFormContext(method, p =>
         {
-            WriteParameters(writer, p, syntax: null);
+            ParameterLists.WriteParameters(writer, p, syntax: null);
             WriteReturns(writer, TypeRules.GetResultType(p), DeclarationRules.GetReferenceParameters(p), counterpart, Location.None, Catalog.FrameworkMethodCanThrow(method));
         });
         writer.WriteLine();
@@ -147,7 +147,7 @@ internal sealed partial class TranslationSession
         WriteMethodTypeParameters(writer, method, syntax: null, counterpart);
         Types.WithNullableFormContext(method, p =>
         {
-            WriteParameters(writer, p, syntax: null);
+            ParameterLists.WriteParameters(writer, p, syntax: null);
             writer.WriteText(": ", counterpart);
             Types.WriteType(writer, p.ReturnType, counterpart, Location.None);
         });

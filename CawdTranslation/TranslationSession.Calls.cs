@@ -170,7 +170,7 @@ internal sealed partial class TranslationSession
         // A method whose dispatcher has the types of the method it implements is called directly with its own types, unless it can be overridden.
         bool IsImplementation = IsBase
             ? method.IsVirtual || method.IsOverride
-            : CallsAnnotationImplementation(method);
+            : AnnotationSignatures.CallsAnnotationImplementation(method);
         string Name = IsImplementation
             ? Names.GetName(IdentifierKind.ImplementationMethod, Identifiers.GetMemberId(method.OriginalDefinition), method.Name, CallLocation)
             : Names.GetName(IdentifierKind.Method, Identifiers.GetSignature(Names.GetRootMethod(method.OriginalDefinition)), method.Name, CallLocation);
@@ -198,12 +198,6 @@ internal sealed partial class TranslationSession
 
         WriteArguments(writer, arguments, NameCounterpart);
     }
-
-    // In a constructor of a structure, a field or an auto-property of this is the local variable of its field.
-    private bool IsStructureLocal(IMemberReferenceOperation reference)
-        => State.CurrentBody is { StructureMembers: HashSet<ISymbol> MemberSet } &&
-           reference.Instance is IInstanceReferenceOperation { Syntax: not BaseExpressionSyntax } &&
-           MemberSet.Contains(reference.Member.OriginalDefinition);
 
     // <<receiver>>., this., (<<receiver>> as <<containingType>>). for a receiver of a type parameter type, or nothing for an implicit this and for base.
     private void WriteReceiver(DafnyWriter writer, IOperation? instance, INamedTypeSymbol containingType, Counterpart counterpart, out bool isBase)
@@ -495,7 +489,7 @@ internal sealed partial class TranslationSession
             return;
         }
 
-        if (IsStructureLocal(property))
+        if (Fields.IsStructureLocal(property))
         {
             writer.Write(Names.GetFieldName(property.Property.OriginalDefinition), Counterpart.Of(property.Syntax));
             return;

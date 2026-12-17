@@ -61,14 +61,14 @@ internal sealed partial class TranslationSession
         writer.Write("method", NameCounterpart);
         writer.WriteSpace();
         writer.Write(Names.GetName(IdentifierKind.ConstructorBody, Identifiers.GetMemberId(constructor), constructor.ContainingType.Name, DeclarationRules.GetLocation(constructor)), NameCounterpart);
-        WriteParameters(writer, constructor, Link.ParameterList);
+        ParameterLists.WriteParameters(writer, constructor, Link.ParameterList);
         writer.WriteLine();
-        WriteRequiresClauses(writer, constructor);
+        Contracts.WriteRequiresClauses(writer, constructor);
         WritePhaseOneFacts(writer, Link);
         WriteBaseFacts(writer, Link);
-        WriteThisInvariantClause(writer, constructor);
+        InvariantClauses.WriteThisInvariantClause(writer, constructor);
         BodyText.WriteFrame(writer, NameCounterpart);
-        WriteEnsuresClauses(writer, constructor, isThrowing: false);
+        Contracts.WriteEnsuresClauses(writer, constructor, isThrowing: false);
 
         _ = GetPhaseOneAssignments(Link, out List<StatementSyntax> RemainingStatements);
         WriteBody(writer, constructor, Link.Syntax?.Body, RemainingStatements, Link.Syntax?.ExpressionBody, NameCounterpart, isThrowing: false);
@@ -89,18 +89,18 @@ internal sealed partial class TranslationSession
         writer.Write("constructor", NameCounterpart);
         writer.WriteSpace();
         writer.Write(Names.GetName(IdentifierKind.Constructor, Id, constructor.ContainingType.Name, DeclarationRules.GetLocation(constructor)), NameCounterpart);
-        WriteParameters(writer, constructor, Chain[0].ParameterList, InitParameterList);
+        ParameterLists.WriteParameters(writer, constructor, Chain[0].ParameterList, InitParameterList);
         writer.WriteLine();
-        WriteRequiresClauses(writer, constructor);
+        Contracts.WriteRequiresClauses(writer, constructor);
 
         for (int i = 0; i < InitMembers.Count; i++)
-            WriteInitMemberRequiresClauses(writer, InitMembers[i], InitParameterList[i].Name);
+            Contracts.WriteInitMemberRequiresClauses(writer, InitMembers[i], InitParameterList[i].Name);
 
         BodyText.WriteFrame(writer, NameCounterpart);
 
         // The invariant comes first, so that the postconditions can call the members that require it.
-        WriteInvariantClause(writer, constructor.ContainingType, NameCounterpart);
-        WriteEnsuresClauses(writer, constructor, isThrowing: false);
+        InvariantClauses.WriteInvariantClause(writer, constructor.ContainingType, NameCounterpart);
+        Contracts.WriteEnsuresClauses(writer, constructor, isThrowing: false);
         writer.Write("{", NameCounterpart);
         writer.WriteLine();
         writer.Indent();
@@ -117,7 +117,7 @@ internal sealed partial class TranslationSession
 
                 writer.Write(Names.GetFieldName(InitMembers[i]), NameCounterpart);
                 writer.WriteText(" := ", NameCounterpart);
-                WriteNormalizedValue(writer, InitMembers[i], p => p.Write(Parameter, NameCounterpart));
+                Normalizations.WriteNormalizedValue(writer, InitMembers[i], p => p.Write(Parameter, NameCounterpart));
                 writer.Write(";", NameCounterpart);
                 writer.WriteLine();
             }
@@ -381,8 +381,8 @@ internal sealed partial class TranslationSession
         DafnyWriter Value = new();
 
         WriteAssignedValue(Assigned, assignment);
-        WriteBypassedAsserts(writer, assignment.Field.Member, Assigned);
-        WriteNormalizedValue(Value, assignment.Field.Member, p => p.Append(Assigned));
+        Contracts.WriteBypassedAsserts(writer, assignment.Field.Member, Assigned);
+        Normalizations.WriteNormalizedValue(Value, assignment.Field.Member, p => p.Append(Assigned));
         writer.Write(isEvaluatedOnly ? "var _" : Names.GetFieldName(assignment.Field.Member), Counterpart.Of(assignment.Target));
         writer.WriteText(" := ", StatementCounterpart);
         writer.Append(Value);
@@ -508,7 +508,7 @@ internal sealed partial class TranslationSession
 
         writer.Indent();
 
-        foreach (PhaseOneAssignment Fact in FactList.Where(p => p.Field.IsReadOnly && !IsGivenToInitializerConstructor(p.Field.Member) && !IsNormalizedMember(p.Field.Member) && IsFactValue(p, link.Constructor) && SupportsEquality(p.Field.Type)))
+        foreach (PhaseOneAssignment Fact in FactList.Where(p => p.Field.IsReadOnly && !IsGivenToInitializerConstructor(p.Field.Member) && !Normalizations.IsNormalizedMember(p.Field.Member) && IsFactValue(p, link.Constructor) && SupportsEquality(p.Field.Type)))
         {
             Counterpart NameCounterpart = Counterpart.Of(Fact.Target);
 

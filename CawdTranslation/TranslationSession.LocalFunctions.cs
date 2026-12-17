@@ -13,90 +13,6 @@ using Microsoft.CodeAnalysis.Operations;
 /// </content>
 internal sealed partial class TranslationSession
 {
-    // A local function is static if it has the static modifier, if the containing member is static, or if it doesn't use this, directly or through the
-    // local functions it calls.
-    private bool IsStaticLocalFunction(IMethodSymbol localFunction)
-        => localFunction.IsStatic || DeclarationRules.GetContainingMember(localFunction).IsStatic || !UsesThis(localFunction, new HashSet<IMethodSymbol>(SymbolEqualityComparer.Default));
-
-    private bool UsesThis(IMethodSymbol localFunction, HashSet<IMethodSymbol> visitedSet)
-    {
-        if (!visitedSet.Add(localFunction))
-            return false;
-
-        IOperation Body = GetLocalFunctionOperation(localFunction);
-
-        return Body.DescendantsAndSelf().Any(p => p is IInstanceReferenceOperation ||
-                                                  (p is IInvocationOperation { TargetMethod.MethodKind: MethodKind.LocalFunction } Call && UsesThis(Call.TargetMethod.OriginalDefinition, visitedSet)));
-    }
-
-    private ILocalFunctionOperation GetLocalFunctionOperation(IMethodSymbol localFunction)
-        => Sources.GetOperation<ILocalFunctionOperation>(localFunction.DeclaringSyntaxReferences[0].GetSyntax());
-
-    /// <summary>
-    /// Gets the variables of the containing member that a local function captures, directly or through the local functions it calls, in their order of declaration.
-    /// A captured local variable must be initialized in its declaration and never assigned.
-    /// </summary>
-    /// <param name="localFunction">The local function.</param>
-    /// <returns>The captured parameters and local variables.</returns>
-    /// <exception cref="UnsupportedException">A captured variable is not initialized in its declaration, or is assigned.</exception>
-    private List<ISymbol> GetCapturedVariables(IMethodSymbol localFunction)
-    {
-        HashSet<ISymbol> CapturedSet = new(SymbolEqualityComparer.Default);
-
-        CollectCapturedVariables(localFunction, CapturedSet, new HashSet<IMethodSymbol>(SymbolEqualityComparer.Default));
-
-        foreach (ILocalSymbol Local in CapturedSet.OfType<ILocalSymbol>())
-            CheckCapturedLocal(localFunction, Local);
-
-        return [.. CapturedSet.OrderBy(p => p.Locations[0].SourceSpan.Start)];
-    }
-
-    private void CollectCapturedVariables(IMethodSymbol localFunction, HashSet<ISymbol> capturedSet, HashSet<IMethodSymbol> visitedSet)
-    {
-        if (!visitedSet.Add(localFunction))
-            return;
-
-        foreach (IOperation Operation in GetLocalFunctionOperation(localFunction).DescendantsAndSelf())
-        {
-            ISymbol? Variable = Operation switch
-            {
-                ILocalReferenceOperation Local => Local.Local,
-                IParameterReferenceOperation Parameter => Parameter.Parameter,
-                _ => null,
-            };
-
-            if (Variable is not null && !IsDeclaredIn(Variable, localFunction))
-                _ = capturedSet.Add(Variable);
-
-            if (Operation is IInvocationOperation { TargetMethod.MethodKind: MethodKind.LocalFunction } Call)
-                CollectCapturedVariables(Call.TargetMethod.OriginalDefinition, capturedSet, visitedSet);
-        }
-
-        // A local function that is called captures what the callee captures, except its own variables.
-        _ = capturedSet.RemoveWhere(p => IsDeclaredIn(p, localFunction));
-    }
-
-    // Whether a variable is declared in a local function, or in a local function or a lambda that it contains.
-    private static bool IsDeclaredIn(ISymbol variable, IMethodSymbol localFunction)
-    {
-        for (ISymbol? Container = variable.ContainingSymbol; Container is IMethodSymbol Method; Container = Method.ContainingSymbol)
-        {
-            if (Method.Equals(localFunction, SymbolEqualityComparer.Default))
-                return true;
-
-            if (Method.MethodKind is not (MethodKind.LocalFunction or MethodKind.AnonymousFunction))
-                return false;
-        }
-
-        return false;
-    }
-
-    private void CheckCapturedLocal(IMethodSymbol localFunction, ILocalSymbol local)
-    {
-        if (!Analysis.IsUnchangedLocal(DeclarationRules.GetContainingMember(localFunction), local))
-            throw UnsupportedException.Create(UnsupportedCode.LocalFunctionCapture, $"The local function {localFunction.Name} captures the variable {local.Name}, which is not initialized in its declaration, or is assigned.", DeclarationRules.GetLocation(localFunction));
-    }
-
     /// <summary>
     /// Writes the method of a local function: [static] method <c>&lt;&lt;#name&gt;&gt;&lt;&lt;typeParameters&gt;&gt;(&lt;&lt;parameters&gt;&gt;, &lt;&lt;captured&gt;&gt;)</c>, with its body.
     /// </summary>
@@ -115,11 +31,11 @@ internal sealed partial class TranslationSession
 
         bool IsThrowing = Analysis.CanThrow(LocalFunction);
         List<ITypeParameterSymbol> TypeParameterList = DeclarationRules.GetLocalFunctionTypeParameters(LocalFunction);
-        List<(string Name, ITypeSymbol Type, Counterpart Counterpart)> CapturedList = [.. GetCapturedVariables(LocalFunction).Select(p => (Names.GetVariableName(p), GetMemberTypeOfVariable(p), NameCounterpart))];
+        List<(string Name, ITypeSymbol Type, Counterpart Counterpart)> CapturedList = [.. Captures.GetCapturedVariables(LocalFunction).Select(p => (Names.GetVariableName(p), GetMemberTypeOfVariable(p), NameCounterpart))];
 
         writer.WriteLine();
 
-        if (IsStaticLocalFunction(LocalFunction))
+        if (Captures.IsStaticLocalFunction(LocalFunction))
         {
             writer.Write("static", NameCounterpart);
             writer.WriteSpace();
@@ -144,10 +60,10 @@ internal sealed partial class TranslationSession
             writer.Write(">", NameCounterpart);
         }
 
-        WriteParameters(writer, LocalFunction, syntax.ParameterList, CapturedList);
+        ParameterLists.WriteParameters(writer, LocalFunction, syntax.ParameterList, CapturedList);
         WriteReturns(writer, TypeRules.GetResultType(LocalFunction), DeclarationRules.GetReferenceParameters(LocalFunction), Counterpart.Of(syntax.ReturnType), syntax.ReturnType.GetLocation(), IsThrowing);
         writer.WriteLine();
-        WriteFrameWithContracts(writer, LocalFunction, NameCounterpart, IsThrowing);
+        Contracts.WriteFrameWithContracts(writer, LocalFunction, NameCounterpart, IsThrowing);
         WriteBody(writer, LocalFunction, syntax.Body, syntax.Body?.Statements ?? [], syntax.ExpressionBody, NameCounterpart, IsThrowing);
     }
 
@@ -162,7 +78,7 @@ internal sealed partial class TranslationSession
         Counterpart NameCounterpart = CounterpartRules.GetCallNameCounterpart(syntax);
         Location CallLocation = syntax.GetLocation();
 
-        if (IsStaticLocalFunction(LocalFunction))
+        if (Captures.IsStaticLocalFunction(LocalFunction))
             Parts.WriteStaticPrefix(writer, LocalFunction.ContainingType, NameCounterpart, CallLocation);
 
         writer.Write(Names.GetLocalFunctionName(LocalFunction), NameCounterpart);
@@ -188,6 +104,6 @@ internal sealed partial class TranslationSession
             writer.Write(">", NameCounterpart);
         }
 
-        WriteArguments(writer, arguments, NameCounterpart, extraNames: [.. GetCapturedVariables(LocalFunction).Select(Names.GetVariableName)]);
+        WriteArguments(writer, arguments, NameCounterpart, extraNames: [.. Captures.GetCapturedVariables(LocalFunction).Select(Names.GetVariableName)]);
     }
 }

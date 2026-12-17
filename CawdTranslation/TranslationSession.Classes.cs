@@ -44,7 +44,7 @@ internal sealed partial class TranslationSession
             WriteClassPart(Writer, type, Name, TraitName, NameCounterpart);
         }
 
-        WriteInvariantDeclarations(Writer, type, NameCounterpart);
+        InvariantClauses.WriteInvariantDeclarations(Writer, type, NameCounterpart);
 
         List<InstanceField> StaticFields = DeclarationRules.GetStaticFields(type);
 

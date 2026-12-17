@@ -44,7 +44,7 @@ internal sealed partial class TranslationSession
                 writer.WriteText(", ", counterpart);
 
             IsFirst = false;
-            WriteParameter(writer, Parameter, syntax: null, Parameter.Type);
+            ParameterLists.WriteParameter(writer, Parameter, syntax: null, Parameter.Type);
         }
 
         writer.Write(")", counterpart);

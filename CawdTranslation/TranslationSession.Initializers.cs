@@ -319,7 +319,7 @@ internal sealed partial class TranslationSession
 
             writer.Write(Names.GetFieldName(GetMember(AssignmentList[i]).OriginalDefinition), Counterpart.Of(AssignmentList[i].Target.Syntax));
             writer.WriteText(" := ", InitializerCounterpart);
-            WriteNormalizedValue(writer, GetMember(AssignmentList[i]).OriginalDefinition, p => WriteValue(p, AssignmentList[i].Value));
+            Normalizations.WriteNormalizedValue(writer, GetMember(AssignmentList[i]).OriginalDefinition, p => WriteValue(p, AssignmentList[i].Value));
         }
 
         writer.Write(")", InitializerCounterpart);

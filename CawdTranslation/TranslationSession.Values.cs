@@ -39,7 +39,7 @@ internal sealed partial class TranslationSession
             case ILocalReferenceOperation Local when TypeRules.IsTaskType(Local.Local.Type):
                 throw TaskRules.CreateNotTaskExpression(operation);
             case ILocalReferenceOperation Local when Boxed.IsBoxed(Local.Local):
-                Hoister.WriteRead(writer, Local, p => WriteBoxedVariable(p, Local));
+                Hoister.WriteRead(writer, Local, p => Fields.WriteBoxedVariable(p, Local));
                 break;
             case ILocalReferenceOperation Local:
                 writer.Write(Names.GetLocalName(Local.Local), ValueCounterpart);
@@ -69,12 +69,12 @@ internal sealed partial class TranslationSession
                 writer.Write("this", ValueCounterpart);
                 break;
             case IFieldReferenceOperation Field:
-                WriteFieldAccess(writer, Field);
+                Fields.WriteFieldAccess(writer, Field);
                 break;
             case IUnaryOperation { OperatorKind: UnaryOperatorKind.Hat } or IRangeOperation:
                 throw UnsupportedException.Create(UnsupportedCode.RangeOrIndexFromEnd, $"The index or the range {operation.Syntax} is a value of type System.Index or System.Range.", operation.Syntax.GetLocation());
             case IUnaryOperation Old when OperatorRules.IsOld(Old.OperatorKind):
-                WriteOldValue(writer, Old);
+                Contracts.WriteOldValue(writer, Old);
                 break;
             case IUnaryOperation Unary:
                 WriteUnary(writer, Unary);
@@ -173,78 +173,6 @@ internal sealed partial class TranslationSession
             default:
                 throw UnsupportedException.Create(UnsupportedCode.UnsupportedExpression, $"The expression {operation.Syntax} is not supported.", operation.Syntax.GetLocation());
         }
-    }
-
-    // A read of a field, hoisted when the expression contains a hoisted call. string.Empty is translated as the constant "".
-    private void WriteFieldAccess(DafnyWriter writer, IFieldReferenceOperation field)
-    {
-        if (MemberRules.IsTupleElement(field.Field))
-        {
-            Tuples.WriteTupleElement(writer, field);
-            return;
-        }
-
-        if (field.Field.IsStatic && field.Field.Name == nameof(string.Empty) && field.Field.ContainingType.SpecialType == SpecialType.System_String)
-        {
-            writer.WriteText("StringLiteral([])", Counterpart.Of(field.Syntax));
-            return;
-        }
-
-        Hoister.WriteRead(writer, field, p => WriteFieldReference(p, field));
-    }
-
-    // <<receiver>>.<<#name>>, or <<#name>> for a field of this, and <<#stateFunction>>().<<#name>> for a static field. A receiver of a type parameter type is
-    // converted to the class that declares the field.
-    private void WriteFieldReference(DafnyWriter writer, IFieldReferenceOperation field)
-    {
-        Counterpart NameCounterpart = field.Syntax is MemberAccessExpressionSyntax Access ? Counterpart.Of(Access.Name) : Counterpart.Of(field.Syntax);
-        IFieldSymbol Field = Sources.ToSourceSymbol(field.Field.OriginalDefinition);
-
-        if (Field.IsStatic && !Field.ContainingType.DeclaringSyntaxReferences.IsEmpty)
-        {
-            Dependencies.RequireType(Field.ContainingType);
-            WriteStaticFieldAccess(writer, Field, NameCounterpart);
-            return;
-        }
-
-        if (Field.ContainingType.DeclaringSyntaxReferences.IsEmpty)
-            throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The field {Field.ToDisplayString()} has no source, and is not declared in the CAWD framework.", field.Syntax.GetLocation(), Field);
-
-        Dependencies.RequireType(Field.ContainingType);
-
-        switch (field.Instance)
-        {
-            case IInstanceReferenceOperation when State.ThisReplacement is string Replacement:
-                writer.WriteText(Replacement, Counterpart.Of(field.Instance.Syntax));
-                writer.Write(".", NameCounterpart);
-                break;
-            case IInstanceReferenceOperation { IsImplicit: true }:
-            case IInstanceReferenceOperation when IsStructureLocal(field):
-                break;
-            case IInstanceReferenceOperation:
-                writer.Write("this", Counterpart.Of(field.Instance.Syntax));
-                writer.Write(".", NameCounterpart);
-                break;
-            case IOperation { Type: ITypeParameterSymbol } Instance:
-                Counterpart InstanceCounterpart = Counterpart.Of(Instance.Syntax);
-
-                writer.Write("(", InstanceCounterpart);
-                WriteValue(writer, Instance);
-                writer.WriteText(" as ", InstanceCounterpart);
-                writer.Write(Names.GetTypeName(Field.ContainingType, IdentifierKind.Trait, Instance.Syntax.GetLocation()), InstanceCounterpart);
-                Types.WriteTypeArguments(writer, field.Field.ContainingType, InstanceCounterpart, Instance.Syntax.GetLocation());
-                writer.Write(")", InstanceCounterpart);
-                writer.Write(".", NameCounterpart);
-                break;
-            case IOperation Instance:
-                WriteValue(writer, Instance);
-                writer.Write(".", NameCounterpart);
-                break;
-            default:
-                throw new InvalidOperationException($"The instance field {Field.Name} has no receiver.");
-        }
-
-        writer.Write(Names.GetFieldName(Field), NameCounterpart);
     }
 
     // An identity or reference conversion adds nothing, and an implicit numeric conversion adds (<<expression>> as <<type>>).

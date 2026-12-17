@@ -108,7 +108,7 @@ internal sealed partial class TranslationSession
                 writer.WriteText(", ", Open);
 
             IParameterSymbol Parameter = lambda.Symbol.Parameters[i];
-            WriteParameter(writer, Parameter, Parameter.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax() as ParameterSyntax, Parameter.Type);
+            ParameterLists.WriteParameter(writer, Parameter, Parameter.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax() as ParameterSyntax, Parameter.Type);
         }
 
         writer.Write(")", Close);

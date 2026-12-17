@@ -77,7 +77,7 @@ internal sealed partial class TranslationSession
         Writer.Unindent();
         Writer.Write("}", NameCounterpart);
         Writer.WriteLine();
-        WriteInvariantDeclarations(Writer, type, NameCounterpart);
+        InvariantClauses.WriteInvariantDeclarations(Writer, type, NameCounterpart);
 
         List<InstanceField> StaticFields = DeclarationRules.GetStaticFields(type);
 
@@ -122,7 +122,7 @@ internal sealed partial class TranslationSession
 
         writer.WriteText("static method ", NameCounterpart);
         writer.Write(Names.GetName(IdentifierKind.Constructor, Identifiers.GetMemberId(constructor), type.Name, NameLocation), NameCounterpart);
-        WriteParameters(writer, constructor, Link.ParameterList);
+        ParameterLists.WriteParameters(writer, constructor, Link.ParameterList);
 
         // The static method of a structure with invariants returns its subset type, and Dafny proves the invariant at its return.
         writer.WriteText(" returns (result: ", NameCounterpart);
@@ -130,11 +130,11 @@ internal sealed partial class TranslationSession
         Types.WriteOwnTypeArguments(writer, type, NameCounterpart);
         writer.Write(")", NameCounterpart);
         writer.WriteLine();
-        WriteRequiresClauses(writer, constructor);
+        Contracts.WriteRequiresClauses(writer, constructor);
         BodyText.WriteFrame(writer, NameCounterpart);
 
         // In a postcondition, this is the created value.
-        WriteEnsuresClauses(writer, constructor, isThrowing: false, thisReplacement: ContractConditions.ResultKeyword);
+        Contracts.WriteEnsuresClauses(writer, constructor, isThrowing: false, thisReplacement: ContractConditions.ResultKeyword);
 
         // A constructor of a structure cannot throw.
         WriteBody(writer, constructor, Syntax?.Body, Syntax?.Body?.Statements ?? [], Syntax?.ExpressionBody, NameCounterpart, isThrowing: false, prologue: p => WriteStructureLocals(p, type, constructorName, Link, fieldList));

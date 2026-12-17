@@ -53,7 +53,7 @@ internal sealed partial class TranslationSession
 
         // An accessor cannot have a dispatcher with the types of the accessor it overrides or implements: their types must be the same.
         foreach (IMethodSymbol Accessor in new[] { property.GetMethod, property.SetMethod }.OfType<IMethodSymbol>())
-            _ = GetAnnotationSignature(Accessor);
+            _ = AnnotationSignatures.GetAnnotationSignature(Accessor);
 
         IEnumerable<AccessorDeclarationSyntax> Accessors = syntax.AccessorList?.Accessors ?? default;
         bool IsAbstract = property.IsAbstract || syntax.Parent is InterfaceDeclarationSyntax;
@@ -65,14 +65,14 @@ internal sealed partial class TranslationSession
         // An init accessor has no method, and its preconditions are translated only where an assignment bypasses it: they are checked here.
         if (property.SetMethod is { IsInitOnly: true } Init)
             foreach (BoundCondition Condition in Conditions.GetPreconditions(Init))
-                CheckBypassedPrecondition(Condition);
+                ContractWriter.CheckBypassedPrecondition(Condition);
 
         if (Accessors.FirstOrDefault(p => p.IsKind(SyntaxKind.InitAccessorDeclaration) && (p.Body is not null || p.ExpressionBody is not null)) is AccessorDeclarationSyntax InitWithBody)
         {
             if (!DeclarationRules.IsNormalizingInit(InitWithBody) || WithBodyCount > 1)
                 throw UnsupportedException.Create(UnsupportedCode.InitAccessorWithBody, $"The init accessor of {property.ToDisplayString()} has a body that is not a normalization.", NameLocation);
 
-            CheckNormalization(property, NameLocation);
+            Normalizations.CheckNormalization(property, NameLocation);
             return;
         }
 
@@ -114,7 +114,7 @@ internal sealed partial class TranslationSession
         if (!IsVirtual)
         {
             // A getter whose type differs from that of the getter it implements gets a dispatcher function with that type.
-            if (GetAnnotationSignature(getter) is IMethodSymbol Signature)
+            if (AnnotationSignatures.GetAnnotationSignature(getter) is IMethodSymbol Signature)
             {
                 string DispatchedName = Names.GetName(IdentifierKind.ImplementationMethod, Identifiers.GetMemberId(getter), getter.Name, NameLocation);
 
@@ -177,7 +177,7 @@ internal sealed partial class TranslationSession
         string Name = Names.GetName(IdentifierKind.Method, Identifiers.GetSignature(Names.GetRootMethod(getter)), getter.Name, NameLocation);
         bool IsThrowing = Analysis.CanThrow(getter);
 
-        IMethodSymbol? Signature = GetAnnotationSignature(getter);
+        IMethodSymbol? Signature = AnnotationSignatures.GetAnnotationSignature(getter);
 
         if (getter.IsVirtual || getter.IsOverride || Signature is not null)
         {
@@ -223,14 +223,14 @@ internal sealed partial class TranslationSession
         writer.WriteText("(): ", NameCounterpart);
         WriteFunctionResultType(writer, type, typeSyntax is null ? NameCounterpart : Counterpart.Of(typeSyntax), identifier.GetLocation(), getter, NameCounterpart);
         writer.WriteLine();
-        WriteRequiresClauses(writer, getter);
+        Contracts.WriteRequiresClauses(writer, getter);
         WriteFunctionTail(writer, getter, isStateFree, NameCounterpart);
     }
 
     // <<type>>, or (result: <<type>>) if the getter has postconditions, which name the result.
     private void WriteFunctionResultType(DafnyWriter writer, ITypeSymbol type, Counterpart typeCounterpart, Location location, IMethodSymbol getter, Counterpart nameCounterpart)
     {
-        bool HasPostconditions = Conditions.GetBoundConditions(getter).Any(p => p.Condition.IsPostcondition) || HasAttributeEnsuresClauses(getter);
+        bool HasPostconditions = Conditions.GetBoundConditions(getter).Any(p => p.Condition.IsPostcondition) || Contracts.HasAttributeEnsuresClauses(getter);
 
         if (HasPostconditions)
             writer.WriteText($"({ContractConditions.ResultKeyword}: ", nameCounterpart);
@@ -267,7 +267,7 @@ internal sealed partial class TranslationSession
             return;
         }
 
-        IMethodSymbol? Signature = GetAnnotationSignature(setter);
+        IMethodSymbol? Signature = AnnotationSignatures.GetAnnotationSignature(setter);
 
         if (setter.IsVirtual || setter.IsOverride || Signature is not null)
         {
@@ -306,10 +306,10 @@ internal sealed partial class TranslationSession
         writer.Write("method", nameCounterpart);
         writer.WriteSpace();
         writer.Write(name, nameCounterpart);
-        WriteParameters(writer, accessor, syntax: null);
+        ParameterLists.WriteParameters(writer, accessor, syntax: null);
         WriteReturns(writer, TypeRules.GetResultType(accessor), referenceParameters: [], nameCounterpart, DeclarationRules.GetLocation(accessor), isThrowing);
         writer.WriteLine();
-        WriteFrameWithContracts(writer, accessor, nameCounterpart, isThrowing);
+        Contracts.WriteFrameWithContracts(writer, accessor, nameCounterpart, isThrowing);
     }
 
     // The set accessor of an auto-property assigns its backing field.

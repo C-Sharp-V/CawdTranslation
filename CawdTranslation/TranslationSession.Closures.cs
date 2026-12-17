@@ -17,7 +17,6 @@ internal sealed partial class TranslationSession
 {
     private const string ReceiverName = "Receiver";
     private const string CellName = "Cell";
-    private const string CellValueName = "Value";
     private const string ResultName = "result";
     private readonly List<DafnyWriter> ClosureList = [];
 
@@ -481,13 +480,4 @@ internal sealed partial class TranslationSession
 
     private static bool IsNullConstant(IOperation operand)
         => operand.ConstantValue is { HasValue: true, Value: null };
-
-    // <<#name>>.Value, the variable of a boxed local.
-    private void WriteBoxedVariable(DafnyWriter writer, ILocalReferenceOperation local)
-    {
-        Counterpart LocalCounterpart = Counterpart.Of(local.Syntax);
-
-        writer.Write(Names.GetLocalName(local.Local), LocalCounterpart);
-        writer.WriteText($".{CellValueName}", LocalCounterpart);
-    }
 }
