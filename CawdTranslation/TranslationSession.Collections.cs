@@ -125,7 +125,7 @@ internal sealed partial class TranslationSession
 
         DafnyWriter Creation = new();
 
-        RequireType(type);
+        Dependencies.RequireType(type);
         Creation.Write("new", counterpart);
         Creation.WriteSpace();
         Creation.Write(Names.GetTypeName(type, IdentifierKind.Class, CreationLocation), counterpart);

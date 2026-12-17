@@ -221,7 +221,7 @@ internal sealed partial class TranslationSession
     // this.<<#field>>, the static field in the static state, this.<<#getter>>(), or <<#type>>.<<#getter>>() for a static property.
     private void WriteNotNullMemberAccess(DafnyWriter writer, ISymbol member, Counterpart counterpart)
     {
-        RequireType(member.ContainingType);
+        Dependencies.RequireType(member.ContainingType);
 
         if (member is IFieldSymbol)
         {

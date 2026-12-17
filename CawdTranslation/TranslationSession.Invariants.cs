@@ -371,7 +371,7 @@ internal sealed partial class TranslationSession
     {
         Location TypeLocation = DeclarationRules.GetLocation(type);
 
-        RequireType(type);
+        Dependencies.RequireType(type);
         writer.Write(Names.GetTypeName(type, IdentifierKind.InvariantConversion, TypeLocation), counterpart);
         WriteTypeArguments(writer, type, counterpart, TypeLocation);
         writer.Write("(", counterpart);

@@ -115,7 +115,7 @@ internal sealed partial class TranslationSession
     {
         if (!TryWriteExternalValueStaticPrefix(writer, type, counterpart, location))
         {
-            RequireType(type);
+            Dependencies.RequireType(type);
             writer.Write(Names.GetTypeName(type, type.TypeKind == TypeKind.Struct ? IdentifierKind.Datatype : IdentifierKind.Trait, location), counterpart);
             WriteTypeArguments(writer, type, counterpart, location);
             writer.Write(".", counterpart);

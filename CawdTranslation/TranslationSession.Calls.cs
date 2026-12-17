@@ -274,7 +274,7 @@ internal sealed partial class TranslationSession
                               type.TypeKind == TypeKind.Interface ? IdentifierKind.Interface :
                               IdentifierKind.Trait;
 
-        RequireType(type);
+        Dependencies.RequireType(type);
         writer.Write(Names.GetTypeName(type, Kind, location), counterpart);
         WriteTypeArguments(writer, type, counterpart, location);
         writer.Write(".", counterpart);
@@ -505,7 +505,7 @@ internal sealed partial class TranslationSession
             return;
         }
 
-        RequireType(Type);
+        Dependencies.RequireType(Type);
 
         string ConstructorName = Names.GetName(IdentifierKind.Constructor, Identifiers.GetMemberId(Constructor.OriginalDefinition), Type.Name, CreationLocation);
 

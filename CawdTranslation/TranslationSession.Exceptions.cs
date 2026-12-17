@@ -145,7 +145,7 @@ internal sealed partial class TranslationSession
         INamedTypeSymbol Exception = Sources.FindType(ExceptionName)
             ?? throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, "The type System.Exception is not found.", location);
 
-        RequireType(Exception);
+        Dependencies.RequireType(Exception);
         return Names.GetTypeName(Exception, IdentifierKind.Trait, location);
     }
 

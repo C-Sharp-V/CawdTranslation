@@ -24,6 +24,7 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
         Framework = framework;
         Sources = new(compilations);
         Progress = new(options.Heartbeat);
+        Dependencies = new(Sources, Progress);
         Names = new(framework);
         Externals = new(framework, Sources, isBuildingFramework);
         Catalog = new(framework, Sources, Externals);
@@ -35,13 +36,13 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
 
     private readonly List<DafnyFile> FileList = [];
     private readonly HashSet<INamedTypeSymbol> HandledSet = new(SymbolEqualityComparer.Default);
-    private readonly Queue<INamedTypeSymbol> DependencyQueue = new();
     private readonly TranslatorOptions Options;
     private readonly FrameworkDescription Framework;
     private readonly SourceCompilations Sources;
     private readonly ExcludedCode Excluded = new();
     private readonly ErrorRecovery Recovery = new();
     private readonly TranslationProgress Progress;
+    private readonly DependencyTracker Dependencies;
     private readonly ContractConditions Conditions;
     private readonly MemberResolver Members;
     private readonly TranslationState State = new();
@@ -99,29 +100,6 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
     public void Dispose()
         => Names.Dispose();
 
-    /// <summary>
-    /// Records a type as a dependency of the symbol being translated. It is translated after that symbol, unless it is already translated, or declared in the framework.
-    /// </summary>
-    /// <param name="type">The type.</param>
-    public void RequireType(INamedTypeSymbol type)
-    {
-        // A type referenced by a condition of a contract is a type of the compilation where the condition is bound, replaced by the type of the original one.
-        INamedTypeSymbol Type = Sources.ToOriginalType(type);
-
-        if (DeclarationRules.IsEmbedded(Type))
-            return;
-
-        if (DeferredDependencyList is List<INamedTypeSymbol> DeferredList)
-        {
-            DeferredList.Add(Type.OriginalDefinition);
-        }
-        else
-        {
-            Progress.CountType(Type.OriginalDefinition);
-            DependencyQueue.Enqueue(Type.OriginalDefinition);
-        }
-    }
-
     private void TranslateListed(ISymbol symbol)
     {
         if (symbol is INamedTypeSymbol Embedded && DeclarationRules.IsEmbedded(Embedded))
@@ -139,11 +117,11 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
 
     private void TranslateDependencies()
     {
-        while (DependencyQueue.Count > 0)
+        while (Dependencies.TryTakeNext(out INamedTypeSymbol? Dependency))
         {
-            INamedTypeSymbol Dependency = DependencyQueue.Dequeue();
+            INamedTypeSymbol Type = Dependency;
 
-            _ = Recovery.RecoverSymbol(Dependency, () => Translate(Dependency));
+            _ = Recovery.RecoverSymbol(Type, () => Translate(Type));
         }
     }
 

@@ -236,7 +236,7 @@ internal sealed partial class TranslationSession
     // The name of the trait of a class, or of an interface, with its type arguments and without ?.
     private void WriteNonNullTypeName(DafnyWriter writer, INamedTypeSymbol type, Counterpart counterpart, Location location)
     {
-        RequireType(type);
+        Dependencies.RequireType(type);
         writer.Write(Names.GetTypeName(type, type.TypeKind == TypeKind.Interface ? IdentifierKind.Interface : IdentifierKind.Trait, location), counterpart);
         WriteTypeArguments(writer, type, counterpart, location);
     }

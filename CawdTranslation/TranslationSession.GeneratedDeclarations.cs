@@ -18,9 +18,6 @@ internal sealed partial class TranslationSession
     // The feature that prevents the generation of each member, or null for a member whose declaration can be generated.
     private readonly Dictionary<IMethodSymbol, Unsupported?> GeneratedMemberTable = new(SymbolEqualityComparer.Default);
 
-    // The dependencies of a declaration being generated, which are kept only if the declaration can be generated.
-    private List<INamedTypeSymbol>? DeferredDependencyList;
-
     /// <inheritdoc/>
     /// <remarks>
     /// The declaration is generated once, with its dependencies deferred: they are required only if the declaration can be generated, and each of them must be resolved.
@@ -32,15 +29,12 @@ internal sealed partial class TranslationSession
         if (GeneratedMemberTable.TryGetValue(Method, out Unsupported? Cached))
             return Cached;
 
-        List<INamedTypeSymbol>? PreviousList = DeferredDependencyList;
         List<INamedTypeSymbol> DependencyList = [];
         Unsupported? Failure = null;
 
-        DeferredDependencyList = DependencyList;
-
         try
         {
-            Recovery.RunTentatively(() => WriteGeneratedMethod(new DafnyWriter(), Method, GetImplementedSignature(Method), isRedeclaration: false));
+            Dependencies.RunDeferred(DependencyList, () => Recovery.RunTentatively(() => WriteGeneratedMethod(new DafnyWriter(), Method, GetImplementedSignature(Method), isRedeclaration: false)));
 
             if (DependencyList.FirstOrDefault(p => !Externals.IsResolvedType(p)) is INamedTypeSymbol Unresolved)
                 throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The type {Unresolved.ToDisplayString()} has no source, and is not declared in the CAWD framework.", Location.None);
@@ -49,14 +43,10 @@ internal sealed partial class TranslationSession
         {
             Failure = args.Feature;
         }
-        finally
-        {
-            DeferredDependencyList = PreviousList;
-        }
 
         if (Failure is null)
             foreach (INamedTypeSymbol Dependency in DependencyList)
-                RequireType(Dependency);
+                Dependencies.RequireType(Dependency);
 
         GeneratedMemberTable[Method] = Failure;
         return Failure;

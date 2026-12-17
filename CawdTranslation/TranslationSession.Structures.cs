@@ -270,7 +270,7 @@ internal sealed partial class TranslationSession
     // structure without source, whose datatype has a constructor without fields.
     private void WriteStructureDefault(DafnyWriter writer, INamedTypeSymbol type, Counterpart counterpart)
     {
-        RequireType(type);
+        Dependencies.RequireType(type);
 
         if (type.DeclaringSyntaxReferences.IsEmpty)
         {

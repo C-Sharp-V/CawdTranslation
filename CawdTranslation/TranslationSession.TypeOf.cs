@@ -50,23 +50,16 @@ internal sealed partial class TranslationSession
     // Whether a type is translated as a type that has a translation of its own, and whose dependencies are resolved.
     private bool CanWriteType(ITypeSymbol type, Location location)
     {
-        List<INamedTypeSymbol>? PreviousList = DeferredDependencyList;
         List<INamedTypeSymbol> DependencyList = [];
-
-        DeferredDependencyList = DependencyList;
 
         try
         {
-            Recovery.RunTentatively(() => WriteType(new DafnyWriter(), type, Counterpart.Approximate, location));
+            Dependencies.RunDeferred(DependencyList, () => Recovery.RunTentatively(() => WriteType(new DafnyWriter(), type, Counterpart.Approximate, location)));
             return DependencyList.All(Externals.IsResolvedType);
         }
         catch (UnsupportedException)
         {
             return false;
-        }
-        finally
-        {
-            DeferredDependencyList = PreviousList;
         }
     }
 

@@ -31,7 +31,7 @@ internal sealed partial class TranslationSession
         if (Type.DeclaringSyntaxReferences.IsEmpty)
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedExpression, $"The with expression {with.Syntax} applies to {Type.ToDisplayString()}, which has no source.", WithLocation);
 
-        RequireType(Type);
+        Dependencies.RequireType(Type);
 
         // The values are evaluated in the order of the C# expression.
         Dictionary<ISymbol, DafnyWriter> ValueTable = new(SymbolEqualityComparer.Default);
@@ -104,7 +104,7 @@ internal sealed partial class TranslationSession
         INamedTypeSymbol CopyType = (INamedTypeSymbol)type.WithNullableAnnotation(NullableAnnotation.NotAnnotated);
         DafnyWriter Receiver = new();
 
-        RequireType(type);
+        Dependencies.RequireType(type);
         WriteValue(Receiver, with.Operand);
         Receiver = WriteValueTemporary(Context, Receiver, CopyType, Counterpart.Of(with.Operand.Syntax), location);
 

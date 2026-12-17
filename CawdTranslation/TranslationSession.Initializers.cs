@@ -163,7 +163,7 @@ internal sealed partial class TranslationSession
             InitValues = [];
         }
 
-        RequireType(type);
+        Dependencies.RequireType(type);
         Creation.Write("new", CreationCounterpart);
         Creation.WriteSpace();
         Creation.Write(Names.GetTypeName(type, IdentifierKind.Class, CreationLocation), TypeCounterpart);
@@ -293,7 +293,7 @@ internal sealed partial class TranslationSession
 
         DafnyWriter Creation = new();
 
-        RequireType(type);
+        Dependencies.RequireType(type);
 
         if (constructor.IsImplicitlyDeclared)
         {

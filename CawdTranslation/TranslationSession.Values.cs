@@ -210,7 +210,7 @@ internal sealed partial class TranslationSession
 
         if (Field.IsStatic && !Field.ContainingType.DeclaringSyntaxReferences.IsEmpty)
         {
-            RequireType(Field.ContainingType);
+            Dependencies.RequireType(Field.ContainingType);
             WriteStaticFieldAccess(writer, Field, NameCounterpart);
             return;
         }
@@ -218,7 +218,7 @@ internal sealed partial class TranslationSession
         if (Field.ContainingType.DeclaringSyntaxReferences.IsEmpty)
             throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The field {Field.ToDisplayString()} has no source, and is not declared in the CAWD framework.", field.Syntax.GetLocation(), Field);
 
-        RequireType(Field.ContainingType);
+        Dependencies.RequireType(Field.ContainingType);
 
         switch (field.Instance)
         {

@@ -87,7 +87,7 @@ internal sealed partial class TranslationSession
         Location CreationLocation = creation.Syntax.GetLocation();
         DafnyWriter Array = WriteValueTemporary(GetCurrentBody(creation), arrayCreation, arrayType.WithNullableAnnotation(NullableAnnotation.NotAnnotated), counterpart, CreationLocation);
 
-        RequireType(spanType);
+        Dependencies.RequireType(spanType);
         writer.Write(Names.GetTypeName(spanType, IdentifierKind.Datatype, CreationLocation), counterpart);
         WriteTypeArguments(writer, spanType, counterpart, CreationLocation);
         writer.Write(".", counterpart);
@@ -130,7 +130,7 @@ internal sealed partial class TranslationSession
         if (Source is IArrayTypeSymbol Array && !Array.ElementType.Equals(Destination.TypeArguments[0], SymbolEqualityComparer.Default))
             throw UnsupportedException.Create(UnsupportedCode.VarianceConversion, $"The array {conversion.Operand.Syntax} is converted to {Destination.ToDisplayString()}, which relies on array covariance.", ConversionLocation);
 
-        RequireType(Destination);
+        Dependencies.RequireType(Destination);
         writer.Write(Names.GetTypeName(Destination, IdentifierKind.Datatype, ConversionLocation), ValueCounterpart);
         WriteTypeArguments(writer, Destination, ValueCounterpart, ConversionLocation);
         writer.Write(".", ValueCounterpart);

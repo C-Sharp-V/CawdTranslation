@@ -222,7 +222,7 @@ internal sealed partial class TranslationSession
         if (Kind == IdentifierKind.Datatype && !type.IsReadOnly)
             throw UnsupportedException.Create(UnsupportedCode.MutableStructure, $"The structure {type.ToDisplayString()} is not readonly.", location);
 
-        RequireType(type);
+        Dependencies.RequireType(type);
 
         if (!isTrait && Kind is IdentifierKind.Trait or IdentifierKind.Datatype && (HasInvariants(type) || TypeRules.IsSpan(type)))
         {
