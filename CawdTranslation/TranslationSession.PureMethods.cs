@@ -141,7 +141,7 @@ internal sealed partial class TranslationSession
     // conditions are bound in the original compilation.
     private IOperation? FindStatefulContractPart(IMethodSymbol method)
     {
-        foreach (BoundCondition Condition in GetBoundConditions(Sources.ToOriginalMethod(method)))
+        foreach (BoundCondition Condition in Conditions.GetBoundConditions(Sources.ToOriginalMethod(method)))
         {
             if (FindStatefulPart(Condition.Operation, Condition.Synthetic) is IOperation Part)
                 return Part;

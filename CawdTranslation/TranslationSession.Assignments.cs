@@ -99,7 +99,7 @@ internal sealed partial class TranslationSession
         // In a constructor of a structure, the assignment of an auto-property bypasses its accessor: the value is then not direct, since the asserts of the
         // preconditions of the accessor use it.
         ISymbol? Bypassed = assignment.Target is IPropertyReferenceOperation Local && IsStructureLocal(Local) ? Local.Property.OriginalDefinition : null;
-        bool HasAsserts = Bypassed is not null && GetBypassedPreconditions(Bypassed).Count > 0;
+        bool HasAsserts = Bypassed is not null && Conditions.GetBypassedPreconditions(Bypassed).Count > 0;
         DafnyWriter Value = TranslateValue(context, assignment.Value, isDirect: Variable is not null && !HasAsserts);
 
         if (Bypassed is not null)

@@ -68,7 +68,7 @@ internal sealed partial class TranslationSession
 
         // An init accessor has no method, and its preconditions are translated only where an assignment bypasses it: they are checked here.
         if (property.SetMethod is { IsInitOnly: true } Init)
-            foreach (BoundCondition Condition in GetPreconditions(Init))
+            foreach (BoundCondition Condition in Conditions.GetPreconditions(Init))
                 CheckBypassedPrecondition(Condition);
 
         if (Accessors.FirstOrDefault(p => p.IsKind(SyntaxKind.InitAccessorDeclaration) && (p.Body is not null || p.ExpressionBody is not null)) is AccessorDeclarationSyntax InitWithBody)
@@ -286,10 +286,10 @@ internal sealed partial class TranslationSession
     // <<type>>, or (result: <<type>>) if the getter has postconditions, which name the result.
     private void WriteFunctionResultType(DafnyWriter writer, ITypeSymbol type, Counterpart typeCounterpart, Location location, IMethodSymbol getter, Counterpart nameCounterpart)
     {
-        bool HasPostconditions = GetBoundConditions(getter).Any(p => p.Condition.IsPostcondition) || HasAttributeEnsuresClauses(getter);
+        bool HasPostconditions = Conditions.GetBoundConditions(getter).Any(p => p.Condition.IsPostcondition) || HasAttributeEnsuresClauses(getter);
 
         if (HasPostconditions)
-            writer.WriteText($"({ResultKeyword}: ", nameCounterpart);
+            writer.WriteText($"({ContractConditions.ResultKeyword}: ", nameCounterpart);
 
         WriteType(writer, type, typeCounterpart, location);
 

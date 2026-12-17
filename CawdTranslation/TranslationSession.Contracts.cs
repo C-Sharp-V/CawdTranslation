@@ -42,7 +42,7 @@ internal sealed partial class TranslationSession
         if (member.MethodKind != MethodKind.Constructor)
             WriteThisInvariantClause(writer, member);
 
-        foreach (BoundCondition Condition in GetPreconditions(member))
+        foreach (BoundCondition Condition in Conditions.GetPreconditions(member))
             _ = Recovery.Recover(() => WriteClause(writer, RequiresKeyword, Condition, GetParameterWriters(member, Condition, isPostcondition: false, isThrowing: false), returnValue: null, thisReplacement: null, isGuarded: false));
 
         // Constructors get no clause from nullable analysis attributes.
@@ -64,7 +64,7 @@ internal sealed partial class TranslationSession
 
         try
         {
-            foreach (BoundCondition Condition in GetBoundConditions(member).Where(p => p.Condition.IsPostcondition))
+            foreach (BoundCondition Condition in Conditions.GetBoundConditions(member).Where(p => p.Condition.IsPostcondition))
                 _ = Recovery.Recover(() => WriteClause(writer, EnsuresKeyword, Condition, GetParameterWriters(member, Condition, isPostcondition: true, isThrowing), GetReturnValueName(member, isThrowing), thisReplacement, isGuarded: isThrowing));
         }
         finally
@@ -88,7 +88,7 @@ internal sealed partial class TranslationSession
         if (member is not IPropertySymbol { SetMethod: IMethodSymbol Accessor })
             return;
 
-        foreach (BoundCondition Condition in GetPreconditions(Accessor))
+        foreach (BoundCondition Condition in Conditions.GetPreconditions(Accessor))
         {
             DafnyWriter Value = new();
 
@@ -111,7 +111,7 @@ internal sealed partial class TranslationSession
     /// <exception cref="UnsupportedException">A precondition uses <c>this</c>.</exception>
     private void WriteBypassedAsserts(DafnyWriter writer, ISymbol member, DafnyWriter value)
     {
-        foreach (BoundCondition Condition in GetBypassedPreconditions(member))
+        foreach (BoundCondition Condition in Conditions.GetBypassedPreconditions(member))
         {
             Counterpart AttributeCounterpart = Condition.Condition.AttributeCounterpart;
 
@@ -123,13 +123,6 @@ internal sealed partial class TranslationSession
             writer.WriteLine();
         }
     }
-
-    // The preconditions of the set or init accessor of a property, or none for a field.
-    private List<BoundCondition> GetBypassedPreconditions(ISymbol member)
-        => member is IPropertySymbol { SetMethod: IMethodSymbol Accessor } ? GetPreconditions(Accessor) : [];
-
-    private List<BoundCondition> GetPreconditions(IMethodSymbol member)
-        => [.. GetBoundConditions(member).Where(p => !p.Condition.IsPostcondition)];
 
     /// <summary>
     /// Checks that a precondition of an accessor that an assignment bypasses doesn't use <c>this</c>.
@@ -163,7 +156,7 @@ internal sealed partial class TranslationSession
     // position in the normal result of a method that can throw.
     private string GetConditionParameterName(IParameterSymbol parameter, List<IParameterSymbol> referenceParameterList, bool isPostcondition, bool isThrowing)
         => !isPostcondition ? (parameter.RefKind == RefKind.Ref ? Names.GetIncomingName(parameter) : Names.GetParameterName(parameter)) :
-           isThrowing && DeclarationRules.IsReferenceParameter(parameter) ? $"{ResultKeyword}.value.{referenceParameterList.IndexOf(parameter) + 1}" :
+           isThrowing && DeclarationRules.IsReferenceParameter(parameter) ? $"{ContractConditions.ResultKeyword}.value.{referenceParameterList.IndexOf(parameter) + 1}" :
            Names.GetParameterName(parameter);
 
     private void WriteClause(DafnyWriter writer, string keyword, BoundCondition condition, List<DafnyWriter> parameterList, string? returnValue, string? thisReplacement, bool isGuarded)
@@ -189,9 +182,9 @@ internal sealed partial class TranslationSession
     // In a postcondition, result is the return value of the method: result, or result.value if the method can throw, or result.value.0 if it also has out or
     // ref parameters.
     private static string GetReturnValueName(IMethodSymbol member, bool isThrowing)
-        => !isThrowing ? ResultKeyword :
-           DeclarationRules.GetReferenceParameters(member).Count > 0 ? $"{ResultKeyword}.value.0" :
-           $"{ResultKeyword}.value";
+        => !isThrowing ? ContractConditions.ResultKeyword :
+           DeclarationRules.GetReferenceParameters(member).Count > 0 ? $"{ContractConditions.ResultKeyword}.value.0" :
+           $"{ContractConditions.ResultKeyword}.value";
 
     /// <summary>
     /// Writes the translation of a condition, where the parameters of the synthetic method are replaced by <paramref name="parameterList"/>, and its return value

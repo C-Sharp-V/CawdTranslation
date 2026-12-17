@@ -93,13 +93,13 @@ internal sealed partial class TranslationSession
             if (!(type.TypeKind == TypeKind.Struct || (type.TypeKind == TypeKind.Class && !type.IsStatic)))
                 throw UnsupportedException.Create(UnsupportedCode.InvalidContractTag, $"The invariant tag of {type.ToDisplayString()} is not supported: only classes that are not static and structures have invariants.", Name.GetLocation());
 
-            if (Attributes.FirstOrDefault(p => p.Name.Prefix is not null || p.Name.LocalName.ValueText != ConditionAttributeName) is XmlAttributeSyntax Other)
+            if (Attributes.FirstOrDefault(p => p.Name.Prefix is not null || p.Name.LocalName.ValueText != ContractConditions.ConditionAttributeName) is XmlAttributeSyntax Other)
                 throw UnsupportedException.Create(UnsupportedCode.InvalidContractTag, $"The invariant tag of {type.ToDisplayString()} has the attribute {Other.Name}, which is not valid.", Other.GetLocation());
 
             if (Attributes.OfType<XmlTextAttributeSyntax>().FirstOrDefault() is not XmlTextAttributeSyntax Condition)
                 throw UnsupportedException.Create(UnsupportedCode.InvalidContractTag, $"The invariant tag of {type.ToDisplayString()} is malformed: it has no condition attribute.", Name.GetLocation());
 
-            ReadAttributeText(Condition, out string Text, out ImmutableArray<int> PositionList);
+            ContractConditions.ReadAttributeText(Condition, out string Text, out ImmutableArray<int> PositionList);
             TagList.Add((Condition, Text, PositionList));
         }
 
@@ -119,11 +119,11 @@ internal sealed partial class TranslationSession
         StringBuilder Builder = new();
         List<int> OffsetList = [];
 
-        _ = Builder.Append("\nvoid ").Append(SyntheticMethodName).Append("()\n{\n");
+        _ = Builder.Append("\nvoid ").Append(ContractConditions.SyntheticMethodName).Append("()\n{\n");
 
         foreach ((XmlTextAttributeSyntax _, string Text, ImmutableArray<int> _) in tagList)
         {
-            _ = Builder.Append("{ bool ").Append(ConditionVariableName).Append(" = ");
+            _ = Builder.Append("{ bool ").Append(ContractConditions.ConditionVariableName).Append(" = ");
             OffsetList.Add(Builder.Length);
             _ = Builder.Append(Text).Append("\n; }\n");
         }
@@ -138,7 +138,7 @@ internal sealed partial class TranslationSession
         Compilation Copy = Original.ReplaceSyntaxTree(Tree, NewTree);
         SemanticModel Model = Copy.GetSemanticModel(NewTree);
         MethodDeclarationSyntax Bound = NewTree.GetRoot().GetAnnotatedNodes(Annotation).OfType<MethodDeclarationSyntax>().First();
-        List<EqualsValueClauseSyntax> ClauseList = [.. Bound.DescendantNodes().OfType<VariableDeclaratorSyntax>().Where(p => p.Identifier.ValueText == ConditionVariableName).Select(p => p.Initializer).OfType<EqualsValueClauseSyntax>()];
+        List<EqualsValueClauseSyntax> ClauseList = [.. Bound.DescendantNodes().OfType<VariableDeclaratorSyntax>().Where(p => p.Identifier.ValueText == ContractConditions.ConditionVariableName).Select(p => p.Initializer).OfType<EqualsValueClauseSyntax>()];
         SpanMap Map = new() { SourceTree = Tree };
         List<BoundInvariant> InvariantList = [];
 
@@ -176,7 +176,7 @@ internal sealed partial class TranslationSession
         SyntaxNode Statement = (SyntaxNode?)clause.FirstAncestorOrSelf<BlockSyntax>() ?? clause;
         Location AttributeLocation = invariant.Attribute.GetLocation();
         bool HasError = model.GetDiagnostics(Statement.Span).Any(p => p.Severity == DiagnosticSeverity.Error) ||
-                        clause.Value.DescendantNodesAndSelf().Any(p => HasSideEffect(p) || p is BaseExpressionSyntax);
+                        clause.Value.DescendantNodesAndSelf().Any(p => ContractConditions.HasSideEffect(p) || p is BaseExpressionSyntax);
 
         if (HasError)
             throw UnsupportedException.Create(UnsupportedCode.InvalidContractTag, $"The condition {invariant.Text} of the invariant tag of {invariant.Type.ToDisplayString()} is not valid.", AttributeLocation);

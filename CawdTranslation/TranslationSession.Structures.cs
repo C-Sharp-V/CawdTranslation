@@ -135,7 +135,7 @@ internal sealed partial class TranslationSession
         BodyText.WriteFrame(writer, NameCounterpart);
 
         // In a postcondition, this is the created value.
-        WriteEnsuresClauses(writer, constructor, isThrowing: false, thisReplacement: ResultKeyword);
+        WriteEnsuresClauses(writer, constructor, isThrowing: false, thisReplacement: ContractConditions.ResultKeyword);
 
         // A constructor of a structure cannot throw.
         WriteBody(writer, constructor, Syntax?.Body, Syntax?.Body?.Statements ?? [], Syntax?.ExpressionBody, NameCounterpart, isThrowing: false, prologue: p => WriteStructureLocals(p, type, constructorName, Link, fieldList));

@@ -27,6 +27,7 @@ internal sealed partial class TranslationSession : IDisposable
         Names = new(framework);
         Externals = new(framework, Sources, isBuildingFramework);
         Catalog = new(framework, Sources, Externals);
+        Conditions = new(Sources, Recovery);
     }
     #endregion
 
@@ -39,6 +40,7 @@ internal sealed partial class TranslationSession : IDisposable
     private readonly ExcludedCode Excluded = new();
     private readonly ErrorRecovery Recovery = new();
     private readonly TranslationProgress Progress;
+    private readonly ContractConditions Conditions;
 
     #region Properties
     /// <summary>

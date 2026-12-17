@@ -160,7 +160,7 @@ internal sealed partial class TranslationSession
             WriteValue(Argument, assignmentList[i].Value);
 
             // A with expression whose members have accessors with preconditions is hoisted, so that their asserts are written before it.
-            if (GetBypassedPreconditions(Member).Count > 0)
+            if (Conditions.GetBypassedPreconditions(Member).Count > 0)
                 WriteBypassedAsserts(GetCurrentBody(with).Writer, Member, Argument);
 
             writer.Write(Names.GetFieldName(Member), Counterpart.Of(assignmentList[i].Target.Syntax));
@@ -170,8 +170,4 @@ internal sealed partial class TranslationSession
 
         writer.Write(")", counterpart);
     }
-
-    // Whether a member of a with expression has an accessor with preconditions, which the with expression bypasses.
-    private bool HasBypassedPreconditions(IWithOperation with)
-        => with.Initializer.Initializers.OfType<ISimpleAssignmentOperation>().Any(p => p.Target is IMemberReferenceOperation Target && GetBypassedPreconditions(Sources.ToSourceSymbol(Target.Member.OriginalDefinition)).Count > 0);
 }

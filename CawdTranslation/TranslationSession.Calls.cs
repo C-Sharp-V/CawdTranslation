@@ -61,10 +61,10 @@ internal sealed partial class TranslationSession
               SourceType.GetMembers(method.Name).OfType<IMethodSymbol>().FirstOrDefault(p => Identifiers.GetMemberId(p) == Identifiers.GetMemberId(method.OriginalDefinition)) is IMethodSymbol Source
                 ? Source
                 : MemberRules.IsArrayMember(method)
-                                ? throw UnsupportedException.Create(UnsupportedCode.UnsupportedArrayMember, $"The member {method.Name} of an array is not supported.", location)
-                                : MemberRules.IsExternalValueMember(method)
-                                                ? throw MemberRules.CreateExternalValueMemberException(method, location)
-                                                : throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The member {method.ToDisplayString()} has no source, and is not declared in the CAWD framework.", location, method);
+                    ? throw UnsupportedException.Create(UnsupportedCode.UnsupportedArrayMember, $"The member {method.Name} of an array is not supported.", location)
+                    : MemberRules.IsExternalValueMember(method)
+                        ? throw MemberRules.CreateExternalValueMemberException(method, location)
+                        : throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The member {method.ToDisplayString()} has no source, and is not declared in the CAWD framework.", location, method);
 
     // A call of a framework function is translated in place. A call of a method that can throw is hoisted with its exception exit, and another call is
     // translated in place in a direct position, and hoisted elsewhere.

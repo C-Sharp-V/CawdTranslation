@@ -43,7 +43,7 @@ internal sealed partial class TranslationSession
             IObjectCreationOperation Creation => (Creation.Constructor is not IMethodSymbol Constructor || !IsFrameworkFunction(Constructor)) && !MemberRules.IsExternalValueStringCreation(Creation),
             IArrayCreationOperation => true,
             ICollectionExpressionOperation Collection => Collection.Type?.TypeKind != TypeKind.Struct || TypeRules.IsWritableSpan(Collection.Type),
-            IWithOperation With => With.Type?.TypeKind != TypeKind.Struct || HasBypassedPreconditions(With),
+            IWithOperation With => With.Type?.TypeKind != TypeKind.Struct || Conditions.HasBypassedPreconditions(With),
             IArrayElementReferenceOperation Element => Element.Indices[0] is IRangeOperation,
             IOperation StackAlloc when OperationRules.IsStackAlloc(StackAlloc) => true,
             IPropertyReferenceOperation { Property.GetMethod: IMethodSymbol Getter } Property => !TaskRules.IsTaskMember(Property.Property) && !MemberRules.IsArrayMember(Property.Property) && !MemberRules.IsNullableMember(Property.Property) && !Property.Property.IsIndexer && !IsPureGetterRead(Getter) && !IsAssignmentTarget(Property),

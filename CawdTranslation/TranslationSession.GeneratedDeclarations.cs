@@ -221,7 +221,7 @@ internal sealed partial class TranslationSession
 
             if (IsStructureConstructor)
             {
-                writer.WriteText($" returns ({ResultKeyword}: ", Counterpart.Approximate);
+                writer.WriteText($" returns ({ContractConditions.ResultKeyword}: ", Counterpart.Approximate);
                 writer.Write(Names.GetTypeName(Type, IdentifierKind.Datatype, Location.None), Counterpart.Approximate);
                 WriteOwnTypeArguments(writer, Type, Counterpart.Approximate);
                 writer.Write(")", Counterpart.Approximate);
