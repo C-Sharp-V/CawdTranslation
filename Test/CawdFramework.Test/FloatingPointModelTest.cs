@@ -2,6 +2,7 @@ namespace CSharpV.Cawd.Framework.Test;
 
 using System;
 using CSharpV.Cawd.Translation;
+using CSharpV.Cawd.Translation.Core;
 using NUnit.Framework;
 
 // These tests verify Dafny code written against the model of float and double in the framework library: what the model must let Dafny prove, and what it

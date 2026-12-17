@@ -5,6 +5,18 @@
   <Project Path="CawdFramework/CawdFramework.csproj">
     <Platform Project="x64" />
   </Project>
+  <Project Path="CawdTranslation.Analysis/CawdTranslation.Analysis.csproj">
+    <Platform Project="x64" />
+  </Project>
+  <Project Path="CawdTranslation.Core/CawdTranslation.Core.csproj">
+    <Platform Project="x64" />
+  </Project>
+  <Project Path="CawdTranslation.Expressions/CawdTranslation.Expressions.csproj">
+    <Platform Project="x64" />
+  </Project>
+  <Project Path="CawdTranslation.Statements/CawdTranslation.Statements.csproj">
+    <Platform Project="x64" />
+  </Project>
   <Project Path="CawdTranslation/CawdTranslation.csproj">
     <Platform Project="x64" />
   </Project>

@@ -4,6 +4,7 @@ using System;
 using System.Globalization;
 using System.Numerics;
 using System.Text;
+using CSharpV.Cawd.Translation.Core;
 using MpirDotNet;
 using NUnit.Framework;
 

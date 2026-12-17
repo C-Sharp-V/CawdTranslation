@@ -6,6 +6,8 @@ using System.Globalization;
 using System.Linq;
 using System.Text;
 using CSharpV.Cawd.Translation;
+using CSharpV.Cawd.Translation.Analysis;
+using CSharpV.Cawd.Translation.Core;
 using NUnit.Framework;
 
 // These tests compare the definitions of the floating-point model with .NET: for each operation whose result the model determines, such as a special value,

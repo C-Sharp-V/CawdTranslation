@@ -3,6 +3,10 @@ namespace CSharpV.Cawd.Translation;
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using CSharpV.Cawd.Translation.Analysis;
+using CSharpV.Cawd.Translation.Core;
+using CSharpV.Cawd.Translation.Expressions;
+using CSharpV.Cawd.Translation.Statements;
 using Microsoft.CodeAnalysis;
 
 /// <summary>

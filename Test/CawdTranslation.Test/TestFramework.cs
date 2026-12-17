@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.Json.Nodes;
+using CSharpV.Cawd.Translation.Core;
 
 internal static class TestFramework
 {

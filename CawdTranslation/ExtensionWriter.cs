@@ -1,5 +1,9 @@
 namespace CSharpV.Cawd.Translation;
 
+using CSharpV.Cawd.Translation.Analysis;
+using CSharpV.Cawd.Translation.Core;
+using CSharpV.Cawd.Translation.Expressions;
+using CSharpV.Cawd.Translation.Statements;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;

@@ -6,6 +6,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text;
 using CSharpV.Cawd.Translation;
+using CSharpV.Cawd.Translation.Core;
 using Microsoft.CodeAnalysis;
 
 /// <content>

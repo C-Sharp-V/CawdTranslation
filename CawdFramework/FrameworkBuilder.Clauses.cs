@@ -6,6 +6,7 @@ using System.Collections.Immutable;
 using System.Linq;
 using System.Text.RegularExpressions;
 using CSharpV.Cawd.Translation;
+using CSharpV.Cawd.Translation.Core;
 using Microsoft.CodeAnalysis;
 
 /// <content>

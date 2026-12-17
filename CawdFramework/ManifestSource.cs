@@ -2,7 +2,7 @@ namespace CSharpV.Cawd.Framework;
 
 using System.Collections.Immutable;
 using System.Diagnostics;
-using CSharpV.Cawd.Translation;
+using CSharpV.Cawd.Translation.Core;
 
 /// <summary>
 /// Represents the content of the manifest source: the external assemblies, the declared types, without their assembly, the framework functions, and the

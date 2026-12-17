@@ -4,6 +4,7 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using CSharpV.Cawd.Translation.Core;
 using Microsoft.CodeAnalysis;
 using NUnit.Framework;
 

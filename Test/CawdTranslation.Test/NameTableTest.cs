@@ -2,6 +2,7 @@ namespace CSharpV.Cawd.Translation.Test;
 
 using System;
 using System.Collections.Immutable;
+using CSharpV.Cawd.Translation.Core;
 using Microsoft.CodeAnalysis;
 using NUnit.Framework;
 

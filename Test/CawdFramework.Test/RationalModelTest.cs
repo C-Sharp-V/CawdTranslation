@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using CSharpV.Cawd.Translation;
+using CSharpV.Cawd.Translation.Core;
 using NUnit.Framework;
 
 // These tests verify Dafny code written against the model of mpq_t and mpz_t in the framework library: what the model must let Dafny prove, since the

@@ -2,7 +2,7 @@ namespace CSharpV.Cawd.Framework;
 
 using System.IO;
 using System.Text.Json;
-using CSharpV.Cawd.Translation;
+using CSharpV.Cawd.Translation.Core;
 
 /// <summary>
 /// Reads the manifest source, which has the format of the framework manifest without the members that the builder computes (see the Manifest Source section of

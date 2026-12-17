@@ -92,6 +92,10 @@
     </ItemGroup>
 
     <ItemGroup>
+        <ProjectReference Include="..\CawdTranslation.Statements\CawdTranslation.Statements.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
         <InternalsVisibleTo Include="CSharpV.Cawd.Framework" />
         <InternalsVisibleTo Include="CawdFramework.Test" />
         <InternalsVisibleTo Include="CawdTranslation.Dafny.Test" />
@@ -100,9 +104,9 @@
 
     <Target Name="PostBuild" AfterTargets="PostBuildEvent" Condition="'$(SolutionDir)'!='*Undefined*' And '$(DesignTimeBuild)'!='true'">
         <ItemGroup>
-            <PackageLibFile Include="$(TargetDir)$(TargetName).dll" />
-            <PackageLibFile Include="$(TargetDir)$(TargetName).xml" />
-            <PackageLibFile Include="$(TargetDir)$(TargetName).pdb" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" />
+            <PackageLibFile Include="$(TargetDir)$(TargetName)*.dll" />
+            <PackageLibFile Include="$(TargetDir)$(TargetName)*.xml" />
+            <PackageLibFile Include="$(TargetDir)$(TargetName)*.pdb" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" />
         </ItemGroup>
 
         <Copy SourceFiles="@(PackageLibFile)" DestinationFolder="$(SolutionDir)nuget-debug\lib\$(TargetFramework)\" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" />

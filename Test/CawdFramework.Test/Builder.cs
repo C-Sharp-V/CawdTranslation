@@ -5,7 +5,7 @@ using System.Collections.Immutable;
 using System.IO;
 using System.Linq;
 using System.Reflection;
-using CSharpV.Cawd.Translation;
+using CSharpV.Cawd.Translation.Core;
 
 internal static class Builder
 {

@@ -1,6 +1,8 @@
 namespace CSharpV.Cawd.Translation;
 
 using System.Collections.Generic;
+using CSharpV.Cawd.Translation.Analysis;
+using CSharpV.Cawd.Translation.Core;
 using Microsoft.CodeAnalysis;
 
 /// <summary>
