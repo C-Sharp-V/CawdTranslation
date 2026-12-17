@@ -94,7 +94,7 @@ internal sealed partial class TranslationSession
     private bool IsFrameworkCollection(ITypeSymbol type)
     {
         for (INamedTypeSymbol? Current = type as INamedTypeSymbol; Current is not null; Current = Current.BaseType)
-            if (framework.TryGetType(Current.OriginalDefinition, out ManifestType? DeclaredType) && DeclaredType.IsCollection)
+            if (Framework.TryGetType(Current.OriginalDefinition, out ManifestType? DeclaredType) && DeclaredType.IsCollection)
                 return true;
 
         return false;

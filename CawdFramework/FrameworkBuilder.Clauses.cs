@@ -38,7 +38,7 @@ internal sealed partial class FrameworkBuilder
     /// redeclaration.</exception>
     private ImmutableArray<ManifestMemberClauses> GetMemberClauses(FrameworkDescription framework, List<(ManifestType Declared, INamedTypeSymbol Symbol)> typeList)
     {
-        using TranslationSession Session = new(new TranslatorOptions(), framework, []) { IsBuildingFramework = true };
+        using TranslationSession Session = new(new TranslatorOptions(), framework, [], isBuildingFramework: true);
         List<ManifestMemberClauses> MemberList = [];
 
         foreach (INamedTypeSymbol Symbol in typeList.Where(p => p.Declared.IsModeled && p.Declared.IsDerivable).Select(p => p.Symbol))

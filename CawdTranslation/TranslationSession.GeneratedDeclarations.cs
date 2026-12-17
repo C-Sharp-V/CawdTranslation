@@ -70,7 +70,7 @@ internal sealed partial class TranslationSession
         {
             Recovery.RunTentatively(() => WriteGeneratedMethod(new DafnyWriter(), Method, GetImplementedSignature(Method), isRedeclaration: false));
 
-            if (DependencyList.FirstOrDefault(p => !IsResolvedType(p)) is INamedTypeSymbol Unresolved)
+            if (DependencyList.FirstOrDefault(p => !Externals.IsResolvedType(p)) is INamedTypeSymbol Unresolved)
                 throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The type {Unresolved.ToDisplayString()} has no source, and is not declared in the CAWD framework.", Location.None);
         }
         catch (UnsupportedException args)
@@ -89,14 +89,6 @@ internal sealed partial class TranslationSession
         GeneratedMemberTable[Method] = Failure;
         return Failure;
     }
-
-    /// <summary>
-    /// Gets whether a type used by a generated declaration is resolved: a type of the compilations, a type declared in the framework, or an external type.
-    /// </summary>
-    /// <param name="type">The type.</param>
-    /// <returns><see langword="true"/> if the type is resolved; otherwise, <see langword="false"/>.</returns>
-    private bool IsResolvedType(INamedTypeSymbol type)
-        => !type.DeclaringSyntaxReferences.IsEmpty || Sources.TryResolve(type.OriginalDefinition, out _) || framework.TryGetType(type, out _) || IsExternalType(type.OriginalDefinition);
 
     /// <summary>
     /// Writes the trait of a class, or of an interface, with the declarations of its members: <c>trait &lt;&lt;#name&gt;&gt;&lt;&lt;typeParameters&gt;&gt;
@@ -202,7 +194,7 @@ internal sealed partial class TranslationSession
         INamedTypeSymbol Type = method.ContainingType;
         bool IsConstructor = method.MethodKind == MethodKind.Constructor;
         bool IsStructureConstructor = IsConstructor && Type.TypeKind == TypeKind.Struct;
-        bool IsThrowing = !IsConstructor && (IsExcludedMember(method) ? CanThrow(method) : FrameworkMethodCanThrow(method));
+        bool IsThrowing = !IsConstructor && (Excluded.IsExcludedMember(method) ? CanThrow(method) : Catalog.FrameworkMethodCanThrow(method));
 
         if (IsConstructor && !IsStructureConstructor)
         {
@@ -217,7 +209,7 @@ internal sealed partial class TranslationSession
             writer.WriteText(method.IsStatic || IsStructureConstructor ? "static method " : "method ", Counterpart.Approximate);
 
             // A static method without body that has the clauses of trusted contracts is an axiom.
-            bool IsAxiom = isRedeclaration || (method.IsStatic && IsTrustedUnverifiedMember(method));
+            bool IsAxiom = isRedeclaration || (method.IsStatic && Excluded.IsTrustedUnverifiedMember(method));
 
             writer.WriteText(IsAxiom ? $"{{:axiom}} {Name}" : Name, Counterpart.Approximate);
         }
@@ -243,7 +235,7 @@ internal sealed partial class TranslationSession
         writer.WriteLine();
 
         // The contracts of an unverified member are trusted: its preconditions are checked at each call, and its postconditions assumed.
-        if (IsTrustedUnverifiedMember(method))
+        if (Excluded.IsTrustedUnverifiedMember(method))
         {
             WriteFrameWithContracts(writer, method, Counterpart.Approximate, IsThrowing);
             return;
@@ -259,7 +251,7 @@ internal sealed partial class TranslationSession
     // arguments of that base, since Dafny requires the same types, for example string? for StringComparer.GetHashCode(string), which implements
     // IEqualityComparer<string?>.GetHashCode. A method that follows no method, or several, keeps its own types.
     private IMethodSymbol GetImplementedSignature(IMethodSymbol method)
-        => Identifiers.GetFollowedMethods(method, framework).ToList() is [IMethodSymbol Implemented] ? Implemented : method;
+        => Identifiers.GetFollowedMethods(method, Framework).ToList() is [IMethodSymbol Implemented] ? Implemented : method;
 
     // <<#T1>>, ..., <<#TN>> in angle brackets, without bounds, followed by the nullable forms of a method, if any, or nothing.
     private void WriteGeneratedTypeParameters(DafnyWriter writer, ImmutableArray<ITypeParameterSymbol> typeParameters, List<NullableForm>? nullableForms = null)

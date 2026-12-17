@@ -89,12 +89,12 @@ internal sealed partial class TranslationSession
             ? Operator
             : !type.DeclaringSyntaxReferences.IsEmpty
                 ? type.IsRecord ? Operator : null
-                : framework.IsFunction(Operator, out _) ? Operator : null;
+                : Framework.IsFunction(Operator, out _) ? Operator : null;
     }
 
     private bool IsStateFreeFunction(INamedTypeSymbol type, IMethodSymbol function)
         => type.DeclaringSyntaxReferences.IsEmpty
-            ? framework.IsFunction(function, out bool ReadsNoState) && ReadsNoState
+            ? Framework.IsFunction(function, out bool ReadsNoState) && ReadsNoState
             : IsStateFreeRecordEquality(type);
 
     /// <summary>

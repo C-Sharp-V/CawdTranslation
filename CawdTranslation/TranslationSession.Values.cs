@@ -624,7 +624,7 @@ internal sealed partial class TranslationSession
             type is not INamedTypeSymbol Derived ||
             SymbolEqualityComparer.Default.Equals(Base.OriginalDefinition, Derived.OriginalDefinition) ||
             !TypeRules.IsSameOrBase(Base, Derived) ||
-            framework.IsFollowed(Derived, Base))
+            Framework.IsFollowed(Derived, Base))
         {
             return;
         }
@@ -670,7 +670,7 @@ internal sealed partial class TranslationSession
     /// <exception cref="UnsupportedException">The framework doesn't declare the function.</exception>
     private void WriteStringFunction(DafnyWriter writer, INamedTypeSymbol stringType, string functionName, Action<DafnyWriter> left, Action<DafnyWriter> right, Counterpart counterpart, Location location, string description)
     {
-        if (FindStringFunction(stringType, functionName) is not IMethodSymbol Function || !framework.IsFunction(Function, out _))
+        if (FindStringFunction(stringType, functionName) is not IMethodSymbol Function || !Framework.IsFunction(Function, out _))
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedOperator, $"The operator of {description} needs the framework function {functionName}(System.String,System.String).", location);
 
         WriteFunctionEquality(writer, stringType, Function, left, right, counterpart, location);

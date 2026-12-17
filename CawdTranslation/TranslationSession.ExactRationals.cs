@@ -31,7 +31,7 @@ internal sealed partial class TranslationSession
     {
         Version ReferencedVersion = assembly.Identity.Version;
 
-        if (!framework.TryGetExternalAssemblyVersions(assembly.Name, out ImmutableArray<Version> VersionList))
+        if (!Framework.TryGetExternalAssemblyVersions(assembly.Name, out ImmutableArray<Version> VersionList))
             throw UnsupportedException.Create(UnsupportedCode.ExternalAssemblyVersion, $"The assembly {assembly.Name} is not an external assembly of the CAWD framework.", location);
 
         if (!VersionList.Contains(ReferencedVersion))
@@ -172,7 +172,7 @@ internal sealed partial class TranslationSession
 
     private void CheckExternalValueConstructor(IMethodSymbol constructor, Location location)
     {
-        if (!framework.IsDeclaredMethod(constructor.OriginalDefinition))
+        if (!Framework.IsDeclaredMethod(constructor.OriginalDefinition))
             throw MemberRules.CreateExternalValueMemberException(constructor, location);
     }
 
@@ -283,7 +283,7 @@ internal sealed partial class TranslationSession
 
     // A pure method of the compilation could read a static field whose initializer has not run yet, so only the framework functions are constants.
     private bool IsStateFreeFrameworkFunction(IMethodSymbol method)
-        => IsFrameworkFunction(method) && framework.IsFunction(method.OriginalDefinition, out bool ReadsNoState) && ReadsNoState;
+        => IsFrameworkFunction(method) && Framework.IsFunction(method.OriginalDefinition, out bool ReadsNoState) && ReadsNoState;
 
     // const <<#name>>: <<type>> := <<initializer>>, for a static readonly field whose value is a constant of the model.
     private void WriteExternalValueConstantInitializer(DafnyWriter writer, InstanceField field)

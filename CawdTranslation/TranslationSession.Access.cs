@@ -229,7 +229,7 @@ internal sealed partial class TranslationSession
                 ? type.GetMembers().OfType<IPropertySymbol>().FirstOrDefault(p => p.IsIndexer)?.GetMethod
                 : type.GetMembers(name).OfType<IMethodSymbol>().FirstOrDefault(p => p.Parameters.Length == parameterCount && p.Parameters.All(q => q.Type.SpecialType == SpecialType.System_Int32));
 
-        return Function is not null && framework.IsFunction(Function, out _)
+        return Function is not null && Framework.IsFunction(Function, out _)
             ? Names.GetName(IdentifierKind.Method, Identifiers.GetSignature(Names.GetRootMethod(Function.OriginalDefinition)), Function.Name, location)
             : throw UnsupportedException.Create(UnsupportedCode.RangeOrIndexFromEnd, $"The index or the range needs the framework function {name} of {type.ContainingNamespace.ToDisplayString()}.{type.Name}.", location);
     }

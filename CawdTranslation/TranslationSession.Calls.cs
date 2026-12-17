@@ -20,7 +20,7 @@ internal sealed partial class TranslationSession
     /// <param name="method">The method.</param>
     /// <returns><see langword="true"/> if the method is a framework function; otherwise, <see langword="false"/>.</returns>
     public bool IsFrameworkFunction(IMethodSymbol method)
-        => method.DeclaringSyntaxReferences.IsEmpty && framework.IsFunction(method.OriginalDefinition, out _);
+        => method.DeclaringSyntaxReferences.IsEmpty && Framework.IsFunction(method.OriginalDefinition, out _);
 
     // A pure getter, or the getter of an external type, which is declared as a function: its read is a call translated in place.
     private bool IsPureGetterRead(IMethodSymbol getter)
@@ -50,12 +50,12 @@ internal sealed partial class TranslationSession
     }
 
     private IMethodSymbol ResolveMemberSource(IMethodSymbol method, Location location)
-        => IsExternalExtensionMember(method, out IMethodSymbol? Implementation)
+        => Externals.IsExternalExtensionMember(method, out IMethodSymbol? Implementation)
             ? ResolveExternalExtensionMember(method, Implementation, location)
             : ResolveOtherMemberSource(method, location);
 
     private IMethodSymbol ResolveOtherMemberSource(IMethodSymbol method, Location location)
-        => Sources.IsOwnSource(method) || framework.IsDeclaredMethod(method.OriginalDefinition) || IsDeclaredExternalMethod(method)
+        => Sources.IsOwnSource(method) || Framework.IsDeclaredMethod(method.OriginalDefinition) || IsDeclaredExternalMethod(method)
             ? method
             : Sources.TryResolve(method.ContainingType, out INamedTypeSymbol? SourceType) &&
               SourceType.GetMembers(method.Name).OfType<IMethodSymbol>().FirstOrDefault(p => Identifiers.GetMemberId(p) == Identifiers.GetMemberId(method.OriginalDefinition)) is IMethodSymbol Source
@@ -530,10 +530,10 @@ internal sealed partial class TranslationSession
 
         if (Type.DeclaringSyntaxReferences.IsEmpty)
         {
-            if (!framework.TryGetType(Type.OriginalDefinition, out _) && !IsExternalType(Type.OriginalDefinition))
-                throw CreateUnresolvedTypeException(Type, CreationLocation);
+            if (!Framework.TryGetType(Type.OriginalDefinition, out _) && !Externals.IsExternalType(Type.OriginalDefinition))
+                throw Externals.CreateUnresolvedTypeException(Type, CreationLocation);
 
-            if (!framework.IsDeclaredMethod(Constructor.OriginalDefinition) && !IsDeclaredExternalMethod(Constructor))
+            if (!Framework.IsDeclaredMethod(Constructor.OriginalDefinition) && !IsDeclaredExternalMethod(Constructor))
                 throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The constructor {Constructor.ToDisplayString()} has no source, and is not declared in the CAWD framework.", CreationLocation, Constructor);
         }
 

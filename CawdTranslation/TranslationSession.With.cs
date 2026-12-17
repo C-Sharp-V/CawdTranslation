@@ -22,7 +22,7 @@ internal sealed partial class TranslationSession
         if (AssignmentList.Count != with.Initializer.Initializers.Length || AssignmentList.Any(p => p.Target is not IMemberReferenceOperation { Member: IFieldSymbol or IPropertySymbol }))
             throw UnsupportedException.Create(UnsupportedCode.NestedInitializer, $"The with expression {with.Syntax} has a member that is not a field or a property.", WithLocation);
 
-        if (Type.DeclaringSyntaxReferences.IsEmpty && Type is { IsRecord: true, TypeKind: TypeKind.Class } && IsExternalType(Type.OriginalDefinition))
+        if (Type.DeclaringSyntaxReferences.IsEmpty && Type is { IsRecord: true, TypeKind: TypeKind.Class } && Externals.IsExternalType(Type.OriginalDefinition))
         {
             WriteExternalWith(writer, with, Type, AssignmentList, WithCounterpart, WithLocation);
             return;

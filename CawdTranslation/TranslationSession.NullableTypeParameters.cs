@@ -27,7 +27,7 @@ internal sealed partial class TranslationSession
     {
         IMethodSymbol Root = Names.GetRootMethod(method.OriginalDefinition);
 
-        if (!Root.DeclaringSyntaxReferences.IsEmpty || (framework.TryGetType(Root.ContainingType, out ManifestType? DeclaredType) && DeclaredType.IsModeled))
+        if (!Root.DeclaringSyntaxReferences.IsEmpty || (Framework.TryGetType(Root.ContainingType, out ManifestType? DeclaredType) && DeclaredType.IsModeled))
             return [];
 
         HashSet<ITypeParameterSymbol> AnnotatedSet = new(SymbolEqualityComparer.Default);

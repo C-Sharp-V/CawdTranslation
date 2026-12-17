@@ -79,7 +79,7 @@ internal sealed partial class TranslationSession
 
         // nint and nuint have the size given by the options.
         name = type.SpecialType is SpecialType.System_IntPtr or SpecialType.System_UIntPtr
-            ? $"{(type.SpecialType == SpecialType.System_UIntPtr ? "u" : string.Empty)}int{(options.NativeIntegerSize == NativeIntegerSize.Bits32 ? "32" : "64")}"
+            ? $"{(type.SpecialType == SpecialType.System_UIntPtr ? "u" : string.Empty)}int{(Options.NativeIntegerSize == NativeIntegerSize.Bits32 ? "32" : "64")}"
             : TypeRules.SpecialTypeNameTable.GetValueOrDefault(type.SpecialType);
 
         return name is not null;

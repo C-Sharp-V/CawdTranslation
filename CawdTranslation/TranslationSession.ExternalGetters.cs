@@ -27,10 +27,10 @@ internal sealed partial class TranslationSession
     private bool IsExternalGetterAccessor(IMethodSymbol method)
         => method is { MethodKind: MethodKind.PropertyGet, IsVirtual: false, IsAbstract: false, IsOverride: false, AssociatedSymbol: IPropertySymbol { IsIndexer: false } } &&
            method.ContainingType is { TypeKind: not TypeKind.Interface } Type &&
-           IsExternalType(Type.OriginalDefinition) &&
-           !Identifiers.GetFollowedMethods(method.OriginalDefinition, framework).Any() &&
+           Externals.IsExternalType(Type.OriginalDefinition) &&
+           !Identifiers.GetFollowedMethods(method.OriginalDefinition, Framework).Any() &&
            GetNullableForms(method.OriginalDefinition, Location.None).Count == 0 &&
-           !FrameworkMethodCanThrow(method.OriginalDefinition);
+           !Catalog.FrameworkMethodCanThrow(method.OriginalDefinition);
 
     /// <summary>
     /// Gets whether a method is an external getter that reads no mutable state: the getter of an auto-property, marked by the compiler, with an

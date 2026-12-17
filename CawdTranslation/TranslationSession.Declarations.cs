@@ -148,7 +148,7 @@ internal sealed partial class TranslationSession
 
         foreach (IMethodSymbol Method in BaseList.SelectMany(p => p.GetMembers().OfType<IMethodSymbol>()).Where(p => !p.IsStatic && p.MethodKind != MethodKind.Constructor && HasDafnyDeclaration(p)))
         {
-            if (!Identifiers.TryGetRootMethod(Method, framework, out IMethodSymbol Root, out Unsupported Feature))
+            if (!Identifiers.TryGetRootMethod(Method, Framework, out IMethodSymbol Root, out Unsupported Feature))
                 throw new UnsupportedException(Feature);
 
             string Signature = Identifiers.GetSignature(Root);
@@ -164,7 +164,7 @@ internal sealed partial class TranslationSession
     // without declaration cannot conflict in Dafny.
     private bool HasDafnyDeclaration(IMethodSymbol method)
         => !method.ContainingType.DeclaringSyntaxReferences.IsEmpty ||
-           framework.IsDeclaredMethod(method.OriginalDefinition) ||
+           Framework.IsDeclaredMethod(method.OriginalDefinition) ||
            IsDeclaredExternalMethod(method);
 
     // The bases that the translation sees, directly or indirectly: from a type declared in the framework, only those that the manifest declares for it.
@@ -180,7 +180,7 @@ internal sealed partial class TranslationSession
                 ? Current.Interfaces.Where(p => !IsGeneratedRecordInterface(Current, p)).Prepend(BaseType)
                 : Current.Interfaces.Where(p => !IsGeneratedRecordInterface(Current, p));
 
-            foreach (INamedTypeSymbol Base in DirectBases.Where(p => framework.IsFollowed(Current, p) && !BaseList.Contains(p, SymbolEqualityComparer.Default)))
+            foreach (INamedTypeSymbol Base in DirectBases.Where(p => Framework.IsFollowed(Current, p) && !BaseList.Contains(p, SymbolEqualityComparer.Default)))
             {
                 BaseList.Add(Base);
                 PendingQueue.Enqueue(Base);

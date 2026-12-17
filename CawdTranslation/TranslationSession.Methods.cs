@@ -43,22 +43,22 @@ internal sealed partial class TranslationSession
         {
             IMethodSymbol Resolved = ResolveMember(Method, Location.None).OriginalDefinition;
 
-            return Remember(Method, Resolved.DeclaringSyntaxReferences.IsEmpty ? FrameworkMethodCanThrow(Resolved) : CanThrow(Resolved));
+            return Remember(Method, Resolved.DeclaringSyntaxReferences.IsEmpty ? Catalog.FrameworkMethodCanThrow(Resolved) : CanThrow(Resolved));
         }
 
         IMethodSymbol Root = Names.GetRootMethod(Method);
 
         // A root method without source that is declared, in the framework, in an external type or in another compilation of the list, decides with its own rule, so
         // that the methods that override or implement it have its Dafny signature. A root method that the framework excludes doesn't constrain them.
-        if (Root.DeclaringSyntaxReferences.IsEmpty && (framework.IsDeclaredMethod(Root) || IsDeclaredExternalMethod(Root) || Sources.TryResolve(Root.ContainingType, out _)))
+        if (Root.DeclaringSyntaxReferences.IsEmpty && (Framework.IsDeclaredMethod(Root) || IsDeclaredExternalMethod(Root) || Sources.TryResolve(Root.ContainingType, out _)))
             return Remember(Method, CanThrow(Root));
 
         // A generated method can throw, unless it overrides or implements a method whose rule gives it its Dafny signature.
-        if (IsGeneratedMember(Method))
+        if (Excluded.IsGeneratedMember(Method))
             return Remember(Method, SymbolEqualityComparer.Default.Equals(Root, Method) || CanThrow(Root));
 
         // An unverified method can throw unless it has the <nothrow> tag, with the same exception for a method that overrides or implements another.
-        if (IsUnverifiedMember(Method))
+        if (Excluded.IsUnverifiedMember(Method))
             return Remember(Method, SymbolEqualityComparer.Default.Equals(Root, Method) ? !HasNoThrowTag(Method) : CanThrow(Root));
 
         // A pure method is a function, which cannot throw.

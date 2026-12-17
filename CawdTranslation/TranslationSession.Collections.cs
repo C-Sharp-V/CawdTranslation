@@ -120,7 +120,7 @@ internal sealed partial class TranslationSession
         if (Constructor is null || FindAddMethod(type) is not IMethodSymbol Add)
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedCollectionExpression, $"The collection {creation.Syntax} is of the class {type.ToDisplayString()}, which doesn't have a parameterless constructor and an Add method.", CreationLocation);
 
-        if (type.DeclaringSyntaxReferences.IsEmpty && (!framework.TryGetType(type.OriginalDefinition, out _) || !framework.IsDeclaredMethod(Constructor.OriginalDefinition)))
+        if (type.DeclaringSyntaxReferences.IsEmpty && (!Framework.TryGetType(type.OriginalDefinition, out _) || !Framework.IsDeclaredMethod(Constructor.OriginalDefinition)))
             throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The constructor {Constructor.ToDisplayString()} has no source, and is not declared in the CAWD framework.", CreationLocation, Constructor);
 
         DafnyWriter Creation = new();

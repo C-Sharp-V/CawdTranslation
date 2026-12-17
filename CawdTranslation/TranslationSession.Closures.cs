@@ -26,7 +26,7 @@ internal sealed partial class TranslationSession
     // A closure type must be declared in the framework, as the action types, Predicate<T> and Comparison<T>, or in a compilation of the list.
     private void CheckClosureType(INamedTypeSymbol type, Location location)
     {
-        if (!framework.TryGetType(type.OriginalDefinition, out _) && type.DeclaringSyntaxReferences.IsEmpty && !Sources.TryResolve(type, out _))
+        if (!Framework.TryGetType(type.OriginalDefinition, out _) && type.DeclaringSyntaxReferences.IsEmpty && !Sources.TryResolve(type, out _))
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedDelegateType, $"The delegate type {type.ToDisplayString()} is not supported: only Func types, and the delegate types declared in the framework or in the compilation are.", location);
     }
 

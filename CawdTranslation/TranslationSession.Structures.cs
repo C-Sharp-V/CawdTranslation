@@ -263,7 +263,7 @@ internal sealed partial class TranslationSession
     public bool HasStructureDefault(INamedTypeSymbol type)
         => type.TypeKind == TypeKind.Struct && type.IsReadOnly &&
            (type.DeclaringSyntaxReferences.IsEmpty
-               ? framework.TryGetType(type.OriginalDefinition, out ManifestType? DeclaredType) ? DeclaredType.HasDefault : IsExternalType(type.OriginalDefinition)
+               ? Framework.TryGetType(type.OriginalDefinition, out ManifestType? DeclaredType) ? DeclaredType.HasDefault : Externals.IsExternalType(type.OriginalDefinition)
                : DeclarationRules.GetInstanceFields(type.OriginalDefinition).All(p => HasDefault(p.Type)));
 
     // <<#constructorName>>(<<default1>>, ..., <<defaultN>>), with the default values of the fields, or <<#structure>><<typeArguments>>.<<#constructorName>> for a

@@ -14,7 +14,7 @@ internal sealed partial class TranslationSession
     private bool IsFrameworkOperator(IMethodSymbol method)
         => method.DeclaringSyntaxReferences.IsEmpty &&
            method.ContainingType.SpecialType != SpecialType.System_String &&
-           framework.IsFunction(method.OriginalDefinition, out _);
+           Framework.IsFunction(method.OriginalDefinition, out _);
 
     // <<#type>>.<<#name>>(<<operands>>), with the operator of a framework type. Other user-defined operators and conversions are not supported.
     private void WriteOperatorFunction(DafnyWriter writer, IOperation operation, IMethodSymbol method, Action<DafnyWriter>[] operands, Counterpart counterpart)

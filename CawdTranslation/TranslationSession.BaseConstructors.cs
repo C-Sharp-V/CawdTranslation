@@ -59,7 +59,7 @@ internal sealed partial class TranslationSession
         HashSet<string> WrittenSet = new(StringComparer.Ordinal);
         List<IMethodSymbol> BaseConstructorList = [];
 
-        foreach (IMethodSymbol Constructor in type.InstanceConstructors.Where(p => !DeclarationRules.IsGeneratedCopyConstructor(p) && !IsExcludedMember(p)))
+        foreach (IMethodSymbol Constructor in type.InstanceConstructors.Where(p => !DeclarationRules.IsGeneratedCopyConstructor(p) && !Excluded.IsExcludedMember(p)))
         {
             // The constructor reports the features of its chain that are not supported.
             _ = Recovery.Recover(() =>
@@ -87,7 +87,7 @@ internal sealed partial class TranslationSession
             Base is null ||
             Base.SpecialType == SpecialType.System_Object ||
             !Base.DeclaringSyntaxReferences.IsEmpty ||
-            !framework.TryGetType(Base, out _))
+            !Framework.TryGetType(Base, out _))
         {
             return null;
         }
@@ -98,13 +98,13 @@ internal sealed partial class TranslationSession
 
         IMethodSymbol? BaseConstructor = Target is null ? null : Base.InstanceConstructors.FirstOrDefault(p => p.OriginalDefinition.Equals(Target.OriginalDefinition, SymbolEqualityComparer.Default));
 
-        return BaseConstructor is not null && !framework.GetMemberClauses(BaseConstructor).IsEmpty ? BaseConstructor : null;
+        return BaseConstructor is not null && !Framework.GetMemberClauses(BaseConstructor).IsEmpty ? BaseConstructor : null;
     }
 
     // The parameters of a framework constructor whose names appear in its clauses.
     private List<IParameterSymbol> GetUsedParameters(IMethodSymbol baseConstructor)
     {
-        HashSet<string> NameSet = GetClauseNames(framework.GetMemberClauses(baseConstructor));
+        HashSet<string> NameSet = GetClauseNames(Framework.GetMemberClauses(baseConstructor));
 
         return [.. baseConstructor.Parameters.Where(p => NameSet.Contains(Names.GetParameterName(p)))];
     }
@@ -133,7 +133,7 @@ internal sealed partial class TranslationSession
         if (GetBaseConstructor(link) is not IMethodSymbol BaseConstructor)
             return;
 
-        ImmutableArray<string> Clauses = framework.GetMemberClauses(BaseConstructor);
+        ImmutableArray<string> Clauses = Framework.GetMemberClauses(BaseConstructor);
         HashSet<string> ParameterNameSet = new(BaseConstructor.Parameters.Select(Names.GetParameterName), StringComparer.Ordinal);
         Counterpart FactCounterpart = GetBaseCounterpart(link);
         Dictionary<string, string> ArgumentTable = GetTypeArgumentTable(BaseConstructor.ContainingType, FactCounterpart);

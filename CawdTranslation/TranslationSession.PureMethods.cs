@@ -90,7 +90,7 @@ internal sealed partial class TranslationSession
            method.ContainingType.TypeKind == TypeKind.Interface ? "it is declared in an interface" :
            method.IsVirtual || method.IsAbstract || method.IsOverride ? "it is virtual, abstract or an override" :
            !method.IsStatic && !method.ContainingType.IsExtension && !SymbolEqualityComparer.Default.Equals(Names.GetRootMethod(method), method) ? "it implements an interface method" :
-           IsGeneratedMember(method) || IsUnverifiedMember(method) ? "it is generated or unverified" :
+           Excluded.IsGeneratedMember(method) || Excluded.IsUnverifiedMember(method) ? "it is generated or unverified" :
            method.ReturnsVoid ? "it doesn't return a value" :
            method.IsAsync || TypeRules.IsTaskType(method.ReturnType) ? "it is asynchronous" :
            method.Parameters.Any(p => p.RefKind is RefKind.Ref or RefKind.Out) ? "it has an out or ref parameter" :

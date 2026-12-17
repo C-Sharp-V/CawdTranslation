@@ -21,8 +21,8 @@ internal sealed partial class TranslationSession
         if (typeOf.Type is not INamedTypeSymbol TypeType)
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedExpression, $"The expression {typeOf.Syntax} is not supported.", TypeOfLocation);
 
-        if (!framework.TryGetType(TypeType, out _))
-            throw CreateUnresolvedTypeException(TypeType, TypeOfLocation);
+        if (!Framework.TryGetType(TypeType, out _))
+            throw Externals.CreateUnresolvedTypeException(TypeType, TypeOfLocation);
 
         if (!HasSharedTranslation(Operand) && CanWriteType(Operand, TypeOfLocation))
         {
@@ -58,7 +58,7 @@ internal sealed partial class TranslationSession
         try
         {
             Recovery.RunTentatively(() => WriteType(new DafnyWriter(), type, Counterpart.Approximate, location));
-            return DependencyList.All(IsResolvedType);
+            return DependencyList.All(Externals.IsResolvedType);
         }
         catch (UnsupportedException)
         {

@@ -92,7 +92,7 @@ internal sealed partial class TranslationSession
             ? StringType.GetMembers("Length").OfType<IPropertySymbol>().FirstOrDefault()?.GetMethod
             : StringType.GetMembers(FunctionName).OfType<IMethodSymbol>().FirstOrDefault(p => p.Parameters.Length == 1);
 
-        if (Function is null || !framework.IsFunction(Function, out _))
+        if (Function is null || !Framework.IsFunction(Function, out _))
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedArgumentGuard, $"The throw helper needs the framework function {FunctionName} of System.String.", location);
 
         DafnyWriter Value = TranslateValue(context, x);

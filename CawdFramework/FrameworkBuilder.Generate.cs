@@ -44,7 +44,7 @@ internal sealed partial class FrameworkBuilder
     /// <returns>The generated files, with their path in the temporary directory.</returns>
     private List<(string Path, string Content)> GenerateDeclarations(FrameworkDescription framework, List<(ManifestType Declared, INamedTypeSymbol Symbol)> typeList, List<string> excludedList)
     {
-        using TranslationSession Session = new(new TranslatorOptions(), framework, []) { IsBuildingFramework = true };
+        using TranslationSession Session = new(new TranslatorOptions(), framework, [], isBuildingFramework: true);
         List<(string Path, string Content)> FileList = [];
         List<INamedTypeSymbol> ModeledList = [.. typeList.Where(p => p.Declared.IsModeled).Select(p => p.Symbol)];
 
@@ -172,7 +172,7 @@ internal sealed partial class FrameworkBuilder
     // the functions without body.
     private ImmutableArray<ManifestFunction> GetFunctionBodies(FrameworkDescription framework, ImmutableArray<ManifestFunction> functions, CSharpCompilation references)
     {
-        using TranslationSession Session = new(new TranslatorOptions(), framework, []) { IsBuildingFramework = true };
+        using TranslationSession Session = new(new TranslatorOptions(), framework, [], isBuildingFramework: true);
 
         return [.. functions.Select(p => p with { HasBody = HasModelBody(Session, p, references) })];
     }
@@ -192,7 +192,7 @@ internal sealed partial class FrameworkBuilder
     // that derives from it, or an empty string if there is none.
     private static string CreateDerivableProbe(FrameworkDescription framework, List<(ManifestType Declared, INamedTypeSymbol Symbol)> typeList)
     {
-        using TranslationSession Session = new(new TranslatorOptions(), framework, []) { IsBuildingFramework = true };
+        using TranslationSession Session = new(new TranslatorOptions(), framework, [], isBuildingFramework: true);
         DafnyWriter Writer = new();
         int Number = 0;
 

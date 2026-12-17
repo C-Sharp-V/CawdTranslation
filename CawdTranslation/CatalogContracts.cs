@@ -2,15 +2,19 @@ namespace CSharpV.Cawd.Translation;
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using CSharpV.Contracts.Catalog;
 using CSharpV.Models;
 using Microsoft.CodeAnalysis;
 
-/// <content>
+/// <summary>
 /// Decides whether a method declared in the framework can throw, from its contract in the contract catalog (see the Throwing Methods section of the specification).
-/// </content>
-internal sealed partial class TranslationSession
+/// </summary>
+/// <param name="framework">The description of the CAWD framework.</param>
+/// <param name="sources">The compilations of the translation.</param>
+/// <param name="externals">The external types.</param>
+internal sealed class CatalogContracts(FrameworkDescription framework, SourceCompilations sources, ExternalTypes externals)
 {
     private const string MethodPrefix = "M:";
     private const string PropertyPrefix = "P:";
@@ -121,14 +125,14 @@ internal sealed partial class TranslationSession
 
     // The assembly of a type in the manifest if the framework declares it, and the assembly that contains it otherwise, with its contract version: the version
     // of the manifest, or the contract version of an external assembly.
-    private bool TryGetContractAssembly(INamedTypeSymbol type, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? assembly, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Version? version)
+    private bool TryGetContractAssembly(INamedTypeSymbol type, [NotNullWhen(true)] out string? assembly, [NotNullWhen(true)] out Version? version)
     {
         bool IsDeclared = framework.TryGetType(type.OriginalDefinition, out ManifestType? DeclaredType);
 
         assembly = IsDeclared && DeclaredType is not null ? DeclaredType.Assembly : type.ContainingAssembly?.Identity.Name;
         version = null;
 
-        return assembly is not null && (IsDeclared ? framework.TryGetContractVersion(assembly, out version) : TryGetExternalContractVersion(type.ContainingAssembly, out version));
+        return assembly is not null && (IsDeclared ? framework.TryGetContractVersion(assembly, out version) : externals.TryGetExternalContractVersion(type.ContainingAssembly, out version));
     }
 
     // The method that a method overrides, or the first interface method that it implements and that has an entry in the catalog.
@@ -159,11 +163,11 @@ internal sealed partial class TranslationSession
     // The member named by an inherited documentation, found in the compilations by the name of its type and its signature.
     private TSymbol? FindMember<TSymbol>(FullMemberName name)
         where TSymbol : class, ISymbol
-        => Sources.FindType($"{name.Namespace}.{name.TypeName}") is INamedTypeSymbol Type
+        => sources.FindType($"{name.Namespace}.{name.TypeName}") is INamedTypeSymbol Type
             ? Type.GetMembers().OfType<TSymbol>().FirstOrDefault(p => GetId(p).EndsWith($".{name.Signature}", StringComparison.Ordinal))
             : null;
 
     // An exception documented by a contract is an argument exception if its type derives from System.ArgumentException. A type that is not found is not one.
     private bool IsArgumentExceptionName(FullTypeName name)
-        => Sources.FindType($"{name.Namespace}.{name.TypeName}") is INamedTypeSymbol Type && TypeRules.IsArgumentException(Type);
+        => sources.FindType($"{name.Namespace}.{name.TypeName}") is INamedTypeSymbol Type && TypeRules.IsArgumentException(Type);
 }

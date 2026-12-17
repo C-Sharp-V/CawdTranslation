@@ -108,7 +108,7 @@ internal sealed partial class TranslationSession
     // A class used as a constraint must have no base class other than object and no interface, and an interface no base interface,
     // in the CAWD framework for a type that it declares.
     private bool HasBases(INamedTypeSymbol type)
-        => framework.TryGetType(type, out ManifestType? DeclaredType)
+        => Framework.TryGetType(type, out ManifestType? DeclaredType)
             ? !DeclaredType.Interfaces.IsEmpty || (DeclaredType.BaseClass is string BaseClass && FrameworkDescription.ToDefinitionId(BaseClass) != "T:System.Object")
             : !type.Interfaces.IsEmpty || (type.BaseType is INamedTypeSymbol BaseType && BaseType.SpecialType != SpecialType.System_Object);
 

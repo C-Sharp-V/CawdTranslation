@@ -8,8 +8,8 @@ using Microsoft.CodeAnalysis;
 
 /// <content>
 /// The services that the framework builder uses to generate the declarations of the framework, with the rules of this library (see the Translation Library
-/// Services section of the framework specification). The session is created with the framework description of the builder and no compilation, and builds the
-/// framework (<see cref="IsBuildingFramework"/>).
+/// Services section of the framework specification). The session is created with the framework description of the builder and no compilation, to build
+/// the framework.
 /// </content>
 internal sealed partial class TranslationSession
 {
@@ -22,7 +22,7 @@ internal sealed partial class TranslationSession
     /// <returns>The members.</returns>
     /// <exception cref="ArgumentException">The type is not declared in the framework.</exception>
     public ImmutableArray<IMethodSymbol> GetFrameworkMembers(INamedTypeSymbol type)
-        => framework.TryGetType(type, out ManifestType? DeclaredType)
+        => Framework.TryGetType(type, out ManifestType? DeclaredType)
             ? [.. GetSortedMembers(type.OriginalDefinition).Where(p => IsGeneratedCandidate(p, DeclaredType.IsCollection, isInternalVisible: false))]
             : throw new ArgumentException($"The type {type.ToDisplayString()} is not declared in the framework.", nameof(type));
 
@@ -40,12 +40,12 @@ internal sealed partial class TranslationSession
     {
         INamedTypeSymbol Type = type.OriginalDefinition;
 
-        if (!framework.TryGetType(Type, out ManifestType? DeclaredType) || Type.TypeKind is not (TypeKind.Class or TypeKind.Interface))
+        if (!Framework.TryGetType(Type, out ManifestType? DeclaredType) || Type.TypeKind is not (TypeKind.Class or TypeKind.Interface))
             throw new ArgumentException($"The type {Type.ToDisplayString()} is not a class or an interface declared in the framework.", nameof(type));
 
         List<ExcludedMember> ExcludedList = [];
 
-        foreach (IMethodSymbol Member in GetFrameworkMembers(Type).Where(p => !framework.IsFunction(p, out _)))
+        foreach (IMethodSymbol Member in GetFrameworkMembers(Type).Where(p => !Framework.IsFunction(p, out _)))
             if (GetGenerationFailure(Member) is Unsupported Feature)
                 ExcludedList.Add(new ExcludedMember(Member.GetDocumentationCommentId() ?? Member.Name, Feature));
 
@@ -73,12 +73,12 @@ internal sealed partial class TranslationSession
 
     // A member of a type declared in the framework that is generated: not a framework function, and whose declaration can be generated.
     private bool IsFrameworkGenerated(IMethodSymbol method, bool isCollection)
-        => IsGeneratedCandidate(method.OriginalDefinition, isCollection, isInternalVisible: false) && !framework.IsFunction(method, out _) && GetGenerationFailure(method) is null;
+        => IsGeneratedCandidate(method.OriginalDefinition, isCollection, isInternalVisible: false) && !Framework.IsFunction(method, out _) && GetGenerationFailure(method) is null;
 
     // A generated method of a base type that is not modeled. The methods of a Dafny model are not redeclared.
     private bool IsInheritedFrameworkMethod(IMethodSymbol method)
         => method.MethodKind is MethodKind.Ordinary or MethodKind.PropertyGet or MethodKind.PropertySet &&
-           framework.TryGetType(method.ContainingType, out ManifestType? DeclaredType) &&
+           Framework.TryGetType(method.ContainingType, out ManifestType? DeclaredType) &&
            !DeclaredType.IsModeled &&
            IsFrameworkGenerated(method, DeclaredType.IsCollection);
 
@@ -93,5 +93,5 @@ internal sealed partial class TranslationSession
 
     // The bases of the type in .NET that the framework follows from it, directly or through the declared types, which are declared types.
     private List<INamedTypeSymbol> GetFollowedBases(INamedTypeSymbol type)
-        => [.. TypeRules.GetNetBases(type).Where(p => framework.IsFollowed(type, p) && framework.TryGetType(p, out _))];
+        => [.. TypeRules.GetNetBases(type).Where(p => Framework.IsFollowed(type, p) && Framework.TryGetType(p, out _))];
 }

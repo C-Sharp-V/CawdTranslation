@@ -90,7 +90,7 @@ internal sealed partial class TranslationSession
             IsFirst = false;
         }
 
-        foreach (IMethodSymbol Constructor in type.InstanceConstructors.Where(p => !DeclarationRules.IsGeneratedCopyConstructor(p) && !IsExcludedMember(p)))
+        foreach (IMethodSymbol Constructor in type.InstanceConstructors.Where(p => !DeclarationRules.IsGeneratedCopyConstructor(p) && !Excluded.IsExcludedMember(p)))
         {
             BodyText.WriteSeparator(writer, ref IsFirst);
             _ = Recovery.Recover(() => WriteConstructorBodyMethod(writer, Constructor));
@@ -125,7 +125,7 @@ internal sealed partial class TranslationSession
                 if (DeclarationRules.IsRecordEqualityMember(type, MethodSymbol) || Recovery.IsUnsupportedSymbol(MethodSymbol))
                     continue;
 
-                if (IsExcludedMember(MethodSymbol))
+                if (Excluded.IsExcludedMember(MethodSymbol))
                 {
                     WriteGeneratedMember(writer, type, MethodSymbol.PartialDefinitionPart ?? MethodSymbol, GeneratedSet, ref isFirst);
                     continue;
@@ -141,7 +141,7 @@ internal sealed partial class TranslationSession
                 if (Recovery.IsUnsupportedSymbol(PropertySymbol))
                     continue;
 
-                if (IsExcludedMember(PropertySymbol))
+                if (Excluded.IsExcludedMember(PropertySymbol))
                 {
                     WriteGeneratedMember(writer, type, PropertySymbol.PartialDefinitionPart ?? PropertySymbol, GeneratedSet, ref isFirst);
                     continue;
@@ -174,7 +174,7 @@ internal sealed partial class TranslationSession
 
         bool IsFirst = true;
 
-        foreach (IMethodSymbol Constructor in type.InstanceConstructors.Where(p => !DeclarationRules.IsGeneratedCopyConstructor(p) && !IsExcludedMember(p) && !NeedsInitializerConstructor(type, p)))
+        foreach (IMethodSymbol Constructor in type.InstanceConstructors.Where(p => !DeclarationRules.IsGeneratedCopyConstructor(p) && !Excluded.IsExcludedMember(p) && !NeedsInitializerConstructor(type, p)))
         {
             BodyText.WriteSeparator(writer, ref IsFirst);
             _ = Recovery.Recover(() => WriteConstructor(writer, Constructor));
@@ -200,19 +200,19 @@ internal sealed partial class TranslationSession
     // A base class must have source and not be generated or unverified, or be a derivable class declared in the framework.
     private void CheckBaseClass(INamedTypeSymbol type, Location location)
     {
-        if (type.BaseType is INamedTypeSymbol Generated && IsGeneratedType(Generated))
+        if (type.BaseType is INamedTypeSymbol Generated && Excluded.IsGeneratedType(Generated))
             throw UnsupportedException.Create(UnsupportedCode.FrameworkBaseClass, $"The base class {Generated.ToDisplayString()} of {type.ToDisplayString()} is generated code, which is not derivable.", location);
 
-        if (type.BaseType is INamedTypeSymbol Unverified && IsUnverifiedType(Unverified))
+        if (type.BaseType is INamedTypeSymbol Unverified && Excluded.IsUnverifiedType(Unverified))
             throw UnsupportedException.Create(UnsupportedCode.FrameworkBaseClass, $"The base class {Unverified.ToDisplayString()} of {type.ToDisplayString()} is unverified code, which is not derivable.", location);
 
         if (type.BaseType is not INamedTypeSymbol Base || Base.SpecialType == SpecialType.System_Object || !Base.DeclaringSyntaxReferences.IsEmpty)
             return;
 
-        if (framework.TryGetType(Base, out ManifestType? DeclaredType) && !DeclaredType.IsDerivable)
+        if (Framework.TryGetType(Base, out ManifestType? DeclaredType) && !DeclaredType.IsDerivable)
             throw UnsupportedException.Create(UnsupportedCode.FrameworkBaseClass, $"The base class {Base.ToDisplayString()} of {type.ToDisplayString()} is declared in the CAWD framework, but is not derivable.", location);
 
-        if (IsExternalType(Base.OriginalDefinition))
+        if (Externals.IsExternalType(Base.OriginalDefinition))
             throw UnsupportedException.Create(UnsupportedCode.FrameworkBaseClass, $"The base class {Base.ToDisplayString()} of {type.ToDisplayString()} is an external type, which is not derivable.", location);
     }
 
@@ -227,13 +227,13 @@ internal sealed partial class TranslationSession
     // are checked with the property.
     private void CheckMember(INamedTypeSymbol type, ISymbol member)
     {
-        if (IsGeneratedMember(member))
+        if (Excluded.IsGeneratedMember(member))
         {
             SupportRules.CheckGeneratedMember(type, member);
             return;
         }
 
-        if (member is INamedTypeSymbol || !IsUnverifiedMember(member))
+        if (member is INamedTypeSymbol || !Excluded.IsUnverifiedMember(member))
         {
             CheckClassMember(type, member);
             return;

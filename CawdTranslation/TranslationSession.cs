@@ -8,22 +8,54 @@ using Microsoft.CodeAnalysis;
 /// <summary>
 /// Performs one translation: translates the listed symbols and their dependencies, names their identifiers, and collects the Dafny files.
 /// </summary>
-/// <param name="options">The options of the translation.</param>
-/// <param name="framework">The description of the CAWD framework.</param>
-/// <param name="compilations">The compilations whose code can be translated.</param>
-internal sealed partial class TranslationSession(TranslatorOptions options, FrameworkDescription framework, ImmutableArray<Compilation> compilations) : IDisposable
+internal sealed partial class TranslationSession : IDisposable
 {
+    #region Init
+    /// <summary>
+    /// Initializes a new instance of the <see cref="TranslationSession"/> class.
+    /// </summary>
+    /// <param name="options">The options of the translation.</param>
+    /// <param name="framework">The description of the CAWD framework.</param>
+    /// <param name="compilations">The compilations whose code can be translated.</param>
+    /// <param name="isBuildingFramework">Whether the session generates the declarations of the framework for the framework builder, in which case a .NET assembly is never an external assembly.</param>
+    public TranslationSession(TranslatorOptions options, FrameworkDescription framework, ImmutableArray<Compilation> compilations, bool isBuildingFramework = false)
+    {
+        Options = options;
+        Framework = framework;
+        Sources = new(compilations);
+        Progress = new(options.Heartbeat);
+        Names = new(framework);
+        Externals = new(framework, Sources, isBuildingFramework);
+        Catalog = new(framework, Sources, Externals);
+    }
+    #endregion
+
     private readonly List<DafnyFile> FileList = [];
     private readonly HashSet<INamedTypeSymbol> HandledSet = new(SymbolEqualityComparer.Default);
     private readonly Queue<INamedTypeSymbol> DependencyQueue = new();
-    private readonly SourceCompilations Sources = new(compilations);
+    private readonly TranslatorOptions Options;
+    private readonly FrameworkDescription Framework;
+    private readonly SourceCompilations Sources;
+    private readonly ExcludedCode Excluded = new();
     private readonly ErrorRecovery Recovery = new();
-    private readonly TranslationProgress Progress = new(options.Heartbeat);
+    private readonly TranslationProgress Progress;
 
+    #region Properties
     /// <summary>
     /// Gets the names of the identifiers of the translation.
     /// </summary>
-    public DafnyNames Names { get; } = new(framework);
+    public DafnyNames Names { get; }
+
+    /// <summary>
+    /// Gets the external types.
+    /// </summary>
+    public ExternalTypes Externals { get; }
+
+    /// <summary>
+    /// Gets the contracts of the methods declared in the framework.
+    /// </summary>
+    public CatalogContracts Catalog { get; }
+    #endregion
 
     /// <summary>
     /// Translates symbols and their dependencies.
@@ -49,7 +81,7 @@ internal sealed partial class TranslationSession(TranslatorOptions options, Fram
         ImmutableArray<Unsupported> Features = Recovery.GetUnsupportedFeatures();
         TranslationStatus Status = Features.IsEmpty ? TranslationStatus.Success : TranslationStatus.Unsupported;
 
-        return new TranslationResult { Status = Status, UnsupportedFeatures = Features, DafnyFiles = [.. FileList], IdentifiersHashTable = Names.ToImmutable(), TrustedAssemblies = TrustedAssemblies, UnverifiedSymbols = UnverifiedSymbols };
+        return new TranslationResult { Status = Status, UnsupportedFeatures = Features, DafnyFiles = [.. FileList], IdentifiersHashTable = Names.ToImmutable(), TrustedAssemblies = Externals.TrustedAssemblies, UnverifiedSymbols = Excluded.UnverifiedSymbols };
     }
 
     /// <inheritdoc/>
@@ -85,10 +117,10 @@ internal sealed partial class TranslationSession(TranslatorOptions options, Fram
             return;
 
         if (symbol is INamedTypeSymbol Listed)
-            CollectUnverifiedSymbols(Listed);
+            Excluded.CollectUnverifiedSymbols(Listed);
 
         // A generated or unverified type is declared only if translated code uses it, as a dependency.
-        if (symbol is INamedTypeSymbol Excluded && IsExcludedType(Excluded))
+        if (symbol is INamedTypeSymbol ListedType && Excluded.IsExcludedType(ListedType))
             return;
 
         Translate(symbol is INamedTypeSymbol Type ? Type.OriginalDefinition : throw SupportRules.UnsupportedKind(symbol));
@@ -130,9 +162,9 @@ internal sealed partial class TranslationSession(TranslatorOptions options, Fram
             return;
         }
 
-        CollectUnverifiedSymbols(type);
+        Excluded.CollectUnverifiedSymbols(type);
 
-        if (IsExcludedType(type))
+        if (Excluded.IsExcludedType(type))
         {
             TranslateGeneratedType(type);
             return;
@@ -181,11 +213,11 @@ internal sealed partial class TranslationSession(TranslatorOptions options, Fram
             return;
         }
 
-        if (framework.TryGetType(type, out _))
+        if (Framework.TryGetType(type, out _))
             return;
 
-        if (!IsExternalType(type))
-            throw CreateUnresolvedTypeException(type, Location.None);
+        if (!Externals.IsExternalType(type))
+            throw Externals.CreateUnresolvedTypeException(type, Location.None);
 
         TranslateExternalType(type);
     }

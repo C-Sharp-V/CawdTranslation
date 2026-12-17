@@ -244,7 +244,7 @@ internal sealed partial class TranslationSession
 
     // A framework function that reads no mutable state, a bitwise test of a flag, or a member of a nullable value type.
     private bool IsStateFreeCall(IMethodSymbol method)
-        => MemberRules.IsHasFlag(method) || MemberRules.IsEnumIsDefined(method) || MemberRules.IsNullableMember(method) || (IsFrameworkFunction(method) && framework.IsFunction(method.OriginalDefinition, out bool ReadsNoState) && ReadsNoState) || IsStateFreePureMethod(method);
+        => MemberRules.IsHasFlag(method) || MemberRules.IsEnumIsDefined(method) || MemberRules.IsNullableMember(method) || (IsFrameworkFunction(method) && Framework.IsFunction(method.OriginalDefinition, out bool ReadsNoState) && ReadsNoState) || IsStateFreePureMethod(method);
 
     /// <summary>
     /// Gets whether a get accessor is a state-free pure getter: its own root method, neither virtual, an override nor abstract, and either the get accessor of an
@@ -259,7 +259,7 @@ internal sealed partial class TranslationSession
         IMethodSymbol Resolved = ResolveMember(getter, Location.None).OriginalDefinition;
 
         if (Resolved.DeclaringSyntaxReferences.IsEmpty)
-            return IsStateFreeExternalGetter(Resolved) || (framework.IsFunction(Resolved, out bool ReadsNoState) && ReadsNoState);
+            return IsStateFreeExternalGetter(Resolved) || (Framework.IsFunction(Resolved, out bool ReadsNoState) && ReadsNoState);
 
         bool IsOwnRoot = Names.GetRootMethod(Resolved).Equals(Resolved, SymbolEqualityComparer.Default);
 
@@ -299,12 +299,12 @@ internal sealed partial class TranslationSession
 
         return LinqRules.IsLinqChain(Source) ||
                IsSequenceParameterReference(Source) ||
-               (OperationRules.GetDeclaredType(Source) is INamedTypeSymbol Named && framework.TryGetType(Named.OriginalDefinition, out ManifestType? DeclaredType) && DeclaredType.ElementsReadsNoState);
+               (OperationRules.GetDeclaredType(Source) is INamedTypeSymbol Named && Framework.TryGetType(Named.OriginalDefinition, out ManifestType? DeclaredType) && DeclaredType.ElementsReadsNoState);
     }
 
     // A built-in operator, or the operator of a framework type that the framework declares as a framework function that reads no mutable state.
     private bool IsStateFreeOperatorMethod(IMethodSymbol? method)
-        => method is null || (IsFrameworkOperator(method) && framework.IsFunction(method.OriginalDefinition, out bool ReadsNoState) && ReadsNoState);
+        => method is null || (IsFrameworkOperator(method) && Framework.IsFunction(method.OriginalDefinition, out bool ReadsNoState) && ReadsNoState);
 
     // String concatenation and comparison need a framework function that reads no mutable state, and == and != on records and structures a state-free
     // equality function.
@@ -319,7 +319,7 @@ internal sealed partial class TranslationSession
                 ? ConcatName
                 : binary.OperatorKind == BinaryOperatorKind.Equals ? OperatorRules.EqualityOperatorName : OperatorRules.InequalityOperatorName;
 
-            return FindStringFunction(StringType, FunctionName) is IMethodSymbol Function && framework.IsFunction(Function, out bool ReadsNoState) && ReadsNoState;
+            return FindStringFunction(StringType, FunctionName) is IMethodSymbol Function && Framework.IsFunction(Function, out bool ReadsNoState) && ReadsNoState;
         }
 
         return IsEquality && Type is not null ? IsStateFreeEquality(Type) : IsStateFreeOperatorMethod(binary.OperatorMethod);

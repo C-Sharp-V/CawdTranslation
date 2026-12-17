@@ -217,7 +217,7 @@ internal sealed partial class TranslationSession
         INamedTypeSymbol? Base = link.Class.BaseType;
 
         // An empty initializer calls the parameterless constructor of a base class with source. The initializer of a class derived from a framework class is ignored.
-        if (Base is null || Base.SpecialType == SpecialType.System_Object || link.Class.TypeKind == TypeKind.Struct || (Base.DeclaringSyntaxReferences.IsEmpty && framework.TryGetType(Base, out _)))
+        if (Base is null || Base.SpecialType == SpecialType.System_Object || link.Class.TypeKind == TypeKind.Struct || (Base.DeclaringSyntaxReferences.IsEmpty && Framework.TryGetType(Base, out _)))
             return null;
 
         IMethodSymbol? Target = Initializer is not null

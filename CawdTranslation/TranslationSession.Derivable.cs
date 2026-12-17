@@ -69,7 +69,7 @@ internal sealed partial class TranslationSession
         HashSet<string> WrittenSet = new(StringComparer.Ordinal);
 
         // The trait of a class that derives only from System.Object extends the Dafny object type, rather than the trait of System.Object.
-        for (INamedTypeSymbol? Base = frameworkBase; Base is not null && Base.SpecialType != SpecialType.System_Object && framework.TryGetType(Base.OriginalDefinition, out ManifestType? DeclaredType); Base = Base.BaseType)
+        for (INamedTypeSymbol? Base = frameworkBase; Base is not null && Base.SpecialType != SpecialType.System_Object && Framework.TryGetType(Base.OriginalDefinition, out ManifestType? DeclaredType); Base = Base.BaseType)
         {
             if (DeclaredType.IsCollection && WrittenSet.Add(ElementsName))
                 WriteElementsRedeclaration(writer, Base, DeclaredType, counterpart, ref isFirst);
@@ -104,12 +104,12 @@ internal sealed partial class TranslationSession
     private bool IsRedeclared(IMethodSymbol method)
         => !method.IsStatic &&
            method.MethodKind is MethodKind.Ordinary or MethodKind.PropertyGet or MethodKind.PropertySet &&
-           framework.IsDeclaredMethod(method.OriginalDefinition) &&
-           !framework.IsFunction(method.OriginalDefinition, out _);
+           Framework.IsDeclaredMethod(method.OriginalDefinition) &&
+           !Framework.IsFunction(method.OriginalDefinition, out _);
 
     // An instance framework function without body in its Dafny model.
     private bool IsRedeclaredFunction(IMethodSymbol method, out ManifestFunction? function)
-        => framework.TryGetFunction(method.OriginalDefinition, out function) && !method.IsStatic && !function.HasBody;
+        => Framework.TryGetFunction(method.OriginalDefinition, out function) && !method.IsStatic && !function.HasBody;
 
     // function {:axiom} Elements(): BoundedSeq<<<elementType>>>, with reads this unless the function reads no mutable state.
     private void WriteElementsRedeclaration(DafnyWriter writer, INamedTypeSymbol collection, ManifestType declaredType, Counterpart counterpart, ref bool isFirst)
@@ -133,7 +133,7 @@ internal sealed partial class TranslationSession
         WithNullableFormContext(method, p =>
         {
             WriteParameters(writer, p, syntax: null);
-            WriteReturns(writer, TypeRules.GetResultType(p), DeclarationRules.GetReferenceParameters(p), counterpart, Location.None, FrameworkMethodCanThrow(method));
+            WriteReturns(writer, TypeRules.GetResultType(p), DeclarationRules.GetReferenceParameters(p), counterpart, Location.None, Catalog.FrameworkMethodCanThrow(method));
         });
         writer.WriteLine();
         BodyText.WriteFrame(writer, counterpart);
@@ -170,7 +170,7 @@ internal sealed partial class TranslationSession
     // its type argument.
     private void WriteMemberClauses(DafnyWriter writer, IMethodSymbol method, INamedTypeSymbol frameworkClass, Counterpart counterpart)
     {
-        ImmutableArray<string> Clauses = framework.GetMemberClauses(method);
+        ImmutableArray<string> Clauses = Framework.GetMemberClauses(method);
 
         if (Clauses.IsEmpty)
             return;

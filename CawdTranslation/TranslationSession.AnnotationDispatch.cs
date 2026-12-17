@@ -38,7 +38,7 @@ internal sealed partial class TranslationSession
 
     private IMethodSymbol? FindAnnotationSignature(IMethodSymbol method)
     {
-        if (method.DeclaringSyntaxReferences.IsEmpty || Identifiers.GetFollowedMethods(method, framework).ToList() is not [IMethodSymbol Implemented])
+        if (method.DeclaringSyntaxReferences.IsEmpty || Identifiers.GetFollowedMethods(method, Framework).ToList() is not [IMethodSymbol Implemented])
             return null;
 
         Location MethodLocation = DeclarationRules.GetLocation(method);
