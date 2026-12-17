@@ -41,7 +41,7 @@ internal sealed partial class TranslationSession
 
         bool IsAbandoned = false;
 
-        WriteSibling(ref IsAbandoned, () => WriteValue(Value, switchExpression.Value));
+        Recovery.WriteSibling(ref IsAbandoned, () => WriteValue(Value, switchExpression.Value));
         writer.Write("(", SwitchCounterpart);
 
         for (int i = 0; i < switchExpression.Arms.Length - 1; i++)
@@ -49,7 +49,7 @@ internal sealed partial class TranslationSession
             ISwitchExpressionArmOperation Arm = switchExpression.Arms[i];
             Counterpart ArmCounterpart = Counterpart.Of(Arm.Syntax);
 
-            WriteSibling(ref IsAbandoned, () =>
+            Recovery.WriteSibling(ref IsAbandoned, () =>
             {
                 writer.WriteText("if ", ArmCounterpart);
                 WriteArmCondition(writer, Arm, Value, inputType, ArmCounterpart);
@@ -59,9 +59,9 @@ internal sealed partial class TranslationSession
             });
         }
 
-        WriteSibling(ref IsAbandoned, () => WriteValue(writer, switchExpression.Arms[^1].Value));
+        Recovery.WriteSibling(ref IsAbandoned, () => WriteValue(writer, switchExpression.Arms[^1].Value));
         writer.Write(")", SwitchCounterpart);
-        ThrowIfAbandoned(IsAbandoned);
+        ErrorRecovery.ThrowIfAbandoned(IsAbandoned);
     }
 
     // The condition of the pattern of an arm, followed by && and its guard if it has one.

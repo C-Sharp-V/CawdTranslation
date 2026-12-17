@@ -207,7 +207,7 @@ internal sealed partial class TranslationSession
     private void WriteFieldReference(DafnyWriter writer, IFieldReferenceOperation field)
     {
         Counterpart NameCounterpart = field.Syntax is MemberAccessExpressionSyntax Access ? Counterpart.Of(Access.Name) : Counterpart.Of(field.Syntax);
-        IFieldSymbol Field = ToSourceSymbol(field.Field.OriginalDefinition);
+        IFieldSymbol Field = Sources.ToSourceSymbol(field.Field.OriginalDefinition);
 
         if (Field.IsStatic && !Field.ContainingType.DeclaringSyntaxReferences.IsEmpty)
         {
@@ -509,8 +509,8 @@ internal sealed partial class TranslationSession
 
         bool IsAbandoned = false;
 
-        ValueText.WriteBinaryOperation(writer, binary, p => WriteSibling(ref IsAbandoned, () => WriteValue(p, binary.LeftOperand)), Operator, p => WriteSibling(ref IsAbandoned, () => WriteValue(p, binary.RightOperand)));
-        ThrowIfAbandoned(IsAbandoned);
+        ValueText.WriteBinaryOperation(writer, binary, p => Recovery.WriteSibling(ref IsAbandoned, () => WriteValue(p, binary.LeftOperand)), Operator, p => Recovery.WriteSibling(ref IsAbandoned, () => WriteValue(p, binary.RightOperand)));
+        ErrorRecovery.ThrowIfAbandoned(IsAbandoned);
     }
 
     // == and != compare according to the type of the operands: integers, bool, enums and references directly, strings, records and structures with their equality function.

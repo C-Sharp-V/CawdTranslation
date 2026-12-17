@@ -55,9 +55,9 @@ internal sealed partial class TranslationSession
             : ResolveOtherMemberSource(method, location);
 
     private IMethodSymbol ResolveOtherMemberSource(IMethodSymbol method, Location location)
-        => IsOwnSource(method) || framework.IsDeclaredMethod(method.OriginalDefinition) || IsDeclaredExternalMethod(method)
+        => Sources.IsOwnSource(method) || framework.IsDeclaredMethod(method.OriginalDefinition) || IsDeclaredExternalMethod(method)
             ? method
-            : TryResolveInCompilations(method.ContainingType, out INamedTypeSymbol? SourceType) &&
+            : Sources.TryResolve(method.ContainingType, out INamedTypeSymbol? SourceType) &&
               SourceType.GetMembers(method.Name).OfType<IMethodSymbol>().FirstOrDefault(p => Identifiers.GetMemberId(p) == Identifiers.GetMemberId(method.OriginalDefinition)) is IMethodSymbol Source
                 ? Source
                 : MemberRules.IsArrayMember(method)
@@ -387,7 +387,7 @@ internal sealed partial class TranslationSession
         // The receiver of an extension member is the first argument of its implementation method, and is evaluated first.
         if (leadingValue is not null)
         {
-            WriteSibling(ref IsAbandoned, () => WriteValue(writer, leadingValue));
+            Recovery.WriteSibling(ref IsAbandoned, () => WriteValue(writer, leadingValue));
             IsFirst = false;
         }
 
@@ -401,7 +401,7 @@ internal sealed partial class TranslationSession
                 writer.WriteText(", ", counterpart);
 
             IsFirst = false;
-            WriteSibling(ref IsAbandoned, () => WriteArgument(writer, Argument, HoistedTable));
+            Recovery.WriteSibling(ref IsAbandoned, () => WriteArgument(writer, Argument, HoistedTable));
         }
 
         foreach (IOperation Value in extraValues ?? [])
@@ -410,10 +410,10 @@ internal sealed partial class TranslationSession
                 writer.WriteText(", ", counterpart);
 
             IsFirst = false;
-            WriteSibling(ref IsAbandoned, () => WriteValue(writer, Value));
+            Recovery.WriteSibling(ref IsAbandoned, () => WriteValue(writer, Value));
         }
 
-        ThrowIfAbandoned(IsAbandoned);
+        ErrorRecovery.ThrowIfAbandoned(IsAbandoned);
 
         foreach (string Name in extraNames ?? [])
         {
@@ -522,8 +522,8 @@ internal sealed partial class TranslationSession
             throw new InvalidOperationException($"The creation {creation.Syntax} has no type or no constructor.");
 
         // A type of another compilation of the list is created with the symbols of its source.
-        INamedTypeSymbol Type = ToSourceType(CreatedType);
-        IMethodSymbol Constructor = ToSourceSymbol(CreatedConstructor);
+        INamedTypeSymbol Type = Sources.ToSourceType(CreatedType);
+        IMethodSymbol Constructor = Sources.ToSourceSymbol(CreatedConstructor);
 
         if (TryWriteExternalValueCreation(writer, creation, Type, Constructor))
             return;

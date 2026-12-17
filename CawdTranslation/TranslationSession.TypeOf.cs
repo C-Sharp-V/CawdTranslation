@@ -57,7 +57,7 @@ internal sealed partial class TranslationSession
 
         try
         {
-            RunTentatively(() => WriteType(new DafnyWriter(), type, Counterpart.Approximate, location));
+            Recovery.RunTentatively(() => WriteType(new DafnyWriter(), type, Counterpart.Approximate, location));
             return DependencyList.All(IsResolvedType);
         }
         catch (UnsupportedException)

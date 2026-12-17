@@ -30,7 +30,7 @@ internal sealed partial class TranslationSession
         if (statement is ForEachStatementSyntax { Type: RefTypeSyntax RefType })
             throw UnsupportedException.Create(UnsupportedCode.RefReturnOrLocal, "A ref iteration variable is not supported.", RefType.GetLocation());
 
-        SemanticModel Model = GetSemanticModel(statement.SyntaxTree);
+        SemanticModel Model = Sources.GetSemanticModel(statement.SyntaxTree);
         ForEachStatementInfo Info = Model.GetForEachStatementInfo(statement);
         ILocalSymbol? Local = statement is ForEachStatementSyntax Simple ? Model.GetDeclaredSymbol(Simple) : null;
         IOperation Collection = GetOperation<IOperation>(statement.Expression);
@@ -214,7 +214,7 @@ internal sealed partial class TranslationSession
         }
 
         VariableDeclaratorSyntax Declarator = declaration.Variables[index];
-        ILocalSymbol Local = GetSemanticModel(declaration.SyntaxTree).GetDeclaredSymbol(Declarator) as ILocalSymbol ?? throw new InvalidOperationException($"The declarator {Declarator} declares no local variable.");
+        ILocalSymbol Local = Sources.GetSemanticModel(declaration.SyntaxTree).GetDeclaredSymbol(Declarator) as ILocalSymbol ?? throw new InvalidOperationException($"The declarator {Declarator} declares no local variable.");
         DafnyWriter Resource = new();
 
         WriteDeclarator(context, declaration, Declarator, counterpart);
@@ -234,7 +234,7 @@ internal sealed partial class TranslationSession
     private void WriteDisposal(BodyContext context, DafnyWriter resource, ITypeSymbol type, bool isAwait, Counterpart counterpart, Location location)
     {
         string InterfaceName = isAwait ? AsyncDisposableName : DisposableName;
-        INamedTypeSymbol? Disposable = FindFrameworkType(InterfaceName);
+        INamedTypeSymbol? Disposable = Sources.FindType(InterfaceName);
         IMethodSymbol? DisposeMember = Disposable?.GetMembers(isAwait ? "DisposeAsync" : nameof(IDisposable.Dispose)).OfType<IMethodSymbol>().FirstOrDefault();
 
         if (Disposable is null || DisposeMember is null || type.TypeKind is not (TypeKind.Class or TypeKind.Interface) ||
@@ -282,9 +282,6 @@ internal sealed partial class TranslationSession
         context.Writer.WriteLine();
     }
 
-    private INamedTypeSymbol? FindFrameworkType(string fullName)
-        => compilations.Select(p => p.GetTypeByMetadataName(fullName)).FirstOrDefault(p => p is not null);
-
     // var <<temporary>>: <<type>> := <<expression>>; <<enter>> try <<body>> finally { <<exit>> }, with the methods of System.Threading.Monitor, or those of
     // System.Threading.Lock.
     private void WriteLock(BodyContext context, LockStatementSyntax statement)
@@ -305,7 +302,7 @@ internal sealed partial class TranslationSession
         BodyText.WriteTemporary(context, Temporary, p => WriteNonNullTypeName(p, Named, LockCounterpart, LockLocation), Value, LockCounterpart);
         Target.Write(Temporary, LockCounterpart);
 
-        INamedTypeSymbol MethodType = IsLock ? Named : FindFrameworkType(MonitorName) ?? throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The type {MonitorName} is not found.", LockLocation);
+        INamedTypeSymbol MethodType = IsLock ? Named : Sources.FindType(MonitorName) ?? throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The type {MonitorName} is not found.", LockLocation);
 
         WriteLockCall(context, MethodType, "Enter", Target, IsLock, LockCounterpart, LockLocation);
         WriteTryStatement(context, LockCounterpart, () => WriteStatements(context, GetStatements(statement.Statement)), writeCatches: null, () => WriteLockCall(context, MethodType, "Exit", Target, IsLock, LockCounterpart, LockLocation), LockLocation);

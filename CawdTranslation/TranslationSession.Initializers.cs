@@ -84,9 +84,9 @@ internal sealed partial class TranslationSession
 
         InitializerUseTable = new(SymbolEqualityComparer.Default);
 
-        foreach (SyntaxTree Tree in compilations.SelectMany(p => p.SyntaxTrees))
+        foreach (SyntaxTree Tree in Sources.SyntaxTrees)
         {
-            SemanticModel Model = GetSemanticModel(Tree);
+            SemanticModel Model = Sources.GetSemanticModel(Tree);
 
             foreach (BaseObjectCreationExpressionSyntax Node in Tree.GetRoot().DescendantNodes().OfType<BaseObjectCreationExpressionSyntax>())
             {
@@ -97,9 +97,9 @@ internal sealed partial class TranslationSession
                 }
 
                 // A creation of a type of another compilation of the list uses the initializer constructor of its source.
-                INamedTypeSymbol Type = ToSourceType(Constructor.ContainingType.OriginalDefinition);
-                IMethodSymbol SourceConstructor = ToSourceSymbol(Constructor.OriginalDefinition);
-                List<ISymbol> MemberList = OrderMembers(Type, GetAssignedMembers(Initializer).Select(ToSourceSymbol).Where(IsInitMember));
+                INamedTypeSymbol Type = Sources.ToSourceType(Constructor.ContainingType.OriginalDefinition);
+                IMethodSymbol SourceConstructor = Sources.ToSourceSymbol(Constructor.OriginalDefinition);
+                List<ISymbol> MemberList = OrderMembers(Type, GetAssignedMembers(Initializer).Select(Sources.ToSourceSymbol).Where(IsInitMember));
 
                 if (MemberList.Count == 0)
                     continue;
@@ -218,18 +218,18 @@ internal sealed partial class TranslationSession
 
     // An assignment of a field or an auto-property of this, whose value has no call or creation. The set accessor of another property can have an effect.
     private bool IsOwnMemberAssignment(ExpressionSyntax expression)
-        => GetSemanticModel(expression.SyntaxTree).GetOperation(expression) is ISimpleAssignmentOperation { Target: IMemberReferenceOperation { Instance: IInstanceReferenceOperation } Target } Assignment &&
+        => Sources.GetSemanticModel(expression.SyntaxTree).GetOperation(expression) is ISimpleAssignmentOperation { Target: IMemberReferenceOperation { Instance: IInstanceReferenceOperation } Target } Assignment &&
            (Target is IFieldReferenceOperation ||
             (Target is IPropertyReferenceOperation Property && Property.Property.DeclaringSyntaxReferences.All(p => p.GetSyntax() is PropertyDeclarationSyntax Declaration && DeclarationRules.IsAutoProperty(Declaration)))) &&
            !NeedsHoisting(Assignment.Value);
 
     // Whether the operations of a node contain a hoisted part.
     private bool SyntaxNeedsHoisting(SyntaxNode node)
-        => GetSemanticModel(node.SyntaxTree).GetOperation(node) is not IOperation Operation || NeedsHoisting(Operation);
+        => Sources.GetSemanticModel(node.SyntaxTree).GetOperation(node) is not IOperation Operation || NeedsHoisting(Operation);
 
     // The assigned member, with the symbol of its source if it is a member of another compilation of the list.
     private ISymbol GetMember(ISimpleAssignmentOperation assignment)
-        => ToSourceSymbol(((IMemberReferenceOperation)assignment.Target).Member);
+        => Sources.ToSourceSymbol(((IMemberReferenceOperation)assignment.Target).Member);
 
     // The assignments of an object initializer, which must not be nested initializers or index initializers.
     private static List<ISimpleAssignmentOperation> GetInitializerAssignments(IObjectOrCollectionInitializerOperation initializer)

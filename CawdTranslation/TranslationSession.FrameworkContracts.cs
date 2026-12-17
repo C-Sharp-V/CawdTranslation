@@ -159,15 +159,11 @@ internal sealed partial class TranslationSession
     // The member named by an inherited documentation, found in the compilations by the name of its type and its signature.
     private TSymbol? FindMember<TSymbol>(FullMemberName name)
         where TSymbol : class, ISymbol
-    {
-        foreach (Compilation Compilation in compilations)
-            if (Compilation.GetTypeByMetadataName($"{name.Namespace}.{name.TypeName}") is INamedTypeSymbol Type)
-                return Type.GetMembers().OfType<TSymbol>().FirstOrDefault(p => GetId(p).EndsWith($".{name.Signature}", StringComparison.Ordinal));
-
-        return null;
-    }
+        => Sources.FindType($"{name.Namespace}.{name.TypeName}") is INamedTypeSymbol Type
+            ? Type.GetMembers().OfType<TSymbol>().FirstOrDefault(p => GetId(p).EndsWith($".{name.Signature}", StringComparison.Ordinal))
+            : null;
 
     // An exception documented by a contract is an argument exception if its type derives from System.ArgumentException. A type that is not found is not one.
     private bool IsArgumentExceptionName(FullTypeName name)
-        => compilations.Select(p => p.GetTypeByMetadataName($"{name.Namespace}.{name.TypeName}")).FirstOrDefault(p => p is not null) is INamedTypeSymbol Type && TypeRules.IsArgumentException(Type);
+        => Sources.FindType($"{name.Namespace}.{name.TypeName}") is INamedTypeSymbol Type && TypeRules.IsArgumentException(Type);
 }

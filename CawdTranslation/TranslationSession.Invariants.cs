@@ -45,7 +45,7 @@ internal sealed partial class TranslationSession
 
     private List<BoundInvariant> GetOwnInvariants(INamedTypeSymbol type)
     {
-        INamedTypeSymbol Type = ToOriginalType(type).OriginalDefinition;
+        INamedTypeSymbol Type = Sources.ToOriginalType(type).OriginalDefinition;
 
         if (OwnInvariantTable.TryGetValue(Type, out List<BoundInvariant>? Cached))
             return Cached;
@@ -134,7 +134,7 @@ internal sealed partial class TranslationSession
         SyntaxAnnotation Annotation = new();
         MemberDeclarationSyntax Synthetic = (SyntaxFactory.ParseMemberDeclaration(Builder.ToString()) ?? throw new InvalidOperationException("The synthetic method doesn't parse.")).WithAdditionalAnnotations(Annotation);
         SyntaxTree NewTree = Tree.WithRootAndOptions(Tree.GetRoot().ReplaceNode(part, part.AddMembers(Synthetic)), Tree.Options);
-        Compilation Original = compilations.First(p => p.ContainsSyntaxTree(Tree));
+        Compilation Original = Sources.GetCompilation(Tree);
         Compilation Copy = Original.ReplaceSyntaxTree(Tree, NewTree);
         SemanticModel Model = Copy.GetSemanticModel(NewTree);
         MethodDeclarationSyntax Bound = NewTree.GetRoot().GetAnnotatedNodes(Annotation).OfType<MethodDeclarationSyntax>().First();
@@ -142,8 +142,7 @@ internal sealed partial class TranslationSession
         SpanMap Map = new() { SourceTree = Tree };
         List<BoundInvariant> InvariantList = [];
 
-        ModelTable[NewTree] = Model;
-        ConditionCompilationTable[Copy.Assembly] = Original;
+        Sources.AddCopy(Model, Original);
 
         for (int i = 0; i < tagList.Count; i++)
             Map.Add(Bound.FullSpan.Start + OffsetList[i], tagList[i].PositionList);
@@ -224,7 +223,7 @@ internal sealed partial class TranslationSession
 
             try
             {
-                _ = Recover(() => WriteValue(writer, Invariant.Operation));
+                _ = Recovery.Recover(() => WriteValue(writer, Invariant.Operation));
             }
             finally
             {

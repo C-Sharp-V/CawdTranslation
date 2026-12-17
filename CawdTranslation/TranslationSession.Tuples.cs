@@ -78,7 +78,7 @@ internal sealed partial class TranslationSession
     private void WriteMixedTupleEquality(DafnyWriter writer, ITupleBinaryOperation binary, INamedTypeSymbol leftType, INamedTypeSymbol rightType, DafnyWriter left, DafnyWriter right, Counterpart counterpart)
     {
         Location BinaryLocation = binary.Syntax.GetLocation();
-        Compilation Compilation = GetSemanticModel(binary.Syntax.SyntaxTree).Compilation;
+        Compilation Compilation = Sources.GetSemanticModel(binary.Syntax.SyntaxTree).Compilation;
 
         writer.Write("(", counterpart);
 

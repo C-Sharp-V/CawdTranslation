@@ -84,7 +84,7 @@ internal sealed partial class TranslationSession
 
     private TOperation GetOperation<TOperation>(SyntaxNode node)
         where TOperation : class, IOperation
-        => GetSemanticModel(node.SyntaxTree).GetOperation(node) as TOperation ?? throw new InvalidOperationException($"The node {node} has no operation of the expected kind.");
+        => Sources.GetSemanticModel(node.SyntaxTree).GetOperation(node) as TOperation ?? throw new InvalidOperationException($"The node {node} has no operation of the expected kind.");
 
     // { <<statements>> }
     private void WriteBlock(BodyContext context, IEnumerable<StatementSyntax> statements, Counterpart open, Counterpart close)
@@ -197,7 +197,7 @@ internal sealed partial class TranslationSession
     {
         DafnyWriter Writer = context.Writer;
         Counterpart TypeCounterpart = Counterpart.Of(declaration.Type);
-        ILocalSymbol Local = GetSemanticModel(declaration.SyntaxTree).GetDeclaredSymbol(declarator) as ILocalSymbol ?? throw new InvalidOperationException($"The declarator {declarator} declares no local variable.");
+        ILocalSymbol Local = Sources.GetSemanticModel(declaration.SyntaxTree).GetDeclaredSymbol(declarator) as ILocalSymbol ?? throw new InvalidOperationException($"The declarator {declarator} declares no local variable.");
 
         if (TypeRules.IsTaskType(Local.Type))
         {
@@ -482,7 +482,7 @@ internal sealed partial class TranslationSession
                 bool IsRestWritten = false;
 
                 // If the declaration is abandoned before its body, the rest of the block is still translated.
-                RecoverStatement(context, () => WriteUsingDeclaration(context, Using, RestList, () => IsRestWritten = true));
+                Recovery.RecoverStatement(context, () => WriteUsingDeclaration(context, Using, RestList, () => IsRestWritten = true));
 
                 if (!IsRestWritten)
                     WriteStatements(context, RestList);
@@ -492,7 +492,7 @@ internal sealed partial class TranslationSession
 
             StatementSyntax Statement = StatementList[i];
 
-            RecoverStatement(context, () => WriteStatement(context, Statement));
+            Recovery.RecoverStatement(context, () => WriteStatement(context, Statement));
         }
     }
 
@@ -570,9 +570,9 @@ internal sealed partial class TranslationSession
         foreach (IOperation Operation in GetOperation<IBlockOperation>(expressionBody).Operations)
         {
             if (Operation is IReturnOperation Return)
-                RecoverStatement(context, () => WriteReturn(context, Return.ReturnedValue, Arrow, Arrow));
+                Recovery.RecoverStatement(context, () => WriteReturn(context, Return.ReturnedValue, Arrow, Arrow));
             else if (Operation is IExpressionStatementOperation Statement)
-                RecoverStatement(context, () => WriteExpressionStatement(context, Statement.Operation, Arrow));
+                Recovery.RecoverStatement(context, () => WriteExpressionStatement(context, Statement.Operation, Arrow));
         }
     }
 }

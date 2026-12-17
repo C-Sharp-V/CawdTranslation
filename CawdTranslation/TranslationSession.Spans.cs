@@ -76,7 +76,7 @@ internal sealed partial class TranslationSession
     // The array type whose elements a writable span views.
     private IArrayTypeSymbol GetSpanArrayType(IOperation operation, INamedTypeSymbol spanType)
     {
-        Compilation Compilation = operation.SemanticModel?.Compilation ?? compilations.First(p => p.ContainsSyntaxTree(operation.Syntax.SyntaxTree));
+        Compilation Compilation = operation.SemanticModel?.Compilation ?? Sources.GetCompilation(operation.Syntax.SyntaxTree);
 
         return Compilation.CreateArrayTypeSymbol(spanType.TypeArguments[0]);
     }

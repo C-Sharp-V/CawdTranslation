@@ -19,7 +19,7 @@ internal sealed partial class TranslationSession
     /// <exception cref="InvalidOperationException">The expression has hoisted parts, outside a body.</exception>
     public void WriteExpression(DafnyWriter writer, ExpressionSyntax expression)
     {
-        SemanticModel Model = GetSemanticModel(expression.SyntaxTree);
+        SemanticModel Model = Sources.GetSemanticModel(expression.SyntaxTree);
         Counterpart ExpressionCounterpart = Counterpart.Of(expression);
 
         if (TryWriteConstant(writer, expression, Model, ExpressionCounterpart))
@@ -51,7 +51,7 @@ internal sealed partial class TranslationSession
     private DafnyWriter TranslateExpression(ExpressionSyntax expression)
     {
         if (CurrentBody is BodyContext Context &&
-            GetSemanticModel(expression.SyntaxTree).GetOperation(expression) is IOperation Operation &&
+            Sources.GetSemanticModel(expression.SyntaxTree).GetOperation(expression) is IOperation Operation &&
             OperationRules.GetConvertedOperation(Operation) is IOperation Converted &&
             NeedsHoisting(Converted))
         {
@@ -72,7 +72,7 @@ internal sealed partial class TranslationSession
     /// <returns><see langword="true"/> if the expression is a constant or a parameter; otherwise, <see langword="false"/>.</returns>
     public bool IsConstantOrParameter(ExpressionSyntax expression)
     {
-        SemanticModel Model = GetSemanticModel(expression.SyntaxTree);
+        SemanticModel Model = Sources.GetSemanticModel(expression.SyntaxTree);
 
         return Model.GetConstantValue(expression).HasValue ||
                (expression is IdentifierNameSyntax && Model.GetSymbolInfo(expression).Symbol is IParameterSymbol);

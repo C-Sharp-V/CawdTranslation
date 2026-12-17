@@ -387,7 +387,7 @@ internal sealed partial class TranslationSession
     // C# converts the target of a shift of a type smaller than int to int.
     private ITypeSymbol GetShiftOperatorType(ICompoundAssignmentOperation compound, ITypeSymbol targetType)
         => targetType.SpecialType is SpecialType.System_SByte or SpecialType.System_Byte or SpecialType.System_Int16 or SpecialType.System_UInt16 or SpecialType.System_Char
-            ? GetSemanticModel(compound.Syntax.SyntaxTree).Compilation.GetSpecialType(SpecialType.System_Int32)
+            ? Sources.GetSemanticModel(compound.Syntax.SyntaxTree).Compilation.GetSpecialType(SpecialType.System_Int32)
             : targetType;
 
     // <<target>> <<operator>> (<<value>>), or <<function>>_<<t>>(<<target>>, <<value>>), with the conversions of the target before and after the operation.

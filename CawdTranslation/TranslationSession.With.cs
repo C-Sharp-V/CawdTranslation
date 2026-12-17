@@ -16,7 +16,7 @@ internal sealed partial class TranslationSession
     {
         Counterpart WithCounterpart = with.Syntax is WithExpressionSyntax Syntax ? Counterpart.Of(Syntax.WithKeyword) : Counterpart.Of(with.Syntax);
         Location WithLocation = with.Syntax.GetLocation();
-        INamedTypeSymbol Type = ToSourceType(OperationRules.GetDeclaredType(with.Operand) as INamedTypeSymbol ?? throw new InvalidOperationException($"The with expression {with.Syntax} has no type."));
+        INamedTypeSymbol Type = Sources.ToSourceType(OperationRules.GetDeclaredType(with.Operand) as INamedTypeSymbol ?? throw new InvalidOperationException($"The with expression {with.Syntax} has no type."));
         List<ISimpleAssignmentOperation> AssignmentList = [.. with.Initializer.Initializers.OfType<ISimpleAssignmentOperation>()];
 
         if (AssignmentList.Count != with.Initializer.Initializers.Length || AssignmentList.Any(p => p.Target is not IMemberReferenceOperation { Member: IFieldSymbol or IPropertySymbol }))
@@ -50,7 +50,7 @@ internal sealed partial class TranslationSession
         {
             DafnyWriter Argument = new();
             DafnyWriter Value = new();
-            ISymbol Member = ToSourceSymbol(((IMemberReferenceOperation)Assignment.Target).Member.OriginalDefinition);
+            ISymbol Member = Sources.ToSourceSymbol(((IMemberReferenceOperation)Assignment.Target).Member.OriginalDefinition);
 
             WriteValue(Argument, Assignment.Value);
             WriteBypassedAsserts(GetCurrentBody(with).Writer, Member, Argument);
@@ -147,7 +147,7 @@ internal sealed partial class TranslationSession
 
         for (int i = 0; i < assignmentList.Count; i++)
         {
-            ISymbol Member = ToSourceSymbol(((IMemberReferenceOperation)assignmentList[i].Target).Member.OriginalDefinition);
+            ISymbol Member = Sources.ToSourceSymbol(((IMemberReferenceOperation)assignmentList[i].Target).Member.OriginalDefinition);
 
             if (!FieldSet.Contains(Member))
                 throw UnsupportedException.Create(UnsupportedCode.NestedInitializer, $"The member {Member.Name} of the with expression {with.Syntax} is not a field or an auto-property.", assignmentList[i].Syntax.GetLocation());
@@ -173,5 +173,5 @@ internal sealed partial class TranslationSession
 
     // Whether a member of a with expression has an accessor with preconditions, which the with expression bypasses.
     private bool HasBypassedPreconditions(IWithOperation with)
-        => with.Initializer.Initializers.OfType<ISimpleAssignmentOperation>().Any(p => p.Target is IMemberReferenceOperation Target && GetBypassedPreconditions(ToSourceSymbol(Target.Member.OriginalDefinition)).Count > 0);
+        => with.Initializer.Initializers.OfType<ISimpleAssignmentOperation>().Any(p => p.Target is IMemberReferenceOperation Target && GetBypassedPreconditions(Sources.ToSourceSymbol(Target.Member.OriginalDefinition)).Count > 0);
 }

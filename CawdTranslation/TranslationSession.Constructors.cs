@@ -222,7 +222,7 @@ internal sealed partial class TranslationSession
         SyntaxNode? Initializer = link.InitializerSyntax;
 
         if (link.CallsThis && Initializer is not null)
-            return GetSemanticModel(Initializer.SyntaxTree).GetSymbolInfo(Initializer).Symbol as IMethodSymbol;
+            return Sources.GetSemanticModel(Initializer.SyntaxTree).GetSymbolInfo(Initializer).Symbol as IMethodSymbol;
 
         INamedTypeSymbol? Base = link.Class.BaseType;
 
@@ -231,10 +231,10 @@ internal sealed partial class TranslationSession
             return null;
 
         IMethodSymbol? Target = Initializer is not null
-            ? GetSemanticModel(Initializer.SyntaxTree).GetSymbolInfo(Initializer).Symbol as IMethodSymbol
+            ? Sources.GetSemanticModel(Initializer.SyntaxTree).GetSymbolInfo(Initializer).Symbol as IMethodSymbol
             : Base.InstanceConstructors.FirstOrDefault(p => p.Parameters.IsEmpty);
 
-        return Target is null ? null : ToSourceSymbol(Target);
+        return Target is null ? null : Sources.ToSourceSymbol(Target);
     }
 
     // The phase one assignments of a constructor are its leading statements that assign a phase one field, a readonly field or a field without default value,
@@ -262,7 +262,7 @@ internal sealed partial class TranslationSession
         if (Body is null)
             return AssignmentList;
 
-        SemanticModel Model = GetSemanticModel(Body.SyntaxTree);
+        SemanticModel Model = Sources.GetSemanticModel(Body.SyntaxTree);
         bool IsLeading = true;
 
         foreach (StatementSyntax Statement in Body.Statements)
@@ -434,7 +434,7 @@ internal sealed partial class TranslationSession
                 if (AssignmentList.FirstOrDefault(p => p.Statement == Statement) is PhaseOneAssignment Assignment)
                     WritePhaseOneAssignment(Writer, Assignment, isEvaluatedOnly: initSet.Contains(Assignment.Field.Member));
                 else
-                    RecoverStatement(context, () => WriteStatement(context, Statement));
+                    Recovery.RecoverStatement(context, () => WriteStatement(context, Statement));
             }
         }
     }
@@ -594,7 +594,7 @@ internal sealed partial class TranslationSession
         => assignment.Value is not ExpressionSyntax Value
             ? assignment.Parameter is not null
             : IsConstantOrParameter(Value) &&
-              (GetSemanticModel(Value.SyntaxTree).GetSymbolInfo(Value).Symbol is not IParameterSymbol Parameter || Parameter.ContainingSymbol.Equals(constructor, SymbolEqualityComparer.Default));
+              (Sources.GetSemanticModel(Value.SyntaxTree).GetSymbolInfo(Value).Symbol is not IParameterSymbol Parameter || Parameter.ContainingSymbol.Equals(constructor, SymbolEqualityComparer.Default));
 
     // Dafny cannot compare values of an arrow type, nor tuples that contain them.
     private static bool SupportsEquality(ITypeSymbol type)

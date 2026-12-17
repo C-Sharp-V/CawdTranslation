@@ -35,9 +35,6 @@ internal sealed partial class TranslationSession
 
     private readonly Dictionary<IMethodSymbol, List<BoundCondition>> BoundConditionTable = new(SymbolEqualityComparer.Default);
 
-    // The compilations where conditions are bound, with the compilation whose tree they replace.
-    private readonly Dictionary<IAssemblySymbol, Compilation> ConditionCompilationTable = new(SymbolEqualityComparer.Default);
-
     /// <summary>
     /// Gets the bound conditions of the contracts of a code member, in the order of the tags.
     /// </summary>
@@ -70,7 +67,7 @@ internal sealed partial class TranslationSession
         MemberDeclarationSyntax Synthetic = InsertConditions(Parsed, conditionList, ConditionAnnotationList, Tree.Options).WithAdditionalAnnotations(Annotation);
         SyntaxNode NewRoot = Tree.GetRoot().ReplaceNode(Container, Container.AddMembers(Synthetic));
         SyntaxTree NewTree = Tree.WithRootAndOptions(NewRoot, Tree.Options);
-        Compilation Original = compilations.First(p => p.ContainsSyntaxTree(Tree));
+        Compilation Original = Sources.GetCompilation(Tree);
         Compilation Copy = Original.ReplaceSyntaxTree(Tree, NewTree);
         SemanticModel Model = Copy.GetSemanticModel(NewTree);
         MethodDeclarationSyntax Bound = NewTree.GetRoot().GetAnnotatedNodes(Annotation).OfType<MethodDeclarationSyntax>().First();
@@ -79,8 +76,7 @@ internal sealed partial class TranslationSession
         SpanMap Map = new() { SourceTree = Tree };
         List<BoundCondition> BoundList = [];
 
-        ModelTable[NewTree] = Model;
-        ConditionCompilationTable[Copy.Assembly] = Original;
+        Sources.AddCopy(Model, Original);
 
         for (int i = 0; i < conditionList.Count; i++)
             Map.Add(NewTree.GetRoot().GetAnnotatedNodes(ConditionAnnotationList[i]).First().FullSpan.Start, conditionList[i].PositionList);
@@ -96,7 +92,7 @@ internal sealed partial class TranslationSession
                                               .Where(p => p.Identifier.ValueText == ReturnValueVariableName).Select(p => Model.GetDeclaredSymbol(p)).OfType<ILocalSymbol>().FirstOrDefault();
 
             // A condition that is not valid is reported, and left out of the contract.
-            if (Recover(() => CheckConditionValidity(Model, Condition, Clause, Operation, SyntheticSymbol)))
+            if (Recovery.Recover(() => CheckConditionValidity(Model, Condition, Clause, Operation, SyntheticSymbol)))
                 BoundList.Add(new BoundCondition(Condition, Operation, SyntheticSymbol, ReturnValue));
         }
 
@@ -381,29 +377,4 @@ internal sealed partial class TranslationSession
 
         return false;
     }
-
-    /// <summary>
-    /// Gets the type of the compilation of a symbol from the compilation where a condition is bound: the type with the same documentation comment ID in the
-    /// compilation whose tree the copy replaces.
-    /// </summary>
-    /// <param name="type">The type.</param>
-    /// <returns>The type of the original compilation, or the type itself.</returns>
-    private INamedTypeSymbol ToOriginalType(INamedTypeSymbol type)
-        => ConditionCompilationTable.TryGetValue(type.ContainingAssembly, out Compilation? Original) &&
-           DocumentationCommentId.GetFirstSymbolForDeclarationId(Identifiers.GetTypeId(type.OriginalDefinition), Original) is INamedTypeSymbol OriginalType
-            ? OriginalType
-            : type;
-
-    /// <summary>
-    /// Gets the method of the compilation of a symbol from the compilation where a condition is bound: the method with the same documentation comment ID in the
-    /// compilation whose tree the copy replaces.
-    /// </summary>
-    /// <param name="method">The method.</param>
-    /// <returns>The method of the original compilation, or the method itself.</returns>
-    private IMethodSymbol ToOriginalMethod(IMethodSymbol method)
-        => ConditionCompilationTable.TryGetValue(method.ContainingAssembly, out Compilation? Original) &&
-           method.OriginalDefinition.GetDocumentationCommentId() is string Id &&
-           DocumentationCommentId.GetFirstSymbolForDeclarationId(Id, Original) is IMethodSymbol OriginalMethod
-            ? OriginalMethod
-            : method;
 }

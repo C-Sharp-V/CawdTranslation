@@ -389,7 +389,7 @@ internal sealed partial class TranslationSession
             // Each hole that is not supported is reported, and the holes are still written.
             if (Part is not IInterpolationOperation { Alignment: null, FormatString: null } Hole || Hole.Expression.Type is not ITypeSymbol HoleType || !IsSupportedHoleType(HoleType))
             {
-                WriteSibling(ref IsAbandoned, () => throw UnsupportedException.Create(UnsupportedCode.InterpolatedString, $"The hole {Part.Syntax} of an interpolated string is not a string, a char or an integer, or has an alignment or a format.", Part.Syntax.GetLocation()));
+                Recovery.WriteSibling(ref IsAbandoned, () => throw UnsupportedException.Create(UnsupportedCode.InterpolatedString, $"The hole {Part.Syntax} of an interpolated string is not a string, a char or an integer, or has an alignment or a format.", Part.Syntax.GetLocation()));
                 continue;
             }
 
@@ -398,7 +398,7 @@ internal sealed partial class TranslationSession
 
             Text = string.Empty;
             TextOperation = null;
-            PartList.Add(p => WriteSibling(ref IsAbandoned, () => WriteHole(p, Hole.Expression, HoleType)));
+            PartList.Add(p => Recovery.WriteSibling(ref IsAbandoned, () => WriteHole(p, Hole.Expression, HoleType)));
         }
 
         // The supported holes are still written, for their own unsupported features, but the concatenation lacks the unsupported holes.
@@ -407,7 +407,7 @@ internal sealed partial class TranslationSession
             foreach (Action<DafnyWriter> WritePart in PartList)
                 WritePart(new DafnyWriter());
 
-            ThrowIfAbandoned(IsAbandoned);
+            ErrorRecovery.ThrowIfAbandoned(IsAbandoned);
         }
 
         if (TextOperation is not null)
@@ -417,7 +417,7 @@ internal sealed partial class TranslationSession
             PartList.Insert(0, WriteTextPart(string.Empty, DollarCounterpart));
 
         WriteConcatenation(writer, StringType, PartList, PartList.Count, DollarCounterpart, StringLocation);
-        ThrowIfAbandoned(IsAbandoned);
+        ErrorRecovery.ThrowIfAbandoned(IsAbandoned);
     }
 
     // A hole of type string, char, or an integer type other than nint and nuint.

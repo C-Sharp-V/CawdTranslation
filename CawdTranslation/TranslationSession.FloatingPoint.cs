@@ -21,8 +21,8 @@ internal sealed partial class TranslationSession
                           throw UnsupportedException.Create(UnsupportedCode.UnsupportedOperator, $"The operator of {binary.Syntax} is not supported.", BinaryLocation);
         bool IsAbandoned = false;
 
-        ValueText.WriteFloatFunction(writer, binary, Function, p => WriteSibling(ref IsAbandoned, () => WriteValue(p, binary.LeftOperand)), p => WriteSibling(ref IsAbandoned, () => WriteValue(p, binary.RightOperand)));
-        ThrowIfAbandoned(IsAbandoned);
+        ValueText.WriteFloatFunction(writer, binary, Function, p => Recovery.WriteSibling(ref IsAbandoned, () => WriteValue(p, binary.LeftOperand)), p => Recovery.WriteSibling(ref IsAbandoned, () => WriteValue(p, binary.RightOperand)));
+        ErrorRecovery.ThrowIfAbandoned(IsAbandoned);
         return true;
     }
 

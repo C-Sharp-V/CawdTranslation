@@ -68,7 +68,7 @@ internal sealed partial class TranslationSession
 
         try
         {
-            RunTentatively(() => WriteGeneratedMethod(new DafnyWriter(), Method, GetImplementedSignature(Method), isRedeclaration: false));
+            Recovery.RunTentatively(() => WriteGeneratedMethod(new DafnyWriter(), Method, GetImplementedSignature(Method), isRedeclaration: false));
 
             if (DependencyList.FirstOrDefault(p => !IsResolvedType(p)) is INamedTypeSymbol Unresolved)
                 throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The type {Unresolved.ToDisplayString()} has no source, and is not declared in the CAWD framework.", Location.None);
@@ -96,7 +96,7 @@ internal sealed partial class TranslationSession
     /// <param name="type">The type.</param>
     /// <returns><see langword="true"/> if the type is resolved; otherwise, <see langword="false"/>.</returns>
     private bool IsResolvedType(INamedTypeSymbol type)
-        => !type.DeclaringSyntaxReferences.IsEmpty || TryResolveInCompilations(type.OriginalDefinition, out _) || framework.TryGetType(type, out _) || IsExternalType(type.OriginalDefinition);
+        => !type.DeclaringSyntaxReferences.IsEmpty || Sources.TryResolve(type.OriginalDefinition, out _) || framework.TryGetType(type, out _) || IsExternalType(type.OriginalDefinition);
 
     /// <summary>
     /// Writes the trait of a class, or of an interface, with the declarations of its members: <c>trait &lt;&lt;#name&gt;&gt;&lt;&lt;typeParameters&gt;&gt;

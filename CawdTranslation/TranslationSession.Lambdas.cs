@@ -49,7 +49,7 @@ internal sealed partial class TranslationSession
         => TypeRules.IsFuncType(creation.Type) &&
            !reference.Method.IsGenericMethod &&
            IsStateFreeCall(reference.Method) &&
-           (reference.Instance is null || FindStatefulPart(reference.Instance, GetSemanticModel(creation.Syntax.SyntaxTree).GetEnclosingSymbol(creation.Syntax.SpanStart)) is null);
+           (reference.Instance is null || FindStatefulPart(reference.Instance, Sources.GetSemanticModel(creation.Syntax.SyntaxTree).GetEnclosingSymbol(creation.Syntax.SpanStart)) is null);
 
     // ((i_1: <<type1>>, ..., i_N: <<typeN>>) => <<receiver>>.<<#name>>(i_1, ..., i_N)), where the types are those of the parameters of the Func type.
     private void WriteMethodGroupLambda(DafnyWriter writer, IDelegateCreationOperation creation, IMethodReferenceOperation reference)

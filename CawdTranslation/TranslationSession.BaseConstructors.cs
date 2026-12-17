@@ -62,7 +62,7 @@ internal sealed partial class TranslationSession
         foreach (IMethodSymbol Constructor in type.InstanceConstructors.Where(p => !DeclarationRules.IsGeneratedCopyConstructor(p) && !IsExcludedMember(p)))
         {
             // The constructor reports the features of its chain that are not supported.
-            _ = Recover(() =>
+            _ = Recovery.Recover(() =>
             {
                 if (GetBaseConstructor(GetChain(Constructor)[^1]) is IMethodSymbol BaseConstructor && WrittenSet.Add(GetBaseConstructorName(BaseConstructor)))
                     BaseConstructorList.Add(BaseConstructor);
@@ -93,7 +93,7 @@ internal sealed partial class TranslationSession
         }
 
         IMethodSymbol? Target = link.InitializerSyntax is SyntaxNode Initializer
-            ? GetSemanticModel(Initializer.SyntaxTree).GetSymbolInfo(Initializer).Symbol as IMethodSymbol
+            ? Sources.GetSemanticModel(Initializer.SyntaxTree).GetSymbolInfo(Initializer).Symbol as IMethodSymbol
             : Base.InstanceConstructors.FirstOrDefault(p => p.Parameters.IsEmpty);
 
         IMethodSymbol? BaseConstructor = Target is null ? null : Base.InstanceConstructors.FirstOrDefault(p => p.OriginalDefinition.Equals(Target.OriginalDefinition, SymbolEqualityComparer.Default));

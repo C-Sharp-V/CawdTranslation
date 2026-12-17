@@ -19,7 +19,7 @@ internal sealed partial class TranslationSession
         => parameter is { RefKind: RefKind.None, IsParams: false, Type: INamedTypeSymbol { NullableAnnotation: NullableAnnotation.NotAnnotated } Type } &&
            Type.OriginalDefinition.SpecialType == SpecialType.System_Collections_Generic_IEnumerable_T &&
            parameter.ContainingSymbol is IMethodSymbol { MethodKind: MethodKind.Ordinary or MethodKind.Constructor } Method &&
-           IsOwnSource(Method.OriginalDefinition);
+           Sources.IsOwnSource(Method.OriginalDefinition);
 
     // BoundedSeq<<<elementType>>>: the length of the sequence of a collection is less than 2^31, as the result of its Elements function, so that Count() can be
     // converted to int32.
@@ -53,7 +53,7 @@ internal sealed partial class TranslationSession
     {
         IOperation Source = OperationRules.StripImplicitConversion(argument.Value);
         ITypeSymbol ElementType = ((INamedTypeSymbol)parameter.Type).TypeArguments[0];
-        ISymbol? Caller = GetSemanticModel(argument.Syntax.SyntaxTree).GetEnclosingSymbol(argument.Syntax.SpanStart);
+        ISymbol? Caller = Sources.GetSemanticModel(argument.Syntax.SyntaxTree).GetEnclosingSymbol(argument.Syntax.SpanStart);
         Location ArgumentLocation = argument.Value.Syntax.GetLocation();
 
         if (TypeRules.GetEnumerableElementType(OperationRules.GetDeclaredType(Source)) is not ITypeSymbol SourceElementType || !SourceElementType.Equals(ElementType, SymbolEqualityComparer.Default))

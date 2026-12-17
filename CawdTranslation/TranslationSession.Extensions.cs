@@ -35,19 +35,19 @@ internal sealed partial class TranslationSession
     // The members of an extension block, in the order of declaration. The guard polyfills are not translated.
     private void WriteExtensionBlock(DafnyWriter writer, ExtensionBlockDeclarationSyntax block, ref bool isFirst)
     {
-        SemanticModel Model = GetSemanticModel(block.SyntaxTree);
+        SemanticModel Model = Sources.GetSemanticModel(block.SyntaxTree);
 
         foreach (MemberDeclarationSyntax Member in block.Members)
         {
             if (Member is MethodDeclarationSyntax Method && Model.GetDeclaredSymbol(Method) is IMethodSymbol MethodSymbol && !GuardRules.IsGuardPolyfill(MethodSymbol))
             {
                 BodyText.WriteSeparator(writer, ref isFirst);
-                _ = Recover(() => WriteExtensionMethod(writer, MethodSymbol, Method));
+                _ = Recovery.Recover(() => WriteExtensionMethod(writer, MethodSymbol, Method));
             }
             else if (Member is PropertyDeclarationSyntax Property && Model.GetDeclaredSymbol(Property) is IPropertySymbol PropertySymbol)
             {
                 BodyText.WriteSeparator(writer, ref isFirst);
-                _ = Recover(() => WriteExtensionProperty(writer, PropertySymbol, Property));
+                _ = Recovery.Recover(() => WriteExtensionProperty(writer, PropertySymbol, Property));
             }
         }
     }

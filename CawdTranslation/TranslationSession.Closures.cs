@@ -26,7 +26,7 @@ internal sealed partial class TranslationSession
     // A closure type must be declared in the framework, as the action types, Predicate<T> and Comparison<T>, or in a compilation of the list.
     private void CheckClosureType(INamedTypeSymbol type, Location location)
     {
-        if (!framework.TryGetType(type.OriginalDefinition, out _) && type.DeclaringSyntaxReferences.IsEmpty && !TryResolveInCompilations(type, out _))
+        if (!framework.TryGetType(type.OriginalDefinition, out _) && type.DeclaringSyntaxReferences.IsEmpty && !Sources.TryResolve(type, out _))
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedDelegateType, $"The delegate type {type.ToDisplayString()} is not supported: only Func types, and the delegate types declared in the framework or in the compilation are.", location);
     }
 
@@ -102,7 +102,7 @@ internal sealed partial class TranslationSession
     private string GetClosureName(IDelegateCreationOperation creation, IMethodSymbol enclosing, Location location)
     {
         ISymbol Member = DeclarationRules.ToExtensionImplementation(enclosing.MethodKind is MethodKind.LocalFunction or MethodKind.AnonymousFunction ? DeclarationRules.GetContainingMember(enclosing) : enclosing);
-        SemanticModel Model = creation.SemanticModel ?? GetSemanticModel(creation.Syntax.SyntaxTree);
+        SemanticModel Model = creation.SemanticModel ?? Sources.GetSemanticModel(creation.Syntax.SyntaxTree);
         List<SyntaxNode> ConversionList = [.. Member.DeclaringSyntaxReferences.SelectMany(p => p.GetSyntax().DescendantNodes()).Where(p => IsClosureConversionTarget(Model.GetOperation(p)))];
         int Position = ConversionList.IndexOf(creation.Target.Syntax) + 1;
 
@@ -351,9 +351,9 @@ internal sealed partial class TranslationSession
         foreach (IOperation Operation in lambda.Body.Operations)
         {
             if (Operation is IExpressionStatementOperation Statement)
-                RecoverStatement(context, () => WriteExpressionStatement(context, Statement.Operation, counterpart));
+                Recovery.RecoverStatement(context, () => WriteExpressionStatement(context, Statement.Operation, counterpart));
             else if (Operation is IReturnOperation { ReturnedValue: IOperation Value })
-                RecoverStatement(context, () => WriteResultAssignment(context, Value, counterpart));
+                Recovery.RecoverStatement(context, () => WriteResultAssignment(context, Value, counterpart));
             else if (Operation is not IReturnOperation { ReturnedValue: null })
                 throw UnsupportedException.Create(UnsupportedCode.UnsupportedStatement, $"The body of the lambda {lambda.Syntax} is not supported.", lambda.Syntax.GetLocation());
         }
@@ -480,7 +480,7 @@ internal sealed partial class TranslationSession
         if (local.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax() is SyntaxNode Declaration &&
             Declaration.Ancestors().FirstOrDefault(p => p is MemberDeclarationSyntax or AccessorDeclarationSyntax) is SyntaxNode Member)
         {
-            SemanticModel Model = GetSemanticModel(Declaration.SyntaxTree);
+            SemanticModel Model = Sources.GetSemanticModel(Declaration.SyntaxTree);
             List<IOperation> ReferenceList = [.. Member.DescendantNodes().Select(p => Model.GetOperation(p)).OfType<ILocalReferenceOperation>().Where(p => p.Local.Equals(local, SymbolEqualityComparer.Default))];
 
             Result = ReferenceList.Any(OperationRules.IsWrittenReference) && ReferenceList.Any(p => IsCapturedByClosure(p, Declaration));

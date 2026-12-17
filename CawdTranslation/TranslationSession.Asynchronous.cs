@@ -240,7 +240,7 @@ internal sealed partial class TranslationSession
     // await Task.WhenAll(<<task1>>, ..., <<taskN>>): the calls create their tasks in order, then the tasks are awaited in order.
     private void WriteWhenAll(BodyContext context, IInvocationOperation whenAll, Counterpart counterpart)
     {
-        SemanticModel Model = GetSemanticModel(whenAll.Syntax.SyntaxTree);
+        SemanticModel Model = Sources.GetSemanticModel(whenAll.Syntax.SyntaxTree);
         List<(string Name, IMethodSymbol Method)> TaskList = [];
 
         if (whenAll.Syntax is not InvocationExpressionSyntax { ArgumentList.Arguments: SeparatedSyntaxList<ArgumentSyntax> Arguments })

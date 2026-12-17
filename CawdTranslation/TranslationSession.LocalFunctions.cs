@@ -108,7 +108,7 @@ internal sealed partial class TranslationSession
         bool IsInitialized = Declaration is VariableDeclaratorSyntax { Initializer: not null } or ForEachStatementSyntax or CatchDeclarationSyntax ||
                              (Declaration is SingleVariableDesignationSyntax && Declaration.FirstAncestorOrSelf<ForEachVariableStatementSyntax>() is ForEachVariableStatementSyntax ForEach && ForEach.Variable.Span.Contains(Declaration.Span));
 
-        return IsInitialized && !member.DeclaringSyntaxReferences.Select(p => p.GetSyntax()).Any(p => GetSemanticModel(p.SyntaxTree).GetOperation(p) is IOperation Body &&
+        return IsInitialized && !member.DeclaringSyntaxReferences.Select(p => p.GetSyntax()).Any(p => Sources.GetSemanticModel(p.SyntaxTree).GetOperation(p) is IOperation Body &&
             Body.DescendantsAndSelf().OfType<ILocalReferenceOperation>().Any(q => q.Local.Equals(local, SymbolEqualityComparer.Default) && OperationRules.IsWrittenReference(q)));
     }
 
@@ -119,7 +119,7 @@ internal sealed partial class TranslationSession
     /// <param name="syntax">The local function.</param>
     private void WriteLocalFunction(DafnyWriter writer, LocalFunctionStatementSyntax syntax)
     {
-        IMethodSymbol LocalFunction = GetSemanticModel(syntax.SyntaxTree).GetDeclaredSymbol(syntax) ?? throw new InvalidOperationException($"The local function {syntax.Identifier} has no symbol.");
+        IMethodSymbol LocalFunction = Sources.GetSemanticModel(syntax.SyntaxTree).GetDeclaredSymbol(syntax) ?? throw new InvalidOperationException($"The local function {syntax.Identifier} has no symbol.");
         Counterpart NameCounterpart = Counterpart.Of(syntax.Identifier);
 
         SupportRules.CheckMemberModifiers(syntax.Modifiers, [SyntaxKind.StaticKeyword], LocalFunction);

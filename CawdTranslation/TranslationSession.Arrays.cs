@@ -134,11 +134,11 @@ internal sealed partial class TranslationSession
 
             IOperation Element = elements[i];
 
-            WriteSibling(ref IsAbandoned, () => WriteValue(writer, Element));
+            Recovery.WriteSibling(ref IsAbandoned, () => WriteValue(writer, Element));
         }
 
         writer.Write("]", counterpart);
-        ThrowIfAbandoned(IsAbandoned);
+        ErrorRecovery.ThrowIfAbandoned(IsAbandoned);
     }
 
     // A creation is translated in place in a direct position, and hoisted into a temporary variable elsewhere, whose type cannot be null, even if the type of
@@ -207,10 +207,10 @@ internal sealed partial class TranslationSession
 
             IOperation Element = collection.Elements[i];
 
-            WriteSibling(ref IsAbandoned, () => WriteSequencePart(Sequence, Element, type.ElementType, counterpart));
+            Recovery.WriteSibling(ref IsAbandoned, () => WriteSequencePart(Sequence, Element, type.ElementType, counterpart));
         }
 
-        ThrowIfAbandoned(IsAbandoned);
+        ErrorRecovery.ThrowIfAbandoned(IsAbandoned);
         return TranslateArrayFromSequence(collection, type, Sequence, counterpart);
     }
 

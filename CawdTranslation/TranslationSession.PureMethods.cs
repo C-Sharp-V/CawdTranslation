@@ -37,9 +37,9 @@ internal sealed partial class TranslationSession
         IMethodSymbol Definition = method.OriginalDefinition;
 
         // A member of an extension block is in the compilation that declares it.
-        return IsOwnSource(Definition) || (!Definition.DeclaringSyntaxReferences.IsEmpty && Definition.ContainingType.IsExtension)
+        return Sources.IsOwnSource(Definition) || (!Definition.DeclaringSyntaxReferences.IsEmpty && Definition.ContainingType.IsExtension)
             ? Definition
-            : TryResolveInCompilations(Definition.ContainingType, out INamedTypeSymbol? SourceType)
+            : Sources.TryResolve(Definition.ContainingType, out INamedTypeSymbol? SourceType)
                 ? SourceType.GetMembers(Definition.Name).OfType<IMethodSymbol>().FirstOrDefault(p => Identifiers.GetMemberId(p) == Identifiers.GetMemberId(Definition))
                 : null;
     }
@@ -141,7 +141,7 @@ internal sealed partial class TranslationSession
     // conditions are bound in the original compilation.
     private IOperation? FindStatefulContractPart(IMethodSymbol method)
     {
-        foreach (BoundCondition Condition in GetBoundConditions(ToOriginalMethod(method)))
+        foreach (BoundCondition Condition in GetBoundConditions(Sources.ToOriginalMethod(method)))
         {
             if (FindStatefulPart(Condition.Operation, Condition.Synthetic) is IOperation Part)
                 return Part;

@@ -39,7 +39,7 @@ internal sealed partial class TranslationSession
             return Remember(Method, Method.Name == LinqRules.ToFrozenDictionaryName);
 
         // A method of another compilation of the list is decided by its source, and a method declared in the framework by its contract.
-        if (!IsOwnSource(Method))
+        if (!Sources.IsOwnSource(Method))
         {
             IMethodSymbol Resolved = ResolveMember(Method, Location.None).OriginalDefinition;
 
@@ -50,7 +50,7 @@ internal sealed partial class TranslationSession
 
         // A root method without source that is declared, in the framework, in an external type or in another compilation of the list, decides with its own rule, so
         // that the methods that override or implement it have its Dafny signature. A root method that the framework excludes doesn't constrain them.
-        if (Root.DeclaringSyntaxReferences.IsEmpty && (framework.IsDeclaredMethod(Root) || IsDeclaredExternalMethod(Root) || TryResolveInCompilations(Root.ContainingType, out _)))
+        if (Root.DeclaringSyntaxReferences.IsEmpty && (framework.IsDeclaredMethod(Root) || IsDeclaredExternalMethod(Root) || Sources.TryResolve(Root.ContainingType, out _)))
             return Remember(Method, CanThrow(Root));
 
         // A generated method can throw, unless it overrides or implements a method whose rule gives it its Dafny signature.
@@ -119,7 +119,7 @@ internal sealed partial class TranslationSession
     {
         foreach (SyntaxNode Declaration in method.DeclaringSyntaxReferences.Select(p => p.GetSyntax()))
         {
-            SemanticModel Model = GetSemanticModel(Declaration.SyntaxTree);
+            SemanticModel Model = Sources.GetSemanticModel(Declaration.SyntaxTree);
 
             // The bodies of local functions and lambdas are analyzed when they are called.
             foreach (SyntaxNode Node in Declaration.DescendantNodes(p => p == Declaration || p is not (LocalFunctionStatementSyntax or AnonymousFunctionExpressionSyntax) || LinqRules.IsLinqLambda(p, Model)))
@@ -527,7 +527,7 @@ internal sealed partial class TranslationSession
         Counterpart OpenCounterpart = body is not null ? Counterpart.Of(body.OpenBraceToken) : expressionBody is not null ? Counterpart.Of(expressionBody.ArrowToken) : nameCounterpart;
         Counterpart CloseCounterpart = body is not null ? Counterpart.Of(body.CloseBraceToken) : OpenCounterpart;
 
-        ReportProgress();
+        Progress.Report();
         writer.Write("{", OpenCounterpart);
         writer.WriteLine();
         writer.Indent();

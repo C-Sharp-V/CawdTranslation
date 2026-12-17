@@ -46,7 +46,7 @@ internal sealed partial class TranslationSession
             WriteThisInvariantClause(writer, member);
 
         foreach (BoundCondition Condition in GetPreconditions(member))
-            _ = Recover(() => WriteClause(writer, RequiresKeyword, Condition, GetParameterWriters(member, Condition, isPostcondition: false, isThrowing: false), returnValue: null, thisReplacement: null, isGuarded: false));
+            _ = Recovery.Recover(() => WriteClause(writer, RequiresKeyword, Condition, GetParameterWriters(member, Condition, isPostcondition: false, isThrowing: false), returnValue: null, thisReplacement: null, isGuarded: false));
 
         // Constructors get no clause from nullable analysis attributes.
         if (member.MethodKind != MethodKind.Constructor)
@@ -68,7 +68,7 @@ internal sealed partial class TranslationSession
         try
         {
             foreach (BoundCondition Condition in GetBoundConditions(member).Where(p => p.Condition.IsPostcondition))
-                _ = Recover(() => WriteClause(writer, EnsuresKeyword, Condition, GetParameterWriters(member, Condition, isPostcondition: true, isThrowing), GetReturnValueName(member, isThrowing), thisReplacement, isGuarded: isThrowing));
+                _ = Recovery.Recover(() => WriteClause(writer, EnsuresKeyword, Condition, GetParameterWriters(member, Condition, isPostcondition: true, isThrowing), GetReturnValueName(member, isThrowing), thisReplacement, isGuarded: isThrowing));
         }
         finally
         {
@@ -95,7 +95,7 @@ internal sealed partial class TranslationSession
         {
             DafnyWriter Value = new();
 
-            _ = Recover(() =>
+            _ = Recovery.Recover(() =>
             {
                 CheckBypassedPrecondition(Condition);
                 Value.WriteText(parameter, CounterpartRules.CounterpartOf(member));

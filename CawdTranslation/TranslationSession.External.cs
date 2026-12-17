@@ -62,7 +62,7 @@ internal sealed partial class TranslationSession
 
     private bool IsExternalCandidate(AssemblyIdentity identity)
         => identity.Name.Length > 0 &&
-           !compilations.Any(p => string.Equals(p.Assembly.Identity.Name, identity.Name, StringComparison.OrdinalIgnoreCase)) &&
+           !Sources.HasAssembly(identity.Name) &&
            !(IsBuildingFramework && framework.IsRuntimeAssembly(identity.Name));
 
     /// <summary>

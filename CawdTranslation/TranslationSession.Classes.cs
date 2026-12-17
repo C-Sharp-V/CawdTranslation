@@ -86,14 +86,14 @@ internal sealed partial class TranslationSession
 
         foreach (InstanceField Field in DeclarationRules.GetInstanceFields(type))
         {
-            _ = Recover(() => WriteField(writer, Field));
+            _ = Recovery.Recover(() => WriteField(writer, Field));
             IsFirst = false;
         }
 
         foreach (IMethodSymbol Constructor in type.InstanceConstructors.Where(p => !DeclarationRules.IsGeneratedCopyConstructor(p) && !IsExcludedMember(p)))
         {
             BodyText.WriteSeparator(writer, ref IsFirst);
-            _ = Recover(() => WriteConstructorBodyMethod(writer, Constructor));
+            _ = Recovery.Recover(() => WriteConstructorBodyMethod(writer, Constructor));
         }
 
         WritePositionalProperties(writer, type, ref IsFirst);
@@ -114,15 +114,15 @@ internal sealed partial class TranslationSession
 
         foreach (MemberDeclarationSyntax Member in parts.SelectMany(p => p.Members))
         {
-            StartMemberProgress(Member);
+            Progress.StartMember(Member);
 
-            SemanticModel Model = GetSemanticModel(Member.SyntaxTree);
+            SemanticModel Model = Sources.GetSemanticModel(Member.SyntaxTree);
 
             if (Member is MethodDeclarationSyntax Method)
             {
                 IMethodSymbol MethodSymbol = Model.GetDeclaredSymbol(Method) ?? throw SupportRules.UnsupportedKind(type);
 
-                if (DeclarationRules.IsRecordEqualityMember(type, MethodSymbol) || IsUnsupportedSymbol(MethodSymbol))
+                if (DeclarationRules.IsRecordEqualityMember(type, MethodSymbol) || Recovery.IsUnsupportedSymbol(MethodSymbol))
                     continue;
 
                 if (IsExcludedMember(MethodSymbol))
@@ -132,13 +132,13 @@ internal sealed partial class TranslationSession
                 }
 
                 BodyText.WriteSeparator(writer, ref isFirst);
-                _ = Recover(() => WriteMethod(writer, MethodSymbol, Method));
+                _ = Recovery.Recover(() => WriteMethod(writer, MethodSymbol, Method));
             }
             else if (Member is PropertyDeclarationSyntax Property)
             {
                 IPropertySymbol PropertySymbol = Model.GetDeclaredSymbol(Property) ?? throw SupportRules.UnsupportedKind(type);
 
-                if (IsUnsupportedSymbol(PropertySymbol))
+                if (Recovery.IsUnsupportedSymbol(PropertySymbol))
                     continue;
 
                 if (IsExcludedMember(PropertySymbol))
@@ -148,9 +148,9 @@ internal sealed partial class TranslationSession
                 }
 
                 BodyText.WriteSeparator(writer, ref isFirst);
-                _ = Recover(() => WriteProperty(writer, PropertySymbol, Property));
+                _ = Recovery.Recover(() => WriteProperty(writer, PropertySymbol, Property));
             }
-            else if (Member is ExtensionBlockDeclarationSyntax Block && !(Model.GetDeclaredSymbol(Block) is ISymbol BlockSymbol && IsUnsupportedSymbol(BlockSymbol)))
+            else if (Member is ExtensionBlockDeclarationSyntax Block && !(Model.GetDeclaredSymbol(Block) is ISymbol BlockSymbol && Recovery.IsUnsupportedSymbol(BlockSymbol)))
             {
                 WriteExtensionBlock(writer, Block, ref isFirst);
             }
@@ -177,13 +177,13 @@ internal sealed partial class TranslationSession
         foreach (IMethodSymbol Constructor in type.InstanceConstructors.Where(p => !DeclarationRules.IsGeneratedCopyConstructor(p) && !IsExcludedMember(p) && !NeedsInitializerConstructor(type, p)))
         {
             BodyText.WriteSeparator(writer, ref IsFirst);
-            _ = Recover(() => WriteConstructor(writer, Constructor));
+            _ = Recovery.Recover(() => WriteConstructor(writer, Constructor));
         }
 
         foreach ((IMethodSymbol Constructor, List<ISymbol> Members) in GetInitializerConstructors(type))
         {
             BodyText.WriteSeparator(writer, ref IsFirst);
-            _ = Recover(() => WriteConstructor(writer, Constructor, Members));
+            _ = Recovery.Recover(() => WriteConstructor(writer, Constructor, Members));
         }
 
         if (type.IsRecord)
@@ -220,7 +220,7 @@ internal sealed partial class TranslationSession
     private void CheckClassMembers(INamedTypeSymbol type)
     {
         foreach (ISymbol Member in type.GetMembers().Where(p => !p.IsImplicitlyDeclared))
-            _ = RecoverSymbol(Member, () => CheckMember(type, Member));
+            _ = Recovery.RecoverSymbol(Member, () => CheckMember(type, Member));
     }
 
     // A generated member and an unverified member are checked for what their declaration without body can stand for. The accessors of an unverified property

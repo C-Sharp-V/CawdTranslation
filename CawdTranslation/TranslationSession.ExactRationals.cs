@@ -259,7 +259,7 @@ internal sealed partial class TranslationSession
            TypeRules.IsExternalValueType(field.Type) &&
            field.Initializer is EqualsValueClauseSyntax Initializer &&
            type.StaticConstructors.All(p => p.IsImplicitlyDeclared) &&
-           GetSemanticModel(Initializer.SyntaxTree).GetOperation(Initializer.Value) is IOperation Value &&
+           Sources.GetSemanticModel(Initializer.SyntaxTree).GetOperation(Initializer.Value) is IOperation Value &&
            IsExternalValueConstantExpression(OperationRules.GetConvertedOperation(Value));
 
     // Constants, and the creations, operators, conversions and calls of framework functions that read no mutable state, applied to constants.

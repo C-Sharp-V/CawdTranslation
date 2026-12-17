@@ -142,7 +142,7 @@ internal sealed partial class TranslationSession
     // The name of the trait of System.Exception.
     private string GetExceptionTraitName(Location location)
     {
-        INamedTypeSymbol Exception = compilations.Select(p => p.GetTypeByMetadataName(ExceptionName)).FirstOrDefault(p => p is not null)
+        INamedTypeSymbol Exception = Sources.FindType(ExceptionName)
             ?? throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, "The type System.Exception is not found.", location);
 
         RequireType(Exception);
@@ -185,7 +185,7 @@ internal sealed partial class TranslationSession
     private void WriteCatchClause(BodyContext context, CatchClauseSyntax clause, string suffix, string exceptionTrait)
     {
         DafnyWriter Writer = context.Writer;
-        SemanticModel Model = GetSemanticModel(clause.SyntaxTree);
+        SemanticModel Model = Sources.GetSemanticModel(clause.SyntaxTree);
         Counterpart CatchCounterpart = Counterpart.Of(clause.CatchKeyword);
         INamedTypeSymbol? Type = clause.Declaration is CatchDeclarationSyntax Declaration ? Model.GetTypeInfo(Declaration.Type).Type as INamedTypeSymbol : null;
         bool IsAll = Type is null || AttributeRules.GetFullName(Type) == ExceptionName;

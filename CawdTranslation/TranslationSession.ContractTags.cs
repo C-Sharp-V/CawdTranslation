@@ -53,7 +53,7 @@ internal sealed partial class TranslationSession
                 XmlTextAttributeSyntax? Attribute = null;
 
                 // A malformed tag is reported, and the other tags are still read.
-                _ = Recover(() => Attribute = GetConditionAttribute(member, Name, Attributes, IsPostcondition, Property));
+                _ = Recovery.Recover(() => Attribute = GetConditionAttribute(member, Name, Attributes, IsPostcondition, Property));
 
                 if (Attribute is XmlTextAttributeSyntax Condition)
                 {

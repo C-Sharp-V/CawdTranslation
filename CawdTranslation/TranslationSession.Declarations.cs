@@ -86,7 +86,7 @@ internal sealed partial class TranslationSession
     private void CheckInterfaceMembers(INamedTypeSymbol type)
     {
         foreach (ISymbol Member in type.GetMembers())
-            _ = RecoverSymbol(Member, () => CheckInterfaceMember(type, Member));
+            _ = Recovery.RecoverSymbol(Member, () => CheckInterfaceMember(type, Member));
     }
 
     private static void CheckInterfaceMember(INamedTypeSymbol type, ISymbol member)
@@ -129,7 +129,7 @@ internal sealed partial class TranslationSession
     {
         foreach (TypeDeclarationSyntax Part in parts)
             foreach (BaseTypeSyntax BaseSyntax in Part.BaseList?.Types ?? default)
-                if (GetSemanticModel(Part.SyntaxTree).GetTypeInfo(BaseSyntax.Type).Type is ITypeSymbol Bound && Bound.Equals(baseType, SymbolEqualityComparer.Default))
+                if (Sources.GetSemanticModel(Part.SyntaxTree).GetTypeInfo(BaseSyntax.Type).Type is ITypeSymbol Bound && Bound.Equals(baseType, SymbolEqualityComparer.Default))
                     return BaseSyntax;
 
         return null;
