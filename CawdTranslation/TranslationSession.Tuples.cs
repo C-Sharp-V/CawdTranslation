@@ -68,7 +68,7 @@ internal sealed partial class TranslationSession
             writer.Write("!", OperatorCounterpart);
 
         if (GetTupleUnderlyingType(Type).Equals(GetTupleUnderlyingType(RightType), SymbolEqualityComparer.Default))
-            WriteEquality(writer, Type, p => p.Append(Left), p => p.Append(Right), OperatorCounterpart, binary.Syntax.GetLocation());
+            Equalities.WriteEquality(writer, Type, p => p.Append(Left), p => p.Append(Right), OperatorCounterpart, binary.Syntax.GetLocation());
         else
             WriteMixedTupleEquality(writer, binary, (INamedTypeSymbol)Type, (INamedTypeSymbol)RightType, Left, Right, OperatorCounterpart);
     }
@@ -93,7 +93,7 @@ internal sealed partial class TranslationSession
 
             if (LeftElementType.Equals(RightElementType, SymbolEqualityComparer.Default))
             {
-                WriteEquality(writer, LeftElementType, p => WriteTupleElement(p, left, Index, counterpart), p => WriteTupleElement(p, right, Index, counterpart), counterpart, BinaryLocation);
+                Equalities.WriteEquality(writer, LeftElementType, p => WriteTupleElement(p, left, Index, counterpart), p => WriteTupleElement(p, right, Index, counterpart), counterpart, BinaryLocation);
                 continue;
             }
 
@@ -101,12 +101,12 @@ internal sealed partial class TranslationSession
             {
                 bool IsLeftNullable = TypeRules.IsNullableOf(LeftElementType, RightElementType);
 
-                WriteEquality(writer,
-                              IsLeftNullable ? LeftElementType : RightElementType,
-                              p => WriteTupleElement(p, left, Index, isWrapped: !IsLeftNullable, counterpart),
-                              p => WriteTupleElement(p, right, Index, isWrapped: IsLeftNullable, counterpart),
-                              counterpart,
-                              BinaryLocation);
+                Equalities.WriteEquality(writer,
+                                         IsLeftNullable ? LeftElementType : RightElementType,
+                                         p => WriteTupleElement(p, left, Index, isWrapped: !IsLeftNullable, counterpart),
+                                         p => WriteTupleElement(p, right, Index, isWrapped: IsLeftNullable, counterpart),
+                                         counterpart,
+                                         BinaryLocation);
                 continue;
             }
 
@@ -115,12 +115,12 @@ internal sealed partial class TranslationSession
 
             ITypeSymbol CommonType = Compilation.ClassifyCommonConversion(LeftElementType, RightElementType).IsImplicit ? RightElementType : LeftElementType;
 
-            WriteEquality(writer,
-                          CommonType,
-                          p => WriteNumericConversion(p, q => WriteTupleElement(q, left, Index, counterpart), LeftElementType, CommonType, counterpart),
-                          p => WriteNumericConversion(p, q => WriteTupleElement(q, right, Index, counterpart), RightElementType, CommonType, counterpart),
-                          counterpart,
-                          BinaryLocation);
+            Equalities.WriteEquality(writer,
+                                     CommonType,
+                                     p => Conversions.WriteNumericConversion(p, q => WriteTupleElement(q, left, Index, counterpart), LeftElementType, CommonType, counterpart),
+                                     p => Conversions.WriteNumericConversion(p, q => WriteTupleElement(q, right, Index, counterpart), RightElementType, CommonType, counterpart),
+                                     counterpart,
+                                     BinaryLocation);
         }
 
         writer.Write(")", counterpart);

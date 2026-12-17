@@ -85,7 +85,7 @@ internal sealed partial class TranslationSession
 
         if (TypeRules.IsSameOrBase(Destination, Source))
         {
-            CheckFollowedBase(Destination, Source, $"The as operator in {conversion.Syntax}", AsLocation);
+            Conversions.CheckFollowedBase(Destination, Source, $"The as operator in {conversion.Syntax}", AsLocation);
             WriteValue(writer, conversion.Operand);
             return;
         }
@@ -93,7 +93,7 @@ internal sealed partial class TranslationSession
         if (!TypeRules.IsSameOrBase(Source, Destination))
             throw UnsupportedException.Create(UnsupportedCode.AsOperator, $"The types of the as operator in {conversion.Syntax} are not related.", AsLocation);
 
-        CheckFollowedBase(Source, Destination, $"The as operator in {conversion.Syntax}", AsLocation);
+        Conversions.CheckFollowedBase(Source, Destination, $"The as operator in {conversion.Syntax}", AsLocation);
 
         DafnyWriter Value = new();
         WriteValue(Value, conversion.Operand);
@@ -108,9 +108,9 @@ internal sealed partial class TranslationSession
 
         writer.Append(Value);
         writer.WriteText(" is ", AsCounterpart);
-        WriteNonNullTypeName(writer, Destination, AsCounterpart, AsLocation);
+        Conversions.WriteNonNullTypeName(writer, Destination, AsCounterpart, AsLocation);
         writer.WriteText(" then ", AsCounterpart);
-        WriteConvertedValue(writer, Value, Destination, AsCounterpart, AsLocation);
+        Conversions.WriteConvertedValue(writer, Value, Destination, AsCounterpart, AsLocation);
         writer.WriteText(" else null)", AsCounterpart);
     }
 

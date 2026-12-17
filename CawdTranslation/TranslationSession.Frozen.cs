@@ -50,6 +50,6 @@ internal sealed partial class TranslationSession
             Values.Append(Source);
 
         ValueText.WriteParts(Call, NameCounterpart, "FrozenDictionaryOf(", Keys, ", ", Values, ")");
-        writer.Append(WriteThrowingCall(Context, Type, Call, NameCounterpart));
+        writer.Append(Parts.WriteThrowingCall(Context, Type, Call, NameCounterpart));
     }
 }

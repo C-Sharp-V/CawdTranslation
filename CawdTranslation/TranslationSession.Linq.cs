@@ -218,7 +218,7 @@ internal sealed partial class TranslationSession
                     string Bound = CreateBoundVariable();
 
                     ValueText.WriteParts(writer, NameCounterpart, $"(exists {Bound} {QuantifierAttribute} | 0 <= {Bound} < |", Source, "| :: ");
-                    WriteEquality(writer, GetLinqElementType(query), p => ValueText.WriteParts(p, NameCounterpart, Source, $"[{Bound}]"), p => p.Append(Argument), NameCounterpart, QueryLocation);
+                    Equalities.WriteEquality(writer, GetLinqElementType(query), p => ValueText.WriteParts(p, NameCounterpart, Source, $"[{Bound}]"), p => p.Append(Argument), NameCounterpart, QueryLocation);
                     writer.Write(")", NameCounterpart);
                     break;
                 }
@@ -239,7 +239,7 @@ internal sealed partial class TranslationSession
                         Matching.Append(Source);
 
                     ValueText.WriteParts(writer, NameCounterpart, "(if |", Matching, "| > 0 then ", Matching, "[0] else ");
-                    WriteDefaultValue(writer, query.Type, query);
+                    Defaults.WriteDefaultValue(writer, query.Type, query);
                     writer.Write(")", NameCounterpart);
                     break;
                 }
@@ -249,7 +249,7 @@ internal sealed partial class TranslationSession
                     string Bound = CreateBoundVariable();
 
                     ValueText.WriteParts(writer, NameCounterpart, "(|", Source, "| == |", Argument, $"| && forall {Bound} {QuantifierAttribute} | 0 <= {Bound} < |", Source, "| :: ");
-                    WriteEquality(writer, GetLinqElementType(query), p => ValueText.WriteParts(p, NameCounterpart, Source, $"[{Bound}]"), p => ValueText.WriteParts(p, NameCounterpart, Argument, $"[{Bound}]"), NameCounterpart, QueryLocation);
+                    Equalities.WriteEquality(writer, GetLinqElementType(query), p => ValueText.WriteParts(p, NameCounterpart, Source, $"[{Bound}]"), p => ValueText.WriteParts(p, NameCounterpart, Argument, $"[{Bound}]"), NameCounterpart, QueryLocation);
                     writer.Write(")", NameCounterpart);
                     break;
                 }
@@ -276,7 +276,7 @@ internal sealed partial class TranslationSession
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedLinqCall, $"The element type {ElementType.ToDisplayString()} of {query.Syntax} is not known to be a value type or a reference type.", query.Syntax.GetLocation());
 
         ValueText.WriteParts(writer, counterpart, "(if |", sequence, "| > 0 then ", Function, sequence, ", ", key, ") else ");
-        WriteDefaultValue(writer, query.Type, query);
+        Defaults.WriteDefaultValue(writer, query.Type, query);
         writer.Write(")", counterpart);
     }
 

@@ -100,7 +100,7 @@ internal sealed partial class TranslationSession
             DafnyWriter Narrowed = new();
 
             Narrowed.Write("(", counterpart);
-            WriteConvertedValue(Narrowed, value, Named, counterpart, pattern.Syntax.GetLocation());
+            Conversions.WriteConvertedValue(Narrowed, value, Named, counterpart, pattern.Syntax.GetLocation());
             Narrowed.Write(")", counterpart);
             return Narrowed;
         }

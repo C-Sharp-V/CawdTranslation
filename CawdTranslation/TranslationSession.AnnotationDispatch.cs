@@ -78,10 +78,10 @@ internal sealed partial class TranslationSession
 
     // Whether the translated types differ, in which case only the annotation of the type itself, and not those of its type arguments or elements, can differ.
     private bool IsAnnotationDifferent(IMethodSymbol method, ITypeSymbol type, ITypeSymbol implementedType, Location location)
-        => GetDafnyTypeText(type, location) != GetDafnyTypeText(implementedType, location) &&
-           (HasDifferentNestedAnnotations(type, implementedType, location)
-               ? throw UnsupportedException.Create(UnsupportedCode.NullableAnnotationConversion, $"The method {method.ToDisplayString()} has the type {type.ToDisplayString()}, which differs from {implementedType.ToDisplayString()} in the method it overrides or implements, in the nullable annotations of its type arguments or elements.", location)
-               : true);
+        => Conversions.GetDafnyTypeText(type, location) != Conversions.GetDafnyTypeText(implementedType, location) &&
+           (Conversions.HasDifferentNestedAnnotations(type, implementedType, location)
+                           ? throw UnsupportedException.Create(UnsupportedCode.NullableAnnotationConversion, $"The method {method.ToDisplayString()} has the type {type.ToDisplayString()}, which differs from {implementedType.ToDisplayString()} in the method it overrides or implements, in the nullable annotations of its type arguments or elements.", location)
+                           : true);
 
     private bool HasContractClauses(IMethodSymbol method)
     {

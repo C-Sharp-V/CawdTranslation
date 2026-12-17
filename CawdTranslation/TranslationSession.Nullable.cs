@@ -50,7 +50,7 @@ internal sealed partial class TranslationSession
         if (invocation.Arguments.Length > 0)
             WriteValue(writer, invocation.Arguments[0].Value);
         else
-            WriteDefaultValue(writer, TypeRules.GetNullableUnderlyingType(OperationRules.GetDeclaredType(Instance)), invocation);
+            Defaults.WriteDefaultValue(writer, TypeRules.GetNullableUnderlyingType(OperationRules.GetDeclaredType(Instance)), invocation);
 
         writer.Write(")", NameCounterpart);
     }
@@ -95,7 +95,7 @@ internal sealed partial class TranslationSession
             if (binary.OperatorKind == BinaryOperatorKind.NotEquals)
                 writer.Write("!", OperatorCounterpart);
 
-            WriteEquality(writer, binary.LeftOperand.Type, p => p.Append(Left), p => p.Append(Right), OperatorCounterpart, BinaryLocation);
+            Equalities.WriteEquality(writer, binary.LeftOperand.Type, p => p.Append(Left), p => p.Append(Right), OperatorCounterpart, BinaryLocation);
             return;
         }
 

@@ -220,7 +220,7 @@ internal sealed partial class TranslationSession
 
         if (IsThrowing)
         {
-            BodyText.WriteTemporary(context, name, p => WriteOutcomeOf(p, ResultType, counterpart), Call, counterpart);
+            BodyText.WriteTemporary(context, name, p => Parts.WriteOutcomeOf(p, ResultType, counterpart), Call, counterpart);
         }
         else if (ResultType is not null)
         {

@@ -202,11 +202,11 @@ internal sealed partial class TranslationSession
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedElementAccess, $"The element access {property.Syntax} is not supported.", TargetLocation);
 
         if (Property.SetMethod is IMethodSymbol Setter)
-            CheckExternalReceiver(property.Instance?.Type, Setter, TargetLocation);
+            Parts.CheckExternalReceiver(property.Instance?.Type, Setter, TargetLocation);
 
         if (Property.IsStatic)
         {
-            WriteStaticPrefix(Prefix, Property.ContainingType, NameCounterpart, TargetLocation);
+            Parts.WriteStaticPrefix(Prefix, Property.ContainingType, NameCounterpart, TargetLocation);
         }
         else if (property.Instance is null or IInstanceReferenceOperation or IParameterReferenceOperation or ILocalReferenceOperation)
         {
@@ -282,7 +282,7 @@ internal sealed partial class TranslationSession
         IMethodSymbol Resolved = Members.ResolveMember(Getter, location);
 
         return Analysis.CanThrow(Resolved)
-            ? WriteThrowingCall(context, Getter.ReturnType, Read, counterpart)
+            ? Parts.WriteThrowingCall(context, Getter.ReturnType, Read, counterpart)
             : Hoister.WriteValueTemporary(context, Read, Getter.ReturnType, counterpart, location);
     }
 
@@ -322,7 +322,7 @@ internal sealed partial class TranslationSession
 
         if (Analysis.CanThrow(Setter))
         {
-            _ = WriteThrowingCall(context, returnType: null, Call, operatorCounterpart);
+            _ = Parts.WriteThrowingCall(context, returnType: null, Call, operatorCounterpart);
             return;
         }
 
@@ -373,7 +373,7 @@ internal sealed partial class TranslationSession
         DafnyWriter NewValue = new();
 
         if (IsString)
-            WriteStringFunction(NewValue, (INamedTypeSymbol)TargetType, MethodAnalysis.ConcatName, p => p.Append(Read), p => p.Append(Value), OperatorCounterpart, CompoundLocation, compound.Syntax.ToString());
+            Equalities.WriteStringFunction(NewValue, (INamedTypeSymbol)TargetType, MethodAnalysis.ConcatName, p => p.Append(Read), p => p.Append(Value), OperatorCounterpart, CompoundLocation, compound.Syntax.ToString());
         else if (IsFloat)
             ValueText.WriteFloatCompound(NewValue, compound.OperatorKind, TargetType, compound, Read, p => p.Append(Value));
         else if (IsEnum)
@@ -401,7 +401,7 @@ internal sealed partial class TranslationSession
         if (function is not null)
         {
             writer.WriteText($"{function}_{Types.GetNumericName(operatorType)}(", counterpart);
-            WriteNumericConversion(writer, p => p.Append(read), targetType, operatorType, counterpart);
+            Conversions.WriteNumericConversion(writer, p => p.Append(read), targetType, operatorType, counterpart);
             writer.WriteText(", ", counterpart);
             writer.Append(value);
             writer.Write(")", counterpart);
@@ -411,7 +411,7 @@ internal sealed partial class TranslationSession
             if (HasOutConversion)
                 writer.Write("(", counterpart);
 
-            WriteNumericConversion(writer, p => p.Append(read), targetType, operatorType, counterpart);
+            Conversions.WriteNumericConversion(writer, p => p.Append(read), targetType, operatorType, counterpart);
             writer.WriteText($" {dafnyOperator} ", counterpart);
             writer.Write("(", counterpart);
             writer.Append(value);

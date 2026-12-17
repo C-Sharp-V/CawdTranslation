@@ -39,7 +39,7 @@ internal sealed partial class TranslationSession
         DafnyWriter Value = Hoister.TranslateValue(context, Exception, isDirect: true);
         string Temporary = context.CreateTemporary();
 
-        BodyText.WriteTemporary(context, Temporary, p => WriteNonNullTypeName(p, Type, keyword, exception.GetLocation()), Value, keyword);
+        BodyText.WriteTemporary(context, Temporary, p => Conversions.WriteNonNullTypeName(p, Type, keyword, exception.GetLocation()), Value, keyword);
         BodyText.WriteExceptionExit(context, Temporary, keyword);
     }
 
@@ -214,7 +214,7 @@ internal sealed partial class TranslationSession
                 Writer.WriteText(": ", NameCounterpart);
                 Types.WriteType(Writer, Type.WithNullableAnnotation(NullableAnnotation.NotAnnotated), NameCounterpart, clause.GetLocation());
                 Writer.WriteText(" := ", NameCounterpart);
-                WriteConvertedValue(Writer, Exception, Type, NameCounterpart, clause.GetLocation());
+                Conversions.WriteConvertedValue(Writer, Exception, Type, NameCounterpart, clause.GetLocation());
                 Writer.Write(";", NameCounterpart);
             }
             else
@@ -269,7 +269,7 @@ internal sealed partial class TranslationSession
     {
         DafnyWriter Name = new();
 
-        WriteNonNullTypeName(Name, type, Counterpart.Of(clause.CatchKeyword), clause.GetLocation());
+        Conversions.WriteNonNullTypeName(Name, type, Counterpart.Of(clause.CatchKeyword), clause.GetLocation());
         return Name.ToFile(string.Empty).Content;
     }
 

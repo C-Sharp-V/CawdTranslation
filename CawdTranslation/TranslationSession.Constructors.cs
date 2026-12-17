@@ -13,63 +13,6 @@ using Microsoft.CodeAnalysis.Operations;
 /// </content>
 internal sealed partial class TranslationSession
 {
-    /// <summary>
-    /// Gets whether a type has a default value: the value of a field before any initializer or constructor runs.
-    /// </summary>
-    /// <param name="type">The type.</param>
-    /// <returns><see langword="true"/> if the type has a default value; otherwise, <see langword="false"/>.</returns>
-    public bool HasDefault(ITypeSymbol type)
-        => TypeRules.IsIntegerType(type) || TypeRules.IsFloatType(type) || type.SpecialType is SpecialType.System_Boolean or SpecialType.System_Char || type.TypeKind == TypeKind.Enum ||
-           type.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T ||
-           (type is INamedTypeSymbol { IsTupleType: true } Tuple && Tuple.TupleElements.All(p => HasDefault(p.Type))) ||
-           (type.IsReferenceType && type.TypeKind != TypeKind.Delegate && type is not ITypeParameterSymbol && TypeRules.CanBeNull(type)) ||
-           (type is INamedTypeSymbol Structure && HasStructureDefault(Structure));
-
-    private void WriteDefault(DafnyWriter writer, ITypeSymbol type, Counterpart counterpart)
-    {
-        if (type is INamedTypeSymbol Structure && HasStructureDefault(Structure))
-        {
-            WriteStructureDefault(writer, Structure, counterpart);
-        }
-        else if (TypeRules.IsIntegerType(type) || type.SpecialType == SpecialType.System_Char || type.TypeKind == TypeKind.Enum)
-        {
-            writer.Write("0", counterpart);
-        }
-        else if (TypeRules.IsFloatType(type))
-        {
-            writer.WriteText(ValueText.FormatFloat(0, TypeRules.GetFloatSize(type)), counterpart);
-        }
-        else if (type.SpecialType == SpecialType.System_Boolean)
-        {
-            writer.Write("false", counterpart);
-        }
-        else if (type.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T || TypeRules.IsExternalValueType(type))
-        {
-            writer.Write("NoValue", counterpart);
-        }
-        else if (type is INamedTypeSymbol { IsTupleType: true } Tuple)
-        {
-            writer.Write("(", counterpart);
-
-            for (int i = 0; i < Tuple.TupleElements.Length; i++)
-            {
-                if (i > 0)
-                {
-                    writer.Write(",", counterpart);
-                    writer.WriteSpace();
-                }
-
-                WriteDefault(writer, Tuple.TupleElements[i].Type, counterpart);
-            }
-
-            writer.Write(")", counterpart);
-        }
-        else
-        {
-            writer.Write("null", counterpart);
-        }
-    }
-
     // var <<#name>>: <<type>>, or const for a readonly field, the backing field of a property with no set accessor, or a captured parameter.
     private void WriteField(DafnyWriter writer, InstanceField field, Action<DafnyWriter>? writeValue = null)
     {
@@ -259,7 +202,7 @@ internal sealed partial class TranslationSession
         {
             if (IsLeading && GetLeadingAssignment(Statement, link, Model) is PhaseOneAssignment Assignment)
             {
-                if (Assignment.Field.IsReadOnly || !HasDefault(Assignment.Field.Type))
+                if (Assignment.Field.IsReadOnly || !Defaults.HasDefault(Assignment.Field.Type))
                     AssignmentList.Add(Assignment);
                 else
                     RemainingList.Add(Statement);
@@ -356,7 +299,7 @@ internal sealed partial class TranslationSession
             {
                 int Count = GetCount(CountTable, Field.Member);
 
-                if (Count == 0 && !HasDefault(Field.Type) && !Field.IsRequired)
+                if (Count == 0 && !Defaults.HasDefault(Field.Type) && !Field.IsRequired)
                     throw UnsupportedException.Create(UnsupportedCode.FieldNotInitialized, $"The field {Field.Member.Name} has no default value, and is not assigned in the first phase of the constructor {chain[0].Constructor.ToDisplayString()}.", Field.Identifier.GetLocation());
 
                 if (Count > 1 && Field.IsReadOnly)
@@ -372,7 +315,7 @@ internal sealed partial class TranslationSession
     private void WriteDefaults(DafnyWriter writer, List<ConstructorLink> chain)
     {
         foreach (INamedTypeSymbol Class in chain.Select(p => p.Class).Distinct(SymbolEqualityComparer.Default).Cast<INamedTypeSymbol>())
-            foreach (InstanceField Field in DeclarationRules.GetInstanceFields(Class).Where(p => !p.IsReadOnly && HasDefault(p.Type)))
+            foreach (InstanceField Field in DeclarationRules.GetInstanceFields(Class).Where(p => !p.IsReadOnly && Defaults.HasDefault(p.Type)))
                 WriteDefaultAssignment(writer, Field);
     }
 
@@ -382,7 +325,7 @@ internal sealed partial class TranslationSession
 
         writer.Write(Names.GetFieldName(field.Member), FieldCounterpart);
         writer.WriteText(" := ", FieldCounterpart);
-        WriteDefault(writer, field.Type, FieldCounterpart);
+        Defaults.WriteDefault(writer, field.Type, FieldCounterpart);
         writer.Write(";", FieldCounterpart);
         writer.WriteLine();
     }
@@ -480,7 +423,7 @@ internal sealed partial class TranslationSession
                 writer.Write(";", InitializerCounterpart);
                 writer.WriteLine();
             }
-            else if (Field.IsReadOnly && !PhaseOneSet.Contains(Field.Member) && !initSet.Contains(Field.Member) && HasDefault(Field.Type))
+            else if (Field.IsReadOnly && !PhaseOneSet.Contains(Field.Member) && !initSet.Contains(Field.Member) && Defaults.HasDefault(Field.Type))
             {
                 WriteDefaultAssignment(writer, Field);
             }

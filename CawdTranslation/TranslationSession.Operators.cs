@@ -21,7 +21,7 @@ internal sealed partial class TranslationSession
         if (!Analysis.IsFrameworkOperator(method))
             throw UnsupportedException.Create(UnsupportedCode.UserDefinedOperator, $"The operator {method.Name} of {method.ContainingType.ToDisplayString()} in {operation.Syntax} is not supported: only the operators of framework types that the framework declares as framework functions are.", OperationLocation);
 
-        WriteStaticFunctionCall(writer, method.ContainingType, method.OriginalDefinition, operands, counterpart, OperationLocation);
+        Parts.WriteStaticFunctionCall(writer, method.ContainingType, method.OriginalDefinition, operands, counterpart, OperationLocation);
     }
 
     // The operator of a framework type, translated in place as a call of a framework function, or hoisted as a read if the expression contains a hoisted call.

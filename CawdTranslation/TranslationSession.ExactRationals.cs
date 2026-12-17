@@ -17,17 +17,6 @@ internal sealed partial class TranslationSession
 {
     private const string RationalTypeId = "T:MpirDotNet.mpq_t";
 
-    // rational. or integer., the newtype that declares the static members of the type.
-    private bool TryWriteExternalValueStaticPrefix(DafnyWriter writer, INamedTypeSymbol type, Counterpart counterpart, Location location)
-    {
-        if (!TypeRules.IsExternalValueType(type))
-            return false;
-
-        writer.Write(Types.GetExternalValueTypeName(type, location), counterpart);
-        writer.Write(".", counterpart);
-        return true;
-    }
-
     // C# has no conversion between mpq_t and mpq_t?, but their Dafny types differ: a value is converted to the form where it is stored, passed or dereferenced,
     // HasValue(<<value>>) where null is allowed, and <<value>>.Value elsewhere, whose precondition Dafny proves, where C# would throw NullReferenceException.
     private bool TryWriteExternalValueForm(DafnyWriter writer, IOperation operation)

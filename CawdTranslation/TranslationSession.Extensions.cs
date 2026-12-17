@@ -188,7 +188,7 @@ internal sealed partial class TranslationSession
         SupportRules.CheckStringTypeArguments(member.ContainingType.TypeParameters, member.ContainingType.TypeArguments, location);
         SupportRules.CheckStringTypeArguments(member.TypeParameters, member.TypeArguments, location);
 
-        WriteStaticPrefix(writer, Implementation.ContainingType, counterpart, location);
+        Parts.WriteStaticPrefix(writer, Implementation.ContainingType, counterpart, location);
         writer.Write(Names.GetName(IdentifierKind.Method, Identifiers.GetSignature(Implementation), member.Name, location), counterpart);
 
         if (TypeArgumentList.Count == 0)
@@ -232,7 +232,7 @@ internal sealed partial class TranslationSession
         IMethodSymbol Accessor = property.Property.SetMethod ?? property.Property.GetMethod ?? throw new InvalidOperationException($"The property {property.Property.Name} has no accessor.");
         DafnyWriter Prefix = new();
 
-        WriteStaticPrefix(Prefix, DeclarationRules.GetExtensionImplementation(Accessor).ContainingType, NameCounterpart, TargetLocation);
+        Parts.WriteStaticPrefix(Prefix, DeclarationRules.GetExtensionImplementation(Accessor).ContainingType, NameCounterpart, TargetLocation);
 
         if (property.Instance is IOperation Instance)
         {

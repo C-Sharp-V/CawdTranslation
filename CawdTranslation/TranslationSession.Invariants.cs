@@ -1,6 +1,5 @@
 namespace CSharpV.Cawd.Translation;
 
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.CodeAnalysis;
@@ -181,18 +180,5 @@ internal sealed partial class TranslationSession
         WriteInvariant(writer, type, InvariantValueName);
         writer.WriteText(" witness *", nameCounterpart);
         writer.WriteLine();
-    }
-
-    // l_<<#name>><<typeArguments>>(<<value>>), the conversion of a value of the trait or the datatype of a type with invariants.
-    private void WriteInvariantConversion(DafnyWriter writer, INamedTypeSymbol type, Counterpart counterpart, Action<DafnyWriter> writeValue)
-    {
-        Location TypeLocation = DeclarationRules.GetLocation(type);
-
-        Dependencies.RequireType(type);
-        writer.Write(Names.GetTypeName(type, IdentifierKind.InvariantConversion, TypeLocation), counterpart);
-        Types.WriteTypeArguments(writer, type, counterpart, TypeLocation);
-        writer.Write("(", counterpart);
-        writeValue(writer);
-        writer.Write(")", counterpart);
     }
 }

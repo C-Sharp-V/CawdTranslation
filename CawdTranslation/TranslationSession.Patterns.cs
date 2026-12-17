@@ -147,7 +147,7 @@ internal sealed partial class TranslationSession
         }
         else if (TypeRules.IsSameOrBase(Matched, inputType))
         {
-            CheckFollowedBase(Matched, inputType, $"The type pattern {matchedType.ToDisplayString()}", location);
+            Conversions.CheckFollowedBase(Matched, inputType, $"The type pattern {matchedType.ToDisplayString()}", location);
 
             if (CanValueBeNull)
             {
@@ -162,7 +162,7 @@ internal sealed partial class TranslationSession
         }
         else if (TypeRules.IsSameOrBase(inputType, Matched))
         {
-            CheckFollowedBase(inputType, Matched, $"The type pattern {matchedType.ToDisplayString()}", location);
+            Conversions.CheckFollowedBase(inputType, Matched, $"The type pattern {matchedType.ToDisplayString()}", location);
             writer.Write("(", counterpart);
 
             if (CanValueBeNull)
@@ -173,37 +173,13 @@ internal sealed partial class TranslationSession
 
             writer.Append(value);
             writer.WriteText(" is ", counterpart);
-            WriteNonNullTypeName(writer, Matched, counterpart, location);
+            Conversions.WriteNonNullTypeName(writer, Matched, counterpart, location);
             writer.Write(")", counterpart);
         }
         else
         {
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedPattern, $"The type pattern {matchedType.ToDisplayString()} is not related to the type {inputType.ToDisplayString()}.", location);
         }
-    }
-
-    // <<value>> as <<trait>>, followed by the conversion to the subset type of a class with invariants: l_<<#name>>(<<value>> as <<trait>>).
-    private void WriteConvertedValue(DafnyWriter writer, DafnyWriter value, INamedTypeSymbol type, Counterpart counterpart, Location location)
-    {
-        void WriteAs(DafnyWriter p)
-        {
-            p.Append(value);
-            p.WriteText(" as ", counterpart);
-            WriteNonNullTypeName(p, type, counterpart, location);
-        }
-
-        if (Invariants.HasInvariants(type))
-            WriteInvariantConversion(writer, type, counterpart, WriteAs);
-        else
-            WriteAs(writer);
-    }
-
-    // The name of the trait of a class, or of an interface, with its type arguments and without ?.
-    private void WriteNonNullTypeName(DafnyWriter writer, INamedTypeSymbol type, Counterpart counterpart, Location location)
-    {
-        Dependencies.RequireType(type);
-        writer.Write(Names.GetTypeName(type, type.TypeKind == TypeKind.Interface ? IdentifierKind.Interface : IdentifierKind.Trait, location), counterpart);
-        Types.WriteTypeArguments(writer, type, counterpart, location);
     }
 
     // The translation of <<value>> == <<constant>>.
@@ -224,7 +200,7 @@ internal sealed partial class TranslationSession
         }
         else if (inputType.SpecialType == SpecialType.System_String)
         {
-            WriteStringFunction(writer, (INamedTypeSymbol)inputType, OperatorRules.EqualityOperatorName, p => p.Append(value), p => WriteValue(p, constant), counterpart, location, constant.Syntax.ToString());
+            Equalities.WriteStringFunction(writer, (INamedTypeSymbol)inputType, OperatorRules.EqualityOperatorName, p => p.Append(value), p => WriteValue(p, constant), counterpart, location, constant.Syntax.ToString());
         }
         else if (IsNull && TypeRules.IsExternalValueType(inputType) && TypeRules.CanBeNull(inputType))
         {
@@ -312,7 +288,7 @@ internal sealed partial class TranslationSession
         DafnyWriter Narrowed = new();
 
         Narrowed.Write("(", PatternCounterpart);
-        WriteConvertedValue(Narrowed, value, Matched, PatternCounterpart, left.Syntax.GetLocation());
+        Conversions.WriteConvertedValue(Narrowed, value, Matched, PatternCounterpart, left.Syntax.GetLocation());
         Narrowed.Write(")", PatternCounterpart);
         narrowedType = Matched.WithNullableAnnotation(NullableAnnotation.NotAnnotated);
         return Narrowed;
@@ -365,7 +341,7 @@ internal sealed partial class TranslationSession
         else
         {
             main.Write("(", VariableCounterpart);
-            WriteConvertedValue(main, value, Matched, VariableCounterpart, Declaration.Syntax.GetLocation());
+            Conversions.WriteConvertedValue(main, value, Matched, VariableCounterpart, Declaration.Syntax.GetLocation());
             main.Write(")", VariableCounterpart);
         }
 

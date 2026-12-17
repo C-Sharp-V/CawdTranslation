@@ -140,12 +140,12 @@ internal sealed partial class TranslationSession
         }
         else if (conversion.IsReference)
         {
-            CheckFollowedBase(variableType, elementType, "The iteration variable", location);
+            Conversions.CheckFollowedBase(variableType, elementType, "The iteration variable", location);
             writer.Append(element);
         }
         else if (conversion.IsNumeric && TypeRules.IsNumericSource(elementType) && TypeRules.IsIntegerType(variableType))
         {
-            WriteNumericConversion(writer, p => p.Append(element), elementType, variableType, counterpart);
+            Conversions.WriteNumericConversion(writer, p => p.Append(element), elementType, variableType, counterpart);
         }
         else if (conversion.IsNullable && TypeRules.IsNullableOf(variableType, elementType))
         {
@@ -270,7 +270,7 @@ internal sealed partial class TranslationSession
     {
         if (Analysis.CanThrow(method))
         {
-            _ = WriteThrowingCall(context, TypeRules.GetResultType(method), call, counterpart);
+            _ = Parts.WriteThrowingCall(context, TypeRules.GetResultType(method), call, counterpart);
             return;
         }
 
@@ -299,7 +299,7 @@ internal sealed partial class TranslationSession
         string Temporary = context.CreateTemporary();
         DafnyWriter Target = new();
 
-        BodyText.WriteTemporary(context, Temporary, p => WriteNonNullTypeName(p, Named, LockCounterpart, LockLocation), Value, LockCounterpart);
+        BodyText.WriteTemporary(context, Temporary, p => Conversions.WriteNonNullTypeName(p, Named, LockCounterpart, LockLocation), Value, LockCounterpart);
         Target.Write(Temporary, LockCounterpart);
 
         INamedTypeSymbol MethodType = IsLock ? Named : Sources.FindType(MonitorName) ?? throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The type {MonitorName} is not found.", LockLocation);
@@ -323,7 +323,7 @@ internal sealed partial class TranslationSession
         }
         else
         {
-            WriteStaticPrefix(Call, methodType, counterpart, location);
+            Parts.WriteStaticPrefix(Call, methodType, counterpart, location);
         }
 
         Call.Write(Names.GetName(IdentifierKind.Method, Identifiers.GetSignature(Names.GetRootMethod(Resolved.OriginalDefinition)), name, location), counterpart);

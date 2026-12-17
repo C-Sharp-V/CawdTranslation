@@ -163,7 +163,7 @@ internal sealed partial class TranslationSession
         Location CallLocation = syntax.GetLocation();
 
         if (IsStaticLocalFunction(LocalFunction))
-            WriteStaticPrefix(writer, LocalFunction.ContainingType, NameCounterpart, CallLocation);
+            Parts.WriteStaticPrefix(writer, LocalFunction.ContainingType, NameCounterpart, CallLocation);
 
         writer.Write(Names.GetLocalFunctionName(LocalFunction), NameCounterpart);
 

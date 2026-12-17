@@ -66,7 +66,7 @@ internal sealed partial class TranslationSession
         // <<left>>.Equals(<<right>>) of a record is a call of its equality function, as ==.
         if (MemberRules.IsRecordEqualsCall(invocation.TargetMethod) && invocation.Instance is IOperation Instance)
         {
-            WriteEquality(writer, invocation.TargetMethod.ContainingType, p => WriteValue(p, Instance), p => WriteValue(p, invocation.Arguments[0].Value), Counterpart.Of(invocation.Syntax), CallLocation);
+            Equalities.WriteEquality(writer, invocation.TargetMethod.ContainingType, p => WriteValue(p, Instance), p => WriteValue(p, invocation.Arguments[0].Value), Counterpart.Of(invocation.Syntax), CallLocation);
             return;
         }
 
@@ -119,7 +119,7 @@ internal sealed partial class TranslationSession
         }
         else if (Analysis.CanThrow(method))
         {
-            writer.Append(WriteThrowingCall(Context, ResultType, callFragment, CallCounterpart));
+            writer.Append(Parts.WriteThrowingCall(Context, ResultType, callFragment, CallCounterpart));
         }
         else if (Context.DirectOperation == call || ResultType is null)
         {
@@ -129,50 +129,6 @@ internal sealed partial class TranslationSession
         {
             writer.Append(Hoister.WriteValueTemporary(Context, callFragment, ResultType, CallCounterpart, call.Syntax.GetLocation()));
         }
-    }
-
-    /// <summary>
-    /// Writes <c>var &lt;&lt;temporary&gt;&gt;: Outcome&lt;&lt;&lt;type&gt;&gt;&gt; := &lt;&lt;call&gt;&gt;;</c> followed by the test of a thrown exception and its exception exit.
-    /// </summary>
-    /// <param name="context">The context of the body.</param>
-    /// <param name="returnType">The return type of the method, or <see langword="null"/> if it doesn't return a value.</param>
-    /// <param name="call">The translated call.</param>
-    /// <param name="counterpart">The counterpart of the tokens.</param>
-    /// <returns>A fragment with <c>&lt;&lt;temporary&gt;&gt;.value</c>, or an empty fragment if the method doesn't return a value.</returns>
-    private DafnyWriter WriteThrowingCall(BodyContext context, ITypeSymbol? returnType, DafnyWriter call, Counterpart counterpart)
-    {
-        DafnyWriter Main = context.Writer;
-        string Temporary = context.CreateTemporary();
-
-        BodyText.WriteTemporary(context, Temporary, p => WriteOutcomeOf(p, returnType, counterpart), call, counterpart);
-        Main.WriteText($"if {Temporary}.Thrown?", counterpart);
-        Main.WriteLine();
-        Main.Write("{", counterpart);
-        Main.WriteLine();
-        Main.Indent();
-        BodyText.WriteExceptionExit(context, $"{Temporary}.exception", counterpart);
-        Main.Unindent();
-        Main.Write("}", counterpart);
-        Main.WriteLine();
-
-        DafnyWriter Fragment = new();
-
-        if (returnType is not null)
-            Fragment.WriteText($"{Temporary}.value", counterpart);
-
-        return Fragment;
-    }
-
-    private void WriteOutcomeOf(DafnyWriter writer, ITypeSymbol? returnType, Counterpart counterpart)
-    {
-        writer.WriteText("Outcome<", counterpart);
-
-        if (returnType is null)
-            writer.WriteText("()", counterpart);
-        else
-            Types.WriteType(writer, returnType, counterpart, Location.None);
-
-        writer.Write(">", counterpart);
     }
 
     /// <summary>
@@ -203,11 +159,11 @@ internal sealed partial class TranslationSession
         }
         else if (method.IsStatic)
         {
-            WriteStaticPrefix(writer, method.ContainingType, NameCounterpart, CallLocation);
+            Parts.WriteStaticPrefix(writer, method.ContainingType, NameCounterpart, CallLocation);
         }
         else
         {
-            CheckExternalReceiver(instance?.Type, method, CallLocation);
+            Parts.CheckExternalReceiver(instance?.Type, method, CallLocation);
             WriteReceiver(writer, instance, method.ContainingType, NameCounterpart, out IsBase);
         }
 
@@ -249,30 +205,6 @@ internal sealed partial class TranslationSession
            reference.Instance is IInstanceReferenceOperation { Syntax: not BaseExpressionSyntax } &&
            MemberSet.Contains(reference.Member.OriginalDefinition);
 
-    // <<#type>><<classTypeArguments>>., with the trait of a class, the datatype of a structure, an interface, or the fixed name of an integer type or of char.
-    private void WriteStaticPrefix(DafnyWriter writer, INamedTypeSymbol type, Counterpart counterpart, Location location)
-    {
-        // The static members of an integer type or of char are declared in its newtype, which has a fixed name, and those of float and double in FloatValue.
-        if (TypeRules.SpecialTypeNameTable.TryGetValue(type.SpecialType, out string? SpecialName) || TypeRules.IsFloatType(type))
-        {
-            writer.Write(SpecialName ?? TypeRules.FloatValueName, counterpart);
-            writer.Write(".", counterpart);
-            return;
-        }
-
-        if (TryWriteExternalValueStaticPrefix(writer, type, counterpart, location))
-            return;
-
-        IdentifierKind Kind = type.TypeKind == TypeKind.Struct ? IdentifierKind.Datatype :
-                              type.TypeKind == TypeKind.Interface ? IdentifierKind.Interface :
-                              IdentifierKind.Trait;
-
-        Dependencies.RequireType(type);
-        writer.Write(Names.GetTypeName(type, Kind, location), counterpart);
-        Types.WriteTypeArguments(writer, type, counterpart, location);
-        writer.Write(".", counterpart);
-    }
-
     // <<receiver>>., this., (<<receiver>> as <<containingType>>). for a receiver of a type parameter type, or nothing for an implicit this and for base.
     private void WriteReceiver(DafnyWriter writer, IOperation? instance, INamedTypeSymbol containingType, Counterpart counterpart, out bool isBase)
     {
@@ -306,7 +238,7 @@ internal sealed partial class TranslationSession
                 writer.Write("(", InstanceCounterpart);
                 WriteValue(writer, instance);
                 writer.WriteText(" as ", InstanceCounterpart);
-                WriteNonNullTypeName(writer, containingType, InstanceCounterpart, instance.Syntax.GetLocation());
+                Conversions.WriteNonNullTypeName(writer, containingType, InstanceCounterpart, instance.Syntax.GetLocation());
                 writer.Write(")", InstanceCounterpart);
                 writer.Write(".", counterpart);
                 break;
@@ -514,11 +446,11 @@ internal sealed partial class TranslationSession
         {
             if (Constructor.IsImplicitlyDeclared)
             {
-                WriteStructureDefault(writer, Type, TypeCounterpart);
+                Defaults.WriteStructureDefault(writer, Type, TypeCounterpart);
                 return;
             }
 
-            WriteStaticPrefix(Creation, Type, TypeCounterpart, CreationLocation);
+            Parts.WriteStaticPrefix(Creation, Type, TypeCounterpart, CreationLocation);
         }
         else
         {
@@ -544,7 +476,7 @@ internal sealed partial class TranslationSession
     // identity that the translated code can observe, is a static function of the trait of the type.
     private void WriteFunctionCreation(DafnyWriter writer, IObjectCreationOperation creation, INamedTypeSymbol type, string constructorName, Counterpart typeCounterpart, Location location)
     {
-        WriteStaticPrefix(writer, type, typeCounterpart, location);
+        Parts.WriteStaticPrefix(writer, type, typeCounterpart, location);
         writer.Write(constructorName, typeCounterpart);
         WriteArguments(writer, creation.Arguments, typeCounterpart);
     }

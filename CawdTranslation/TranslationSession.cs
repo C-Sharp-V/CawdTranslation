@@ -35,6 +35,10 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
         Types = new(options, framework, Sources, Names, Analysis, Invariants, Dependencies);
         Boxed = new(Sources);
         Hoister = new(Sources, Names, Members, Analysis, Types, Boxed, State, this);
+        Defaults = new(framework, Externals, Names, Types, Dependencies);
+        Conversions = new(framework, Names, Invariants, Types, Dependencies);
+        Parts = new(framework, Names, Members, Types, Dependencies);
+        Equalities = new(framework, Analysis, Parts, this);
     }
     #endregion
 
@@ -52,6 +56,10 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
     private readonly InvariantConditions Invariants;
     private readonly BoxedVariables Boxed;
     private readonly ValueHoister Hoister;
+    private readonly DefaultValues Defaults;
+    private readonly ConversionWriter Conversions;
+    private readonly CallParts Parts;
+    private readonly EqualityWriter Equalities;
     private readonly TranslationState State = new();
 
     #region Properties

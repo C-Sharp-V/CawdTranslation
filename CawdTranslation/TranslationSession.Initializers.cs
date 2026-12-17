@@ -22,8 +22,8 @@ internal sealed partial class TranslationSession
         => member switch
         {
             IPropertySymbol { SetMethod.IsInitOnly: true } => true,
-            IPropertySymbol { IsRequired: true } Property => !HasDefault(Property.Type),
-            IFieldSymbol { IsRequired: true } Field => !HasDefault(Field.Type),
+            IPropertySymbol { IsRequired: true } Property => !Defaults.HasDefault(Property.Type),
+            IFieldSymbol { IsRequired: true } Field => !Defaults.HasDefault(Field.Type),
             _ => false,
         };
 
@@ -52,7 +52,7 @@ internal sealed partial class TranslationSession
             return false;
 
         for (INamedTypeSymbol? Current = type.OriginalDefinition; Current is not null && !Current.DeclaringSyntaxReferences.IsEmpty; Current = Current.BaseType?.OriginalDefinition)
-            if (DeclarationRules.GetInstanceFields(Current).Any(p => p.IsRequired && !HasDefault(p.Type)))
+            if (DeclarationRules.GetInstanceFields(Current).Any(p => p.IsRequired && !Defaults.HasDefault(p.Type)))
                 return true;
 
         return false;
@@ -263,7 +263,7 @@ internal sealed partial class TranslationSession
     {
         if (Analysis.CanThrow(method))
         {
-            _ = WriteThrowingCall(context, method.ReturnsVoid ? null : returnType, call, counterpart);
+            _ = Parts.WriteThrowingCall(context, method.ReturnsVoid ? null : returnType, call, counterpart);
             return;
         }
 
@@ -297,11 +297,11 @@ internal sealed partial class TranslationSession
 
         if (constructor.IsImplicitlyDeclared)
         {
-            WriteStructureDefault(Creation, type, TypeCounterpart);
+            Defaults.WriteStructureDefault(Creation, type, TypeCounterpart);
         }
         else
         {
-            WriteStaticPrefix(Creation, type, TypeCounterpart, CreationLocation);
+            Parts.WriteStaticPrefix(Creation, type, TypeCounterpart, CreationLocation);
             Creation.Write(Names.GetName(IdentifierKind.Constructor, Identifiers.GetMemberId(constructor.OriginalDefinition), type.Name, CreationLocation), TypeCounterpart);
             WriteArguments(Creation, creation.Arguments, TypeCounterpart);
         }

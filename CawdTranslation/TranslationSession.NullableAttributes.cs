@@ -240,7 +240,7 @@ internal sealed partial class TranslationSession
         Location MemberLocation = DeclarationRules.GetLocation(member);
 
         if (member.IsStatic)
-            WriteStaticPrefix(writer, member.ContainingType, counterpart, MemberLocation);
+            Parts.WriteStaticPrefix(writer, member.ContainingType, counterpart, MemberLocation);
         else
             writer.WriteText("this.", counterpart);
 

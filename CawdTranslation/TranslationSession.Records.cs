@@ -56,7 +56,7 @@ internal sealed partial class TranslationSession
         IMethodSymbol? DeclaredEquals = DeclarationRules.GetDeclaredEquals(type);
         List<IOperation>? EqualityList = DeclaredEquals is null ? null : GetCustomEquality(type, DeclaredEquals);
 
-        foreach (InstanceField Field in FieldList.Where(p => EqualityList is null && !IsEqualitySupported(p.Type)))
+        foreach (InstanceField Field in FieldList.Where(p => EqualityList is null && !Equalities.IsEqualitySupported(p.Type)))
             throw UnsupportedException.Create(UnsupportedCode.RecordFieldWithoutEquality, $"The field {Field.Member.Name} of {type.ToDisplayString()} has a type whose == is not supported.", Field.Identifier.GetLocation());
 
         BodyText.WriteSeparator(writer, ref isFirst);
@@ -97,7 +97,7 @@ internal sealed partial class TranslationSession
             if (i > 0)
                 writer.WriteText(" && ", nameCounterpart);
 
-            WriteEquality(writer, FieldList[i].Type, p => p.WriteText($"{Left}.{FieldName}", nameCounterpart), p => p.WriteText($"{Right}.{FieldName}", nameCounterpart), nameCounterpart, location);
+            Equalities.WriteEquality(writer, FieldList[i].Type, p => p.WriteText($"{Left}.{FieldName}", nameCounterpart), p => p.WriteText($"{Right}.{FieldName}", nameCounterpart), nameCounterpart, location);
         }
 
         if (!IsStructure)

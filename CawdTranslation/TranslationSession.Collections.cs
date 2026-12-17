@@ -72,7 +72,7 @@ internal sealed partial class TranslationSession
             throw UnsupportedException.Create(UnsupportedCode.SpreadElement, $"The elements of the spread element {spread.Syntax} are converted to the element type of the collection.", SpreadLocation);
 
         if (spread.ElementConversion.IsReference && spread.ElementType is ITypeSymbol SpreadType && collectionElementType is not null)
-            CheckFollowedBase(collectionElementType, SpreadType, $"The spread element {spread.Syntax}", SpreadLocation);
+            Conversions.CheckFollowedBase(collectionElementType, SpreadType, $"The spread element {spread.Syntax}", SpreadLocation);
     }
 
     // <<#structure>><<typeArguments>>.FromElements(<<part1>> + ... + <<partN>>), or FromElements([]) for an empty collection. A structure is a value, so this
@@ -81,7 +81,7 @@ internal sealed partial class TranslationSession
     {
         Location CreationLocation = creation.Syntax.GetLocation();
 
-        WriteStaticPrefix(writer, type, counterpart, CreationLocation);
+        Parts.WriteStaticPrefix(writer, type, counterpart, CreationLocation);
         writer.WriteText($"{FromElementsName}(", counterpart);
 
         if (partList.Count == 0)

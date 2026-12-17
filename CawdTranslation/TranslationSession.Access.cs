@@ -461,6 +461,6 @@ internal sealed partial class TranslationSession
             return;
         }
 
-        WriteStringFunction(writer, stringType, MethodAnalysis.ConcatName, p => WriteConcatenation(p, stringType, partList, count - 1, counterpart, location), partList[count - 1], counterpart, location, "an interpolated string");
+        Equalities.WriteStringFunction(writer, stringType, MethodAnalysis.ConcatName, p => WriteConcatenation(p, stringType, partList, count - 1, counterpart, location), partList[count - 1], counterpart, location, "an interpolated string");
     }
 }

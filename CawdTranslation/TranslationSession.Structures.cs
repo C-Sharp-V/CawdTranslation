@@ -2,7 +2,6 @@ namespace CSharpV.Cawd.Translation;
 
 using System;
 using System.Collections.Generic;
-using System.Collections.Immutable;
 using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -171,10 +170,10 @@ internal sealed partial class TranslationSession
                 Writer.WriteText(" := ", FieldCounterpart);
                 Writer.Append(Value);
             }
-            else if (HasDefault(Field.Type))
+            else if (Defaults.HasDefault(Field.Type))
             {
                 Writer.WriteText(" := ", FieldCounterpart);
-                WriteDefault(Writer, Field.Type, FieldCounterpart);
+                Defaults.WriteDefault(Writer, Field.Type, FieldCounterpart);
             }
 
             Writer.Write(";", FieldCounterpart);
@@ -204,11 +203,11 @@ internal sealed partial class TranslationSession
 
         if (Call.TargetMethod.IsImplicitlyDeclared)
         {
-            WriteStructureDefault(Creation, type, InitializerCounterpart);
+            Defaults.WriteStructureDefault(Creation, type, InitializerCounterpart);
         }
         else
         {
-            WriteStaticPrefix(Creation, type, InitializerCounterpart, InitializerLocation);
+            Parts.WriteStaticPrefix(Creation, type, InitializerCounterpart, InitializerLocation);
             Creation.Write(Names.GetName(IdentifierKind.Constructor, Identifiers.GetMemberId(Call.TargetMethod.OriginalDefinition), type.Name, InitializerLocation), InitializerCounterpart);
             WriteArguments(Creation, Call.Arguments, InitializerCounterpart);
         }
@@ -252,48 +251,5 @@ internal sealed partial class TranslationSession
                 AssignmentList.Add((Field, p => p.Write(Names.GetParameterName(Captured), Counterpart.Of(Field.Identifier)), Counterpart.Of(Field.Identifier)));
 
         return AssignmentList;
-    }
-
-    /// <summary>
-    /// Gets whether a readonly structure has a default value: a structure of the compilation if all its fields have one, a structure declared in the framework
-    /// if the framework manifest states it, and an external readonly structure, which is a datatype without fields.
-    /// </summary>
-    /// <param name="type">The structure.</param>
-    /// <returns><see langword="true"/> if the structure has a default value; otherwise, <see langword="false"/>.</returns>
-    public bool HasStructureDefault(INamedTypeSymbol type)
-        => type.TypeKind == TypeKind.Struct && type.IsReadOnly &&
-           (type.DeclaringSyntaxReferences.IsEmpty
-               ? Framework.TryGetType(type.OriginalDefinition, out ManifestType? DeclaredType) ? DeclaredType.HasDefault : Externals.IsExternalType(type.OriginalDefinition)
-               : DeclarationRules.GetInstanceFields(type.OriginalDefinition).All(p => HasDefault(p.Type)));
-
-    // <<#constructorName>>(<<default1>>, ..., <<defaultN>>), with the default values of the fields, or <<#structure>><<typeArguments>>.<<#constructorName>> for a
-    // structure without source, whose datatype has a constructor without fields.
-    private void WriteStructureDefault(DafnyWriter writer, INamedTypeSymbol type, Counterpart counterpart)
-    {
-        Dependencies.RequireType(type);
-
-        if (type.DeclaringSyntaxReferences.IsEmpty)
-        {
-            writer.Write(Names.GetTypeName(type, IdentifierKind.Datatype, Location.None), counterpart);
-            Types.WriteTypeArguments(writer, type, counterpart, Location.None);
-            writer.Write(".", counterpart);
-            writer.Write(Names.GetTypeName(type, IdentifierKind.DatatypeConstructor, Location.None), counterpart);
-            return;
-        }
-
-        writer.Write(Names.GetTypeName(type, IdentifierKind.DatatypeConstructor, DeclarationRules.GetLocation(type)), counterpart);
-        writer.Write("(", counterpart);
-
-        ImmutableArray<InstanceField> FieldList = [.. DeclarationRules.GetInstanceFields(type.OriginalDefinition)];
-
-        for (int i = 0; i < FieldList.Length; i++)
-        {
-            if (i > 0)
-                writer.WriteText(", ", counterpart);
-
-            WriteDefault(writer, FieldList[i].Type, counterpart);
-        }
-
-        writer.Write(")", counterpart);
     }
 }

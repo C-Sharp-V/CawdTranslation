@@ -245,7 +245,7 @@ internal sealed partial class TranslationSession
                 Value.WriteText("0", counterpart);
                 break;
             case "FirstOrDefault":
-                WriteDefaultValue(Value, call.Type, call);
+                Defaults.WriteDefaultValue(Value, call.Type, call);
                 break;
             case "Aggregate":
                 Value.Append(TranslateLinqArgument(call, 1));
@@ -417,7 +417,7 @@ internal sealed partial class TranslationSession
         {
             DafnyWriter Equal = new();
 
-            WriteEquality(Equal, elementType, p => p.WriteText(element, counterpart), p => p.WriteText(contained ?? string.Empty, counterpart), counterpart, call.Syntax.GetLocation());
+            Equalities.WriteEquality(Equal, elementType, p => p.WriteText(element, counterpart), p => p.WriteText(contained ?? string.Empty, counterpart), counterpart, call.Syntax.GetLocation());
             WriteInLinqBlock(Main, Equal, counterpart, WriteStep);
             return;
         }

@@ -407,7 +407,7 @@ internal sealed partial class TranslationSession
             Class.WriteText($"{ResultName} := ", GroupCounterpart);
 
         if (ReceiverType is null)
-            WriteStaticPrefix(Class, Method.ContainingType, GroupCounterpart, GroupLocation);
+            Parts.WriteStaticPrefix(Class, Method.ContainingType, GroupCounterpart, GroupLocation);
         else
             Class.WriteText($"{ReceiverName}.", GroupCounterpart);
 

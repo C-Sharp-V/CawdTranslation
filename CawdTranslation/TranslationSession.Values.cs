@@ -66,7 +66,7 @@ internal sealed partial class TranslationSession
 
             // In a type with invariants, this has the type of the trait or the datatype, which is converted to the subset type.
             case IInstanceReferenceOperation { Type: INamedTypeSymbol ThisType } when Invariants.HasInvariants(ThisType):
-                WriteInvariantConversion(writer, ThisType, ValueCounterpart, p => p.Write("this", ValueCounterpart));
+                Conversions.WriteInvariantConversion(writer, ThisType, ValueCounterpart, p => p.Write("this", ValueCounterpart));
                 break;
             case IInstanceReferenceOperation:
                 writer.Write("this", ValueCounterpart);
@@ -98,7 +98,7 @@ internal sealed partial class TranslationSession
                 WritePropertyRead(writer, Property);
                 break;
             case IDefaultValueOperation Default:
-                WriteDefaultValue(writer, Default.Type, Default);
+                Defaults.WriteDefaultValue(writer, Default.Type, Default);
                 break;
             case IConversionOperation { IsTryCast: true } As:
                 WriteAs(writer, As);
@@ -137,7 +137,7 @@ internal sealed partial class TranslationSession
                 WriteCollectionExpression(writer, Collection);
                 break;
             case IConversionOperation { Operand: IDefaultValueOperation } DefaultConversion:
-                WriteDefaultValue(writer, DefaultConversion.Type, DefaultConversion);
+                Defaults.WriteDefaultValue(writer, DefaultConversion.Type, DefaultConversion);
                 break;
             case IConversionOperation Conversion:
                 WriteConversion(writer, Conversion);
@@ -250,15 +250,6 @@ internal sealed partial class TranslationSession
         writer.Write(Names.GetFieldName(Field), NameCounterpart);
     }
 
-    // The default value of a type, written default or default(T), as for a field without initializer.
-    private void WriteDefaultValue(DafnyWriter writer, ITypeSymbol? type, IOperation operation)
-    {
-        if (type is null || !HasDefault(type))
-            throw UnsupportedException.Create(UnsupportedCode.StructureWithoutDefault, $"The type {type?.ToDisplayString()} of {operation.Syntax} has no default value.", operation.Syntax.GetLocation());
-
-        WriteDefault(writer, type, Counterpart.Of(operation.Syntax));
-    }
-
     // An identity or reference conversion adds nothing, and an implicit numeric conversion adds (<<expression>> as <<type>>).
     private void WriteConversion(DafnyWriter writer, IConversionOperation conversion)
     {
@@ -288,7 +279,7 @@ internal sealed partial class TranslationSession
 
         if (Conversion.IsIdentity || (Source is not null && Destination is not null && IsSameIgnoringTupleNames(Source, Destination)))
         {
-            if (Source is not null && Destination is not null && HasDifferentNestedAnnotations(Source, Destination, ConversionLocation))
+            if (Source is not null && Destination is not null && Conversions.HasDifferentNestedAnnotations(Source, Destination, ConversionLocation))
                 throw UnsupportedException.Create(UnsupportedCode.NullableAnnotationConversion, $"The value {conversion.Operand.Syntax} is converted from {Source.ToDisplayString()} to {Destination.ToDisplayString()}, which differ in the nullable annotations of their type arguments or elements.", ConversionLocation);
 
             WriteValue(writer, conversion.Operand);
@@ -310,7 +301,7 @@ internal sealed partial class TranslationSession
             if (Destination.SpecialType == SpecialType.System_Object)
                 throw UnsupportedException.Create(UnsupportedCode.UnsupportedType, "The type object is not supported.", ConversionLocation, Destination);
 
-            CheckFollowedBase(Destination, Source, $"The value {conversion.Operand.Syntax}", ConversionLocation);
+            Conversions.CheckFollowedBase(Destination, Source, $"The value {conversion.Operand.Syntax}", ConversionLocation);
             WriteValue(writer, conversion.Operand);
         }
         else if (Conversion.IsNullable && Source is not null && Destination is not null && TypeRules.IsNullableOf(Destination, Source))
@@ -323,7 +314,7 @@ internal sealed partial class TranslationSession
         }
         else if (Conversion.IsNumeric && Source is not null && Destination is not null && TypeRules.IsNumericSource(Source) && TypeRules.IsIntegerType(Destination))
         {
-            WriteNumericConversion(writer, p => WriteValue(p, conversion.Operand), Source, Destination, Counterpart.Of(conversion.Operand.Syntax));
+            Conversions.WriteNumericConversion(writer, p => WriteValue(p, conversion.Operand), Source, Destination, Counterpart.Of(conversion.Operand.Syntax));
         }
         else if (IsSpanConversion(conversion))
         {
@@ -360,22 +351,8 @@ internal sealed partial class TranslationSession
         if (IsWidenedArrayArgument(operation, out _))
             return;
 
-        if (operation.Type is ITypeSymbol Source && !TypeRules.IsTaskType(Source) && OperationRules.GetTargetType(operation) is ITypeSymbol Destination && Source.Equals(Destination, SymbolEqualityComparer.Default) && HasDifferentNestedAnnotations(Source, Destination, ValueLocation))
+        if (operation.Type is ITypeSymbol Source && !TypeRules.IsTaskType(Source) && OperationRules.GetTargetType(operation) is ITypeSymbol Destination && Source.Equals(Destination, SymbolEqualityComparer.Default) && Conversions.HasDifferentNestedAnnotations(Source, Destination, ValueLocation))
             throw UnsupportedException.Create(UnsupportedCode.NullableAnnotationConversion, $"The value {operation.Syntax} is converted from {Source.ToDisplayString()} to {Destination.ToDisplayString()}, which differ in the nullable annotations of their type arguments or elements.", ValueLocation);
-    }
-
-    // Dafny type parameters are invariant: types that differ in the nullable annotations of their type arguments or elements, at any depth, are different Dafny
-    // types. The annotation of the type itself, such as string and string?, gives a subset type, to which a value converts.
-    private bool HasDifferentNestedAnnotations(ITypeSymbol source, ITypeSymbol destination, Location location)
-        => !source.Equals(destination, SymbolEqualityComparer.IncludeNullability) &&
-           GetDafnyTypeText(source.WithNullableAnnotation(NullableAnnotation.NotAnnotated), location) != GetDafnyTypeText(destination.WithNullableAnnotation(NullableAnnotation.NotAnnotated), location);
-
-    private string GetDafnyTypeText(ITypeSymbol type, Location location)
-    {
-        DafnyWriter Writer = new();
-
-        Types.WriteType(Writer, type, Counterpart.Approximate, location);
-        return Writer.Text;
     }
 
     // A reference conversion to a generic type that the source reaches only with other type arguments relies on the variance of that type.
@@ -384,24 +361,6 @@ internal sealed partial class TranslationSession
            destination is INamedTypeSymbol { IsGenericType: true } Named &&
            !NamedSource.Equals(Named, SymbolEqualityComparer.Default) &&
            !TypeRules.GetNetBases(NamedSource).Any(p => p.Equals(Named, SymbolEqualityComparer.Default));
-
-    // (<<expression>> as <<type>>), or the expression alone if both types have the same Dafny type.
-    private void WriteNumericConversion(DafnyWriter writer, Action<DafnyWriter> value, ITypeSymbol source, ITypeSymbol destination, Counterpart counterpart)
-    {
-        Location NoLocation = Location.None;
-
-        if (Types.TryGetSpecialTypeName(source, NoLocation, out string? SourceName) && Types.TryGetSpecialTypeName(destination, NoLocation, out string? DestinationName) && SourceName == DestinationName)
-        {
-            value(writer);
-            return;
-        }
-
-        writer.Write("(", counterpart);
-        value(writer);
-        writer.WriteText(" as ", counterpart);
-        Types.WriteType(writer, destination, counterpart, NoLocation);
-        writer.Write(")", counterpart);
-    }
 
     // !<<operand>> on bool, -<<operand>> on int, long and nint, and <<operand>> for +.
     private void WriteUnary(DafnyWriter writer, IUnaryOperation unary)
@@ -482,7 +441,7 @@ internal sealed partial class TranslationSession
 
         if (binary.OperatorKind == BinaryOperatorKind.Add && (IsString(binary.LeftOperand) || IsString(binary.RightOperand)))
         {
-            WriteStringFunction(writer, binary, MethodAnalysis.ConcatName);
+            Equalities.WriteStringFunction(writer, binary, MethodAnalysis.ConcatName);
             return;
         }
 
@@ -530,7 +489,7 @@ internal sealed partial class TranslationSession
             if (IsNullComparison(Left, Right))
                 CheckNullComparison(binary, Left, Right);
 
-            WriteStringFunction(writer, binary, IsEquals ? OperatorRules.EqualityOperatorName : OperatorRules.InequalityOperatorName);
+            Equalities.WriteStringFunction(writer, binary, IsEquals ? OperatorRules.EqualityOperatorName : OperatorRules.InequalityOperatorName);
             return;
         }
 
@@ -539,7 +498,7 @@ internal sealed partial class TranslationSession
 
         CheckEqualityOperands(binary, Left, Right, Type);
 
-        bool IsDirect = Type is ITypeParameterSymbol or IArrayTypeSymbol || (Type is INamedTypeSymbol Named && (TypeRules.IsSimpleEquality(Named) || IsReferenceEquality(Named)));
+        bool IsDirect = Type is ITypeParameterSymbol or IArrayTypeSymbol || (Type is INamedTypeSymbol Named && (TypeRules.IsSimpleEquality(Named) || Equalities.IsReferenceEquality(Named)));
 
         if (IsDirect)
         {
@@ -553,7 +512,7 @@ internal sealed partial class TranslationSession
         if (!IsEquals)
             writer.Write("!", OperatorRules.GetOperatorCounterpart(binary));
 
-        WriteEquality(writer, Type, p => WriteValue(p, Left), p => WriteValue(p, Right), OperatorRules.GetOperatorCounterpart(binary), BinaryLocation);
+        Equalities.WriteEquality(writer, Type, p => WriteValue(p, Left), p => WriteValue(p, Right), OperatorRules.GetOperatorCounterpart(binary), BinaryLocation);
     }
 
     private void CheckEqualityOperands(IBinaryOperation binary, IOperation left, IOperation right, ITypeSymbol type)
@@ -574,7 +533,7 @@ internal sealed partial class TranslationSession
             return;
         }
 
-        if (!IsEqualitySupported(type) || left.Type is not ITypeSymbol LeftType || right.Type is not ITypeSymbol RightType || !(TypeRules.IsSameOrBase(LeftType, RightType) || TypeRules.IsSameOrBase(RightType, LeftType)))
+        if (!Equalities.IsEqualitySupported(type) || left.Type is not ITypeSymbol LeftType || right.Type is not ITypeSymbol RightType || !(TypeRules.IsSameOrBase(LeftType, RightType) || TypeRules.IsSameOrBase(RightType, LeftType)))
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedOperator, $"The operator of {binary.Syntax} is not supported.", BinaryLocation);
     }
 
@@ -610,65 +569,8 @@ internal sealed partial class TranslationSession
             throw UnsupportedException.Create(UnsupportedCode.NullComparison, $"The value {Other.Syntax} is compared with null, but its type cannot be null.", binary.Syntax.GetLocation());
     }
 
-    // A value of a type converts to a base class or an interface of that type in Dafny only if the type follows it: a type declared in the framework only
-    // extends the bases that the manifest declares for it, directly or through the declared types (see the Expressions section of the specification).
-    private void CheckFollowedBase(ITypeSymbol baseType, ITypeSymbol type, string subject, Location location)
-    {
-        if (baseType is not INamedTypeSymbol Base ||
-            type is not INamedTypeSymbol Derived ||
-            SymbolEqualityComparer.Default.Equals(Base.OriginalDefinition, Derived.OriginalDefinition) ||
-            !TypeRules.IsSameOrBase(Base, Derived) ||
-            Framework.IsFollowed(Derived, Base))
-        {
-            return;
-        }
-
-        string DerivedName = Derived.WithNullableAnnotation(NullableAnnotation.NotAnnotated).ToDisplayString();
-        string BaseName = Base.WithNullableAnnotation(NullableAnnotation.NotAnnotated).ToDisplayString();
-
-        throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"{subject} relies on the conversion of {DerivedName} to {BaseName}, which {DerivedName} doesn't derive from in the CAWD framework.", location);
-    }
-
     private static bool IsString(IOperation operand)
         => OperationRules.StripReferenceConversion(operand).Type?.SpecialType == SpecialType.System_String;
-
-    private static bool IsStringOperand(IOperation operand)
-        => OperationRules.StripReferenceConversion(operand).Type is null or { SpecialType: SpecialType.System_String };
-
-    // <<#string>>.<<#name>>(<<left>>, <<right>>), with a framework function of System.String.
-    private void WriteStringFunction(DafnyWriter writer, IBinaryOperation binary, string functionName)
-    {
-        Location BinaryLocation = binary.Syntax.GetLocation();
-        IOperation Left = OperationRules.StripReferenceConversion(binary.LeftOperand);
-        IOperation Right = OperationRules.StripReferenceConversion(binary.RightOperand);
-
-        if (!IsStringOperand(Left) || !IsStringOperand(Right))
-            throw UnsupportedException.Create(UnsupportedCode.UnsupportedOperator, $"The operator of {binary.Syntax} has an operand that is not a string.", BinaryLocation);
-
-        INamedTypeSymbol StringType = (INamedTypeSymbol)(Left.Type ?? Right.Type ?? throw new InvalidOperationException("Both operands are null."));
-
-        WriteStringFunction(writer, StringType, functionName, p => WriteValue(p, Left), p => WriteValue(p, Right), OperatorRules.GetOperatorCounterpart(binary), BinaryLocation, binary.Syntax.ToString());
-    }
-
-    /// <summary>
-    /// Writes <c>&lt;&lt;#string&gt;&gt;.&lt;&lt;#name&gt;&gt;(&lt;&lt;left&gt;&gt;, &lt;&lt;right&gt;&gt;)</c>, a call of a framework function of <c>System.String</c> with two strings.
-    /// </summary>
-    /// <param name="writer">The writer.</param>
-    /// <param name="stringType">The type <c>System.String</c>.</param>
-    /// <param name="functionName">The name of the function, such as <c>op_Equality</c>.</param>
-    /// <param name="left">Writes the left operand.</param>
-    /// <param name="right">Writes the right operand.</param>
-    /// <param name="counterpart">The counterpart of the added tokens.</param>
-    /// <param name="location">The location reported if the function is not declared in the framework.</param>
-    /// <param name="description">The C# expression, for the message reported if the function is not declared.</param>
-    /// <exception cref="UnsupportedException">The framework doesn't declare the function.</exception>
-    private void WriteStringFunction(DafnyWriter writer, INamedTypeSymbol stringType, string functionName, Action<DafnyWriter> left, Action<DafnyWriter> right, Counterpart counterpart, Location location, string description)
-    {
-        if (MethodAnalysis.FindStringFunction(stringType, functionName) is not IMethodSymbol Function || !Framework.IsFunction(Function, out _))
-            throw UnsupportedException.Create(UnsupportedCode.UnsupportedOperator, $"The operator of {description} needs the framework function {functionName}(System.String,System.String).", location);
-
-        WriteFunctionEquality(writer, stringType, Function, left, right, counterpart, location);
-    }
 
     // (if <<condition>> then <<whenTrue>> else <<whenFalse>>), or a temporary variable assigned in the branches of an if statement if a branch contains hoisted parts.
     private void WriteConditional(DafnyWriter writer, IConditionalOperation conditional)

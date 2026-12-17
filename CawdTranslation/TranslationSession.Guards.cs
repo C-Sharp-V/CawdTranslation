@@ -104,7 +104,7 @@ internal sealed partial class TranslationSession
         if (isNullOrEmpty)
         {
             Writer.Write("(", counterpart);
-            WriteStringFunction(Writer, StringType, OperatorRules.InequalityOperatorName, p => p.Append(Value), p => p.Write("null", counterpart), counterpart, location, x.Syntax.ToString());
+            Equalities.WriteStringFunction(Writer, StringType, OperatorRules.InequalityOperatorName, p => p.Append(Value), p => p.Write("null", counterpart), counterpart, location, x.Syntax.ToString());
             Writer.WriteText(" && (", counterpart);
             Writer.Append(Value);
             Writer.WriteText($".{Name}() > 0))", counterpart);
@@ -112,7 +112,7 @@ internal sealed partial class TranslationSession
         else
         {
             Writer.Write("!", counterpart);
-            WriteStaticPrefix(Writer, StringType, counterpart, location);
+            Parts.WriteStaticPrefix(Writer, StringType, counterpart, location);
             Writer.Write(Name, counterpart);
             Writer.Write("(", counterpart);
             Writer.Append(Value);
@@ -150,7 +150,7 @@ internal sealed partial class TranslationSession
         }
         else if (Type.SpecialType == SpecialType.System_String)
         {
-            WriteStringFunction(Writer, (INamedTypeSymbol)Type, OperatorRules.InequalityOperatorName, p => p.Append(Value), p => p.Write("null", counterpart), counterpart, location, x.Syntax.ToString());
+            Equalities.WriteStringFunction(Writer, (INamedTypeSymbol)Type, OperatorRules.InequalityOperatorName, p => p.Append(Value), p => p.Write("null", counterpart), counterpart, location, x.Syntax.ToString());
         }
         else
         {

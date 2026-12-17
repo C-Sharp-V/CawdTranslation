@@ -73,7 +73,7 @@ internal sealed partial class TranslationSession
         writer.WriteText(") => ", GroupCounterpart);
 
         if (reference.Instance is null)
-            WriteStaticPrefix(writer, reference.Method.ContainingType, GroupCounterpart, GroupLocation);
+            Parts.WriteStaticPrefix(writer, reference.Method.ContainingType, GroupCounterpart, GroupLocation);
         else
             WriteReceiver(writer, reference.Instance, reference.Method.ContainingType, GroupCounterpart, out _);
 

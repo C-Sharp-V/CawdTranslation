@@ -17,7 +17,7 @@ internal sealed partial class TranslationSession
         if (type.TypeParameters.Length > 0 || type.ContainingType?.IsGenericType == true)
             throw UnsupportedException.Create(UnsupportedCode.StaticFieldInGenericType, $"The generic class {type.ToDisplayString()} has static fields or static auto-properties.", location);
 
-        foreach (InstanceField Field in staticFields.Where(p => p.Initializer is null && !HasDefault(p.Type)))
+        foreach (InstanceField Field in staticFields.Where(p => p.Initializer is null && !Defaults.HasDefault(p.Type)))
             throw UnsupportedException.Create(UnsupportedCode.StaticFieldWithoutInitializer, $"The static field {Field.Member.Name} has no default value and no initializer.", Field.Identifier.GetLocation());
 
         string StateName = Names.GetTypeName(type, IdentifierKind.StaticStateTrait, location);
@@ -125,13 +125,13 @@ internal sealed partial class TranslationSession
             writer.Write(";", InitializerCounterpart);
             writer.WriteLine();
         }
-        else if (!field.IsReadOnly && HasDefault(field.Type))
+        else if (!field.IsReadOnly && Defaults.HasDefault(field.Type))
         {
             Counterpart FieldCounterpart = Counterpart.Of(field.Identifier);
 
             WriteStaticFieldAccess(writer, field.Member, FieldCounterpart);
             writer.WriteText(" := ", FieldCounterpart);
-            WriteDefault(writer, field.Type, FieldCounterpart);
+            Defaults.WriteDefault(writer, field.Type, FieldCounterpart);
             writer.Write(";", FieldCounterpart);
             writer.WriteLine();
         }
