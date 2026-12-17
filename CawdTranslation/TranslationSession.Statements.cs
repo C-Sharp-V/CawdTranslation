@@ -27,7 +27,7 @@ internal sealed partial class TranslationSession
                 WriteLocalDeclaration(context, Declaration);
                 break;
             case ExpressionStatementSyntax Expression:
-                WriteExpressionStatement(context, Sources.GetOperation<IExpressionStatementOperation>(Expression).Operation, Counterpart.Of(Expression.SemicolonToken));
+                Assignments.WriteExpressionStatement(context, Sources.GetOperation<IExpressionStatementOperation>(Expression).Operation, Counterpart.Of(Expression.SemicolonToken));
                 break;
             case ReturnStatementSyntax Return:
                 WriteReturn(context, Sources.GetOperation<IReturnOperation>(Return).ReturnedValue, Counterpart.Of(Return.ReturnKeyword), Counterpart.Of(Return.SemicolonToken));
@@ -375,7 +375,7 @@ internal sealed partial class TranslationSession
         }
 
         foreach (ExpressionSyntax Initializer in statement.Initializers)
-            WriteExpressionStatement(context, Sources.GetOperation<IOperation>(Initializer), Counterpart.Of(statement.FirstSemicolonToken));
+            Assignments.WriteExpressionStatement(context, Sources.GetOperation<IOperation>(Initializer), Counterpart.Of(statement.FirstSemicolonToken));
 
         DafnyWriter? Condition = statement.Condition is ExpressionSyntax ConditionSyntax ? TranslateLoopCondition(context, ConditionSyntax, out FirstTemporary, out IsHoisted) : null;
 
@@ -391,7 +391,7 @@ internal sealed partial class TranslationSession
         WriteLoopBody(context, statement.Statement, new JumpTarget(JumpTargetKind.ForLoop, 0, IsHoisted), ForCounterpart, ForCounterpart, () =>
         {
             foreach (ExpressionSyntax Incrementor in statement.Incrementors)
-                WriteExpressionStatement(context, Sources.GetOperation<IOperation>(Incrementor), Counterpart.Of(statement.SecondSemicolonToken));
+                Assignments.WriteExpressionStatement(context, Sources.GetOperation<IOperation>(Incrementor), Counterpart.Of(statement.SecondSemicolonToken));
 
             if (IsHoisted && statement.Condition is ExpressionSyntax Again)
                 WriteConditionAgain(context, Again, FirstTemporary);
@@ -504,7 +504,7 @@ internal sealed partial class TranslationSession
             if (Operation is IReturnOperation Return)
                 Recovery.RecoverStatement(context, () => WriteReturn(context, Return.ReturnedValue, Arrow, Arrow));
             else if (Operation is IExpressionStatementOperation Statement)
-                Recovery.RecoverStatement(context, () => WriteExpressionStatement(context, Statement.Operation, Arrow));
+                Recovery.RecoverStatement(context, () => Assignments.WriteExpressionStatement(context, Statement.Operation, Arrow));
         }
     }
 }

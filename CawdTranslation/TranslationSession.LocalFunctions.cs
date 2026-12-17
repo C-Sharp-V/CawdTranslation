@@ -6,7 +6,6 @@ using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
-using Microsoft.CodeAnalysis.Operations;
 
 /// <content>
 /// Translates local functions to methods of the type that contains the member where they are declared, with their captured variables as added parameters (see the Local Function Statement section of the specification).
@@ -69,41 +68,4 @@ internal sealed partial class TranslationSession
 
     private static ITypeSymbol GetMemberTypeOfVariable(ISymbol variable)
         => variable is ILocalSymbol Local ? Local.Type : ((IParameterSymbol)variable).Type;
-
-    // A call of a local function: <<#type>>.<<#name>> for a static one, with the type parameters of the containing method and of the local functions that contain it,
-    // followed by its own type arguments, and the captured variables after the arguments.
-    private void WriteLocalFunctionCall(DafnyWriter writer, IMethodSymbol localFunction, SyntaxNode syntax, System.Collections.Immutable.ImmutableArray<IArgumentOperation> arguments)
-    {
-        IMethodSymbol LocalFunction = localFunction.OriginalDefinition;
-        Counterpart NameCounterpart = CounterpartRules.GetCallNameCounterpart(syntax);
-        Location CallLocation = syntax.GetLocation();
-
-        if (Captures.IsStaticLocalFunction(LocalFunction))
-            Parts.WriteStaticPrefix(writer, LocalFunction.ContainingType, NameCounterpart, CallLocation);
-
-        writer.Write(Names.GetLocalFunctionName(LocalFunction), NameCounterpart);
-
-        List<ITypeParameterSymbol> TypeParameterList = DeclarationRules.GetLocalFunctionTypeParameters(LocalFunction);
-        List<ITypeParameterSymbol> EnclosingList = [.. TypeParameterList.Take(TypeParameterList.Count - LocalFunction.TypeParameters.Length)];
-
-        SupportRules.CheckStringTypeArguments(localFunction.TypeParameters, localFunction.TypeArguments, CallLocation);
-
-        if (EnclosingList.Count > 0 || !localFunction.TypeArguments.IsEmpty)
-        {
-            writer.Write("<", NameCounterpart);
-            writer.WriteText(string.Join(", ", EnclosingList.Select(p => Names.GetTypeParameterName(p, CallLocation))), NameCounterpart);
-
-            for (int i = 0; i < localFunction.TypeArguments.Length; i++)
-            {
-                if (i > 0 || EnclosingList.Count > 0)
-                    writer.WriteText(", ", NameCounterpart);
-
-                Types.WriteType(writer, localFunction.TypeArguments[i], NameCounterpart, CallLocation);
-            }
-
-            writer.Write(">", NameCounterpart);
-        }
-
-        WriteArguments(writer, arguments, NameCounterpart, extraNames: [.. Captures.GetCapturedVariables(LocalFunction).Select(Names.GetVariableName)]);
-    }
 }

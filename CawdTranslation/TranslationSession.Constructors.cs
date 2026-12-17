@@ -81,7 +81,7 @@ internal sealed partial class TranslationSession
         Counterpart NameCounterpart = CounterpartRules.GetConstructorCounterpart(Chain[0]);
         List<ISymbol> InitMembers = initMembers ?? [];
         HashSet<ISymbol> InitSet = new(InitMembers, SymbolEqualityComparer.Default);
-        string Id = GetConstructorId(constructor, InitMembers);
+        string Id = InitializerConstructors.GetConstructorId(constructor, InitMembers);
         List<(string Name, ITypeSymbol Type, Counterpart Counterpart)> InitParameterList = [.. InitMembers.Select(p => (Names.GetName(IdentifierKind.Parameter, Identifiers.GetLocalId(Id, p.Name), p.Name, DeclarationRules.GetLocation(p)), DeclarationRules.GetMemberType(p), NameCounterpart))];
 
         CheckChainAssignments(Chain);
@@ -508,7 +508,7 @@ internal sealed partial class TranslationSession
 
         writer.Indent();
 
-        foreach (PhaseOneAssignment Fact in FactList.Where(p => p.Field.IsReadOnly && !IsGivenToInitializerConstructor(p.Field.Member) && !Normalizations.IsNormalizedMember(p.Field.Member) && IsFactValue(p, link.Constructor) && SupportsEquality(p.Field.Type)))
+        foreach (PhaseOneAssignment Fact in FactList.Where(p => p.Field.IsReadOnly && !InitializerConstructors.IsGivenToInitializerConstructor(p.Field.Member) && !Normalizations.IsNormalizedMember(p.Field.Member) && IsFactValue(p, link.Constructor) && SupportsEquality(p.Field.Type)))
         {
             Counterpart NameCounterpart = Counterpart.Of(Fact.Target);
 

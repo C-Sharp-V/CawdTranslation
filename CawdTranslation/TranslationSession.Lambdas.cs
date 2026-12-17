@@ -75,7 +75,7 @@ internal sealed partial class TranslationSession
         if (reference.Instance is null)
             Parts.WriteStaticPrefix(writer, reference.Method.ContainingType, GroupCounterpart, GroupLocation);
         else
-            WriteReceiver(writer, reference.Instance, reference.Method.ContainingType, GroupCounterpart, out _);
+            ArgumentLists.WriteReceiver(writer, reference.Instance, reference.Method.ContainingType, GroupCounterpart, out _);
 
         writer.Write(Names.GetFrameworkMemberName(reference.Method), GroupCounterpart);
         writer.WriteText($"({string.Join(", ", NameList)}))", GroupCounterpart);
@@ -175,15 +175,5 @@ internal sealed partial class TranslationSession
             throw UnsupportedException.Create(UnsupportedCode.LambdaWithState, $"The lambda {lambda.Syntax} {Message}.", Part.Syntax.GetLocation());
 
         throw UnsupportedException.Create(UnsupportedCode.LambdaWithState, $"The lambda {lambda.Syntax} contains {Part.Syntax}, which reads mutable state, has an effect, or is not supported in a lambda.", Part.Syntax.GetLocation());
-    }
-
-    // <<function>>(<<arguments>>), for f(x) and f.Invoke(x) on a Func value. An invocation has no effect, and is translated in place.
-    private void WriteFunctionInvocation(DafnyWriter writer, IInvocationOperation invocation)
-    {
-        IOperation Function = invocation.Instance ?? throw new InvalidOperationException($"The invocation {invocation.Syntax} has no function.");
-        Counterpart ArgumentCounterpart = invocation.Syntax is InvocationExpressionSyntax Syntax ? Counterpart.Of(Syntax.ArgumentList) : Counterpart.Of(invocation.Syntax);
-
-        WriteValue(writer, Function);
-        WriteArguments(writer, invocation.Arguments, ArgumentCounterpart);
     }
 }

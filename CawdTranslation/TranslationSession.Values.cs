@@ -86,13 +86,13 @@ internal sealed partial class TranslationSession
                 WriteConditional(writer, Conditional);
                 break;
             case IInvocationOperation Invocation:
-                WriteInvocation(writer, Invocation);
+                Invocations.WriteInvocation(writer, Invocation);
                 break;
             case IObjectCreationOperation Creation:
-                WriteCreation(writer, Creation);
+                Invocations.WriteCreation(writer, Creation);
                 break;
             case IPropertyReferenceOperation Property:
-                WritePropertyRead(writer, Property);
+                MethodCalls.WritePropertyRead(writer, Property);
                 break;
             case IDefaultValueOperation Default:
                 Defaults.WriteDefaultValue(writer, Default.Type, Default);
@@ -110,16 +110,16 @@ internal sealed partial class TranslationSession
                 Hoister.WriteRead(writer, Indexer, p => Arrays.WriteImplicitIndexer(p, Indexer));
                 break;
             case IConditionalAccessOperation ConditionalAccess:
-                WriteConditionalAccess(writer, ConditionalAccess);
+                ConditionalAccesses.WriteConditionalAccess(writer, ConditionalAccess);
                 break;
             case IConditionalAccessInstanceOperation ConditionalInstance:
-                WriteConditionalReceiver(writer, ConditionalInstance);
+                ConditionalAccesses.WriteConditionalReceiver(writer, ConditionalInstance);
                 break;
             case IInterpolatedStringOperation Interpolated:
                 InterpolatedStrings.WriteInterpolatedString(writer, Interpolated);
                 break;
             case IWithOperation With:
-                WriteWith(writer, With);
+                WithExpressions.WriteWith(writer, With);
                 break;
             case IDelegateCreationOperation Creation:
                 WriteDelegateCreation(writer, Creation);
@@ -131,7 +131,7 @@ internal sealed partial class TranslationSession
                 Arrays.WriteArrayCreation(writer, ArrayCreation);
                 break;
             case ICollectionExpressionOperation Collection:
-                WriteCollectionExpression(writer, Collection);
+                Collections.WriteCollectionExpression(writer, Collection);
                 break;
             case IConversionOperation { Operand: IDefaultValueOperation } DefaultConversion:
                 Defaults.WriteDefaultValue(writer, DefaultConversion.Type, DefaultConversion);
@@ -273,7 +273,7 @@ internal sealed partial class TranslationSession
     {
         Location ValueLocation = operation.Syntax.GetLocation();
 
-        if (IsWidenedArrayArgument(operation, out _))
+        if (ArgumentLists.IsWidenedArrayArgument(operation, out _))
             return;
 
         if (operation.Type is ITypeSymbol Source && !TypeRules.IsTaskType(Source) && OperationRules.GetTargetType(operation) is ITypeSymbol Destination && Source.Equals(Destination, SymbolEqualityComparer.Default) && Conversions.HasDifferentNestedAnnotations(Source, Destination, ValueLocation))

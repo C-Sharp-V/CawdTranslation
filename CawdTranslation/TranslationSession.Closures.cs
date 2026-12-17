@@ -338,7 +338,7 @@ internal sealed partial class TranslationSession
         foreach (IOperation Operation in lambda.Body.Operations)
         {
             if (Operation is IExpressionStatementOperation Statement)
-                Recovery.RecoverStatement(context, () => WriteExpressionStatement(context, Statement.Operation, counterpart));
+                Recovery.RecoverStatement(context, () => Assignments.WriteExpressionStatement(context, Statement.Operation, counterpart));
             else if (Operation is IReturnOperation { ReturnedValue: IOperation Value })
                 Recovery.RecoverStatement(context, () => WriteResultAssignment(context, Value, counterpart));
             else if (Operation is not IReturnOperation { ReturnedValue: null })

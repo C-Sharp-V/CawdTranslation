@@ -174,13 +174,13 @@ internal sealed partial class TranslationSession
 
         bool IsFirst = true;
 
-        foreach (IMethodSymbol Constructor in type.InstanceConstructors.Where(p => !DeclarationRules.IsGeneratedCopyConstructor(p) && !Excluded.IsExcludedMember(p) && !NeedsInitializerConstructor(type, p)))
+        foreach (IMethodSymbol Constructor in type.InstanceConstructors.Where(p => !DeclarationRules.IsGeneratedCopyConstructor(p) && !Excluded.IsExcludedMember(p) && !InitializerConstructors.NeedsInitializerConstructor(type, p)))
         {
             BodyText.WriteSeparator(writer, ref IsFirst);
             _ = Recovery.Recover(() => WriteConstructor(writer, Constructor));
         }
 
-        foreach ((IMethodSymbol Constructor, List<ISymbol> Members) in GetInitializerConstructors(type))
+        foreach ((IMethodSymbol Constructor, List<ISymbol> Members) in InitializerConstructors.GetInitializerConstructors(type))
         {
             BodyText.WriteSeparator(writer, ref IsFirst);
             _ = Recovery.Recover(() => WriteConstructor(writer, Constructor, Members));

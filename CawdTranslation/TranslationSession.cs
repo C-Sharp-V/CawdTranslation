@@ -63,6 +63,17 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
         Normalizations = new(Sources, Analysis, State, this);
         AnnotationSignatures = new(framework, Members, Analysis, Conversions, Contracts);
         ParameterLists = new(Names, Analysis, Types, Sequences);
+        ArgumentLists = new(Members, Analysis, Types, Hoister, Conversions, Recovery, State, Sequences, this);
+        ExternalValues = new(framework, Sources, Members, Analysis, Types, Hoister);
+        MethodCalls = new(Names, Members, Analysis, Types, Hoister, Parts, ReferenceCalls, Nullables, Arrays, Captures, Fields, AnnotationSignatures, ArgumentLists, this);
+        Targets = new(Names, Members, Analysis, Boxed, Hoister, Parts, Arrays, Fields, AnnotationSignatures, ArgumentLists, this);
+        Collections = new(framework, Names, Members, Analysis, Types, Hoister, Conversions, Parts, Recovery, Dependencies, Sequences, Arrays, Spans, ArgumentLists, this);
+        InitializerConstructors = new(Sources, Defaults);
+        ObjectInitializers = new(Sources, Names, Members, Analysis, Types, Hoister, Defaults, Parts, Dependencies, Normalizations, ArgumentLists, MethodCalls, Targets, Collections, InitializerConstructors, this);
+        Invocations = new(framework, Sources, Externals, Names, Members, Analysis, Types, Hoister, Defaults, Parts, Equalities, Dependencies, ReferenceCalls, Tasks, Operators, Nullables, FrozenCollections, ArgumentLists, ExternalValues, MethodCalls, Collections, ObjectInitializers, this);
+        WithExpressions = new(Sources, Externals, Names, Conditions, Members, Types, Hoister, Dependencies, Arrays, Contracts, Normalizations, Targets, this);
+        ConditionalAccesses = new(Types, Hoister, this);
+        Assignments = new(Sources, Conditions, Analysis, Types, Hoister, Conversions, Equalities, Tuples, Guards, Operators, Fields, Contracts, Targets, ConditionalAccesses);
     }
     #endregion
 
@@ -108,6 +119,17 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
     private readonly NormalizationWriter Normalizations;
     private readonly AnnotationSignatures AnnotationSignatures;
     private readonly ParameterWriter ParameterLists;
+    private readonly ArgumentWriter ArgumentLists;
+    private readonly ExternalValueWriter ExternalValues;
+    private readonly MethodCallWriter MethodCalls;
+    private readonly TargetWriter Targets;
+    private readonly CollectionWriter Collections;
+    private readonly InitializerConstructors InitializerConstructors;
+    private readonly InitializerWriter ObjectInitializers;
+    private readonly InvocationWriter Invocations;
+    private readonly WithWriter WithExpressions;
+    private readonly ConditionalAccessWriter ConditionalAccesses;
+    private readonly AssignmentWriter Assignments;
     private readonly TranslationState State = new();
 
     #region Properties

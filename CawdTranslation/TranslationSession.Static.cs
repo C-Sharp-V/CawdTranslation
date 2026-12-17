@@ -33,7 +33,7 @@ internal sealed partial class TranslationSession
         writer.Indent();
 
         foreach (InstanceField Field in staticFields)
-            WriteField(writer, Field, IsExternalValueConstantField(type, Field) ? p => WriteExternalValueConstantInitializer(p, Field) : null);
+            WriteField(writer, Field, ExternalValues.IsExternalValueConstantField(type, Field) ? p => ExternalValues.WriteExternalValueConstantInitializer(p, Field) : null);
 
         writer.Unindent();
         writer.Write("}", nameCounterpart);

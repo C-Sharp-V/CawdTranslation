@@ -1,12 +1,8 @@
 namespace CSharpV.Cawd.Translation;
 
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
-using Microsoft.CodeAnalysis.Operations;
 
 /// <content>
 /// Translates the members of extension blocks, each as its implementation method, a static method of the static class whose first parameter is the receiver
@@ -14,9 +10,6 @@ using Microsoft.CodeAnalysis.Operations;
 /// </content>
 internal sealed partial class TranslationSession
 {
-    // The receivers of extension property targets, given as the first argument of the calls of their accessors.
-    private readonly Dictionary<DafnyWriter, DafnyWriter> ExtensionReceiverTable = [];
-
     // The members of an extension block, in the order of declaration. The guard polyfills are not translated.
     private void WriteExtensionBlock(DafnyWriter writer, ExtensionBlockDeclarationSyntax block, ref bool isFirst)
     {
@@ -149,100 +142,5 @@ internal sealed partial class TranslationSession
         WriteReturns(writer, TypeRules.GetResultType(implementation), DeclarationRules.GetReferenceParameters(implementation), nameCounterpart, NameLocation, isThrowing);
         writer.WriteLine();
         Contracts.WriteFrameWithContracts(writer, member, nameCounterpart, isThrowing);
-    }
-
-    // A call of an extension method: <<#class>>.<<#name>>(<<receiver>>, <<arguments>>), with the implementation method, and the receiver as the first argument of
-    // an instance member.
-    private void WriteExtensionCall(DafnyWriter writer, IInvocationOperation invocation)
-    {
-        Location CallLocation = invocation.Syntax.GetLocation();
-        List<IArgumentOperation> ReferenceArguments = [.. invocation.Arguments.Where(p => p.Parameter is IParameterSymbol { RefKind: RefKind.Ref or RefKind.Out })];
-
-        if (ReferenceArguments.Count > 0)
-            ReferenceCalls.CheckReferenceArguments(ReferenceArguments);
-
-        DafnyWriter Call = new();
-
-        WriteExtensionAccessorName(Call, invocation.TargetMethod, CounterpartRules.GetCallNameCounterpart(invocation.Syntax), CallLocation);
-        WriteArguments(Call, invocation.Arguments, CounterpartRules.GetCallNameCounterpart(invocation.Syntax), leadingValue: invocation.Instance);
-
-        if (Analysis.IsPureMethod(invocation.TargetMethod))
-        {
-            Hoister.WriteRead(writer, invocation, p => p.Append(Call));
-            return;
-        }
-
-        if (ReferenceArguments.Count > 0)
-            ReferenceCalls.WriteReferenceCallResult(writer, invocation, invocation.TargetMethod.OriginalDefinition, Call, ReferenceArguments);
-        else
-            WriteMethodCallResult(writer, invocation, invocation.TargetMethod.OriginalDefinition, Call);
-    }
-
-    // <<#class>>.<<#name>><<typeArguments>>, with the name of the implementation method of an extension member, and the type arguments of the block followed by
-    // those of the member.
-    private void WriteExtensionAccessorName(DafnyWriter writer, IMethodSymbol member, Counterpart counterpart, Location location)
-    {
-        IMethodSymbol Implementation = DeclarationRules.GetExtensionImplementation(member);
-        List<ITypeSymbol> TypeArgumentList = [.. member.ContainingType.TypeArguments, .. member.TypeArguments];
-
-        SupportRules.CheckStringTypeArguments(member.ContainingType.TypeParameters, member.ContainingType.TypeArguments, location);
-        SupportRules.CheckStringTypeArguments(member.TypeParameters, member.TypeArguments, location);
-
-        Parts.WriteStaticPrefix(writer, Implementation.ContainingType, counterpart, location);
-        writer.Write(Names.GetName(IdentifierKind.Method, Identifiers.GetSignature(Implementation), member.Name, location), counterpart);
-
-        if (TypeArgumentList.Count == 0)
-            return;
-
-        writer.Write("<", counterpart);
-
-        for (int i = 0; i < TypeArgumentList.Count; i++)
-        {
-            if (i > 0)
-                writer.WriteText(", ", counterpart);
-
-            Types.WriteType(writer, TypeArgumentList[i], counterpart, location);
-        }
-
-        writer.Write(">", counterpart);
-    }
-
-    // A read of an extension property: a call of the implementation function of a pure getter, translated in place, or of its implementation method.
-    private void WriteExtensionPropertyRead(DafnyWriter writer, IPropertyReferenceOperation property)
-    {
-        IMethodSymbol Getter = property.Property.GetMethod ?? throw new InvalidOperationException($"The property {property.Property.Name} has no get accessor.");
-        Counterpart NameCounterpart = CounterpartRules.GetCallNameCounterpart(property.Syntax);
-        Location ReadLocation = property.Syntax.GetLocation();
-        DafnyWriter Call = new();
-
-        WriteExtensionAccessorName(Call, Getter, NameCounterpart, ReadLocation);
-        WriteArguments(Call, [], NameCounterpart, leadingValue: property.Instance);
-
-        if (Analysis.IsPureGetterRead(Getter))
-            Hoister.WriteRead(writer, property, p => p.Append(Call));
-        else
-            WriteMethodCallResult(writer, property, Getter.OriginalDefinition, Call);
-    }
-
-    // The prefix of an extension property target: <<#class>>., with the receiver, evaluated into a temporary variable if needed, given to the accessors.
-    private DafnyWriter TranslateExtensionPropertyPrefix(BodyContext context, IPropertyReferenceOperation property)
-    {
-        Counterpart NameCounterpart = CounterpartRules.GetCallNameCounterpart(property.Syntax);
-        Location TargetLocation = property.Syntax.GetLocation();
-        IMethodSymbol Accessor = property.Property.SetMethod ?? property.Property.GetMethod ?? throw new InvalidOperationException($"The property {property.Property.Name} has no accessor.");
-        DafnyWriter Prefix = new();
-
-        Parts.WriteStaticPrefix(Prefix, DeclarationRules.GetExtensionImplementation(Accessor).ContainingType, NameCounterpart, TargetLocation);
-
-        if (property.Instance is IOperation Instance)
-        {
-            DafnyWriter Receiver = Instance is IParameterReferenceOperation or ILocalReferenceOperation
-                ? Hoister.TranslateValue(context, Instance)
-                : Hoister.WriteValueTemporary(context, Hoister.TranslateValue(context, Instance, isDirect: true), OperationRules.GetDeclaredType(Instance), Counterpart.Of(Instance.Syntax), TargetLocation);
-
-            ExtensionReceiverTable[Prefix] = Receiver;
-        }
-
-        return Prefix;
     }
 }

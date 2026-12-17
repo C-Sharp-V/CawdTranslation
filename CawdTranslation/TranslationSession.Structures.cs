@@ -209,7 +209,7 @@ internal sealed partial class TranslationSession
         {
             Parts.WriteStaticPrefix(Creation, type, InitializerCounterpart, InitializerLocation);
             Creation.Write(Names.GetName(IdentifierKind.Constructor, Identifiers.GetMemberId(Call.TargetMethod.OriginalDefinition), type.Name, InitializerLocation), InitializerCounterpart);
-            WriteArguments(Creation, Call.Arguments, InitializerCounterpart);
+            ArgumentLists.WriteArguments(Creation, Call.Arguments, InitializerCounterpart);
         }
 
         string Temporary = context.CreateTemporary();
