@@ -16,9 +16,9 @@ This is a proof of concept. Not all C# code can be translated, and in fact initi
 
 ## Architecture
 
-The translation library is a .NET library targeting .NET Standard 2.0 (since one of its clients is a Roslyn analyzer).
+The translation library is a .NET library targeting .NET 10.
 
-The library supports Roslyn version 5.3, and converts to Dafny version 4.11.
+The library supports Roslyn version 5.12, and converts to Dafny version 4.11.
 
 The library provides the following classes:
 + `TranslatorFactory`: this class is used to create instances of `Translator`.

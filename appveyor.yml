@@ -159,6 +159,13 @@ test_script:
         'CSharpV.Cawd.Translation.Analysis.Test' = @(
           'IdentifiersTest.TestSignatures'
         )
+        'CSharpV.Cawd.Translation.Expressions.Test' = @(
+          'BodyTextTest.TestTemporary'
+          'InitializerConstructorsTest.TestOrderMembers'
+        )
+        'CSharpV.Cawd.Translation.Statements.Test' = @(
+          'GuardWriterTest.TestComparisonGuard'
+        )
         'CSharpV.Cawd.Translation.CSharpV.Test' = @(
           'ImpliesTest.TestCompilerIsCSharpV'
           'ImpliesTest.TestPrecondition'                                        # Dafny

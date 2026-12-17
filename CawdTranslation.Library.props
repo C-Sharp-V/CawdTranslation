@@ -80,6 +80,8 @@
         <InternalsVisibleTo Include="CawdTranslation.Analysis.Test" />
         <InternalsVisibleTo Include="CawdTranslation.Core.Test" />
         <InternalsVisibleTo Include="CawdTranslation.Dafny.Test" />
+        <InternalsVisibleTo Include="CawdTranslation.Expressions.Test" />
+        <InternalsVisibleTo Include="CawdTranslation.Statements.Test" />
         <InternalsVisibleTo Include="CawdTranslation.Test" />
     </ItemGroup>
 

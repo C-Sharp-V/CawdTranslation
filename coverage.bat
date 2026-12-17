@@ -11,7 +11,7 @@ if /I not "%SCOPE%"=="fast" if /I not "%SCOPE%"=="all" goto error_usage
 
 set PROJECTNAME=CawdTranslation
 rem Each test project is given to Stryker with the assembly it tests, named in its configuration file.
-set TESTPROJECTNAMES=%PROJECTNAME%.Core.Test %PROJECTNAME%.Analysis.Test %PROJECTNAME%.Test
+set TESTPROJECTNAMES=%PROJECTNAME%.Core.Test %PROJECTNAME%.Analysis.Test %PROJECTNAME%.Expressions.Test %PROJECTNAME%.Statements.Test %PROJECTNAME%.Test
 set PLATFORM=x64
 set CONFIGURATION=Debug
 set FRAMEWORK=net10.0

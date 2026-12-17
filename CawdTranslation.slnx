@@ -35,6 +35,12 @@
   <Project Path="Test/CawdTranslation.Dafny.Test/CawdTranslation.Dafny.Test.csproj">
     <Platform Project="x64" />
   </Project>
+  <Project Path="Test/CawdTranslation.Expressions.Test/CawdTranslation.Expressions.Test.csproj">
+    <Platform Project="x64" />
+  </Project>
+  <Project Path="Test/CawdTranslation.Statements.Test/CawdTranslation.Statements.Test.csproj">
+    <Platform Project="x64" />
+  </Project>
   <Project Path="Test/CawdTranslation.Test/CawdTranslation.Test.csproj">
     <Platform Project="x64" />
   </Project>

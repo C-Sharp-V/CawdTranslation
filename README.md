@@ -18,6 +18,8 @@ Dafny verifies what C# cannot: preconditions and postconditions, invariants, and
 | `CawdFramework` | The framework builder, `CSharpV.Cawd.Framework`, a .NET 10 tool that builds the CAWD framework. It is not packaged. |
 | `Test/CawdTranslation.Core.Test` | The tests of the `Core` assembly of the translation library. |
 | `Test/CawdTranslation.Analysis.Test` | The tests of the `Analysis` assembly of the translation library. |
+| `Test/CawdTranslation.Expressions.Test` | The tests of the `Expressions` assembly of the translation library. |
+| `Test/CawdTranslation.Statements.Test` | The tests of the `Statements` assembly of the translation library. |
 | `Test/CawdTranslation.Test` | The tests of the translation library that translate whole programs, and don't run Dafny. |
 | `Test/CawdTranslation.Dafny.Test` | The tests that verify the translated code with Dafny, without the framework. |
 | `Test/CawdFramework.Test` | The tests of the framework builder, and the end-to-end tests. |
