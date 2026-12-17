@@ -367,7 +367,7 @@ internal sealed partial class TranslationSession
                 if (AssignmentList.FirstOrDefault(p => p.Statement == Statement) is PhaseOneAssignment Assignment)
                     WritePhaseOneAssignment(Writer, Assignment, isEvaluatedOnly: initSet.Contains(Assignment.Field.Member));
                 else
-                    Recovery.RecoverStatement(context, () => WriteStatement(context, Statement));
+                    Recovery.RecoverStatement(context, () => Statements.WriteStatement(context, Statement));
             }
         }
     }

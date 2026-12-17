@@ -35,7 +35,7 @@ internal sealed partial class TranslationSession
         string Name = Names.GetTypeName(type, IdentifierKind.Class, TypeLocation);
         string TraitName = Names.GetTypeName(type, IdentifierKind.Trait, TypeLocation);
 
-        ClosureList.Clear();
+        Closures.ResetClosures();
         WriteTrait(Writer, type, [.. Parts], TraitName, NameCounterpart);
 
         if (!type.IsAbstract && !type.IsStatic)
@@ -54,7 +54,7 @@ internal sealed partial class TranslationSession
             WriteStaticState(Writer, type, StaticFields, NameCounterpart, TypeLocation);
 
         WriteStaticInitializer(Writer, type, StaticFields, NameCounterpart, TypeLocation);
-        WriteClosures(Writer);
+        Closures.WriteClosures(Writer);
         FileList.Add(Writer.ToFile($"{Name}.dfy"));
     }
 

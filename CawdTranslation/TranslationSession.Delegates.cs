@@ -48,7 +48,7 @@ internal sealed partial class TranslationSession
         Writer.Write("{", NameCounterpart);
         Writer.WriteLine();
         Writer.Indent();
-        WriteClosureInvokeHeader(Writer, type, NameCounterpart);
+        Closures.WriteClosureInvokeHeader(Writer, type, NameCounterpart);
         Writer.Unindent();
         Writer.Write("}", NameCounterpart);
         Writer.WriteLine();

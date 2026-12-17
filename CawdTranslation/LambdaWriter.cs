@@ -8,18 +8,32 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Operations;
 
-/// <content>
-/// Translates lambdas converted to <c>Func</c> types to Dafny lambdas, and invocations of <c>Func</c> values to function applications (see the Lambda Expression,
-/// Function Types and Invocation sections of the specification).
-/// </content>
-internal sealed partial class TranslationSession
+/// <summary>
+/// Translates the lambdas and the method groups converted to <c>Func</c> types (see the Lambdas section of the specification).
+/// </summary>
+/// <param name="sources">The compilations of the translation.</param>
+/// <param name="names">The names of the translation.</param>
+/// <param name="analysis">The analysis of methods and expressions.</param>
+/// <param name="types">Writes the types.</param>
+/// <param name="parts">Writes the parts of calls.</param>
+/// <param name="state">The state of the translation of a body.</param>
+/// <param name="parameterLists">Translates parameters.</param>
+/// <param name="argumentLists">Translates the arguments of calls.</param>
+/// <param name="closures">Translates the lambdas and the method groups converted to closure types to classes.</param>
+/// <param name="valueWriter">Writes the values of expressions.</param>
+internal sealed class LambdaWriter(SourceCompilations sources, DafnyNames names, MethodAnalysis analysis, TypeWriter types, CallParts parts, TranslationState state, ParameterWriter parameterLists, ArgumentWriter argumentLists, ClosureWriter closures, IValueWriter valueWriter)
 {
-    // A lambda converted to a Func type. A method group, an anonymous method and a conversion to another delegate type are not supported.
-    private void WriteDelegateCreation(DafnyWriter writer, IDelegateCreationOperation creation)
+    /// <summary>
+    /// Writes a lambda or a method group converted to a delegate type.
+    /// </summary>
+    /// <param name="writer">The writer.</param>
+    /// <param name="creation">The conversion.</param>
+    /// <exception cref="UnsupportedException">The conversion is not supported.</exception>
+    public void WriteDelegateCreation(DafnyWriter writer, IDelegateCreationOperation creation)
     {
         if (TypeRules.IsClosureType(creation.Type))
         {
-            WriteClosureCreation(writer, creation);
+            closures.WriteClosureCreation(writer, creation);
             return;
         }
 
@@ -48,8 +62,8 @@ internal sealed partial class TranslationSession
     private bool IsFunctionMethodGroup(IDelegateCreationOperation creation, IMethodReferenceOperation reference)
         => TypeRules.IsFuncType(creation.Type) &&
            !reference.Method.IsGenericMethod &&
-           Analysis.IsStateFreeCall(reference.Method) &&
-           (reference.Instance is null || Analysis.FindStatefulPart(reference.Instance, Sources.GetSemanticModel(creation.Syntax.SyntaxTree).GetEnclosingSymbol(creation.Syntax.SpanStart)) is null);
+           analysis.IsStateFreeCall(reference.Method) &&
+           (reference.Instance is null || analysis.FindStatefulPart(reference.Instance, sources.GetSemanticModel(creation.Syntax.SyntaxTree).GetEnclosingSymbol(creation.Syntax.SpanStart)) is null);
 
     // ((i_1: <<type1>>, ..., i_N: <<typeN>>) => <<receiver>>.<<#name>>(i_1, ..., i_N)), where the types are those of the parameters of the Func type.
     private void WriteMethodGroupLambda(DafnyWriter writer, IDelegateCreationOperation creation, IMethodReferenceOperation reference)
@@ -57,7 +71,7 @@ internal sealed partial class TranslationSession
         Counterpart GroupCounterpart = Counterpart.Of(reference.Syntax);
         Location GroupLocation = reference.Syntax.GetLocation();
         IMethodSymbol Invoke = (creation.Type as INamedTypeSymbol)?.DelegateInvokeMethod ?? throw new InvalidOperationException($"The type {creation.Type} has no Invoke method.");
-        List<string> NameList = [.. Invoke.Parameters.Select(_ => State.CreateBoundVariable())];
+        List<string> NameList = [.. Invoke.Parameters.Select(_ => state.CreateBoundVariable())];
 
         writer.WriteText("((", GroupCounterpart);
 
@@ -67,17 +81,17 @@ internal sealed partial class TranslationSession
                 writer.WriteText(", ", GroupCounterpart);
 
             writer.WriteText($"{NameList[i]}: ", GroupCounterpart);
-            Types.WriteType(writer, Invoke.Parameters[i].Type, GroupCounterpart, GroupLocation);
+            types.WriteType(writer, Invoke.Parameters[i].Type, GroupCounterpart, GroupLocation);
         }
 
         writer.WriteText(") => ", GroupCounterpart);
 
         if (reference.Instance is null)
-            Parts.WriteStaticPrefix(writer, reference.Method.ContainingType, GroupCounterpart, GroupLocation);
+            parts.WriteStaticPrefix(writer, reference.Method.ContainingType, GroupCounterpart, GroupLocation);
         else
-            ArgumentLists.WriteReceiver(writer, reference.Instance, reference.Method.ContainingType, GroupCounterpart, out _);
+            argumentLists.WriteReceiver(writer, reference.Instance, reference.Method.ContainingType, GroupCounterpart, out _);
 
-        writer.Write(Names.GetFrameworkMemberName(reference.Method), GroupCounterpart);
+        writer.Write(names.GetFrameworkMemberName(reference.Method), GroupCounterpart);
         writer.WriteText($"({string.Join(", ", NameList)}))", GroupCounterpart);
     }
 
@@ -108,7 +122,7 @@ internal sealed partial class TranslationSession
                 writer.WriteText(", ", Open);
 
             IParameterSymbol Parameter = lambda.Symbol.Parameters[i];
-            ParameterLists.WriteParameter(writer, Parameter, Parameter.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax() as ParameterSyntax, Parameter.Type);
+            parameterLists.WriteParameter(writer, Parameter, Parameter.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax() as ParameterSyntax, Parameter.Type);
         }
 
         writer.Write(")", Close);
@@ -117,7 +131,7 @@ internal sealed partial class TranslationSession
         writer.WriteSpace();
 
         // A stateful LINQ call cannot be hoisted out of a Dafny lambda.
-        State.PureLambdaDepth++;
+        state.PureLambdaDepth++;
 
         try
         {
@@ -125,7 +139,7 @@ internal sealed partial class TranslationSession
         }
         finally
         {
-            State.PureLambdaDepth--;
+            state.PureLambdaDepth--;
         }
 
         writer.Write(")", ArrowCounterpart);
@@ -137,32 +151,10 @@ internal sealed partial class TranslationSession
             ? Value
             : throw UnsupportedException.Create(UnsupportedCode.LambdaWithState, $"The body of the lambda {lambda.Syntax} is not an expression or a block with only a return statement.", lambda.Syntax.GetLocation());
 
-    // Nothing is hoisted from a lambda: the reads of the expression stay in place, even if the statement that contains the lambda hoists reads.
-    private void WriteLambdaExpression(DafnyWriter writer, IOperation expression)
-    {
-        if (State.CurrentBody is not BodyContext Context)
-        {
-            WriteValue(writer, expression);
-            return;
-        }
-
-        bool WasHoistingReads = Context.IsHoistingReads;
-        Context.IsHoistingReads = false;
-
-        try
-        {
-            WriteValue(writer, expression);
-        }
-        finally
-        {
-            Context.IsHoistingReads = WasHoistingReads;
-        }
-    }
-
     // The computed expression of a lambda reads no mutable state and has no effect. A nested lambda is checked when it is written.
     private void CheckComputedExpression(IOperation operation, IAnonymousFunctionOperation lambda)
     {
-        if (Analysis.FindStatefulPart(operation, DeclarationRules.GetContainingMember(lambda.Symbol)) is not IOperation Part)
+        if (analysis.FindStatefulPart(operation, DeclarationRules.GetContainingMember(lambda.Symbol)) is not IOperation Part)
             return;
 
         if (Part is IThrowOperation)
@@ -171,9 +163,31 @@ internal sealed partial class TranslationSession
         if (Part is ILocalReferenceOperation Local)
             throw UnsupportedException.Create(UnsupportedCode.LambdaWithState, $"The lambda {lambda.Syntax} captures the variable {Local.Local.Name}, which is not initialized in its declaration, or is assigned.", Part.Syntax.GetLocation());
 
-        if (Analysis.GetImpureCallMessage(Part, isStateFreeRequired: true) is string Message)
+        if (analysis.GetImpureCallMessage(Part, isStateFreeRequired: true) is string Message)
             throw UnsupportedException.Create(UnsupportedCode.LambdaWithState, $"The lambda {lambda.Syntax} {Message}.", Part.Syntax.GetLocation());
 
         throw UnsupportedException.Create(UnsupportedCode.LambdaWithState, $"The lambda {lambda.Syntax} contains {Part.Syntax}, which reads mutable state, has an effect, or is not supported in a lambda.", Part.Syntax.GetLocation());
+    }
+
+    // Nothing is hoisted from a lambda: the reads of the expression stay in place, even if the statement that contains the lambda hoists reads.
+    private void WriteLambdaExpression(DafnyWriter writer, IOperation expression)
+    {
+        if (state.CurrentBody is not BodyContext Context)
+        {
+            valueWriter.WriteValue(writer, expression);
+            return;
+        }
+
+        bool WasHoistingReads = Context.IsHoistingReads;
+        Context.IsHoistingReads = false;
+
+        try
+        {
+            valueWriter.WriteValue(writer, expression);
+        }
+        finally
+        {
+            Context.IsHoistingReads = WasHoistingReads;
+        }
     }
 }

@@ -275,7 +275,7 @@ internal sealed partial class TranslationSession
             writer.WriteLine();
         }
 
-        WriteBodyStatements(Context, body is null ? null : statements, expressionBody);
+        Statements.WriteBodyStatements(Context, body is null ? null : statements, expressionBody);
 
         // A constructor of a structure builds the value of the structure from the local variables of its fields.
         if (Context.StructureValue is string StructureValue)

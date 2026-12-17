@@ -20,7 +20,6 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
     /// <param name="isBuildingFramework">Whether the session generates the declarations of the framework for the framework builder, in which case a .NET assembly is never an external assembly.</param>
     public TranslationSession(TranslatorOptions options, FrameworkDescription framework, ImmutableArray<Compilation> compilations, bool isBuildingFramework = false)
     {
-        Options = options;
         Framework = framework;
         Sources = new(compilations);
         Progress = new(options.Heartbeat);
@@ -74,12 +73,15 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
         WithExpressions = new(Sources, Externals, Names, Conditions, Members, Types, Hoister, Dependencies, Arrays, Contracts, Normalizations, Targets, this);
         ConditionalAccesses = new(Types, Hoister, this);
         Assignments = new(Sources, Conditions, Analysis, Types, Hoister, Conversions, Equalities, Tuples, Guards, Operators, Fields, Contracts, Targets, ConditionalAccesses);
+        Statements = new(Sources, Names, Members, Analysis, Invariants, Types, Boxed, Hoister, Conversions, Parts, Recovery, Dependencies, State, Tuples, Patterns, Guards, Tasks, Blocks, Sequences, Arrays, Assignments);
+        Closures = new(Sources, Names, Members, Analysis, Types, Boxed, Hoister, Parts, Recovery, State, TypeParameters, Assignments, Statements, this);
+        Lambdas = new(Sources, Names, Analysis, Types, Parts, State, ParameterLists, ArgumentLists, Closures, this);
+        Expressions = new(Names, Analysis, Invariants, Boxed, Hoister, Defaults, Conversions, Equalities, Recovery, State, FloatingPoint, Tuples, Patterns, Tasks, TypeOfs, Blocks, Operators, Nullables, SwitchExpressions, Arrays, Spans, InterpolatedStrings, Fields, Contracts, ArgumentLists, MethodCalls, Collections, Invocations, WithExpressions, ConditionalAccesses, Lambdas, this);
     }
     #endregion
 
     private readonly List<DafnyFile> FileList = [];
     private readonly HashSet<INamedTypeSymbol> HandledSet = new(SymbolEqualityComparer.Default);
-    private readonly TranslatorOptions Options;
     private readonly FrameworkDescription Framework;
     private readonly SourceCompilations Sources;
     private readonly ExcludedCode Excluded = new();
@@ -130,6 +132,10 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
     private readonly WithWriter WithExpressions;
     private readonly ConditionalAccessWriter ConditionalAccesses;
     private readonly AssignmentWriter Assignments;
+    private readonly StatementWriter Statements;
+    private readonly ClosureWriter Closures;
+    private readonly LambdaWriter Lambdas;
+    private readonly ExpressionWriter Expressions;
     private readonly TranslationState State = new();
 
     #region Properties
@@ -308,4 +314,8 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
         if (type.TypeKind == TypeKind.Struct && !type.IsReadOnly)
             throw UnsupportedException.Create(UnsupportedCode.MutableStructure, $"The structure {type.ToDisplayString()} is not readonly.", DeclarationRules.GetLocation(type));
     }
+
+    /// <inheritdoc/>
+    public void WriteValue(DafnyWriter writer, IOperation operation)
+        => Expressions.WriteExpressionValue(writer, operation);
 }

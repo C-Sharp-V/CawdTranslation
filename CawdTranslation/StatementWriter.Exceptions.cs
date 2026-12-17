@@ -4,13 +4,14 @@ using System;
 using System.Globalization;
 using System.Linq;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Operations;
 
 /// <content>
-/// Translates <see langword="throw"/> and <see langword="try"/> statements, throw expressions and exception exits (see the Throw Statement, Try Statement, Throw Expression and Exception Exits sections of the specification).
+/// Translates <see langword="try"/> statements (see the Exceptions section of the specification).
 /// </content>
-internal sealed partial class TranslationSession
+internal sealed partial class StatementWriter
 {
     private const string ExceptionName = "System.Exception";
 
@@ -23,15 +24,6 @@ internal sealed partial class TranslationSession
         WriteTryStatement(context, Counterpart.Of(statement.TryKeyword), () => WriteStatements(context, statement.Block.Statements), WriteCatches, WriteFinally, statement.GetLocation());
     }
 
-    /// <summary>
-    /// Writes the translation of a <see langword="try"/> statement, or of the <see langword="try"/> statement that a <see langword="using"/> or <see langword="lock"/> statement gives.
-    /// </summary>
-    /// <param name="context">The context of the body.</param>
-    /// <param name="counterpart">The counterpart of the added tokens.</param>
-    /// <param name="writeBlock">Writes the statements of the <see langword="try"/> block.</param>
-    /// <param name="writeCatches">Writes the <see langword="catch"/> clauses, with the suffix of the statement and the name of the trait of System.Exception, or <see langword="null"/> if there is none.</param>
-    /// <param name="writeFinally">Writes the statements of the <see langword="finally"/> block, or <see langword="null"/> if there is none.</param>
-    /// <param name="location">The location reported if System.Exception is not found.</param>
     private void WriteTryStatement(BodyContext context, Counterpart counterpart, Action writeBlock, Action<string, string>? writeCatches, Action? writeFinally, Location location)
     {
         DafnyWriter Writer = context.Writer;
@@ -88,30 +80,6 @@ internal sealed partial class TranslationSession
         }
     }
 
-    private static void WriteTryRegion(BodyContext context, TryRegion region, Action write)
-    {
-        context.TryRegionStack.Push(region);
-
-        try
-        {
-            write();
-        }
-        finally
-        {
-            _ = context.TryRegionStack.Pop();
-        }
-    }
-
-    // The name of the trait of System.Exception.
-    private string GetExceptionTraitName(Location location)
-    {
-        INamedTypeSymbol Exception = Sources.FindType(ExceptionName)
-            ?? throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, "The type System.Exception is not found.", location);
-
-        Dependencies.RequireType(Exception);
-        return Names.GetTypeName(Exception, IdentifierKind.Trait, location);
-    }
-
     // The catch clauses, as an else if chain, or as consecutive if statements if a clause has a filter.
     private void WriteCatchClauses(BodyContext context, TryStatementSyntax statement, string suffix, string exceptionTrait)
     {
@@ -148,11 +116,11 @@ internal sealed partial class TranslationSession
     private void WriteCatchClause(BodyContext context, CatchClauseSyntax clause, string suffix, string exceptionTrait)
     {
         DafnyWriter Writer = context.Writer;
-        SemanticModel Model = Sources.GetSemanticModel(clause.SyntaxTree);
+        SemanticModel Model = sources.GetSemanticModel(clause.SyntaxTree);
         Counterpart CatchCounterpart = Counterpart.Of(clause.CatchKeyword);
         INamedTypeSymbol? Type = clause.Declaration is CatchDeclarationSyntax Declaration ? Model.GetTypeInfo(Declaration.Type).Type as INamedTypeSymbol : null;
         bool IsAll = Type is null || AttributeRules.GetFullName(Type) == ExceptionName;
-        ILocalSymbol? Local = clause.Declaration is CatchDeclarationSyntax Named && Named.Identifier != default ? Model.GetDeclaredSymbol(Named) as ILocalSymbol : null;
+        ILocalSymbol? Local = clause.Declaration is CatchDeclarationSyntax Named && Named.Identifier != default ? Model.GetDeclaredSymbol(Named) : null;
         string TypeName = Type is null || IsAll ? exceptionTrait : GetCatchTypeName(Type, clause);
 
         Writer.WriteText(IsAll ? $"if e_{suffix} != null" : $"if e_{suffix} != null && e_{suffix} is {TypeName}", CatchCounterpart);
@@ -166,18 +134,18 @@ internal sealed partial class TranslationSession
             Counterpart NameCounterpart = Counterpart.Of(WithName.Identifier);
 
             Writer.WriteText("var ", NameCounterpart);
-            Writer.Write(Names.GetLocalName(Local), NameCounterpart);
+            Writer.Write(names.GetLocalName(Local), NameCounterpart);
 
             // The variable of an exception class with invariants has its subset type, and the converted value.
-            if (!IsAll && Type is not null && Invariants.HasInvariants(Type))
+            if (!IsAll && Type is not null && invariants.HasInvariants(Type))
             {
                 DafnyWriter Exception = new();
 
                 Exception.WriteText($"e_{suffix}", NameCounterpart);
                 Writer.WriteText(": ", NameCounterpart);
-                Types.WriteType(Writer, Type.WithNullableAnnotation(NullableAnnotation.NotAnnotated), NameCounterpart, clause.GetLocation());
+                types.WriteType(Writer, Type.WithNullableAnnotation(NullableAnnotation.NotAnnotated), NameCounterpart, clause.GetLocation());
                 Writer.WriteText(" := ", NameCounterpart);
-                Conversions.WriteConvertedValue(Writer, Exception, Type, NameCounterpart, clause.GetLocation());
+                conversions.WriteConvertedValue(Writer, Exception, Type, NameCounterpart, clause.GetLocation());
                 Writer.Write(";", NameCounterpart);
             }
             else
@@ -192,12 +160,12 @@ internal sealed partial class TranslationSession
 
         if (clause.Filter is CatchFilterClauseSyntax Filter)
         {
-            IOperation Condition = Sources.GetOperation<IOperation>(Filter.FilterExpression);
+            IOperation Condition = sources.GetOperation<IOperation>(Filter.FilterExpression);
 
-            if (Condition.DescendantsAndSelf().Any(p => p is IThrowOperation || (p is IInvocationOperation Invocation && !Members.IsFrameworkFunction(Invocation.TargetMethod) && Analysis.CanThrow(Members.ResolveMember(Invocation.TargetMethod, Invocation.Syntax.GetLocation())))))
+            if (Condition.DescendantsAndSelf().Any(p => p is IThrowOperation || (p is IInvocationOperation Invocation && !members.IsFrameworkFunction(Invocation.TargetMethod) && analysis.CanThrow(members.ResolveMember(Invocation.TargetMethod, Invocation.Syntax.GetLocation())))))
                 throw UnsupportedException.Create(UnsupportedCode.ExceptionFilter, $"The exception filter {Filter.FilterExpression} calls a method that can throw, or contains a throw expression.", Filter.GetLocation());
 
-            DafnyWriter Value = Hoister.TranslateValue(context, Condition);
+            DafnyWriter Value = hoister.TranslateValue(context, Condition);
 
             Writer.Write("if", Counterpart.Of(Filter.WhenKeyword));
             Writer.WriteSpace();
@@ -227,12 +195,36 @@ internal sealed partial class TranslationSession
         Writer.WriteLine();
     }
 
+    // The name of the trait of System.Exception.
+    private string GetExceptionTraitName(Location location)
+    {
+        INamedTypeSymbol Exception = sources.FindType(ExceptionName)
+            ?? throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, "The type System.Exception is not found.", location);
+
+        dependencies.RequireType(Exception);
+        return names.GetTypeName(Exception, IdentifierKind.Trait, location);
+    }
+
+    private static void WriteTryRegion(BodyContext context, TryRegion region, Action write)
+    {
+        context.TryRegionStack.Push(region);
+
+        try
+        {
+            write();
+        }
+        finally
+        {
+            _ = context.TryRegionStack.Pop();
+        }
+    }
+
     // The name of the trait of the type of a catch clause, which must be System.Exception or a class that derives from it.
     private string GetCatchTypeName(INamedTypeSymbol type, CatchClauseSyntax clause)
     {
         DafnyWriter Name = new();
 
-        Conversions.WriteNonNullTypeName(Name, type, Counterpart.Of(clause.CatchKeyword), clause.GetLocation());
+        conversions.WriteNonNullTypeName(Name, type, Counterpart.Of(clause.CatchKeyword), clause.GetLocation());
         return Name.ToFile(string.Empty).Content;
     }
 }

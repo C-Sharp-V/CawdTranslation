@@ -9,19 +9,19 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Operations;
 
 /// <content>
-/// Translates <see langword="switch"/> statements to the tests of their sections, in a labeled block (see the Switch Statement section of the specification).
+/// Translates <see langword="switch"/> statements (see the Switch Statement section of the specification).
 /// </content>
-internal sealed partial class TranslationSession
+internal sealed partial class StatementWriter
 {
     // var <<temporary>>: <<type>> := <<value>>; label sw_k: { <<tests>> }, where the default section is tested last.
     private void WriteSwitch(BodyContext context, SwitchStatementSyntax statement)
     {
-        ISwitchOperation Switch = Sources.GetOperation<ISwitchOperation>(statement);
+        ISwitchOperation Switch = sources.GetOperation<ISwitchOperation>(statement);
         DafnyWriter Writer = context.Writer;
         Counterpart SwitchCounterpart = Counterpart.Of(statement.SwitchKeyword);
         ITypeSymbol Type = OperationRules.GetDeclaredType(Switch.Value);
         int Number = ++context.SwitchCount;
-        DafnyWriter Value = Hoister.WriteValueTemporary(context, Hoister.TranslateValue(context, Switch.Value, isDirect: true), Type, SwitchCounterpart, statement.Expression.GetLocation());
+        DafnyWriter Value = hoister.WriteValueTemporary(context, hoister.TranslateValue(context, Switch.Value, isDirect: true), Type, SwitchCounterpart, statement.Expression.GetLocation());
         List<ISwitchCaseOperation> CaseList = [.. Switch.Cases.Where(p => !IsDefaultCase(p)), .. Switch.Cases.Where(IsDefaultCase)];
 
         Writer.WriteText($"label sw_{Number.ToString(CultureInfo.InvariantCulture)}:", SwitchCounterpart);
@@ -37,9 +37,6 @@ internal sealed partial class TranslationSession
         Writer.Write("}", SwitchCounterpart);
         Writer.WriteLine();
     }
-
-    private static bool IsDefaultCase(ISwitchCaseOperation switchCase)
-        => switchCase.Clauses.Any(p => p.CaseKind == CaseKind.Default);
 
     // var <<test>>: bool := <<condition>>; if <<test>> { <<bindings>> <<test>> := <<guard>>; } if <<test>> { <<statements>> } else { <<nextTests>> }
     private void WriteSwitchTests(BodyContext context, List<ISwitchCaseOperation> caseList, int index, DafnyWriter value, ITypeSymbol type)
@@ -67,12 +64,12 @@ internal sealed partial class TranslationSession
         if (SinglePattern is not null)
             foreach (IDeclarationPatternOperation Declaration in SinglePattern.DescendantsAndSelf().OfType<IDeclarationPatternOperation>())
                 if (Declaration.DeclaredSymbol is ILocalSymbol Local)
-                    Hoister.DeclarePatternVariable(context, Local, Counterpart.Of(Declaration.Syntax));
+                    hoister.DeclarePatternVariable(context, Local, Counterpart.Of(Declaration.Syntax));
 
         if (SinglePattern is not null)
             foreach (IRecursivePatternOperation Recursive in SinglePattern.DescendantsAndSelf().OfType<IRecursivePatternOperation>())
                 if (Recursive.DeclaredSymbol is ILocalSymbol Local)
-                    Hoister.DeclarePatternVariable(context, Local, Counterpart.Of(Recursive.Syntax));
+                    hoister.DeclarePatternVariable(context, Local, Counterpart.Of(Recursive.Syntax));
 
         string Test = context.CreateTemporary();
         DafnyWriter Condition = new();
@@ -92,11 +89,11 @@ internal sealed partial class TranslationSession
             Writer.Indent();
 
             if (SinglePattern is not null)
-                Patterns.WritePatternBindings(Writer, SinglePattern, value, type);
+                patterns.WritePatternBindings(Writer, SinglePattern, value, type);
 
             if (Guard is not null)
             {
-                DafnyWriter GuardValue = Hoister.TranslateValue(context, Guard);
+                DafnyWriter GuardValue = hoister.TranslateValue(context, Guard);
 
                 Writer.WriteText($"{Test} := ", LabelCounterpart);
                 Writer.Append(GuardValue);
@@ -127,6 +124,9 @@ internal sealed partial class TranslationSession
         }
     }
 
+    private static bool IsDefaultCase(ISwitchCaseOperation switchCase)
+        => switchCase.Clauses.Any(p => p.CaseKind == CaseKind.Default);
+
     // The conditions of the labels of a section, joined with ||.
     private void WriteSectionCondition(DafnyWriter writer, ISwitchCaseOperation switchCase, DafnyWriter value, ITypeSymbol type, Counterpart counterpart)
     {
@@ -143,10 +143,10 @@ internal sealed partial class TranslationSession
             switch (switchCase.Clauses[i])
             {
                 case IPatternCaseClauseOperation Clause:
-                    Patterns.WritePatternCondition(writer, Clause.Pattern, value, type, counterpart);
+                    patterns.WritePatternCondition(writer, Clause.Pattern, value, type, counterpart);
                     break;
                 case ISingleValueCaseClauseOperation Clause:
-                    Patterns.WriteConstantCondition(writer, type, value, Clause.Value, counterpart, Clause.Syntax.GetLocation());
+                    patterns.WriteConstantCondition(writer, type, value, Clause.Value, counterpart, Clause.Syntax.GetLocation());
                     break;
                 default:
                     throw new InvalidOperationException($"The case clause {switchCase.Clauses[i].Syntax} is not supported.");

@@ -27,7 +27,7 @@ internal sealed partial class TranslationSession
         CheckStructureConstraints(type);
         CheckClassMembers(type);
 
-        ClosureList.Clear();
+        Closures.ResetClosures();
         DafnyWriter Writer = new();
         string Name = Names.GetTypeName(type, IdentifierKind.Datatype, TypeLocation);
         string ConstructorName = Names.GetTypeName(type, IdentifierKind.DatatypeConstructor, TypeLocation);
@@ -87,7 +87,7 @@ internal sealed partial class TranslationSession
             WriteStaticState(Writer, type, StaticFields, NameCounterpart, TypeLocation);
 
         WriteStaticInitializer(Writer, type, StaticFields, NameCounterpart, TypeLocation);
-        WriteClosures(Writer);
+        Closures.WriteClosures(Writer);
         FileList.Add(Writer.ToFile($"{Name}.dfy"));
     }
 
