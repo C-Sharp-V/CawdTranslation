@@ -15,21 +15,6 @@ internal sealed partial class TranslationSession
 {
     private static readonly string[] StatefulQueryNames = ["Any", "All", "Count", "Contains", "FirstOrDefault", "Sum", "MaxBy", "Aggregate"];
 
-    private int PureLambdaDepth;
-
-    /// <summary>
-    /// Gets whether a LINQ call is stateful and translated to a loop: a lambda given to it, or to a chain of its source, is stateful, and the call is in a body,
-    /// outside a lambda that is translated to a Dafny lambda.
-    /// </summary>
-    /// <param name="invocation">The LINQ call.</param>
-    /// <returns><see langword="true"/> if the call is translated to a loop; otherwise, <see langword="false"/>.</returns>
-    private bool IsStatefulLinqCall(IInvocationOperation invocation)
-        => CurrentBody is not null && PureLambdaDepth == 0 && LinqRules.GetLinqLambdas(invocation).Any(IsStatefulLambda);
-
-    // A lambda whose body is not a single expression that reads no mutable state and has no effect.
-    private bool IsStatefulLambda(IAnonymousFunctionOperation lambda)
-        => lambda.Body.Operations is not [IReturnOperation { ReturnedValue: IOperation Value }] || FindStatefulPart(Value, DeclarationRules.GetContainingMember(lambda.Symbol)) is not null;
-
     /// <summary>
     /// Writes the loop of a stateful LINQ call before the statement that contains it, and returns its value: the result of a query, or the sequence of a chain.
     /// </summary>
@@ -80,7 +65,7 @@ internal sealed partial class TranslationSession
         if (isQuery &&
             call.TargetMethod.Name == "MaxBy" &&
             OperationRules.StripImplicitConversion(LinqRules.GetRequiredLinqArgument(call, 1)) is IDelegateCreationOperation { Target: IAnonymousFunctionOperation Key } &&
-            IsStatefulLambda(Key))
+            Analysis.IsStatefulLambda(Key))
         {
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedLinqCall, $"The key {Key.Syntax} of {call.Syntax} reads mutable state or has effects.", Key.Syntax.GetLocation());
         }
@@ -99,7 +84,7 @@ internal sealed partial class TranslationSession
 
         if (ParameterCount == 4 &&
             OperationRules.StripImplicitConversion(LinqRules.GetRequiredLinqArgument(call, 3)) is IDelegateCreationOperation { Target: IAnonymousFunctionOperation Selector } &&
-            IsStatefulLambda(Selector))
+            Analysis.IsStatefulLambda(Selector))
         {
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedLinqCall, $"The result selector {Selector.Syntax} of {call.Syntax} reads mutable state or has effects.", Selector.Syntax.GetLocation());
         }

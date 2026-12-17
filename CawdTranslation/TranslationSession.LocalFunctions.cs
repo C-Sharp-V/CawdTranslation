@@ -93,20 +93,8 @@ internal sealed partial class TranslationSession
 
     private void CheckCapturedLocal(IMethodSymbol localFunction, ILocalSymbol local)
     {
-        if (!IsUnchangedLocal(DeclarationRules.GetContainingMember(localFunction), local))
+        if (!Analysis.IsUnchangedLocal(DeclarationRules.GetContainingMember(localFunction), local))
             throw UnsupportedException.Create(UnsupportedCode.LocalFunctionCapture, $"The local function {localFunction.Name} captures the variable {local.Name}, which is not initialized in its declaration, or is assigned.", DeclarationRules.GetLocation(localFunction));
-    }
-
-    // A local variable that a local function or a lambda can capture is initialized in its declaration, or is a foreach or catch variable, and is not the
-    // target of an assignment, an increment, a decrement or a ref or out argument anywhere in the containing member.
-    private bool IsUnchangedLocal(ISymbol member, ILocalSymbol local)
-    {
-        SyntaxNode? Declaration = local.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax();
-        bool IsInitialized = Declaration is VariableDeclaratorSyntax { Initializer: not null } or ForEachStatementSyntax or CatchDeclarationSyntax ||
-                             (Declaration is SingleVariableDesignationSyntax && Declaration.FirstAncestorOrSelf<ForEachVariableStatementSyntax>() is ForEachVariableStatementSyntax ForEach && ForEach.Variable.Span.Contains(Declaration.Span));
-
-        return IsInitialized && !member.DeclaringSyntaxReferences.Select(p => p.GetSyntax()).Any(p => Sources.GetSemanticModel(p.SyntaxTree).GetOperation(p) is IOperation Body &&
-            Body.DescendantsAndSelf().OfType<ILocalReferenceOperation>().Any(q => q.Local.Equals(local, SymbolEqualityComparer.Default) && OperationRules.IsWrittenReference(q)));
     }
 
     /// <summary>
@@ -125,7 +113,7 @@ internal sealed partial class TranslationSession
         if (LocalFunction.RefKind != RefKind.None)
             throw UnsupportedException.Create(UnsupportedCode.RefReturnOrLocal, $"The ref return of the local function {LocalFunction.Name} is not supported.", syntax.ReturnType.GetLocation());
 
-        bool IsThrowing = CanThrow(LocalFunction);
+        bool IsThrowing = Analysis.CanThrow(LocalFunction);
         List<ITypeParameterSymbol> TypeParameterList = DeclarationRules.GetLocalFunctionTypeParameters(LocalFunction);
         List<(string Name, ITypeSymbol Type, Counterpart Counterpart)> CapturedList = [.. GetCapturedVariables(LocalFunction).Select(p => (Names.GetVariableName(p), GetMemberTypeOfVariable(p), NameCounterpart))];
 

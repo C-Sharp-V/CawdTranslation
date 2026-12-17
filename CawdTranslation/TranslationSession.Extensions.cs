@@ -45,15 +45,15 @@ internal sealed partial class TranslationSession
 
         Counterpart NameCounterpart = Counterpart.Of(syntax.Identifier);
         IMethodSymbol Implementation = DeclarationRules.GetExtensionImplementation(method);
-        bool IsThrowing = CanThrow(method);
+        bool IsThrowing = Analysis.CanThrow(method);
 
         Names.WithExtensionImplementation(Implementation, () =>
         {
             // A pure method is a static function, whose expression is its body.
-            if (IsPureMethod(method))
+            if (Analysis.IsPureMethod(method))
             {
                 WriteExtensionHeader(writer, method, Implementation, "function", NameCounterpart, isThrowing: false);
-                WriteFunctionTail(writer, method, IsStateFreePureMethod(method), NameCounterpart);
+                WriteFunctionTail(writer, method, Analysis.IsStateFreePureMethod(method), NameCounterpart);
                 WritePureMethodBody(writer, method, NameCounterpart);
                 return;
             }
@@ -79,15 +79,15 @@ internal sealed partial class TranslationSession
             IsFirst = false;
             Names.WithExtensionImplementation(Implementation, () =>
             {
-                if (IsPureEligible(Getter))
+                if (Analysis.IsPureEligible(Getter))
                 {
                     WriteExtensionHeader(writer, Getter, Implementation, "function", NameCounterpart, isThrowing: false);
-                    WriteFunctionTail(writer, Getter, IsStateFreeGetter(Getter), NameCounterpart);
+                    WriteFunctionTail(writer, Getter, Analysis.IsStateFreeGetter(Getter), NameCounterpart);
                     WritePureGetterBody(writer, property, Getter, NameCounterpart);
                     return;
                 }
 
-                bool IsThrowing = CanThrow(Getter);
+                bool IsThrowing = Analysis.CanThrow(Getter);
 
                 WriteExtensionHeader(writer, Getter, Implementation, "method", NameCounterpart, IsThrowing);
                 WriteAccessorBody(writer, Getter, syntax, SyntaxKind.GetAccessorDeclaration, NameCounterpart, IsThrowing);
@@ -97,7 +97,7 @@ internal sealed partial class TranslationSession
         if (property.SetMethod is IMethodSymbol Setter)
         {
             IMethodSymbol Implementation = DeclarationRules.GetExtensionImplementation(Setter);
-            bool IsThrowing = CanThrow(Setter);
+            bool IsThrowing = Analysis.CanThrow(Setter);
 
             BodyText.WriteSeparator(writer, ref IsFirst);
             Names.WithExtensionImplementation(Implementation, () =>
@@ -166,7 +166,7 @@ internal sealed partial class TranslationSession
         WriteExtensionAccessorName(Call, invocation.TargetMethod, CounterpartRules.GetCallNameCounterpart(invocation.Syntax), CallLocation);
         WriteArguments(Call, invocation.Arguments, CounterpartRules.GetCallNameCounterpart(invocation.Syntax), leadingValue: invocation.Instance);
 
-        if (IsPureMethod(invocation.TargetMethod))
+        if (Analysis.IsPureMethod(invocation.TargetMethod))
         {
             WriteRead(writer, invocation, p => p.Append(Call));
             return;
@@ -218,7 +218,7 @@ internal sealed partial class TranslationSession
         WriteExtensionAccessorName(Call, Getter, NameCounterpart, ReadLocation);
         WriteArguments(Call, [], NameCounterpart, leadingValue: property.Instance);
 
-        if (IsPureGetterRead(Getter))
+        if (Analysis.IsPureGetterRead(Getter))
             WriteRead(writer, property, p => p.Append(Call));
         else
             WriteMethodCallResult(writer, property, Getter.OriginalDefinition, Call);

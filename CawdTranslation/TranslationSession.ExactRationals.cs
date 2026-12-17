@@ -208,7 +208,7 @@ internal sealed partial class TranslationSession
     // Only a receiver that contains a hoisted part, such as a call that can have an effect, is evaluated.
     private void WriteExternalValueDispose(BodyContext context, IInvocationOperation invocation, Counterpart semicolon)
     {
-        if (invocation.Instance is not IOperation Instance || !NeedsHoisting(Instance))
+        if (invocation.Instance is not IOperation Instance || !Analysis.NeedsHoisting(Instance))
             return;
 
         DafnyWriter Value = TranslateValue(context, Instance, isDirect: true);
@@ -271,9 +271,9 @@ internal sealed partial class TranslationSession
             IObjectCreationOperation Creation => MemberRules.IsExternalValueStringCreation(Creation) || (Creation.Constructor is IMethodSymbol Constructor && IsStateFreeFrameworkFunction(Constructor)),
             IInvocationOperation Invocation => Invocation.Instance is null && IsStateFreeFrameworkFunction(Invocation.TargetMethod),
             IPropertyReferenceOperation { Instance: null, Property.GetMethod: IMethodSymbol Getter } => IsStateFreeFrameworkFunction(Getter),
-            IBinaryOperation Binary => Binary.OperatorMethod is IMethodSymbol Method && IsStateFreeOperatorMethod(Method),
-            IUnaryOperation Unary => Unary.OperatorMethod is IMethodSymbol Method && IsStateFreeOperatorMethod(Method),
-            IConversionOperation Conversion => IsStateFreeOperatorMethod(Conversion.OperatorMethod),
+            IBinaryOperation Binary => Binary.OperatorMethod is IMethodSymbol Method && Analysis.IsStateFreeOperatorMethod(Method),
+            IUnaryOperation Unary => Unary.OperatorMethod is IMethodSymbol Method && Analysis.IsStateFreeOperatorMethod(Method),
+            IConversionOperation Conversion => Analysis.IsStateFreeOperatorMethod(Conversion.OperatorMethod),
             IArgumentOperation => true,
             _ => false,
         };

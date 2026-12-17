@@ -1,7 +1,6 @@
 namespace CSharpV.Cawd.Translation;
 
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using Microsoft.CodeAnalysis;
 
@@ -10,8 +9,6 @@ using Microsoft.CodeAnalysis;
 /// </content>
 internal sealed partial class TranslationSession
 {
-    private readonly HashSet<INamedTypeSymbol> StateFreeInProgressSet = new(SymbolEqualityComparer.Default);
-
     /// <summary>
     /// Gets whether <c>==</c> is supported for a type.
     /// </summary>
@@ -24,22 +21,8 @@ internal sealed partial class TranslationSession
             IArrayTypeSymbol => true,
             INamedTypeSymbol { IsTupleType: true } Tuple => Tuple.TupleElements.All(p => IsEqualitySupported(p.Type)),
             INamedTypeSymbol Named when Named.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T => IsEqualitySupported(Named.TypeArguments[0]),
-            INamedTypeSymbol Named => TypeRules.IsSimpleEquality(Named) || IsReferenceEquality(Named) || GetEqualityFunction(Named) is not null,
+            INamedTypeSymbol Named => TypeRules.IsSimpleEquality(Named) || IsReferenceEquality(Named) || Analysis.GetEqualityFunction(Named) is not null,
             _ => false,
-        };
-
-    /// <summary>
-    /// Gets whether the comparison of two values of a type with <c>==</c> reads no mutable state.
-    /// </summary>
-    /// <param name="type">The type of both operands.</param>
-    /// <returns><see langword="true"/> if the comparison reads no mutable state; otherwise, <see langword="false"/>.</returns>
-    public bool IsStateFreeEquality(ITypeSymbol type)
-        => type switch
-        {
-            INamedTypeSymbol { IsTupleType: true } Tuple => Tuple.TupleElements.All(p => IsStateFreeEquality(p.Type)),
-            INamedTypeSymbol Named when Named.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T => IsStateFreeEquality(Named.TypeArguments[0]),
-            INamedTypeSymbol Named when GetEqualityFunction(Named) is IMethodSymbol Function => IsStateFreeFunction(Named, Function),
-            _ => true,
         };
 
     /// <summary>
@@ -62,7 +45,7 @@ internal sealed partial class TranslationSession
         {
             WriteNullableEquality(writer, Nullable.TypeArguments[0], left, right, counterpart, location);
         }
-        else if (type is INamedTypeSymbol Named && !TypeRules.IsExternalValueType(Named) && GetEqualityFunction(Named) is IMethodSymbol Function)
+        else if (type is INamedTypeSymbol Named && !TypeRules.IsExternalValueType(Named) && Analysis.GetEqualityFunction(Named) is IMethodSymbol Function)
         {
             WriteFunctionEquality(writer, Named, Function, left, right, counterpart, location);
         }
@@ -78,49 +61,7 @@ internal sealed partial class TranslationSession
 
     // Classes, interfaces and arrays are compared by reference, unless an equality function compares them.
     private bool IsReferenceEquality(INamedTypeSymbol type)
-        => type.TypeKind is TypeKind.Class or TypeKind.Interface && GetEqualityFunction(type) is null;
-
-    // The equality function of a string, a record, a readonly record structure, or a framework type whose op_Equality operator is a framework function.
-    private IMethodSymbol? GetEqualityFunction(INamedTypeSymbol type)
-    {
-        IMethodSymbol? Operator = type.GetMembers(OperatorRules.EqualityOperatorName).OfType<IMethodSymbol>().FirstOrDefault(p => p.Parameters.Length == 2 && p.Parameters.All(q => q.Type.Equals(type, SymbolEqualityComparer.Default)));
-
-        return Operator is null || type.SpecialType == SpecialType.System_String
-            ? Operator
-            : !type.DeclaringSyntaxReferences.IsEmpty
-                ? type.IsRecord ? Operator : null
-                : Framework.IsFunction(Operator, out _) ? Operator : null;
-    }
-
-    private bool IsStateFreeFunction(INamedTypeSymbol type, IMethodSymbol function)
-        => type.DeclaringSyntaxReferences.IsEmpty
-            ? Framework.IsFunction(function, out bool ReadsNoState) && ReadsNoState
-            : IsStateFreeRecordEquality(type);
-
-    /// <summary>
-    /// Gets whether the equality function of a record or a readonly record structure reads no mutable state: all its fields are readonly, and their comparisons read no mutable state. A record whose comparison depends on itself is not state-free.
-    /// </summary>
-    /// <param name="type">The record or the structure.</param>
-    /// <returns><see langword="true"/> if the equality function reads no mutable state; otherwise, <see langword="false"/>.</returns>
-    public bool IsStateFreeRecordEquality(INamedTypeSymbol type)
-    {
-        INamedTypeSymbol Definition = type.OriginalDefinition;
-
-        if (!StateFreeInProgressSet.Add(Definition))
-            return false;
-
-        try
-        {
-            // The expression of a declared Equals method reads no mutable state, which is checked when the equality function is written.
-            return DeclarationRules.GetDeclaredEquals(Definition) is null
-                ? DeclarationRules.GetInstanceFields(Definition).All(p => p.IsReadOnly && IsStateFreeEquality(p.Type))
-                : DeclarationRules.GetInstanceFields(Definition).All(p => p.IsReadOnly);
-        }
-        finally
-        {
-            _ = StateFreeInProgressSet.Remove(Definition);
-        }
-    }
+        => type.TypeKind is TypeKind.Class or TypeKind.Interface && Analysis.GetEqualityFunction(type) is null;
 
     private void WriteTupleEquality(DafnyWriter writer, INamedTypeSymbol tuple, Action<DafnyWriter> left, Action<DafnyWriter> right, Counterpart counterpart, Location location)
     {

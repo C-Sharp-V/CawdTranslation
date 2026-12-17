@@ -30,7 +30,7 @@ internal sealed partial class TranslationSession
         IParameterSymbol Other = method.Parameters[0];
         List<IOperation> OperandList = [];
 
-        if (GetPureGetterExpression(method) is IOperation Expression)
+        if (Analysis.GetPureGetterExpression(method) is IOperation Expression)
             CollectConditionalAnd(Expression, OperandList);
 
         bool IsStructure = type.TypeKind == TypeKind.Struct;
@@ -41,7 +41,7 @@ internal sealed partial class TranslationSession
         List<IOperation> EqualityList = [.. OperandList.Skip(IsStructure ? 0 : 1)];
 
         foreach (IOperation Operand in EqualityList.Where(p => !IsEqualityContractComparison(p)))
-            if (FindStatefulPart(Operand, member: null) is IOperation Part)
+            if (Analysis.FindStatefulPart(Operand, member: null) is IOperation Part)
                 throw UnsupportedException.Create(UnsupportedCode.RecordCustomEquality, $"The Equals method of {type.ToDisplayString()} contains {Part.Syntax}, which reads mutable state, has an effect, or is not supported in a lambda.", Part.Syntax.GetLocation());
 
         return EqualityList;

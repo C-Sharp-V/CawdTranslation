@@ -14,10 +14,6 @@ using Microsoft.CodeAnalysis.Operations;
 /// </content>
 internal sealed partial class TranslationSession
 {
-    // A pure getter, or the getter of an external type, which is declared as a function: its read is a call translated in place.
-    private bool IsPureGetterRead(IMethodSymbol getter)
-        => Members.ResolveMember(getter, Location.None).OriginalDefinition is IMethodSymbol Resolved && (IsPureGetter(Resolved) || IsExternalGetter(Resolved));
-
     // The method of a call, resolved as specified in the Referenced Assemblies section, after the check of its receiver.
     private IMethodSymbol ResolveCalled(IInvocationOperation invocation)
     {
@@ -95,7 +91,7 @@ internal sealed partial class TranslationSession
 
         IMethodSymbol Method = Members.ResolveMember(invocation.TargetMethod, CallLocation);
 
-        if (Members.IsFrameworkFunction(invocation.TargetMethod) || IsPureMethod(Method))
+        if (Members.IsFrameworkFunction(invocation.TargetMethod) || Analysis.IsPureMethod(Method))
         {
             WriteRead(writer, invocation, p => WriteCall(p, invocation.Instance, invocation.TargetMethod, invocation.Arguments, invocation.Syntax));
             return;
@@ -128,7 +124,7 @@ internal sealed partial class TranslationSession
             Context.DeferredMethod = method;
             writer.Append(callFragment);
         }
-        else if (CanThrow(method))
+        else if (Analysis.CanThrow(method))
         {
             writer.Append(WriteThrowingCall(Context, ResultType, callFragment, CallCounterpart));
         }
@@ -233,7 +229,7 @@ internal sealed partial class TranslationSession
         writer.Write(Name, NameCounterpart);
         SupportRules.CheckStringTypeArguments(method.TypeParameters, method.TypeArguments, CallLocation);
 
-        List<NullableForm> FormList = GetNullableForms(method, CallLocation);
+        List<NullableForm> FormList = Analysis.GetNullableForms(method, CallLocation);
 
         if (!method.TypeArguments.IsEmpty || FormList.Count > 0)
         {
@@ -256,7 +252,7 @@ internal sealed partial class TranslationSession
 
     // In a constructor of a structure, a field or an auto-property of this is the local variable of its field.
     private bool IsStructureLocal(IMemberReferenceOperation reference)
-        => CurrentBody is { StructureMembers: HashSet<ISymbol> MemberSet } &&
+        => State.CurrentBody is { StructureMembers: HashSet<ISymbol> MemberSet } &&
            reference.Instance is IInstanceReferenceOperation { Syntax: not BaseExpressionSyntax } &&
            MemberSet.Contains(reference.Member.OriginalDefinition);
 
@@ -298,7 +294,7 @@ internal sealed partial class TranslationSession
                 break;
 
             // In a constructor of a structure, this is the value built from the local variables of the fields.
-            case IInstanceReferenceOperation { Syntax: not BaseExpressionSyntax } when CurrentBody?.StructureValue is string StructureValue:
+            case IInstanceReferenceOperation { Syntax: not BaseExpressionSyntax } when State.CurrentBody?.StructureValue is string StructureValue:
                 writer.WriteText(StructureValue, Counterpart.Of(instance.Syntax));
                 writer.Write(".", counterpart);
                 break;
@@ -401,7 +397,7 @@ internal sealed partial class TranslationSession
 
         if (hoistedTable.TryGetValue(argument, out DafnyWriter? Hoisted))
             writer.Append(Hoisted);
-        else if (argument.Parameter is IParameterSymbol Parameter && IsSequenceParameter(Parameter.OriginalDefinition))
+        else if (argument.Parameter is IParameterSymbol Parameter && Analysis.IsSequenceParameter(Parameter.OriginalDefinition))
             WriteSequenceArgument(writer, argument, Parameter);
         else if (IsWidenedArrayArgument(argument.Value, out IArrayTypeSymbol? Destination))
             WriteWidenedArrayArgument(writer, argument, Destination);
@@ -605,7 +601,7 @@ internal sealed partial class TranslationSession
 
         IMethodSymbol Resolved = Members.ResolveMember(Getter, ReadLocation);
 
-        if (IsPureGetterRead(Getter))
+        if (Analysis.IsPureGetterRead(Getter))
         {
             WriteRead(writer, property, p => WriteCall(p, property.Instance, Getter, [], property.Syntax));
             return;

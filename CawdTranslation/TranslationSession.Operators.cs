@@ -10,21 +10,15 @@ using Microsoft.CodeAnalysis.Operations;
 /// </content>
 internal sealed partial class TranslationSession
 {
-    // An operator or a conversion of a type declared in the framework, other than System.String, that the framework declares as a framework function.
-    private bool IsFrameworkOperator(IMethodSymbol method)
-        => method.DeclaringSyntaxReferences.IsEmpty &&
-           method.ContainingType.SpecialType != SpecialType.System_String &&
-           Framework.IsFunction(method.OriginalDefinition, out _);
-
     // <<#type>>.<<#name>>(<<operands>>), with the operator of a framework type. Other user-defined operators and conversions are not supported.
     private void WriteOperatorFunction(DafnyWriter writer, IOperation operation, IMethodSymbol method, Action<DafnyWriter>[] operands, Counterpart counterpart)
     {
         Location OperationLocation = operation.Syntax.GetLocation();
 
-        if (!IsFrameworkOperator(method) && MemberRules.IsExternalValueMember(method))
+        if (!Analysis.IsFrameworkOperator(method) && MemberRules.IsExternalValueMember(method))
             throw MemberRules.CreateExternalValueMemberException(method, OperationLocation);
 
-        if (!IsFrameworkOperator(method))
+        if (!Analysis.IsFrameworkOperator(method))
             throw UnsupportedException.Create(UnsupportedCode.UserDefinedOperator, $"The operator {method.Name} of {method.ContainingType.ToDisplayString()} in {operation.Syntax} is not supported: only the operators of framework types that the framework declares as framework functions are.", OperationLocation);
 
         WriteStaticFunctionCall(writer, method.ContainingType, method.OriginalDefinition, operands, counterpart, OperationLocation);

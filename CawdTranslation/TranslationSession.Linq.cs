@@ -60,11 +60,11 @@ internal sealed partial class TranslationSession
         if (Source is IInvocationOperation Invocation && LinqRules.IsLinqChain(Invocation))
         {
             LinqRules.CheckLinqCall(Invocation);
-            writer.Append(IsStatefulLinqCall(Invocation) ? WriteStatefulLinqCall(Invocation) : TranslateChain(Invocation));
+            writer.Append(Analysis.IsStatefulLinqCall(Invocation) ? WriteStatefulLinqCall(Invocation) : TranslateChain(Invocation));
             return true;
         }
 
-        if (Source is IParameterReferenceOperation Reference && IsSequenceParameter(Reference.Parameter))
+        if (Source is IParameterReferenceOperation Reference && Analysis.IsSequenceParameter(Reference.Parameter))
         {
             WriteSequenceParameter(writer, Reference);
             return true;
@@ -122,7 +122,7 @@ internal sealed partial class TranslationSession
     }
 
     private string CreateBoundVariable()
-        => CurrentBody is BodyContext Context ? Context.CreateBoundVariable() : $"i_{(++FunctionBoundCount).ToString(CultureInfo.InvariantCulture)}";
+        => State.CurrentBody is BodyContext Context ? Context.CreateBoundVariable() : $"i_{(++FunctionBoundCount).ToString(CultureInfo.InvariantCulture)}";
 
     // The sequence of a chain.
     private DafnyWriter TranslateChain(IInvocationOperation chain)
@@ -163,7 +163,7 @@ internal sealed partial class TranslationSession
     // The translation of a query, an expression of the type of its result.
     private void WriteLinqQuery(DafnyWriter writer, IInvocationOperation query)
     {
-        if (IsStatefulLinqCall(query))
+        if (Analysis.IsStatefulLinqCall(query))
         {
             writer.Append(WriteStatefulLinqCall(query));
             return;

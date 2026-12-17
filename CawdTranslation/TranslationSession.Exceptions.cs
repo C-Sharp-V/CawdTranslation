@@ -231,7 +231,7 @@ internal sealed partial class TranslationSession
         {
             IOperation Condition = GetOperation<IOperation>(Filter.FilterExpression);
 
-            if (Condition.DescendantsAndSelf().Any(p => p is IThrowOperation || (p is IInvocationOperation Invocation && !Members.IsFrameworkFunction(Invocation.TargetMethod) && CanThrow(Members.ResolveMember(Invocation.TargetMethod, Invocation.Syntax.GetLocation())))))
+            if (Condition.DescendantsAndSelf().Any(p => p is IThrowOperation || (p is IInvocationOperation Invocation && !Members.IsFrameworkFunction(Invocation.TargetMethod) && Analysis.CanThrow(Members.ResolveMember(Invocation.TargetMethod, Invocation.Syntax.GetLocation())))))
                 throw UnsupportedException.Create(UnsupportedCode.ExceptionFilter, $"The exception filter {Filter.FilterExpression} calls a method that can throw, or contains a throw expression.", Filter.GetLocation());
 
             DafnyWriter Value = TranslateValue(context, Condition);

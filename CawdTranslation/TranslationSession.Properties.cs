@@ -12,8 +12,6 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 /// </content>
 internal sealed partial class TranslationSession
 {
-    private readonly HashSet<IMethodSymbol> PureEligibleInProgressSet = new(SymbolEqualityComparer.Default);
-    private readonly HashSet<IMethodSymbol> StateFreeGetterInProgressSet = new(SymbolEqualityComparer.Default);
     private int FunctionBoundCount;
 
     private void WriteProperty(DafnyWriter writer, IPropertySymbol property, PropertyDeclarationSyntax syntax)
@@ -87,65 +85,13 @@ internal sealed partial class TranslationSession
             throw UnsupportedException.Create(UnsupportedCode.PropertyInitializer, $"The property {property.ToDisplayString()} has an initializer, but is not an auto-property.", NameLocation);
     }
 
-    // Whether a get accessor is a pure getter is decided by its root method: an abstract or interface root makes it one, and so does a pure-eligible root.
-    private bool IsPureGetter(IMethodSymbol getter)
-    {
-        IMethodSymbol Root = Names.GetRootMethod(getter);
-
-        // The getter of a generated property is declared as a method, unless its root is a framework function.
-        return Root.DeclaringSyntaxReferences.IsEmpty || Excluded.IsExcludedMember(getter)
-            ? Root.DeclaringSyntaxReferences.IsEmpty && Framework.IsFunction(Root, out _)
-            : Root.IsAbstract || Root.ContainingType.TypeKind == TypeKind.Interface || IsPureEligible(Root);
-    }
-
-    // A get accessor is pure-eligible if it belongs to an auto-property or to the property of a positional parameter of a record, or if its expression has no
-    // hoisted part: no call and no creation other than reads of pure getters and calls of framework functions, and no throw expression. A getter whose expression
-    // reads itself, directly or indirectly, is assumed to be pure-eligible while its expression is examined.
-    private bool IsPureEligible(IMethodSymbol getter)
-    {
-        if (getter.AssociatedSymbol?.DeclaringSyntaxReferences.Select(p => p.GetSyntax()).Any(p => p is ParameterSyntax || (p is PropertyDeclarationSyntax Property && DeclarationRules.IsAutoProperty(Property))) == true)
-            return true;
-
-        if (GetPureGetterExpression(getter) is not IOperation Expression)
-            return false;
-
-        if (!PureEligibleInProgressSet.Add(getter.OriginalDefinition))
-            return true;
-
-        try
-        {
-            return !NeedsHoisting(Expression);
-        }
-        finally
-        {
-            _ = PureEligibleInProgressSet.Remove(getter.OriginalDefinition);
-        }
-    }
-
-    // The expression of a get accessor, or of a method, with an expression body, or with a body that contains only a return statement with a value, with its
-    // conversion to the return type, or null for another accessor or method.
-    private IOperation? GetPureGetterExpression(IMethodSymbol getter)
-    {
-        ExpressionSyntax? Expression = getter.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax() switch
-        {
-            ArrowExpressionClauseSyntax Arrow => Arrow.Expression,
-            AccessorDeclarationSyntax { ExpressionBody: ArrowExpressionClauseSyntax Arrow } => Arrow.Expression,
-            AccessorDeclarationSyntax { Body.Statements: [ReturnStatementSyntax { Expression: ExpressionSyntax Returned }] } => Returned,
-            MethodDeclarationSyntax { ExpressionBody: ArrowExpressionClauseSyntax Arrow } => Arrow.Expression,
-            MethodDeclarationSyntax { Body.Statements: [ReturnStatementSyntax { Expression: ExpressionSyntax Returned }] } => Returned,
-            _ => null,
-        };
-
-        return Expression is not null && Sources.GetSemanticModel(Expression.SyntaxTree).GetOperation(Expression) is IOperation Operation ? OperationRules.GetConvertedOperation(Operation) : null;
-    }
-
     private void WriteGetter(DafnyWriter writer, IPropertySymbol property, IMethodSymbol getter, PropertyDeclarationSyntax syntax)
     {
         Counterpart NameCounterpart = Counterpart.Of(syntax.Identifier);
         Location NameLocation = syntax.Identifier.GetLocation();
         string Name = Names.GetName(IdentifierKind.Method, Identifiers.GetSignature(Names.GetRootMethod(getter)), getter.Name, NameLocation);
 
-        if (!IsPureGetter(getter))
+        if (!Analysis.IsPureGetter(getter))
         {
             WriteGetterMethod(writer, getter, syntax);
             return;
@@ -162,7 +108,7 @@ internal sealed partial class TranslationSession
             return;
         }
 
-        if (!IsPureEligible(getter))
+        if (!Analysis.IsPureEligible(getter))
             throw UnsupportedException.Create(UnsupportedCode.PureGetterNotEligible, $"The get accessor of {property.ToDisplayString()} overrides or implements a pure getter, but is not pure-eligible.", NameLocation);
 
         bool IsVirtual = getter.IsVirtual || getter.IsOverride;
@@ -182,7 +128,7 @@ internal sealed partial class TranslationSession
             }
 
             BodyText.WriteStaticModifier(writer, getter, NameCounterpart);
-            WriteFunctionHeader(writer, Name, property.Type, syntax, getter, isStateFree: IsStateFreeGetter(getter));
+            WriteFunctionHeader(writer, Name, property.Type, syntax, getter, isStateFree: Analysis.IsStateFreeGetter(getter));
             WritePureGetterBody(writer, property, getter, NameCounterpart);
             return;
         }
@@ -202,7 +148,7 @@ internal sealed partial class TranslationSession
     // The body of a pure getter: its expression, or the backing field of an auto-property.
     private void WritePureGetterBody(DafnyWriter writer, IPropertySymbol property, IMethodSymbol getter, Counterpart nameCounterpart)
     {
-        if (GetPureGetterExpression(getter) is not IOperation Expression)
+        if (Analysis.GetPureGetterExpression(getter) is not IOperation Expression)
         {
             WriteBackingFieldBody(writer, property, nameCounterpart);
             return;
@@ -231,7 +177,7 @@ internal sealed partial class TranslationSession
         Counterpart NameCounterpart = Counterpart.Of(syntax.Identifier);
         Location NameLocation = syntax.Identifier.GetLocation();
         string Name = Names.GetName(IdentifierKind.Method, Identifiers.GetSignature(Names.GetRootMethod(getter)), getter.Name, NameLocation);
-        bool IsThrowing = CanThrow(getter);
+        bool IsThrowing = Analysis.CanThrow(getter);
 
         IMethodSymbol? Signature = GetAnnotationSignature(getter);
 
@@ -315,7 +261,7 @@ internal sealed partial class TranslationSession
         Counterpart NameCounterpart = Counterpart.Of(syntax.Identifier);
         Location NameLocation = syntax.Identifier.GetLocation();
         string Name = Names.GetName(IdentifierKind.Method, Identifiers.GetSignature(Names.GetRootMethod(setter)), setter.Name, NameLocation);
-        bool IsThrowing = CanThrow(setter);
+        bool IsThrowing = Analysis.CanThrow(setter);
 
         if (setter.IsAbstract || property.ContainingType.TypeKind == TypeKind.Interface)
         {
@@ -400,7 +346,7 @@ internal sealed partial class TranslationSession
         {
             foreach (IPropertySymbol Property in Current.GetMembers().OfType<IPropertySymbol>())
             {
-                if (Property.GetMethod is not IMethodSymbol { IsAbstract: false } Getter || !(Getter.IsVirtual || Getter.IsOverride) || !IsPureGetter(Getter))
+                if (Property.GetMethod is not IMethodSymbol { IsAbstract: false } Getter || !(Getter.IsVirtual || Getter.IsOverride) || !Analysis.IsPureGetter(Getter))
                     continue;
 
                 PropertyDeclarationSyntax Syntax = Property.DeclaringSyntaxReferences.Select(p => p.GetSyntax()).OfType<PropertyDeclarationSyntax>().First();

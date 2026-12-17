@@ -181,10 +181,10 @@ internal sealed partial class TranslationSession
         if (HasError)
             throw UnsupportedException.Create(UnsupportedCode.InvalidContractTag, $"The condition {invariant.Text} of the invariant tag of {invariant.Type.ToDisplayString()} is not valid.", AttributeLocation);
 
-        if (FindHoistedPart(invariant.Operation, isEffectChecked: false) is IOperation HoistedPart)
-            throw UnsupportedException.Create(UnsupportedCode.ConditionNeedsHoisting, $"The condition {invariant.Text} of the invariant tag of {invariant.Type.ToDisplayString()} {GetHoistedConditionText(HoistedPart)}.", AttributeLocation);
+        if (Analysis.FindHoistedPart(invariant.Operation, isEffectChecked: false) is IOperation HoistedPart)
+            throw UnsupportedException.Create(UnsupportedCode.ConditionNeedsHoisting, $"The condition {invariant.Text} of the invariant tag of {invariant.Type.ToDisplayString()} {Analysis.GetHoistedConditionText(HoistedPart)}.", AttributeLocation);
 
-        if (FindStatefulPart(invariant.Operation, member: null) is not IOperation Part)
+        if (Analysis.FindStatefulPart(invariant.Operation, member: null) is not IOperation Part)
             return;
 
         if (IsReadThroughThisOrStatic(Part))
@@ -215,10 +215,10 @@ internal sealed partial class TranslationSession
             if (i > 0)
                 writer.WriteText(" && ", AttributeCounterpart);
 
-            BodyContext? PreviousBody = CurrentBody;
+            BodyContext? PreviousBody = State.CurrentBody;
             string? PreviousThis = ThisReplacement;
 
-            CurrentBody = null;
+            State.CurrentBody = null;
             ThisReplacement = thisReplacement;
 
             try
@@ -227,7 +227,7 @@ internal sealed partial class TranslationSession
             }
             finally
             {
-                CurrentBody = PreviousBody;
+                State.CurrentBody = PreviousBody;
                 ThisReplacement = PreviousThis;
             }
         }

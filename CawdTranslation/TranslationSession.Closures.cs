@@ -128,7 +128,7 @@ internal sealed partial class TranslationSession
         if (lambda.Descendants().OfType<IInvocationOperation>().FirstOrDefault(p => p.TargetMethod.MethodKind == MethodKind.LocalFunction) is IInvocationOperation LocalCall)
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedCapture, $"The lambda {syntax} is converted to {actionType.ToDisplayString()}, and calls the local function {LocalCall.TargetMethod.Name}.", LocalCall.Syntax.GetLocation());
 
-        if (BodyCanThrow(lambda.Symbol))
+        if (Analysis.BodyCanThrow(lambda.Symbol))
             throw UnsupportedException.Create(UnsupportedCode.ThrowingClosure, $"The lambda {syntax} is converted to {actionType.ToDisplayString()}, and its body can throw.", syntax.GetLocation());
 
         List<ISymbol> CapturedList = GetCapturedVariables(lambda);
@@ -315,10 +315,10 @@ internal sealed partial class TranslationSession
         }
 
         BodyContext Context = new(writer, lambda.Symbol, isThrowing: false, []);
-        BodyContext? PreviousBody = CurrentBody;
+        BodyContext? PreviousBody = State.CurrentBody;
         string? PreviousThis = ThisReplacement;
 
-        CurrentBody = Context;
+        State.CurrentBody = Context;
         ThisReplacement = hasReceiver ? ReceiverName : null;
 
         try
@@ -330,7 +330,7 @@ internal sealed partial class TranslationSession
         }
         finally
         {
-            CurrentBody = PreviousBody;
+            State.CurrentBody = PreviousBody;
             ThisReplacement = PreviousThis;
         }
 
@@ -456,7 +456,7 @@ internal sealed partial class TranslationSession
 
         IMethodSymbol Resolved = Members.ResolveMember(Method, location);
 
-        return CanThrow(Resolved)
+        return Analysis.CanThrow(Resolved)
             ? throw UnsupportedException.Create(UnsupportedCode.ThrowingClosure, $"The method {Method.ToDisplayString()} is converted to {actionType.ToDisplayString()}, and can throw.", location)
             : Resolved;
     }

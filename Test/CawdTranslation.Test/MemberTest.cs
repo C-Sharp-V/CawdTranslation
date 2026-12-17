@@ -349,20 +349,20 @@ internal class MemberTest
         using TranslationSession Session = new(new TranslatorOptions(), TestFramework.CreateDescription(), [Compilation]);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(Session.CanThrow(GetMethod(Shape, "Throws")), Is.True);
-        Assert.That(Session.CanThrow(GetMethod(Shape, "Guards")), Is.False, "An argument exception is translated to an assertion.");
-        Assert.That(Session.CanThrow(GetMethod(Shape, "ThrowsInExpression")), Is.True);
-        Assert.That(Session.CanThrow(GetMethod(Shape, "Calls")), Is.True);
-        Assert.That(Session.CanThrow(GetMethod(Shape, "Calls")), Is.True, "The same query, from the cache.");
-        Assert.That(Session.CanThrow(GetMethod(Shape, "Clean")), Is.False);
-        Assert.That(Session.CanThrow(GetMethod(Shape, "PingA")), Is.False, "Methods that call each other, with no other reason to throw, cannot throw.");
-        Assert.That(Session.CanThrow(GetMethod(Shape, "PingB")), Is.False);
-        Assert.That(Session.CanThrow(GetMethod(Shape, "CycleA")), Is.True);
-        Assert.That(Session.CanThrow(GetMethod(Shape, "CycleB")), Is.True);
-        Assert.That(Session.CanThrow(GetMethod(Shape, "Rethrows")), Is.True);
-        Assert.That(Session.CanThrow(GetMethod(Shape, "Framework")), Is.False, "List<T>.Add has no entry in the catalog.");
-        Assert.That(Session.CanThrow(GetMethod(Shape, "FrameworkWithoutExceptions")), Is.False, "The contract of Stream.Read documents no exception other than its preconditions.");
-        Assert.That(() => Session.CanThrow(GetMethod(Shape, "Undeclared")), Throws.TypeOf<UnsupportedException>());
+        Assert.That(Session.Analysis.CanThrow(GetMethod(Shape, "Throws")), Is.True);
+        Assert.That(Session.Analysis.CanThrow(GetMethod(Shape, "Guards")), Is.False, "An argument exception is translated to an assertion.");
+        Assert.That(Session.Analysis.CanThrow(GetMethod(Shape, "ThrowsInExpression")), Is.True);
+        Assert.That(Session.Analysis.CanThrow(GetMethod(Shape, "Calls")), Is.True);
+        Assert.That(Session.Analysis.CanThrow(GetMethod(Shape, "Calls")), Is.True, "The same query, from the cache.");
+        Assert.That(Session.Analysis.CanThrow(GetMethod(Shape, "Clean")), Is.False);
+        Assert.That(Session.Analysis.CanThrow(GetMethod(Shape, "PingA")), Is.False, "Methods that call each other, with no other reason to throw, cannot throw.");
+        Assert.That(Session.Analysis.CanThrow(GetMethod(Shape, "PingB")), Is.False);
+        Assert.That(Session.Analysis.CanThrow(GetMethod(Shape, "CycleA")), Is.True);
+        Assert.That(Session.Analysis.CanThrow(GetMethod(Shape, "CycleB")), Is.True);
+        Assert.That(Session.Analysis.CanThrow(GetMethod(Shape, "Rethrows")), Is.True);
+        Assert.That(Session.Analysis.CanThrow(GetMethod(Shape, "Framework")), Is.False, "List<T>.Add has no entry in the catalog.");
+        Assert.That(Session.Analysis.CanThrow(GetMethod(Shape, "FrameworkWithoutExceptions")), Is.False, "The contract of Stream.Read documents no exception other than its preconditions.");
+        Assert.That(() => Session.Analysis.CanThrow(GetMethod(Shape, "Undeclared")), Throws.TypeOf<UnsupportedException>());
     }
 
     private static IMethodSymbol GetMethod(INamedTypeSymbol type, string name)

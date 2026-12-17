@@ -19,69 +19,14 @@ internal sealed partial class TranslationSession
     // so that T? remains the nullable form of T when T has a type argument that is not a type parameter.
     private Dictionary<ITypeParameterSymbol, ITypeSymbol>? NullableFormArgumentTable;
 
-    // The nullable forms of a method: one for each type parameter that the signature of its root method uses with the ? annotation, if the declaration of the
-    // root method is generated from metadata, those of the type parameters of the method first, in their order, then those of the type parameters of the types,
-    // from the outermost. A root method with source, or of a type declared in a Dafny model, which declares T? its own way, has none. A method with source that
-    // has a root method with nullable forms would need them in its body, which is not supported.
-    private List<NullableForm> GetNullableForms(IMethodSymbol method, Location location)
-    {
-        IMethodSymbol Root = Names.GetRootMethod(method.OriginalDefinition);
-
-        if (!Root.DeclaringSyntaxReferences.IsEmpty || (Framework.TryGetType(Root.ContainingType, out ManifestType? DeclaredType) && DeclaredType.IsModeled))
-            return [];
-
-        HashSet<ITypeParameterSymbol> AnnotatedSet = new(SymbolEqualityComparer.Default);
-
-        foreach (ITypeSymbol Type in Root.Parameters.Select(p => p.Type).Append(Root.ReturnType))
-            AddAnnotatedTypeParameters(AnnotatedSet, Type);
-
-        List<NullableForm> FormList = [.. Root.TypeParameters.Where(AnnotatedSet.Contains).Select(p => new NullableForm(method.OriginalDefinition.TypeParameters[p.Ordinal], Names.GetNullableFormName(method.OriginalDefinition.TypeParameters[p.Ordinal], location)))];
-
-        // A method with source that overrides or implements the root method would need the nullable form of a type parameter of its type: only a root method
-        // that cannot be overridden or implemented has one, and T? stays not supported in the others, which the framework excludes, as IComparer<T>.Compare.
-        if (IsSealedMember(Root))
-            FormList.AddRange(TypeRules.GetAllTypeParameters(Root.ContainingType).Where(AnnotatedSet.Contains).Select(p => new NullableForm(p, Names.GetTypeNullableFormName(Root, p, location))));
-
-        // A Dafny constructor has no type parameters.
-        return FormList.Count == 0 ? FormList :
-               method.MethodKind == MethodKind.Constructor ? throw UnsupportedException.Create(UnsupportedCode.NullableTypeParameter, $"The constructor {method.ToDisplayString()} uses a nullable type parameter.", location) :
-               !method.OriginalDefinition.DeclaringSyntaxReferences.IsEmpty ? throw UnsupportedException.Create(UnsupportedCode.NullableTypeParameter, $"The method {method.ToDisplayString()} overrides or implements {Root.ToDisplayString()}, whose signature uses a nullable type parameter.", location) :
-               FormList;
-    }
-
-    // A method that cannot be overridden or implemented: neither abstract nor virtual, nor a member of an interface.
-    private static bool IsSealedMember(IMethodSymbol method)
-        => !method.IsAbstract && !method.IsVirtual && !method.IsOverride && method.ContainingType.TypeKind != TypeKind.Interface;
-
-    // The type parameters that a type uses with the ? annotation, at any depth.
-    private static void AddAnnotatedTypeParameters(HashSet<ITypeParameterSymbol> annotatedSet, ITypeSymbol type)
-    {
-        switch (type)
-        {
-            case ITypeParameterSymbol { NullableAnnotation: NullableAnnotation.Annotated } TypeParameter:
-                _ = annotatedSet.Add(TypeParameter.OriginalDefinition);
-                break;
-            case IArrayTypeSymbol Array:
-                AddAnnotatedTypeParameters(annotatedSet, Array.ElementType);
-                break;
-            case INamedTypeSymbol Named:
-                foreach (ITypeSymbol Argument in Named.TypeArguments)
-                    AddAnnotatedTypeParameters(annotatedSet, Argument);
-
-                break;
-            default:
-                break;
-        }
-    }
-
     // T? is the nullable form of T: of the method that declares T, or, for a type parameter of a type, of the method whose signature is being declared, where
     // the nullable form of a type parameter of its root method corresponds to the type parameter of the type of the method that is its type argument.
     private bool TryWriteNullableForm(DafnyWriter writer, ITypeParameterSymbol type, Counterpart counterpart, Location location)
     {
         NullableForm? Form = type.DeclaringMethod is IMethodSymbol Method
-            ? GetNullableForms(Method, location).FirstOrDefault(p => p.IsOfMethod && p.TypeParameter.Ordinal == type.Ordinal)
+            ? Analysis.GetNullableForms(Method, location).FirstOrDefault(p => p.IsOfMethod && p.TypeParameter.Ordinal == type.Ordinal)
             : NullableFormContext is IMethodSymbol Context
-                ? GetNullableForms(Context, location).FirstOrDefault(p => !p.IsOfMethod && IsTypeParameter(FindTypeArgument(Context.OriginalDefinition.ContainingType, p.TypeParameter), type))
+                ? Analysis.GetNullableForms(Context, location).FirstOrDefault(p => !p.IsOfMethod && IsTypeParameter(FindTypeArgument(Context.OriginalDefinition.ContainingType, p.TypeParameter), type))
                 : null;
 
         if (Form is null)
@@ -125,7 +70,7 @@ internal sealed partial class TranslationSession
     /// <param name="declare">The declaration of the signature, given the method whose types it writes.</param>
     private void WithNullableFormContext(IMethodSymbol signature, Action<IMethodSymbol> declare)
     {
-        if (!GetNullableForms(signature, Location.None).Any(p => !p.IsOfMethod))
+        if (!Analysis.GetNullableForms(signature, Location.None).Any(p => !p.IsOfMethod))
         {
             declare(signature);
             return;
@@ -198,7 +143,7 @@ internal sealed partial class TranslationSession
     // nothing.
     private void WriteAccessorTypeArguments(DafnyWriter writer, IMethodSymbol method, Counterpart counterpart, Location location)
     {
-        List<NullableForm> FormList = GetNullableForms(method, location);
+        List<NullableForm> FormList = Analysis.GetNullableForms(method, location);
 
         if (FormList.Count == 0)
             return;

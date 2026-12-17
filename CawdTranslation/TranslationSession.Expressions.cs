@@ -31,7 +31,7 @@ internal sealed partial class TranslationSession
             return;
         }
 
-        if (Model.GetOperation(expression) is IOperation Operation && OperationRules.GetConvertedOperation(Operation) is IOperation Converted && !NeedsHoisting(Converted))
+        if (Model.GetOperation(expression) is IOperation Operation && OperationRules.GetConvertedOperation(Operation) is IOperation Converted && !Analysis.NeedsHoisting(Converted))
         {
             WriteValue(writer, Converted);
             return;
@@ -50,10 +50,10 @@ internal sealed partial class TranslationSession
     /// <exception cref="InvalidOperationException">The expression has hoisted parts, outside a body.</exception>
     private DafnyWriter TranslateExpression(ExpressionSyntax expression)
     {
-        if (CurrentBody is BodyContext Context &&
+        if (State.CurrentBody is BodyContext Context &&
             Sources.GetSemanticModel(expression.SyntaxTree).GetOperation(expression) is IOperation Operation &&
             OperationRules.GetConvertedOperation(Operation) is IOperation Converted &&
-            NeedsHoisting(Converted))
+            Analysis.NeedsHoisting(Converted))
         {
             // Dafny doesn't allow the result of a method call to be assigned to a field before new;, so calls are always hoisted into temporary variables.
             return TranslateValue(Context, Converted, isDirect: false);

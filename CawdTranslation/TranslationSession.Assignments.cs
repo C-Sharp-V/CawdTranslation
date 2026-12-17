@@ -276,12 +276,12 @@ internal sealed partial class TranslationSession
         WriteAccessorTypeArguments(Read, Getter, counterpart, location);
         WriteAccessorArguments(Read, prefix, value: null, counterpart);
 
-        if (property.IsIndexer || IsPureGetterRead(Getter))
+        if (property.IsIndexer || Analysis.IsPureGetterRead(Getter))
             return Read;
 
         IMethodSymbol Resolved = Members.ResolveMember(Getter, location);
 
-        return CanThrow(Resolved)
+        return Analysis.CanThrow(Resolved)
             ? WriteThrowingCall(context, Getter.ReturnType, Read, counterpart)
             : WriteValueTemporary(context, Read, Getter.ReturnType, counterpart, location);
     }
@@ -320,7 +320,7 @@ internal sealed partial class TranslationSession
         WriteAccessorTypeArguments(Call, property.SetMethod, operatorCounterpart, Location.None);
         WriteAccessorArguments(Call, prefix, value, operatorCounterpart);
 
-        if (CanThrow(Setter))
+        if (Analysis.CanThrow(Setter))
         {
             _ = WriteThrowingCall(context, returnType: null, Call, operatorCounterpart);
             return;
@@ -373,7 +373,7 @@ internal sealed partial class TranslationSession
         DafnyWriter NewValue = new();
 
         if (IsString)
-            WriteStringFunction(NewValue, (INamedTypeSymbol)TargetType, ConcatName, p => p.Append(Read), p => p.Append(Value), OperatorCounterpart, CompoundLocation, compound.Syntax.ToString());
+            WriteStringFunction(NewValue, (INamedTypeSymbol)TargetType, MethodAnalysis.ConcatName, p => p.Append(Read), p => p.Append(Value), OperatorCounterpart, CompoundLocation, compound.Syntax.ToString());
         else if (IsFloat)
             ValueText.WriteFloatCompound(NewValue, compound.OperatorKind, TargetType, compound, Read, p => p.Append(Value));
         else if (IsEnum)
@@ -497,7 +497,7 @@ internal sealed partial class TranslationSession
     {
         IOperation Condition = invocation.Arguments.First(p => p.Parameter?.Ordinal == 0).Value;
 
-        if (NeedsHoisting(Condition))
+        if (Analysis.NeedsHoisting(Condition))
             throw UnsupportedException.Create(UnsupportedCode.AssertionNeedsHoisting, $"The condition {Condition.Syntax} of an assertion contains a call, a creation, a pattern variable or a throw expression.", Condition.Syntax.GetLocation());
 
         DafnyWriter Value = TranslateValue(context, Condition);

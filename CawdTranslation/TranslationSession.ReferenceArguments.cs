@@ -70,7 +70,7 @@ internal sealed partial class TranslationSession
         ITypeSymbol? ReturnType = TypeRules.GetResultType(invocation.TargetMethod);
         DafnyWriter Result = new();
 
-        if (CanThrow(method))
+        if (Analysis.CanThrow(method))
         {
             CheckReferenceArgumentsInTry(invocation, referenceArguments);
 

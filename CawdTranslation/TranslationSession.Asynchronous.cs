@@ -51,7 +51,7 @@ internal sealed partial class TranslationSession
 
     private void CheckNotHoisted(IEnumerable<IOperation> valueList, IOperation operation)
     {
-        if (valueList.Any(NeedsHoisting))
+        if (valueList.Any(Analysis.NeedsHoisting))
             throw UnsupportedException.Create(UnsupportedCode.AsynchronousCode, $"An argument of {operation.Syntax} contains a call, a creation or a pattern variable.", operation.Syntax.GetLocation());
     }
 
@@ -144,7 +144,7 @@ internal sealed partial class TranslationSession
     private void WriteTaskAwaitStep(DafnyWriter writer, BodyContext context, string name, IMethodSymbol method, bool hasValue, Counterpart counterpart)
     {
         DafnyWriter Main = context.Writer;
-        bool IsThrowing = CanThrow(method);
+        bool IsThrowing = Analysis.CanThrow(method);
 
         WriteInterleave(context, counterpart);
 
@@ -215,7 +215,7 @@ internal sealed partial class TranslationSession
             context.DeferredMethod = PreviousMethod;
         }
 
-        bool IsThrowing = CanThrow(Method);
+        bool IsThrowing = Analysis.CanThrow(Method);
         ITypeSymbol? ResultType = TypeRules.GetResultType(Method);
 
         if (IsThrowing)

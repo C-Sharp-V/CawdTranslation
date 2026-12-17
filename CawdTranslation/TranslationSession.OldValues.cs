@@ -23,7 +23,7 @@ internal sealed partial class TranslationSession
     private void WriteOldValue(DafnyWriter writer, IUnaryOperation old)
     {
         IOperation Operand = old.Operand;
-        bool IsReadingState = FindStatefulPart(Operand, member: null) is not null;
+        bool IsReadingState = Analysis.FindStatefulPart(Operand, member: null) is not null;
 
         if (ConditionMember is { MethodKind: MethodKind.Constructor } Constructor && (IsReadingState || OperationRules.UsesThis(Operand)))
             throw UnsupportedException.Create(UnsupportedCode.OldValueInConstructor, $"The old value {old.Syntax} in a postcondition of {Constructor.ToDisplayString()} reads mutable state or uses this.", old.Syntax.GetLocation());

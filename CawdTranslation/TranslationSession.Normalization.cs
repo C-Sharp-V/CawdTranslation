@@ -48,7 +48,7 @@ internal sealed partial class TranslationSession
         if (!TryGetNormalization(property, out IOperation? Normalization, out _))
             return;
 
-        if (FindStatefulPart(Normalization, member: null) is not null || Normalization.DescendantsAndSelf().Any(p => p is IInstanceReferenceOperation))
+        if (Analysis.FindStatefulPart(Normalization, member: null) is not null || Normalization.DescendantsAndSelf().Any(p => p is IInstanceReferenceOperation))
             throw UnsupportedException.Create(UnsupportedCode.InitAccessorWithBody, $"The normalization of the init accessor of {property.ToDisplayString()} reads mutable state or uses this.", location);
     }
 

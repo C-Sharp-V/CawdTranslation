@@ -39,13 +39,13 @@ internal sealed partial class TranslationSession
         bool IsArray = CollectionType is IArrayTypeSymbol { Rank: 1 };
         bool IsSpanCollection = TypeRules.IsSpan(CollectionType);
         bool IsIndexed = IsArray || IsSpanCollection;
-        bool IsChain = LinqRules.IsLinqChain(OperationRules.StripImplicitConversion(Collection)) || IsSequenceParameterReference(Collection);
+        bool IsChain = LinqRules.IsLinqChain(OperationRules.StripImplicitConversion(Collection)) || Analysis.IsSequenceParameterReference(Collection);
         Location CollectionLocation = statement.Expression.GetLocation();
 
         if (!IsArray && !IsChain && !IsFrameworkCollection(CollectionType))
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedCollection, $"The collection {statement.Expression} of type {CollectionType.ToDisplayString()} is not an array, a framework collection or a LINQ chain.", CollectionLocation);
 
-        if (IsChain && OperationRules.StripImplicitConversion(Collection) is IInvocationOperation StatefulChain && IsStatefulLinqCall(StatefulChain))
+        if (IsChain && OperationRules.StripImplicitConversion(Collection) is IInvocationOperation StatefulChain && Analysis.IsStatefulLinqCall(StatefulChain))
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedLinqCall, $"The LINQ chain {statement.Expression} has a lambda that reads mutable state or has effects, and is the collection of a foreach statement.", CollectionLocation);
 
         if (!Info.ElementConversion.IsImplicit)
@@ -182,7 +182,7 @@ internal sealed partial class TranslationSession
         // A resource of mpq_t or mpz_t is a value, and its disposal has no effect: only an expression that contains a hoisted part is evaluated.
         if (TypeRules.IsExternalValueType(Type))
         {
-            if (NeedsHoisting(Resource))
+            if (Analysis.NeedsHoisting(Resource))
                 _ = WriteValueTemporary(context, TranslateValue(context, Resource, isDirect: true), Type, UsingCounterpart, statement.GetLocation());
 
             BodyText.WriteInBlock(context.Writer, UsingCounterpart, () => WriteStatements(context, Body));
@@ -268,7 +268,7 @@ internal sealed partial class TranslationSession
     // <<call>>;, or the hoisted call of a method that can throw.
     private void WriteCallStatement(BodyContext context, IMethodSymbol method, DafnyWriter call, Counterpart counterpart)
     {
-        if (CanThrow(method))
+        if (Analysis.CanThrow(method))
         {
             _ = WriteThrowingCall(context, TypeRules.GetResultType(method), call, counterpart);
             return;

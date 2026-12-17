@@ -157,7 +157,7 @@ internal sealed partial class TranslationSession
             throw UnsupportedException.Create(UnsupportedCode.ExplicitInterfaceImplementation, $"The explicit interface implementation {method.ToDisplayString()} is not supported.", Location.None);
 
         // A getter of an external type is assumed to have no effect, and is declared as a function.
-        if (IsExternalGetterAccessor(method))
+        if (Analysis.IsExternalGetterAccessor(method))
         {
             WriteExternalGetterFunction(writer, method, signature, isRedeclaration);
             return;
@@ -166,7 +166,7 @@ internal sealed partial class TranslationSession
         INamedTypeSymbol Type = method.ContainingType;
         bool IsConstructor = method.MethodKind == MethodKind.Constructor;
         bool IsStructureConstructor = IsConstructor && Type.TypeKind == TypeKind.Struct;
-        bool IsThrowing = !IsConstructor && (Excluded.IsExcludedMember(method) ? CanThrow(method) : Catalog.FrameworkMethodCanThrow(method));
+        bool IsThrowing = !IsConstructor && (Excluded.IsExcludedMember(method) ? Analysis.CanThrow(method) : Catalog.FrameworkMethodCanThrow(method));
 
         if (IsConstructor && !IsStructureConstructor)
         {
@@ -186,7 +186,7 @@ internal sealed partial class TranslationSession
             writer.WriteText(IsAxiom ? $"{{:axiom}} {Name}" : Name, Counterpart.Approximate);
         }
 
-        WriteGeneratedTypeParameters(writer, method.TypeParameters, IsConstructor ? null : GetNullableForms(method, Location.None));
+        WriteGeneratedTypeParameters(writer, method.TypeParameters, IsConstructor ? null : Analysis.GetNullableForms(method, Location.None));
         WithNullableFormContext(signature, p =>
         {
             WriteGeneratedParameters(writer, method, p);

@@ -65,7 +65,7 @@ internal sealed partial class TranslationSession
     private bool IsDispatchedKind(IMethodSymbol method)
         => method.MethodKind == MethodKind.Ordinary ||
            (method.MethodKind == MethodKind.PropertySet && !method.IsInitOnly) ||
-           (method.MethodKind == MethodKind.PropertyGet && (!(method.IsVirtual || method.IsOverride) || !IsPureGetter(method)));
+           (method.MethodKind == MethodKind.PropertyGet && (!(method.IsVirtual || method.IsOverride) || !Analysis.IsPureGetter(method)));
 
     /// <summary>
     /// Gets whether a call of a method, or of an accessor, through the type that declares it calls its implementation method: a method with a dispatcher that
@@ -88,7 +88,7 @@ internal sealed partial class TranslationSession
         DafnyWriter Clauses = new();
 
         WriteRequiresClauses(Clauses, method);
-        WriteEnsuresClauses(Clauses, method, CanThrow(method));
+        WriteEnsuresClauses(Clauses, method, Analysis.CanThrow(method));
         return !Clauses.IsEmpty;
     }
 

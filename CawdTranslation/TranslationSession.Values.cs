@@ -11,7 +11,6 @@ using Microsoft.CodeAnalysis.Operations;
 /// </content>
 internal sealed partial class TranslationSession
 {
-    private const string ConcatName = "Concat";
     private const string StringLiteralName = "StringLiteral";
     private const string IntegerTextName = "IntegerText";
 
@@ -55,7 +54,7 @@ internal sealed partial class TranslationSession
                 break;
 
             // A sequence parameter is written as a source by TryWriteSequence, and has no other use.
-            case IParameterReferenceOperation Parameter when IsSequenceParameter(Parameter.Parameter):
+            case IParameterReferenceOperation Parameter when Analysis.IsSequenceParameter(Parameter.Parameter):
                 throw CreateSequenceParameterUse(Parameter);
             case IParameterReferenceOperation Parameter when ParameterSubstitutionTable.TryGetValue(Parameter.Parameter, out DafnyWriter? Substitute):
                 writer.Append(Substitute);
@@ -66,7 +65,7 @@ internal sealed partial class TranslationSession
             case IInstanceReferenceOperation when ThisReplacement is string Replacement:
                 writer.WriteText(Replacement, ValueCounterpart);
                 break;
-            case IInstanceReferenceOperation when CurrentBody?.StructureValue is string StructureValue:
+            case IInstanceReferenceOperation when State.CurrentBody?.StructureValue is string StructureValue:
                 writer.WriteText(StructureValue, ValueCounterpart);
                 break;
 
@@ -488,7 +487,7 @@ internal sealed partial class TranslationSession
 
         if (binary.OperatorKind == BinaryOperatorKind.Add && (IsString(binary.LeftOperand) || IsString(binary.RightOperand)))
         {
-            WriteStringFunction(writer, binary, ConcatName);
+            WriteStringFunction(writer, binary, MethodAnalysis.ConcatName);
             return;
         }
 
@@ -670,15 +669,11 @@ internal sealed partial class TranslationSession
     /// <exception cref="UnsupportedException">The framework doesn't declare the function.</exception>
     private void WriteStringFunction(DafnyWriter writer, INamedTypeSymbol stringType, string functionName, Action<DafnyWriter> left, Action<DafnyWriter> right, Counterpart counterpart, Location location, string description)
     {
-        if (FindStringFunction(stringType, functionName) is not IMethodSymbol Function || !Framework.IsFunction(Function, out _))
+        if (MethodAnalysis.FindStringFunction(stringType, functionName) is not IMethodSymbol Function || !Framework.IsFunction(Function, out _))
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedOperator, $"The operator of {description} needs the framework function {functionName}(System.String,System.String).", location);
 
         WriteFunctionEquality(writer, stringType, Function, left, right, counterpart, location);
     }
-
-    // The static method of System.String with this name and two string parameters, such as op_Equality or Concat.
-    private static IMethodSymbol? FindStringFunction(INamedTypeSymbol stringType, string functionName)
-        => stringType.GetMembers(functionName).OfType<IMethodSymbol>().FirstOrDefault(p => p.IsStatic && p.Parameters.Length == 2 && p.Parameters.All(q => q.Type.SpecialType == SpecialType.System_String));
 
     // (if <<condition>> then <<whenTrue>> else <<whenFalse>>), or a temporary variable assigned in the branches of an if statement if a branch contains hoisted parts.
     private void WriteConditional(DafnyWriter writer, IConditionalOperation conditional)

@@ -290,7 +290,7 @@ internal sealed partial class TranslationSession
     }
 
     private bool IsNotNullMember(ISymbol member)
-        => member is IFieldSymbol || (member is IPropertySymbol { GetMethod: IMethodSymbol Getter } && !member.DeclaringSyntaxReferences.IsEmpty && IsPureGetter(Getter.OriginalDefinition));
+        => member is IFieldSymbol || (member is IPropertySymbol { GetMethod: IMethodSymbol Getter } && !member.DeclaringSyntaxReferences.IsEmpty && Analysis.IsPureGetter(Getter.OriginalDefinition));
 
     // The parameter named by the argument of a NotNullIfNotNull attribute.
     private static IParameterSymbol? FindNamedParameter(IMethodSymbol member, AttributeData attribute)

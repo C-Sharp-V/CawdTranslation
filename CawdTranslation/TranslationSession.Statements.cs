@@ -14,8 +14,6 @@ using Microsoft.CodeAnalysis.Operations;
 /// </content>
 internal sealed partial class TranslationSession
 {
-    private BodyContext? CurrentBody;
-
     private void WriteStatement(BodyContext context, StatementSyntax statement)
     {
         switch (statement)
@@ -131,7 +129,7 @@ internal sealed partial class TranslationSession
         IOperation? Direct = isDirect ? StripNoOpConversion(TaskRules.StripTaskWrappers(operation)) : null;
 
         context.DirectOperation = Direct;
-        context.IsHoistingReads = operation.DescendantsAndSelf().Any(p => IsHoistedCall(p) && !(p == Direct && !IsAlwaysHoisted(p)));
+        context.IsHoistingReads = operation.DescendantsAndSelf().Any(p => Analysis.IsHoistedCall(p) && !(p == Direct && !IsAlwaysHoisted(p)));
 
         try
         {
@@ -161,9 +159,9 @@ internal sealed partial class TranslationSession
     private bool IsAlwaysHoisted(IOperation operation)
         => operation switch
         {
-            IInvocationOperation Frozen when LinqRules.IsFrozenCreation(Frozen.TargetMethod) => CanThrow(Frozen.TargetMethod),
-            IInvocationOperation Invocation => !Members.IsFrameworkFunction(Invocation.TargetMethod) && !MemberRules.IsFunctionInvoke(Invocation.TargetMethod) && !LinqRules.IsLinqMethod(Invocation.TargetMethod) && (OperationRules.HasReferenceArguments(Invocation) || CanThrow(ResolveCalled(Invocation))),
-            IPropertyReferenceOperation { Property.GetMethod: IMethodSymbol Getter } Property => CanThrow(Members.ResolveMember(Getter, Property.Syntax.GetLocation())),
+            IInvocationOperation Frozen when LinqRules.IsFrozenCreation(Frozen.TargetMethod) => Analysis.CanThrow(Frozen.TargetMethod),
+            IInvocationOperation Invocation => !Members.IsFrameworkFunction(Invocation.TargetMethod) && !MemberRules.IsFunctionInvoke(Invocation.TargetMethod) && !LinqRules.IsLinqMethod(Invocation.TargetMethod) && (OperationRules.HasReferenceArguments(Invocation) || Analysis.CanThrow(ResolveCalled(Invocation))),
+            IPropertyReferenceOperation { Property.GetMethod: IMethodSymbol Getter } Property => Analysis.CanThrow(Members.ResolveMember(Getter, Property.Syntax.GetLocation())),
             IObjectCreationOperation { Initializer: not null } => true,
             _ => false,
         };
@@ -532,8 +530,8 @@ internal sealed partial class TranslationSession
     /// <param name="expressionBody">The expression body, if any.</param>
     private void WriteBodyStatements(BodyContext context, IEnumerable<StatementSyntax>? statements, ArrowExpressionClauseSyntax? expressionBody)
     {
-        BodyContext? Previous = CurrentBody;
-        CurrentBody = context;
+        BodyContext? Previous = State.CurrentBody;
+        State.CurrentBody = context;
 
         try
         {
@@ -544,7 +542,7 @@ internal sealed partial class TranslationSession
         }
         finally
         {
-            CurrentBody = Previous;
+            State.CurrentBody = Previous;
         }
     }
 

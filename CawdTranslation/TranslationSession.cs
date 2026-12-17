@@ -29,6 +29,7 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
         Catalog = new(framework, Sources, Externals);
         Conditions = new(Sources, Recovery);
         Members = new(framework, Sources, Externals, Excluded, this);
+        Analysis = new(framework, Sources, Externals, Excluded, Names, Catalog, Conditions, Members, State);
     }
     #endregion
 
@@ -43,6 +44,7 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
     private readonly TranslationProgress Progress;
     private readonly ContractConditions Conditions;
     private readonly MemberResolver Members;
+    private readonly TranslationState State = new();
 
     #region Properties
     /// <summary>
@@ -59,6 +61,11 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
     /// Gets the contracts of the methods declared in the framework.
     /// </summary>
     public CatalogContracts Catalog { get; }
+
+    /// <summary>
+    /// Gets the analysis of the methods and of their expressions.
+    /// </summary>
+    public MethodAnalysis Analysis { get; }
     #endregion
 
     /// <summary>

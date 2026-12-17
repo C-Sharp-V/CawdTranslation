@@ -158,7 +158,7 @@ internal sealed partial class TranslationSession
         {
             IsFirst = false;
             writer.WriteText("static ", NameCounterpart);
-            WriteFunctionHeader(writer, Names.GetName(IdentifierKind.Method, Identifiers.GetSignature(Getter), Getter.Name, NameLocation), property.Type, syntax, Getter, isStateFree: IsStateFreeGetter(Getter));
+            WriteFunctionHeader(writer, Names.GetName(IdentifierKind.Method, Identifiers.GetSignature(Getter), Getter.Name, NameLocation), property.Type, syntax, Getter, isStateFree: Analysis.IsStateFreeGetter(Getter));
             writer.Write("{", NameCounterpart);
             writer.WriteLine();
             writer.Indent();

@@ -11,50 +11,11 @@ using Microsoft.CodeAnalysis.Operations;
 /// </content>
 internal sealed partial class TranslationSession
 {
-    /// <summary>
-    /// Gets whether an expression contains a part that is hoisted: a call, a creation, a throw expression, a <see langword="switch"/> expression, or an <see langword="is"/> expression with pattern variables.
-    /// </summary>
-    /// <param name="operation">The operation of the expression.</param>
-    /// <returns><see langword="true"/> if a part of the expression is hoisted; otherwise, <see langword="false"/>.</returns>
-    public bool NeedsHoisting(IOperation operation)
-        => FindHoistedPart(operation, isEffectChecked: false) is not null;
-
-    // The first part of an expression that is hoisted, or, if isEffectChecked is true, that a function cannot contain either: an assignment, an increment, a
-    // decrement, or a LINQ call with a lambda that reads mutable state or has an effect, which is a loop in a body.
-    private IOperation? FindHoistedPart(IOperation operation, bool isEffectChecked)
-        => operation.DescendantsAndSelf().FirstOrDefault(p => IsHoistedCall(p) || p is IThrowOperation or ISwitchExpressionOperation ||
-                                                              (p is IIsPatternOperation IsPattern && OperationRules.HasPatternVariables(IsPattern.Pattern)) ||
-                                                              (isEffectChecked && IsFunctionExcludedPart(p)));
-
-    private bool IsFunctionExcludedPart(IOperation operation)
-        => operation is IAssignmentOperation or IIncrementOrDecrementOperation ||
-           (operation is IInvocationOperation Linq && LinqRules.IsLinqMethod(Linq.TargetMethod) && LinqRules.GetLinqLambdas(Linq).Any(IsStatefulLambda));
-
-    // A call or a creation that is hoisted, unless it is in a direct position: not a call of a framework function or of a pure method, or a creation whose
-    // constructor is a framework function, nor a read of a pure getter.
-    private bool IsHoistedCall(IOperation operation)
-        => operation switch
-        {
-            IInvocationOperation Invocation => LinqRules.IsLinqMethod(Invocation.TargetMethod)
-                ? (LinqRules.IsLinqMaterialization(Invocation) && Invocation.Type?.TypeKind != TypeKind.Struct) || IsStatefulLinqCall(Invocation)
-                : !TaskRules.IsTaskMember(Invocation.TargetMethod) && !Members.IsFrameworkFunction(Invocation.TargetMethod) && !MemberRules.IsFunctionInvoke(Invocation.TargetMethod) && !MemberRules.IsHasFlag(Invocation.TargetMethod) && !MemberRules.IsEnumIsDefined(Invocation.TargetMethod) && !MemberRules.IsNullableMember(Invocation.TargetMethod) && !MemberRules.IsRecordEqualsCall(Invocation.TargetMethod) && !IsPureMethod(Invocation.TargetMethod),
-            IAwaitOperation Await => TaskRules.IsHoistedAwait(Await),
-            IDelegateCreationOperation Creation => TypeRules.IsClosureType(Creation.Type),
-            IObjectCreationOperation Creation => (Creation.Constructor is not IMethodSymbol Constructor || !Members.IsFrameworkFunction(Constructor)) && !MemberRules.IsExternalValueStringCreation(Creation),
-            IArrayCreationOperation => true,
-            ICollectionExpressionOperation Collection => Collection.Type?.TypeKind != TypeKind.Struct || TypeRules.IsWritableSpan(Collection.Type),
-            IWithOperation With => With.Type?.TypeKind != TypeKind.Struct || Conditions.HasBypassedPreconditions(With),
-            IArrayElementReferenceOperation Element => Element.Indices[0] is IRangeOperation,
-            IOperation StackAlloc when OperationRules.IsStackAlloc(StackAlloc) => true,
-            IPropertyReferenceOperation { Property.GetMethod: IMethodSymbol Getter } Property => !TaskRules.IsTaskMember(Property.Property) && !MemberRules.IsArrayMember(Property.Property) && !MemberRules.IsNullableMember(Property.Property) && !Property.Property.IsIndexer && !IsPureGetterRead(Getter) && !IsAssignmentTarget(Property),
-            _ => false,
-        };
-
     // Whether an operand that is evaluated only under a condition, the right operand of &&, || or ??, a branch of ?: or the access of ?., is hoisted with its
     // condition, in an if statement. It is when it contains a hoisted part, or a read that is hoisted because the expression contains a hoisted call: a read
     // written before the statement would be evaluated even when the condition excludes it, such as text[0] in text.Length > 0 && text[0] != '0' && Call().
     private bool IsHoistedOperand(IOperation operand)
-        => NeedsHoisting(operand) || (CurrentBody is { IsHoistingReads: true } && operand.DescendantsAndSelf().Any(IsHoistedRead));
+        => Analysis.NeedsHoisting(operand) || (State.CurrentBody is { IsHoistingReads: true } && operand.DescendantsAndSelf().Any(IsHoistedRead));
 
     // An operation that WriteRead can hoist. Some of them, such as a read of a constant field, are never hoisted, which only gives an if statement where it is
     // not needed.
@@ -64,11 +25,8 @@ internal sealed partial class TranslationSession
                         IConversionOperation { OperatorMethod: not null } ||
            (operation is ILocalReferenceOperation Local && IsBoxed(Local.Local));
 
-    private static bool IsAssignmentTarget(IOperation operation)
-        => operation.Parent is IAssignmentOperation Assignment && Assignment.Target == operation;
-
     private BodyContext GetCurrentBody(IOperation operation)
-        => CurrentBody ?? throw new InvalidOperationException($"The expression {operation.Syntax} is hoisted outside a body.");
+        => State.CurrentBody ?? throw new InvalidOperationException($"The expression {operation.Syntax} is hoisted outside a body.");
 
     // var <<temporary>>: <<type>> := <<value>>;, and a fragment with the temporary variable, which replaces the value.
     private DafnyWriter WriteValueTemporary(BodyContext context, DafnyWriter value, ITypeSymbol type, Counterpart counterpart, Location location)
@@ -165,7 +123,7 @@ internal sealed partial class TranslationSession
     // could modify what it reads.
     private void WriteRead(DafnyWriter writer, IOperation operation, Action<DafnyWriter> write)
     {
-        if (CurrentBody is not BodyContext Context || !Context.IsHoistingReads)
+        if (State.CurrentBody is not BodyContext Context || !Context.IsHoistingReads)
         {
             write(writer);
             return;

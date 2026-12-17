@@ -201,14 +201,14 @@ internal sealed partial class TranslationSession
         IOperation Operation = condition.Operation;
         IMethodSymbol Member = condition.Condition.Member;
 
-        if (FindHoistedPart(Operation, isEffectChecked: false) is IOperation Part)
-            throw UnsupportedException.Create(UnsupportedCode.ConditionNeedsHoisting, $"The condition {condition.Condition.Text} of {Member.ToDisplayString()} {GetHoistedConditionText(Part)}.", condition.Condition.Attribute.GetLocation());
+        if (Analysis.FindHoistedPart(Operation, isEffectChecked: false) is IOperation Part)
+            throw UnsupportedException.Create(UnsupportedCode.ConditionNeedsHoisting, $"The condition {condition.Condition.Text} of {Member.ToDisplayString()} {Analysis.GetHoistedConditionText(Part)}.", condition.Condition.Attribute.GetLocation());
 
         IMethodSymbol Synthetic = condition.Synthetic;
-        BodyContext? PreviousBody = CurrentBody;
+        BodyContext? PreviousBody = State.CurrentBody;
         string? PreviousThis = ThisReplacement;
 
-        CurrentBody = null;
+        State.CurrentBody = null;
         ThisReplacement = thisReplacement;
         ConditionMember = Member;
         SetOldValueParameters(condition);
@@ -228,7 +228,7 @@ internal sealed partial class TranslationSession
         }
         finally
         {
-            CurrentBody = PreviousBody;
+            State.CurrentBody = PreviousBody;
             ThisReplacement = PreviousThis;
             ConditionMember = null;
             OldValueParameterTable.Clear();

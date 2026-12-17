@@ -69,7 +69,7 @@ internal sealed partial class TranslationSession
         writer.Write(")", nameCounterpart);
         writer.WriteLine();
 
-        if (!IsStateFreeRecordEquality(type))
+        if (!Analysis.IsStateFreeRecordEquality(type))
         {
             writer.Indent();
             writer.WriteText("reads *", nameCounterpart);

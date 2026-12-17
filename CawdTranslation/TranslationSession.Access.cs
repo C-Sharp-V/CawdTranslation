@@ -195,7 +195,7 @@ internal sealed partial class TranslationSession
 
         // In a lambda that computes a value, a condition or the expression of a function, nothing is hoisted: the receiver is an expression without effect, and
         // writing it several times is equivalent to evaluating it once.
-        bool IsInExpression = CurrentBody is null || PureLambdaDepth > 0;
+        bool IsInExpression = !State.IsHoistingPossible;
 
         return IsInExpression || receiver is ILocalReferenceOperation or IParameterReferenceOperation || receiver.ConstantValue.HasValue
             ? Value
@@ -461,6 +461,6 @@ internal sealed partial class TranslationSession
             return;
         }
 
-        WriteStringFunction(writer, stringType, ConcatName, p => WriteConcatenation(p, stringType, partList, count - 1, counterpart, location), partList[count - 1], counterpart, location, "an interpolated string");
+        WriteStringFunction(writer, stringType, MethodAnalysis.ConcatName, p => WriteConcatenation(p, stringType, partList, count - 1, counterpart, location), partList[count - 1], counterpart, location, "an interpolated string");
     }
 }

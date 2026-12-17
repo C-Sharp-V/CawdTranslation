@@ -27,7 +27,7 @@ internal sealed partial class TranslationSession
         ISwitchExpressionArmOperation Last = switchExpression.Arms[^1];
 
         return Last.Pattern is IDiscardPatternOperation && Last.Guard is null &&
-               switchExpression.Arms.All(p => !OperationRules.HasPatternVariables(p.Pattern) && (p.Guard is null || !NeedsHoisting(p.Guard)) && !NeedsHoisting(p.Value));
+               switchExpression.Arms.All(p => !OperationRules.HasPatternVariables(p.Pattern) && (p.Guard is null || !Analysis.NeedsHoisting(p.Guard)) && !Analysis.NeedsHoisting(p.Value));
     }
 
     private static Counterpart GetSwitchCounterpart(ISwitchExpressionOperation switchExpression)

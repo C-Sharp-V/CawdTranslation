@@ -137,11 +137,11 @@ internal sealed partial class TranslationSession
             return;
         }
 
-        bool IsHoistingInitValues = InitList.Any(p => NeedsHoisting(p.Value));
+        bool IsHoistingInitValues = InitList.Any(p => Analysis.NeedsHoisting(p.Value));
 
-        if (IsHoistingInitValues && (creation.Arguments.Any(p => NeedsHoisting(p.Value)) || !IsEffectFreeConstructor(type, constructor)))
+        if (IsHoistingInitValues && (creation.Arguments.Any(p => Analysis.NeedsHoisting(p.Value)) || !IsEffectFreeConstructor(type, constructor)))
         {
-            foreach (ISimpleAssignmentOperation Assignment in InitList.Where(p => NeedsHoisting(p.Value)))
+            foreach (ISimpleAssignmentOperation Assignment in InitList.Where(p => Analysis.NeedsHoisting(p.Value)))
                 throw UnsupportedException.Create(UnsupportedCode.InitializerValueWithCall, $"The value of the member {GetMember(Assignment).Name} in the initializer of {creation.Syntax} contains a call.", Assignment.Syntax.GetLocation());
         }
 
@@ -221,11 +221,11 @@ internal sealed partial class TranslationSession
         => Sources.GetSemanticModel(expression.SyntaxTree).GetOperation(expression) is ISimpleAssignmentOperation { Target: IMemberReferenceOperation { Instance: IInstanceReferenceOperation } Target } Assignment &&
            (Target is IFieldReferenceOperation ||
             (Target is IPropertyReferenceOperation Property && Property.Property.DeclaringSyntaxReferences.All(p => p.GetSyntax() is PropertyDeclarationSyntax Declaration && DeclarationRules.IsAutoProperty(Declaration)))) &&
-           !NeedsHoisting(Assignment.Value);
+           !Analysis.NeedsHoisting(Assignment.Value);
 
     // Whether the operations of a node contain a hoisted part.
     private bool SyntaxNeedsHoisting(SyntaxNode node)
-        => Sources.GetSemanticModel(node.SyntaxTree).GetOperation(node) is not IOperation Operation || NeedsHoisting(Operation);
+        => Sources.GetSemanticModel(node.SyntaxTree).GetOperation(node) is not IOperation Operation || Analysis.NeedsHoisting(Operation);
 
     // The assigned member, with the symbol of its source if it is a member of another compilation of the list.
     private ISymbol GetMember(ISimpleAssignmentOperation assignment)
@@ -261,7 +261,7 @@ internal sealed partial class TranslationSession
     // The call of an Add method as an expression statement: <<call>>;, var _ := <<call>>;, or the call of a throwing method with its exception exit.
     private void WriteAddStatement(BodyContext context, IMethodSymbol method, ITypeSymbol returnType, DafnyWriter call, Counterpart counterpart)
     {
-        if (CanThrow(method))
+        if (Analysis.CanThrow(method))
         {
             _ = WriteThrowingCall(context, method.ReturnsVoid ? null : returnType, call, counterpart);
             return;
