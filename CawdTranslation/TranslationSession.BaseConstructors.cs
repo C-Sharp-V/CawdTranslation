@@ -35,7 +35,7 @@ internal sealed partial class TranslationSession
         bool IsFirst = true;
 
         writer.WriteText("method {:axiom} ", counterpart);
-        writer.Write(GetBaseConstructorName(baseConstructor), counterpart);
+        writer.Write(Names.GetBaseConstructorName(baseConstructor), counterpart);
         writer.Write("(", counterpart);
 
         foreach (IParameterSymbol Parameter in GetUsedParameters(baseConstructor))
@@ -64,7 +64,7 @@ internal sealed partial class TranslationSession
             // The constructor reports the features of its chain that are not supported.
             _ = Recovery.Recover(() =>
             {
-                if (GetBaseConstructor(GetChain(Constructor)[^1]) is IMethodSymbol BaseConstructor && WrittenSet.Add(GetBaseConstructorName(BaseConstructor)))
+                if (GetBaseConstructor(GetChain(Constructor)[^1]) is IMethodSymbol BaseConstructor && WrittenSet.Add(Names.GetBaseConstructorName(BaseConstructor)))
                     BaseConstructorList.Add(BaseConstructor);
             });
         }
@@ -101,15 +101,12 @@ internal sealed partial class TranslationSession
         return BaseConstructor is not null && !framework.GetMemberClauses(BaseConstructor).IsEmpty ? BaseConstructor : null;
     }
 
-    private string GetBaseConstructorName(IMethodSymbol baseConstructor)
-        => GetName(IdentifierKind.ConstructorBody, Identifiers.GetMemberId(baseConstructor), baseConstructor.ContainingType.Name, Location.None);
-
     // The parameters of a framework constructor whose names appear in its clauses.
     private List<IParameterSymbol> GetUsedParameters(IMethodSymbol baseConstructor)
     {
         HashSet<string> NameSet = GetClauseNames(framework.GetMemberClauses(baseConstructor));
 
-        return [.. baseConstructor.Parameters.Where(p => NameSet.Contains(GetParameterName(p)))];
+        return [.. baseConstructor.Parameters.Where(p => NameSet.Contains(Names.GetParameterName(p)))];
     }
 
     private static HashSet<string> GetClauseNames(IEnumerable<string> clauses)
@@ -124,8 +121,8 @@ internal sealed partial class TranslationSession
         Counterpart CallCounterpart = GetBaseCounterpart(last);
 
         writer.WriteText("this.", CallCounterpart);
-        writer.Write(GetBaseConstructorName(BaseConstructor), CallCounterpart);
-        writer.WriteText($"({string.Join(", ", GetUsedParameters(BaseConstructor).Select(GetParameterName))});", CallCounterpart);
+        writer.Write(Names.GetBaseConstructorName(BaseConstructor), CallCounterpart);
+        writer.WriteText($"({string.Join(", ", GetUsedParameters(BaseConstructor).Select(Names.GetParameterName))});", CallCounterpart);
         writer.WriteLine();
     }
 
@@ -137,7 +134,7 @@ internal sealed partial class TranslationSession
             return;
 
         ImmutableArray<string> Clauses = framework.GetMemberClauses(BaseConstructor);
-        HashSet<string> ParameterNameSet = new(BaseConstructor.Parameters.Select(GetParameterName), StringComparer.Ordinal);
+        HashSet<string> ParameterNameSet = new(BaseConstructor.Parameters.Select(Names.GetParameterName), StringComparer.Ordinal);
         Counterpart FactCounterpart = GetBaseCounterpart(link);
         Dictionary<string, string> ArgumentTable = GetTypeArgumentTable(BaseConstructor.ContainingType, FactCounterpart);
 

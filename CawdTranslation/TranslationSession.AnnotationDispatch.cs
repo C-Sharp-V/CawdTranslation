@@ -121,10 +121,10 @@ internal sealed partial class TranslationSession
 
         for (int i = 0; i < method.Parameters.Length; i++)
             if (signature.OriginalDefinition.Parameters[i].GetAttributes().Any(p => p.AttributeClass is INamedTypeSymbol Class && AttributeRules.GetFullName(Class) == DisallowNullName))
-                WriteLine(writer, $"assume {{:axiom}} {GetParameterName(method.Parameters[i])} != null;", nameCounterpart);
+                WriteLine(writer, $"assume {{:axiom}} {Names.GetParameterName(method.Parameters[i])} != null;", nameCounterpart);
 
-        string TypeArguments = method.TypeParameters.IsEmpty ? string.Empty : $"<{string.Join(", ", method.TypeParameters.Select(p => GetTypeParameterName(p, DeclarationRules.GetLocation(p))))}>";
-        string Call = $"{implementationName}{TypeArguments}({string.Join(", ", method.Parameters.Select(GetParameterName))})";
+        string TypeArguments = method.TypeParameters.IsEmpty ? string.Empty : $"<{string.Join(", ", method.TypeParameters.Select(p => Names.GetTypeParameterName(p, DeclarationRules.GetLocation(p))))}>";
+        string Call = $"{implementationName}{TypeArguments}({string.Join(", ", method.Parameters.Select(Names.GetParameterName))})";
 
         // The value of an outcome is converted only when it is not an exception.
         if (isThrowing && TypeRules.GetResultType(method) is not null)

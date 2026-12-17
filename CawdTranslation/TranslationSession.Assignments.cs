@@ -145,7 +145,7 @@ internal sealed partial class TranslationSession
             case IPropertyReferenceOperation Property when IsStructureLocal(Property):
                 DafnyWriter Local = new();
 
-                Local.Write(GetFieldName(Property.Property.OriginalDefinition), TargetCounterpart);
+                Local.Write(Names.GetFieldName(Property.Property.OriginalDefinition), TargetCounterpart);
                 return Local;
             case IFieldReferenceOperation { Field.IsReadOnly: true } Field:
                 throw UnsupportedException.Create(UnsupportedCode.ReadonlyFieldAssignment, $"The readonly field {Field.Field.Name} is assigned outside the first phase of a constructor.", TargetLocation);
@@ -159,7 +159,7 @@ internal sealed partial class TranslationSession
 
                 Hoisted.Append(Receiver);
                 Hoisted.Write(".", TargetCounterpart);
-                Hoisted.Write(GetFieldName(Field.Field.OriginalDefinition), TargetCounterpart);
+                Hoisted.Write(Names.GetFieldName(Field.Field.OriginalDefinition), TargetCounterpart);
                 return Hoisted;
             case IPropertyReferenceOperation Property:
                 property = Property.Property;
@@ -231,9 +231,9 @@ internal sealed partial class TranslationSession
     // The name of an accessor of a property target: the implementation method of a virtual or overriding accessor accessed through base, and the accessor
     // method otherwise.
     private string GetAccessorName(IMethodSymbol accessor, DafnyWriter prefix, Location location)
-        => DeclarationRules.IsExtensionMember(accessor) ? GetName(IdentifierKind.Method, Identifiers.GetSignature(DeclarationRules.GetExtensionImplementation(accessor)), accessor.Name, location) :
-           (BasePrefixSet.Contains(prefix) && (accessor.IsVirtual || accessor.IsOverride)) || CallsAnnotationImplementation(accessor) ? GetName(IdentifierKind.ImplementationMethod, Identifiers.GetMemberId(accessor.OriginalDefinition), accessor.Name, location) :
-           GetName(IdentifierKind.Method, Identifiers.GetSignature(GetRootMethod(accessor.OriginalDefinition)), accessor.Name, location);
+        => DeclarationRules.IsExtensionMember(accessor) ? Names.GetName(IdentifierKind.Method, Identifiers.GetSignature(DeclarationRules.GetExtensionImplementation(accessor)), accessor.Name, location) :
+           (BasePrefixSet.Contains(prefix) && (accessor.IsVirtual || accessor.IsOverride)) || CallsAnnotationImplementation(accessor) ? Names.GetName(IdentifierKind.ImplementationMethod, Identifiers.GetMemberId(accessor.OriginalDefinition), accessor.Name, location) :
+           Names.GetName(IdentifierKind.Method, Identifiers.GetSignature(Names.GetRootMethod(accessor.OriginalDefinition)), accessor.Name, location);
 
     // (<<value>>), preceded by the receiver of an extension property target, or by the index of an element access.
     private void WriteAccessorArguments(DafnyWriter writer, DafnyWriter prefix, DafnyWriter? value, Counterpart counterpart)

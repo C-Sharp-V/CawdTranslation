@@ -162,7 +162,7 @@ internal sealed partial class TranslationSession
         IEnumerable<IMethodSymbol> InheritedMethods = inheritedTypes.SelectMany(GetSortedMembers).Where(p => !p.IsStatic && p.MethodKind != MethodKind.Constructor && isInheritedWithoutBody(p));
 
         foreach (IMethodSymbol Method in OwnMethods.Concat(InheritedMethods))
-            if (RedeclaredSet.Add(GetName(IdentifierKind.Method, Identifiers.GetSignature(GetRootMethod(Method.OriginalDefinition)), Method.Name, Location.None)))
+            if (RedeclaredSet.Add(Names.GetName(IdentifierKind.Method, Identifiers.GetSignature(Names.GetRootMethod(Method.OriginalDefinition)), Method.Name, Location.None)))
                 WriteGeneratedMethod(writer, Method.OriginalDefinition, Method, isRedeclaration: true);
 
         writer.Unindent();
@@ -206,13 +206,13 @@ internal sealed partial class TranslationSession
 
         if (IsConstructor && !IsStructureConstructor)
         {
-            writer.WriteText($"constructor {{:axiom}} {GetName(IdentifierKind.Constructor, Identifiers.GetMemberId(method), Type.Name, Location.None)}", Counterpart.Approximate);
+            writer.WriteText($"constructor {{:axiom}} {Names.GetName(IdentifierKind.Constructor, Identifiers.GetMemberId(method), Type.Name, Location.None)}", Counterpart.Approximate);
         }
         else
         {
             string Name = IsStructureConstructor
-                ? GetName(IdentifierKind.Constructor, Identifiers.GetMemberId(method), Type.Name, Location.None)
-                : GetName(IdentifierKind.Method, Identifiers.GetSignature(GetRootMethod(method)), method.Name, Location.None);
+                ? Names.GetName(IdentifierKind.Constructor, Identifiers.GetMemberId(method), Type.Name, Location.None)
+                : Names.GetName(IdentifierKind.Method, Identifiers.GetSignature(Names.GetRootMethod(method)), method.Name, Location.None);
 
             writer.WriteText(method.IsStatic || IsStructureConstructor ? "static method " : "method ", Counterpart.Approximate);
 
@@ -230,7 +230,7 @@ internal sealed partial class TranslationSession
             if (IsStructureConstructor)
             {
                 writer.WriteText($" returns ({ResultKeyword}: ", Counterpart.Approximate);
-                writer.Write(GetTypeName(Type, IdentifierKind.Datatype, Location.None), Counterpart.Approximate);
+                writer.Write(Names.GetTypeName(Type, IdentifierKind.Datatype, Location.None), Counterpart.Approximate);
                 WriteOwnTypeArguments(writer, Type, Counterpart.Approximate);
                 writer.Write(")", Counterpart.Approximate);
             }
@@ -267,9 +267,9 @@ internal sealed partial class TranslationSession
         if (typeParameters.IsEmpty && (nullableForms is null || nullableForms.Count == 0))
             return;
 
-        IEnumerable<string> Names = typeParameters.Select(p => GetTypeParameterName(p, Location.None)).Concat((nullableForms ?? []).Select(p => p.Name));
+        IEnumerable<string> ParameterNames = typeParameters.Select(p => Names.GetTypeParameterName(p, Location.None)).Concat((nullableForms ?? []).Select(p => p.Name));
 
-        writer.WriteText($"<{string.Join(", ", Names)}>", Counterpart.Approximate);
+        writer.WriteText($"<{string.Join(", ", ParameterNames)}>", Counterpart.Approximate);
     }
 
     // The parameters, named after those of the member, with the types of its signature in the inheriting type. An out parameter is left out, and a ref
@@ -294,7 +294,7 @@ internal sealed partial class TranslationSession
                 writer.WriteText(", ", Counterpart.Approximate);
 
             IsFirst = false;
-            writer.WriteText($"{(Parameter.RefKind == RefKind.Ref ? GetIncomingName(Parameter) : GetParameterName(Parameter))}: ", Counterpart.Approximate);
+            writer.WriteText($"{(Parameter.RefKind == RefKind.Ref ? Names.GetIncomingName(Parameter) : Names.GetParameterName(Parameter))}: ", Counterpart.Approximate);
             WriteType(writer, signature.Parameters[i].Type, Counterpart.Approximate, Location.None);
         }
 

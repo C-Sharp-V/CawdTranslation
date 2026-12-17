@@ -51,7 +51,7 @@ internal sealed partial class TranslationSession
     // property, followed by reads * unless the getter reads no mutable state.
     private void WriteExternalGetterFunction(DafnyWriter writer, IMethodSymbol method, IMethodSymbol signature, bool isRedeclaration)
     {
-        string Name = GetName(IdentifierKind.Method, Identifiers.GetSignature(GetRootMethod(method)), method.Name, Location.None);
+        string Name = Names.GetName(IdentifierKind.Method, Identifiers.GetSignature(Names.GetRootMethod(method)), method.Name, Location.None);
         bool IsAxiom = isRedeclaration || method.IsStatic || method.ContainingType.TypeKind == TypeKind.Struct;
 
         writer.WriteText(method.IsStatic ? "static function " : "function ", Counterpart.Approximate);

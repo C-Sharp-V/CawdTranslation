@@ -13,13 +13,17 @@ using Microsoft.CodeAnalysis;
 /// <param name="compilations">The compilations whose code can be translated.</param>
 internal sealed partial class TranslationSession(TranslatorOptions options, FrameworkDescription framework, ImmutableArray<Compilation> compilations) : IDisposable
 {
-    private readonly NameTable Names = new();
     private readonly List<DafnyFile> FileList = [];
     private readonly HashSet<INamedTypeSymbol> HandledSet = new(SymbolEqualityComparer.Default);
     private readonly Queue<INamedTypeSymbol> DependencyQueue = new();
     private readonly SourceCompilations Sources = new(compilations);
     private readonly ErrorRecovery Recovery = new();
     private readonly TranslationProgress Progress = new(options.Heartbeat);
+
+    /// <summary>
+    /// Gets the names of the identifiers of the translation.
+    /// </summary>
+    public DafnyNames Names { get; } = new(framework);
 
     /// <summary>
     /// Translates symbols and their dependencies.
@@ -74,29 +78,6 @@ internal sealed partial class TranslationSession(TranslatorOptions options, Fram
             DependencyQueue.Enqueue(Type.OriginalDefinition);
         }
     }
-
-    /// <summary>
-    /// Gets the name of an identifier, and records it in the table of identifiers.
-    /// </summary>
-    /// <param name="kind">The kind of name.</param>
-    /// <param name="fullIdentifier">The fully prefixed form of the identifier.</param>
-    /// <param name="source">The C# identifier.</param>
-    /// <param name="location">The location of the identifier, reported if its name collides with that of another identifier.</param>
-    /// <returns>The name.</returns>
-    /// <exception cref="UnsupportedException">The name collides with that of another identifier.</exception>
-    public string GetName(IdentifierKind kind, string fullIdentifier, string source, Location location)
-        => Names.TryAdd(kind, fullIdentifier, source, location, out string Name, out Unsupported Feature) ? Name : throw new UnsupportedException(Feature);
-
-    /// <summary>
-    /// Gets the name of a type.
-    /// </summary>
-    /// <param name="type">The type.</param>
-    /// <param name="kind">The kind of name, such as <see cref="IdentifierKind.Trait"/> for the trait of a class.</param>
-    /// <param name="location">The location of the reference to the type.</param>
-    /// <returns>The name.</returns>
-    /// <exception cref="UnsupportedException">The name collides with that of another identifier.</exception>
-    public string GetTypeName(INamedTypeSymbol type, IdentifierKind kind, Location location)
-        => GetName(kind, Identifiers.GetTypeId(type), type.Name, location);
 
     private void TranslateListed(ISymbol symbol)
     {

@@ -36,7 +36,7 @@ internal sealed partial class TranslationSession
 
         Writer.Write("var", counterpart);
         Writer.WriteSpace();
-        Writer.Write(GetLocalName(local), counterpart);
+        Writer.Write(Names.GetLocalName(local), counterpart);
         Writer.Write(":", counterpart);
         Writer.WriteSpace();
         WriteType(Writer, local.Type, counterpart, DeclarationRules.GetLocation(local));
@@ -237,7 +237,7 @@ internal sealed partial class TranslationSession
     private void WriteNonNullTypeName(DafnyWriter writer, INamedTypeSymbol type, Counterpart counterpart, Location location)
     {
         RequireType(type);
-        writer.Write(GetTypeName(type, type.TypeKind == TypeKind.Interface ? IdentifierKind.Interface : IdentifierKind.Trait, location), counterpart);
+        writer.Write(Names.GetTypeName(type, type.TypeKind == TypeKind.Interface ? IdentifierKind.Interface : IdentifierKind.Trait, location), counterpart);
         WriteTypeArguments(writer, type, counterpart, location);
     }
 
@@ -380,7 +380,7 @@ internal sealed partial class TranslationSession
 
         Counterpart VariableCounterpart = Counterpart.Of(Declaration.Syntax);
 
-        main.Write(GetLocalName(Local), VariableCounterpart);
+        main.Write(Names.GetLocalName(Local), VariableCounterpart);
         main.WriteText(" := ", VariableCounterpart);
 
         if (TypeRules.IsExternalValueType(inputType) && TypeRules.CanBeNull(inputType) && !TypeRules.CanBeNull(Local.Type))

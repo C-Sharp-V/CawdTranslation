@@ -13,9 +13,6 @@ using Microsoft.CodeAnalysis.Operations;
 /// </content>
 internal sealed partial class TranslationSession
 {
-    private string GetLocalFunctionName(IMethodSymbol localFunction)
-        => GetName(IdentifierKind.Method, DeclarationRules.GetContainerId(localFunction), localFunction.Name, DeclarationRules.GetLocation(localFunction));
-
     // A local function is static if it has the static modifier, if the containing member is static, or if it doesn't use this, directly or through the
     // local functions it calls.
     private bool IsStaticLocalFunction(IMethodSymbol localFunction)
@@ -130,7 +127,7 @@ internal sealed partial class TranslationSession
 
         bool IsThrowing = CanThrow(LocalFunction);
         List<ITypeParameterSymbol> TypeParameterList = DeclarationRules.GetLocalFunctionTypeParameters(LocalFunction);
-        List<(string Name, ITypeSymbol Type, Counterpart Counterpart)> CapturedList = [.. GetCapturedVariables(LocalFunction).Select(p => (GetVariableName(p), GetMemberTypeOfVariable(p), NameCounterpart))];
+        List<(string Name, ITypeSymbol Type, Counterpart Counterpart)> CapturedList = [.. GetCapturedVariables(LocalFunction).Select(p => (Names.GetVariableName(p), GetMemberTypeOfVariable(p), NameCounterpart))];
 
         writer.WriteLine();
 
@@ -142,7 +139,7 @@ internal sealed partial class TranslationSession
 
         writer.Write("method", NameCounterpart);
         writer.WriteSpace();
-        writer.Write(GetLocalFunctionName(LocalFunction), NameCounterpart);
+        writer.Write(Names.GetLocalFunctionName(LocalFunction), NameCounterpart);
 
         if (TypeParameterList.Count > 0)
         {
@@ -166,9 +163,6 @@ internal sealed partial class TranslationSession
         WriteBody(writer, LocalFunction, syntax.Body, syntax.Body?.Statements ?? [], syntax.ExpressionBody, NameCounterpart, IsThrowing);
     }
 
-    private string GetVariableName(ISymbol variable)
-        => variable is ILocalSymbol Local ? GetLocalName(Local) : GetParameterName((IParameterSymbol)variable);
-
     private static ITypeSymbol GetMemberTypeOfVariable(ISymbol variable)
         => variable is ILocalSymbol Local ? Local.Type : ((IParameterSymbol)variable).Type;
 
@@ -183,7 +177,7 @@ internal sealed partial class TranslationSession
         if (IsStaticLocalFunction(LocalFunction))
             WriteStaticPrefix(writer, LocalFunction.ContainingType, NameCounterpart, CallLocation);
 
-        writer.Write(GetLocalFunctionName(LocalFunction), NameCounterpart);
+        writer.Write(Names.GetLocalFunctionName(LocalFunction), NameCounterpart);
 
         List<ITypeParameterSymbol> TypeParameterList = DeclarationRules.GetLocalFunctionTypeParameters(LocalFunction);
         List<ITypeParameterSymbol> EnclosingList = [.. TypeParameterList.Take(TypeParameterList.Count - LocalFunction.TypeParameters.Length)];
@@ -193,7 +187,7 @@ internal sealed partial class TranslationSession
         if (EnclosingList.Count > 0 || !localFunction.TypeArguments.IsEmpty)
         {
             writer.Write("<", NameCounterpart);
-            writer.WriteText(string.Join(", ", EnclosingList.Select(p => GetTypeParameterName(p, CallLocation))), NameCounterpart);
+            writer.WriteText(string.Join(", ", EnclosingList.Select(p => Names.GetTypeParameterName(p, CallLocation))), NameCounterpart);
 
             for (int i = 0; i < localFunction.TypeArguments.Length; i++)
             {
@@ -206,6 +200,6 @@ internal sealed partial class TranslationSession
             writer.Write(">", NameCounterpart);
         }
 
-        WriteArguments(writer, arguments, NameCounterpart, extraNames: [.. GetCapturedVariables(LocalFunction).Select(GetVariableName)]);
+        WriteArguments(writer, arguments, NameCounterpart, extraNames: [.. GetCapturedVariables(LocalFunction).Select(Names.GetVariableName)]);
     }
 }

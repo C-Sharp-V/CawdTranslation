@@ -88,7 +88,7 @@ internal sealed partial class TranslationSession
         DafnyWriter Array = WriteValueTemporary(GetCurrentBody(creation), arrayCreation, arrayType.WithNullableAnnotation(NullableAnnotation.NotAnnotated), counterpart, CreationLocation);
 
         RequireType(spanType);
-        writer.Write(GetTypeName(spanType, IdentifierKind.Datatype, CreationLocation), counterpart);
+        writer.Write(Names.GetTypeName(spanType, IdentifierKind.Datatype, CreationLocation), counterpart);
         WriteTypeArguments(writer, spanType, counterpart, CreationLocation);
         writer.Write(".", counterpart);
         writer.Write(FromArrayName, counterpart);
@@ -131,7 +131,7 @@ internal sealed partial class TranslationSession
             throw UnsupportedException.Create(UnsupportedCode.VarianceConversion, $"The array {conversion.Operand.Syntax} is converted to {Destination.ToDisplayString()}, which relies on array covariance.", ConversionLocation);
 
         RequireType(Destination);
-        writer.Write(GetTypeName(Destination, IdentifierKind.Datatype, ConversionLocation), ValueCounterpart);
+        writer.Write(Names.GetTypeName(Destination, IdentifierKind.Datatype, ConversionLocation), ValueCounterpart);
         WriteTypeArguments(writer, Destination, ValueCounterpart, ConversionLocation);
         writer.Write(".", ValueCounterpart);
         writer.Write(FunctionName, ValueCounterpart);

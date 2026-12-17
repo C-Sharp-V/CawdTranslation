@@ -77,7 +77,7 @@ internal sealed partial class TranslationSession
         else
             WriteReceiver(writer, reference.Instance, reference.Method.ContainingType, GroupCounterpart, out _);
 
-        writer.Write(GetFrameworkMemberName(reference.Method), GroupCounterpart);
+        writer.Write(Names.GetFrameworkMemberName(reference.Method), GroupCounterpart);
         writer.WriteText($"({string.Join(", ", NameList)}))", GroupCounterpart);
     }
 
@@ -261,7 +261,7 @@ internal sealed partial class TranslationSession
         if (Resolved.DeclaringSyntaxReferences.IsEmpty)
             return IsStateFreeExternalGetter(Resolved) || (framework.IsFunction(Resolved, out bool ReadsNoState) && ReadsNoState);
 
-        bool IsOwnRoot = GetRootMethod(Resolved).Equals(Resolved, SymbolEqualityComparer.Default);
+        bool IsOwnRoot = Names.GetRootMethod(Resolved).Equals(Resolved, SymbolEqualityComparer.Default);
 
         if (!IsOwnRoot || Resolved.IsVirtual || Resolved.IsAbstract || Resolved.IsOverride || Resolved.ContainingType.TypeKind == TypeKind.Interface || !IsPureEligible(Resolved))
             return false;

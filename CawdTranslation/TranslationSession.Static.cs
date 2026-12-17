@@ -20,7 +20,7 @@ internal sealed partial class TranslationSession
         foreach (InstanceField Field in staticFields.Where(p => p.Initializer is null && !HasDefault(p.Type)))
             throw UnsupportedException.Create(UnsupportedCode.StaticFieldWithoutInitializer, $"The static field {Field.Member.Name} has no default value and no initializer.", Field.Identifier.GetLocation());
 
-        string StateName = GetTypeName(type, IdentifierKind.StaticStateTrait, location);
+        string StateName = Names.GetTypeName(type, IdentifierKind.StaticStateTrait, location);
 
         writer.WriteLine();
         writer.Write("trait", nameCounterpart);
@@ -40,7 +40,7 @@ internal sealed partial class TranslationSession
         writer.WriteLine();
         writer.WriteLine();
         writer.WriteText("function {:axiom} ", nameCounterpart);
-        writer.Write(GetTypeName(type, IdentifierKind.StaticStateFunction, location), nameCounterpart);
+        writer.Write(Names.GetTypeName(type, IdentifierKind.StaticStateFunction, location), nameCounterpart);
         writer.WriteText("(): ", nameCounterpart);
         writer.Write(StateName, nameCounterpart);
         writer.WriteLine();
@@ -54,9 +54,9 @@ internal sealed partial class TranslationSession
     /// <param name="counterpart">The counterpart of the tokens.</param>
     public void WriteStaticFieldAccess(DafnyWriter writer, ISymbol member, Counterpart counterpart)
     {
-        writer.Write(GetTypeName(member.ContainingType, IdentifierKind.StaticStateFunction, DeclarationRules.GetLocation(member)), counterpart);
+        writer.Write(Names.GetTypeName(member.ContainingType, IdentifierKind.StaticStateFunction, DeclarationRules.GetLocation(member)), counterpart);
         writer.WriteText("().", counterpart);
-        writer.Write(GetFieldName(member), counterpart);
+        writer.Write(Names.GetFieldName(member), counterpart);
     }
 
     // The static initializer method verifies the initializers of the static fields and the static constructor. It is never called.
@@ -79,7 +79,7 @@ internal sealed partial class TranslationSession
         writer.WriteLine();
         writer.Write("method", MethodCounterpart);
         writer.WriteSpace();
-        writer.Write(GetTypeName(type, IdentifierKind.StaticInitializer, location), MethodCounterpart);
+        writer.Write(Names.GetTypeName(type, IdentifierKind.StaticInitializer, location), MethodCounterpart);
         writer.WriteText("()", MethodCounterpart);
         writer.WriteLine();
         BodyText.WriteFrame(writer, MethodCounterpart);
@@ -158,7 +158,7 @@ internal sealed partial class TranslationSession
         {
             IsFirst = false;
             writer.WriteText("static ", NameCounterpart);
-            WriteFunctionHeader(writer, GetName(IdentifierKind.Method, Identifiers.GetSignature(Getter), Getter.Name, NameLocation), property.Type, syntax, Getter, isStateFree: IsStateFreeGetter(Getter));
+            WriteFunctionHeader(writer, Names.GetName(IdentifierKind.Method, Identifiers.GetSignature(Getter), Getter.Name, NameLocation), property.Type, syntax, Getter, isStateFree: IsStateFreeGetter(Getter));
             writer.Write("{", NameCounterpart);
             writer.WriteLine();
             writer.Indent();
@@ -173,13 +173,13 @@ internal sealed partial class TranslationSession
         {
             BodyText.WriteSeparator(writer, ref IsFirst);
             writer.WriteText("static ", NameCounterpart);
-            WriteAccessorHeader(writer, Setter, GetName(IdentifierKind.Method, Identifiers.GetSignature(Setter), Setter.Name, NameLocation), NameCounterpart, isThrowing: false);
+            WriteAccessorHeader(writer, Setter, Names.GetName(IdentifierKind.Method, Identifiers.GetSignature(Setter), Setter.Name, NameLocation), NameCounterpart, isThrowing: false);
             writer.Write("{", NameCounterpart);
             writer.WriteLine();
             writer.Indent();
             WriteStaticFieldAccess(writer, property, NameCounterpart);
             writer.WriteText(" := ", NameCounterpart);
-            writer.Write(GetParameterName(Setter.Parameters[0]), NameCounterpart);
+            writer.Write(Names.GetParameterName(Setter.Parameters[0]), NameCounterpart);
             writer.Write(";", NameCounterpart);
             writer.WriteLine();
             writer.Unindent();

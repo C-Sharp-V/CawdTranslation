@@ -176,7 +176,7 @@ internal sealed partial class TranslationSession
         if (!TryGetReferenceTarget(target, out ISymbol? Symbol) || Symbol is null)
             return;
 
-        Main.Write(Symbol is ILocalSymbol Local ? GetLocalName(Local) : GetParameterName((IParameterSymbol)Symbol), TargetCounterpart);
+        Main.Write(Symbol is ILocalSymbol Local ? Names.GetLocalName(Local) : Names.GetParameterName((IParameterSymbol)Symbol), TargetCounterpart);
         Main.WriteText($" := {value};", TargetCounterpart);
         Main.WriteLine();
     }

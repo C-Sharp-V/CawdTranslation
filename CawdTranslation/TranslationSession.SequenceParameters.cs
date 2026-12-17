@@ -40,7 +40,7 @@ internal sealed partial class TranslationSession
         if (ParameterSubstitutionTable.TryGetValue(reference.Parameter, out DafnyWriter? Substitute))
             writer.Append(Substitute);
         else
-            writer.Write(GetParameterName(reference.Parameter), Counterpart.Of(reference.Syntax));
+            writer.Write(Names.GetParameterName(reference.Parameter), Counterpart.Of(reference.Syntax));
     }
 
     private static UnsupportedException CreateSequenceParameterUse(IParameterReferenceOperation reference)

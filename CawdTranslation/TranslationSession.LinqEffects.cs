@@ -509,7 +509,7 @@ internal sealed partial class TranslationSession
         Counterpart ParameterCounterpart = CounterpartRules.CounterpartOf(parameter);
 
         SupportRules.CheckLambdaParameter(parameter);
-        context.Writer.WriteText($"var {GetParameterName(parameter)}: ", ParameterCounterpart);
+        context.Writer.WriteText($"var {Names.GetParameterName(parameter)}: ", ParameterCounterpart);
         WriteType(context.Writer, parameter.Type, ParameterCounterpart, DeclarationRules.GetLocation(parameter));
         context.Writer.WriteText($" := {value};", ParameterCounterpart);
         context.Writer.WriteLine();

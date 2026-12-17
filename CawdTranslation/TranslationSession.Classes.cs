@@ -32,8 +32,8 @@ internal sealed partial class TranslationSession
         CheckClassMembers(type);
 
         DafnyWriter Writer = new();
-        string Name = GetTypeName(type, IdentifierKind.Class, TypeLocation);
-        string TraitName = GetTypeName(type, IdentifierKind.Trait, TypeLocation);
+        string Name = Names.GetTypeName(type, IdentifierKind.Class, TypeLocation);
+        string TraitName = Names.GetTypeName(type, IdentifierKind.Trait, TypeLocation);
 
         ClosureList.Clear();
         WriteTrait(Writer, type, [.. Parts], TraitName, NameCounterpart);

@@ -52,14 +52,14 @@ internal sealed partial class FrameworkBuilder
         {
             if (Declared.IsModeled)
             {
-                ImmutableArray<string> TypeNames = Session.GetFrameworkTypeNames(Symbol);
+                ImmutableArray<string> TypeNames = Session.Names.GetFrameworkTypeNames(Symbol);
                 ImmutableArray<IMethodSymbol> Members = Session.GetFrameworkMembers(Symbol);
 
-                CheckModelNames(Session, framework, Symbol, TypeNames, [.. ModeledList.Where(p => Session.GetFrameworkTypeNames(p).Intersect(TypeNames, StringComparer.Ordinal).Any())]);
+                CheckModelNames(Session, framework, Symbol, TypeNames, [.. ModeledList.Where(p => Session.Names.GetFrameworkTypeNames(p).Intersect(TypeNames, StringComparer.Ordinal).Any())]);
 
                 ImmutableHashSet<string> ModelNameSet = GetModelNames(TypeNames);
 
-                excludedList.AddRange(Members.Where(p => !ModelNameSet.Contains(Session.GetFrameworkMemberName(p))).Select(GetId));
+                excludedList.AddRange(Members.Where(p => !ModelNameSet.Contains(Session.Names.GetFrameworkMemberName(p))).Select(GetId));
                 continue;
             }
 
@@ -105,7 +105,7 @@ internal sealed partial class FrameworkBuilder
                                                                  .Where(p => !p.IsStatic && p.MethodKind != MethodKind.Constructor);
         HashSet<string> AllowedSet = new(StringComparer.Ordinal) { ElementsName, FromElementsName };
 
-        AllowedSet.UnionWith(Members.Concat(Functions).Concat(Inherited).Select(session.GetFrameworkMemberName));
+        AllowedSet.UnionWith(Members.Concat(Functions).Concat(Inherited).Select(session.Names.GetFrameworkMemberName));
 
         if (GetId(type) == TypeRules.ReadOnlySpanId)
             AllowedSet.UnionWith(TranslationSession.SpanModelNames);
@@ -182,8 +182,8 @@ internal sealed partial class FrameworkBuilder
         if (DocumentationCommentId.GetFirstSymbolForDeclarationId(function.Id, references) is not IMethodSymbol Method)
             return false;
 
-        string Name = session.GetFrameworkMemberName(Method);
-        IEnumerable<string> Bodies = inputs.Models.SelectMany(p => GetTypeBodies(p.Content, session.GetFrameworkTypeNames(Method.ContainingType)));
+        string Name = session.Names.GetFrameworkMemberName(Method);
+        IEnumerable<string> Bodies = inputs.Models.SelectMany(p => GetTypeBodies(p.Content, session.Names.GetFrameworkTypeNames(Method.ContainingType)));
 
         return Bodies.Any(p => FunctionDeclarationRegex.Matches(p).Any(q => q.Groups["Name"].Value == Name && TryGetBody(p, q.Index + q.Length, out _)));
     }
@@ -203,7 +203,7 @@ internal sealed partial class FrameworkBuilder
             Number++;
             Writer.WriteText($"class Probe{Number}", Counterpart.Approximate);
             Session.WriteOwnTypeArguments(Writer, Symbol, Counterpart.Approximate);
-            Writer.WriteText($" extends {Session.GetFrameworkTypeNames(Symbol)[0]}", Counterpart.Approximate);
+            Writer.WriteText($" extends {Session.Names.GetFrameworkTypeNames(Symbol)[0]}", Counterpart.Approximate);
             Session.WriteOwnTypeArguments(Writer, Symbol, Counterpart.Approximate);
             Writer.WriteLine();
             Writer.Write("{", Counterpart.Approximate);

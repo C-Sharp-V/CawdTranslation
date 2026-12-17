@@ -73,7 +73,7 @@ internal sealed partial class TranslationSession
         New.WriteText($"new {Name}", CreationCounterpart);
 
         if (TypeParameterList.Count > 0)
-            New.WriteText($"<{string.Join(", ", TypeParameterList.Select(p => GetTypeParameterName(p, CreationLocation)))}>", CreationCounterpart);
+            New.WriteText($"<{string.Join(", ", TypeParameterList.Select(p => Names.GetTypeParameterName(p, CreationLocation)))}>", CreationCounterpart);
 
         New.Write("(", CreationCounterpart);
         New.Append(Arguments);
@@ -106,7 +106,7 @@ internal sealed partial class TranslationSession
         List<SyntaxNode> ConversionList = [.. Member.DeclaringSyntaxReferences.SelectMany(p => p.GetSyntax().DescendantNodes()).Where(p => IsClosureConversionTarget(Model.GetOperation(p)))];
         int Position = ConversionList.IndexOf(creation.Target.Syntax) + 1;
 
-        return GetName(IdentifierKind.Closure, $"{Identifiers.GetMemberId(Member)}/=>{Position.ToString(CultureInfo.InvariantCulture)}", "closure", location);
+        return Names.GetName(IdentifierKind.Closure, $"{Identifiers.GetMemberId(Member)}/=>{Position.ToString(CultureInfo.InvariantCulture)}", "closure", location);
     }
 
     // A lambda or a method group converted to a closure type.
@@ -199,7 +199,7 @@ internal sealed partial class TranslationSession
     // const <<#captured>>: <<type>> for each captured variable, const Receiver: <<type>>, and the constructor that assigns them.
     private void WriteClosureFields(DafnyWriter writer, List<ISymbol> capturedList, ITypeSymbol? receiverType, Counterpart counterpart)
     {
-        List<(string Name, System.Action<DafnyWriter> WriteType)> FieldList = [.. capturedList.Select(p => (GetCapturedName(p), (System.Action<DafnyWriter>)(q => WriteCapturedType(q, p, counterpart))))];
+        List<(string Name, System.Action<DafnyWriter> WriteType)> FieldList = [.. capturedList.Select(p => (Names.GetVariableName(p), (System.Action<DafnyWriter>)(q => WriteCapturedType(q, p, counterpart))))];
 
         if (receiverType is not null)
             FieldList.Add((ReceiverName, p => WriteType(p, receiverType.WithNullableAnnotation(NullableAnnotation.NotAnnotated), counterpart, Location.None)));
@@ -243,9 +243,6 @@ internal sealed partial class TranslationSession
         writer.WriteLine();
     }
 
-    private string GetCapturedName(ISymbol variable)
-        => variable is ILocalSymbol Local ? GetLocalName(Local) : GetParameterName((IParameterSymbol)variable);
-
     // The type of a captured variable, or Cell<<<type>>> for a boxed local variable.
     private void WriteCapturedType(DafnyWriter writer, ISymbol variable, Counterpart counterpart)
     {
@@ -270,14 +267,14 @@ internal sealed partial class TranslationSession
     {
         IMethodSymbol Invoke = GetActionInvoke(actionType);
 
-        writer.WriteText($"method {GetFrameworkMemberName(Invoke)}(", counterpart);
+        writer.WriteText($"method {Names.GetFrameworkMemberName(Invoke)}(", counterpart);
 
         for (int i = 0; i < Invoke.Parameters.Length; i++)
         {
             if (i > 0)
                 writer.WriteText(", ", counterpart);
 
-            writer.WriteText($"{GetParameterName(Invoke.OriginalDefinition.Parameters[i])}: ", counterpart);
+            writer.WriteText($"{Names.GetParameterName(Invoke.OriginalDefinition.Parameters[i])}: ", counterpart);
             WriteType(writer, Invoke.Parameters[i].Type, counterpart, Location.None);
         }
 
@@ -311,9 +308,9 @@ internal sealed partial class TranslationSession
         {
             IParameterSymbol Parameter = lambda.Symbol.Parameters[i];
 
-            writer.WriteText($"var {GetParameterName(Parameter)}: ", counterpart);
+            writer.WriteText($"var {Names.GetParameterName(Parameter)}: ", counterpart);
             WriteType(writer, Parameter.Type, counterpart, DeclarationRules.GetLocation(Parameter));
-            writer.WriteText($" := {GetParameterName(Invoke.OriginalDefinition.Parameters[i])};", counterpart);
+            writer.WriteText($" := {Names.GetParameterName(Invoke.OriginalDefinition.Parameters[i])};", counterpart);
             writer.WriteLine();
         }
 
@@ -382,7 +379,7 @@ internal sealed partial class TranslationSession
                 writer.WriteText(", ", CreationCounterpart);
 
             IsFirst = false;
-            writer.Write(GetCapturedName(Variable), CreationCounterpart);
+            writer.Write(Names.GetVariableName(Variable), CreationCounterpart);
         }
 
         if (writeReceiver is null)
@@ -423,7 +420,7 @@ internal sealed partial class TranslationSession
         else
             Class.WriteText($"{ReceiverName}.", GroupCounterpart);
 
-        Class.WriteText($"{GetName(IdentifierKind.Method, Identifiers.GetSignature(GetRootMethod(Method.OriginalDefinition)), Method.Name, GroupLocation)}({string.Join(", ", Invoke.OriginalDefinition.Parameters.Select(GetParameterName))});", GroupCounterpart);
+        Class.WriteText($"{Names.GetName(IdentifierKind.Method, Identifiers.GetSignature(Names.GetRootMethod(Method.OriginalDefinition)), Method.Name, GroupLocation)}({string.Join(", ", Invoke.OriginalDefinition.Parameters.Select(Names.GetParameterName))});", GroupCounterpart);
         Class.WriteLine();
         Class.Unindent();
         Class.Write("}", GroupCounterpart);
@@ -520,7 +517,7 @@ internal sealed partial class TranslationSession
 
         Writer.Write("var", TypeCounterpart);
         Writer.WriteSpace();
-        Writer.Write(GetLocalName(local), Counterpart.Of(declarator.Identifier));
+        Writer.Write(Names.GetLocalName(local), Counterpart.Of(declarator.Identifier));
         Writer.WriteText(": ", TypeCounterpart);
         WriteCellType(Writer, local.Type, TypeCounterpart);
         Writer.WriteText(" := new ", Counterpart.Of(Initializer.EqualsToken));
@@ -545,7 +542,7 @@ internal sealed partial class TranslationSession
     {
         Counterpart LocalCounterpart = Counterpart.Of(local.Syntax);
 
-        writer.Write(GetLocalName(local.Local), LocalCounterpart);
+        writer.Write(Names.GetLocalName(local.Local), LocalCounterpart);
         writer.WriteText($".{CellValueName}", LocalCounterpart);
     }
 }

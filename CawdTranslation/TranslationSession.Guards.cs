@@ -97,7 +97,7 @@ internal sealed partial class TranslationSession
 
         DafnyWriter Value = TranslateValue(context, x);
         DafnyWriter Writer = context.Writer;
-        string Name = GetName(IdentifierKind.Method, Identifiers.GetSignature(GetRootMethod(Function)), Function.Name, location);
+        string Name = Names.GetName(IdentifierKind.Method, Identifiers.GetSignature(Names.GetRootMethod(Function)), Function.Name, location);
 
         Writer.WriteText("assert ", counterpart);
 

@@ -23,7 +23,7 @@ internal sealed partial class TranslationSession
         CheckDelegateSignature(type, Declaration);
 
         DafnyWriter Writer = new();
-        string Name = GetTypeName(type, IdentifierKind.Trait, TypeLocation);
+        string Name = Names.GetTypeName(type, IdentifierKind.Trait, TypeLocation);
         List<ITypeParameterSymbol> TypeParameterList = TypeRules.GetAllTypeParameters(type);
 
         Writer.WriteText($"trait {Name}", NameCounterpart);

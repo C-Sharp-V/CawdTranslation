@@ -26,7 +26,7 @@ internal sealed partial class TranslationSession
             SupportRules.CheckAttributes(Member, AttributeTarget.Other);
 
         DafnyWriter Writer = new();
-        string Name = GetTypeName(type, IdentifierKind.Enum, TypeLocation);
+        string Name = Names.GetTypeName(type, IdentifierKind.Enum, TypeLocation);
         TypeSyntax? UnderlyingSyntax = Declaration.BaseList?.Types.FirstOrDefault()?.Type;
         INamedTypeSymbol Underlying = type.EnumUnderlyingType ?? throw SupportRules.UnsupportedKind(type);
 
@@ -59,7 +59,7 @@ internal sealed partial class TranslationSession
         CheckInterfaceMembers(type);
 
         DafnyWriter Writer = new();
-        string Name = GetTypeName(type, IdentifierKind.Interface, TypeLocation);
+        string Name = Names.GetTypeName(type, IdentifierKind.Interface, TypeLocation);
 
         Writer.Write("trait", NameCounterpart);
         Writer.WriteSpace();

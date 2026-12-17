@@ -17,21 +17,6 @@ internal sealed partial class TranslationSession
     // The receivers of extension property targets, given as the first argument of the calls of their accessors.
     private readonly Dictionary<DafnyWriter, DafnyWriter> ExtensionReceiverTable = [];
 
-    // The implementation method of the extension member being written, whose first parameter is the receiver of the block.
-    private IMethodSymbol? CurrentExtensionImplementation;
-
-    // The receiver of an extension block is represented by the first parameter of the implementation method of the member being written.
-    private IParameterSymbol GetImplementationReceiver(IParameterSymbol receiver)
-        => CurrentExtensionImplementation is IMethodSymbol { Parameters.IsEmpty: false } Implementation ? Implementation.Parameters[0] : receiver;
-
-    // The type parameters of an extension block, and those of its members, are the type parameters of the implementation methods, those of the block first.
-    // The type parameters of the block are those of the implementation method of the member being written.
-    private ITypeParameterSymbol ToImplementationTypeParameter(ITypeParameterSymbol typeParameter)
-        => TypeParameterSubstitutionTable.TryGetValue(typeParameter, out ITypeParameterSymbol? Substitute) ? Substitute :
-           typeParameter.ContainingSymbol is INamedTypeSymbol { IsExtension: true } && CurrentExtensionImplementation is IMethodSymbol Current ? Current.TypeParameters[typeParameter.Ordinal] :
-           typeParameter.DeclaringMethod is IMethodSymbol { ContainingType: { IsExtension: true } Block } Member && Member.OriginalDefinition.AssociatedExtensionImplementation is IMethodSymbol Implementation ? Implementation.TypeParameters[Block.TypeParameters.Length + typeParameter.Ordinal] :
-           typeParameter;
-
     // The members of an extension block, in the order of declaration. The guard polyfills are not translated.
     private void WriteExtensionBlock(DafnyWriter writer, ExtensionBlockDeclarationSyntax block, ref bool isFirst)
     {
@@ -62,7 +47,7 @@ internal sealed partial class TranslationSession
         IMethodSymbol Implementation = DeclarationRules.GetExtensionImplementation(method);
         bool IsThrowing = CanThrow(method);
 
-        WithExtensionImplementation(Implementation, () =>
+        Names.WithExtensionImplementation(Implementation, () =>
         {
             // A pure method is a static function, whose expression is its body.
             if (IsPureMethod(method))
@@ -92,7 +77,7 @@ internal sealed partial class TranslationSession
             IMethodSymbol Implementation = DeclarationRules.GetExtensionImplementation(Getter);
 
             IsFirst = false;
-            WithExtensionImplementation(Implementation, () =>
+            Names.WithExtensionImplementation(Implementation, () =>
             {
                 if (IsPureEligible(Getter))
                 {
@@ -115,26 +100,11 @@ internal sealed partial class TranslationSession
             bool IsThrowing = CanThrow(Setter);
 
             BodyText.WriteSeparator(writer, ref IsFirst);
-            WithExtensionImplementation(Implementation, () =>
+            Names.WithExtensionImplementation(Implementation, () =>
             {
                 WriteExtensionHeader(writer, Setter, Implementation, "method", NameCounterpart, IsThrowing);
                 WriteAccessorBody(writer, Setter, syntax, SyntaxKind.SetAccessorDeclaration, NameCounterpart, IsThrowing);
             });
-        }
-    }
-
-    private void WithExtensionImplementation(IMethodSymbol implementation, Action write)
-    {
-        IMethodSymbol? Previous = CurrentExtensionImplementation;
-        CurrentExtensionImplementation = implementation;
-
-        try
-        {
-            write();
-        }
-        finally
-        {
-            CurrentExtensionImplementation = Previous;
         }
     }
 
@@ -147,7 +117,7 @@ internal sealed partial class TranslationSession
         writer.WriteSpace();
         writer.Write(kind, nameCounterpart);
         writer.WriteSpace();
-        writer.Write(GetName(IdentifierKind.Method, Identifiers.GetSignature(implementation), member.Name, NameLocation), nameCounterpart);
+        writer.Write(Names.GetName(IdentifierKind.Method, Identifiers.GetSignature(implementation), member.Name, NameLocation), nameCounterpart);
 
         if (!implementation.TypeParameters.IsEmpty)
         {
@@ -219,7 +189,7 @@ internal sealed partial class TranslationSession
         SupportRules.CheckStringTypeArguments(member.TypeParameters, member.TypeArguments, location);
 
         WriteStaticPrefix(writer, Implementation.ContainingType, counterpart, location);
-        writer.Write(GetName(IdentifierKind.Method, Identifiers.GetSignature(Implementation), member.Name, location), counterpart);
+        writer.Write(Names.GetName(IdentifierKind.Method, Identifiers.GetSignature(Implementation), member.Name, location), counterpart);
 
         if (TypeArgumentList.Count == 0)
             return;

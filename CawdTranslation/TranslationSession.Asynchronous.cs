@@ -85,7 +85,7 @@ internal sealed partial class TranslationSession
             case IPropertyReferenceOperation Completed when TaskRules.IsTaskMember(Completed.Property, nameof(System.Threading.Tasks.Task.CompletedTask)):
                 break;
             case ILocalReferenceOperation Local when GetCurrentBody(task).TaskVariableTable.TryGetValue(Local.Local, out IMethodSymbol? Method):
-                WriteTaskAwaitStep(writer, GetCurrentBody(task), GetLocalName(Local.Local), Method, TypeRules.GetTaskResultType(Local.Local.Type) is not null, counterpart);
+                WriteTaskAwaitStep(writer, GetCurrentBody(task), Names.GetLocalName(Local.Local), Method, TypeRules.GetTaskResultType(Local.Local.Type) is not null, counterpart);
                 break;
             case IInvocationOperation Call when !TaskRules.IsTaskMember(Call.TargetMethod):
                 WriteAllowedTaskCall(writer, Call);
@@ -179,7 +179,7 @@ internal sealed partial class TranslationSession
         if (declarator.Initializer is not EqualsValueClauseSyntax Initializer || TaskRules.StripTaskWrappers(GetOperation<IVariableInitializerOperation>(Initializer).Value) is not IInvocationOperation Call || TaskRules.IsTaskMember(Call.TargetMethod))
             throw UnsupportedException.Create(UnsupportedCode.AsynchronousCode, $"The task variable {local.Name} is not initialized with the call of a method that returns a task.", declarator.GetLocation());
 
-        IMethodSymbol Method = WriteTaskCreation(context, Call, GetLocalName(local), DeclaratorCounterpart);
+        IMethodSymbol Method = WriteTaskCreation(context, Call, Names.GetLocalName(local), DeclaratorCounterpart);
 
         context.TaskVariableTable[local] = Method;
     }
@@ -252,7 +252,7 @@ internal sealed partial class TranslationSession
 
             if (Task is ILocalReferenceOperation Local && context.TaskVariableTable.TryGetValue(Local.Local, out IMethodSymbol? Method))
             {
-                TaskList.Add((GetLocalName(Local.Local), Method));
+                TaskList.Add((Names.GetLocalName(Local.Local), Method));
             }
             else if (Task is IInvocationOperation Call && TypeRules.IsTaskType(Call.Type) && !TaskRules.IsTaskMember(Call.TargetMethod))
             {

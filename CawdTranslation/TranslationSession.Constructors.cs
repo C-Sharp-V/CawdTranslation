@@ -96,23 +96,13 @@ internal sealed partial class TranslationSession
 
         writer.Write(field.IsReadOnly ? "const" : "var", NameCounterpart);
         writer.WriteSpace();
-        writer.Write(GetFieldName(field.Member), NameCounterpart);
+        writer.Write(Names.GetFieldName(field.Member), NameCounterpart);
         writer.Write(":", NameCounterpart);
         writer.WriteSpace();
         WriteType(writer, field.Type, TypeSyntax is null ? NameCounterpart : Counterpart.Of(TypeSyntax), NameLocation);
         writeValue?.Invoke(writer);
         writer.WriteLine();
     }
-
-    /// <summary>
-    /// Gets the name of a field: a field, the backing field of an auto-property, named after the documentation comment ID of the property, or the field of a captured parameter, named after the parameter.
-    /// </summary>
-    /// <param name="member">The field, the property or the parameter.</param>
-    /// <returns>The name.</returns>
-    public string GetFieldName(ISymbol member)
-        => member is IParameterSymbol Parameter
-            ? GetName(IdentifierKind.Field, Identifiers.GetLocalId(Identifiers.GetMemberId(Parameter.ContainingSymbol), Parameter.Name), Parameter.Name, DeclarationRules.GetLocation(Parameter))
-            : GetName(IdentifierKind.Field, Identifiers.GetMemberId(member), member.Name, DeclarationRules.GetLocation(member));
 
     private void WriteConstructorBodyMethod(DafnyWriter writer, IMethodSymbol constructor)
     {
@@ -127,7 +117,7 @@ internal sealed partial class TranslationSession
 
         writer.Write("method", NameCounterpart);
         writer.WriteSpace();
-        writer.Write(GetName(IdentifierKind.ConstructorBody, Identifiers.GetMemberId(constructor), constructor.ContainingType.Name, DeclarationRules.GetLocation(constructor)), NameCounterpart);
+        writer.Write(Names.GetName(IdentifierKind.ConstructorBody, Identifiers.GetMemberId(constructor), constructor.ContainingType.Name, DeclarationRules.GetLocation(constructor)), NameCounterpart);
         WriteParameters(writer, constructor, Link.ParameterList);
         writer.WriteLine();
         WriteRequiresClauses(writer, constructor);
@@ -149,13 +139,13 @@ internal sealed partial class TranslationSession
         List<ISymbol> InitMembers = initMembers ?? [];
         HashSet<ISymbol> InitSet = new(InitMembers, SymbolEqualityComparer.Default);
         string Id = GetConstructorId(constructor, InitMembers);
-        List<(string Name, ITypeSymbol Type, Counterpart Counterpart)> InitParameterList = [.. InitMembers.Select(p => (GetName(IdentifierKind.Parameter, Identifiers.GetLocalId(Id, p.Name), p.Name, DeclarationRules.GetLocation(p)), DeclarationRules.GetMemberType(p), NameCounterpart))];
+        List<(string Name, ITypeSymbol Type, Counterpart Counterpart)> InitParameterList = [.. InitMembers.Select(p => (Names.GetName(IdentifierKind.Parameter, Identifiers.GetLocalId(Id, p.Name), p.Name, DeclarationRules.GetLocation(p)), DeclarationRules.GetMemberType(p), NameCounterpart))];
 
         CheckChainAssignments(Chain);
 
         writer.Write("constructor", NameCounterpart);
         writer.WriteSpace();
-        writer.Write(GetName(IdentifierKind.Constructor, Id, constructor.ContainingType.Name, DeclarationRules.GetLocation(constructor)), NameCounterpart);
+        writer.Write(Names.GetName(IdentifierKind.Constructor, Id, constructor.ContainingType.Name, DeclarationRules.GetLocation(constructor)), NameCounterpart);
         WriteParameters(writer, constructor, Chain[0].ParameterList, InitParameterList);
         writer.WriteLine();
         WriteRequiresClauses(writer, constructor);
@@ -182,7 +172,7 @@ internal sealed partial class TranslationSession
             {
                 string Parameter = InitParameterList[i].Name;
 
-                writer.Write(GetFieldName(InitMembers[i]), NameCounterpart);
+                writer.Write(Names.GetFieldName(InitMembers[i]), NameCounterpart);
                 writer.WriteText(" := ", NameCounterpart);
                 WriteNormalizedValue(writer, InitMembers[i], p => p.Write(Parameter, NameCounterpart));
                 writer.Write(";", NameCounterpart);
@@ -390,7 +380,7 @@ internal sealed partial class TranslationSession
     {
         Counterpart FieldCounterpart = Counterpart.Of(field.Identifier);
 
-        writer.Write(GetFieldName(field.Member), FieldCounterpart);
+        writer.Write(Names.GetFieldName(field.Member), FieldCounterpart);
         writer.WriteText(" := ", FieldCounterpart);
         WriteDefault(writer, field.Type, FieldCounterpart);
         writer.Write(";", FieldCounterpart);
@@ -450,7 +440,7 @@ internal sealed partial class TranslationSession
         WriteAssignedValue(Assigned, assignment);
         WriteBypassedAsserts(writer, assignment.Field.Member, Assigned);
         WriteNormalizedValue(Value, assignment.Field.Member, p => p.Append(Assigned));
-        writer.Write(isEvaluatedOnly ? "var _" : GetFieldName(assignment.Field.Member), Counterpart.Of(assignment.Target));
+        writer.Write(isEvaluatedOnly ? "var _" : Names.GetFieldName(assignment.Field.Member), Counterpart.Of(assignment.Target));
         writer.WriteText(" := ", StatementCounterpart);
         writer.Append(Value);
         writer.Write(";", StatementCounterpart);
@@ -462,7 +452,7 @@ internal sealed partial class TranslationSession
         if (assignment.Value is ExpressionSyntax Value)
             writer.Append(TranslateExpression(Value));
         else if (assignment.Parameter is IParameterSymbol Parameter)
-            writer.Write(GetParameterName(Parameter), Counterpart.Of(assignment.Target));
+            writer.Write(Names.GetParameterName(Parameter), Counterpart.Of(assignment.Target));
     }
 
     // The fields of the captured parameters of a primary constructor, then the initializers of the fields of the class, in order, and the default value of a readonly
@@ -484,7 +474,7 @@ internal sealed partial class TranslationSession
                 Counterpart InitializerCounterpart = Counterpart.Of(Initializer);
                 DafnyWriter Value = TranslateExpression(Initializer.Value);
 
-                writer.Write(initSet.Contains(Field.Member) ? "var _" : GetFieldName(Field.Member), InitializerCounterpart);
+                writer.Write(initSet.Contains(Field.Member) ? "var _" : Names.GetFieldName(Field.Member), InitializerCounterpart);
                 writer.WriteText(" := ", InitializerCounterpart);
                 writer.Append(Value);
                 writer.Write(";", InitializerCounterpart);
@@ -524,7 +514,7 @@ internal sealed partial class TranslationSession
             Counterpart ArgumentCounterpart = Counterpart.Of(Syntax);
 
             writer.WriteText("var ", ArgumentCounterpart);
-            writer.Write(GetParameterName(Parameter), ArgumentCounterpart);
+            writer.Write(Names.GetParameterName(Parameter), ArgumentCounterpart);
             writer.Write(":", ArgumentCounterpart);
             writer.WriteSpace();
             WriteType(writer, Parameter.Type, ArgumentCounterpart, Syntax.GetLocation());
@@ -548,11 +538,11 @@ internal sealed partial class TranslationSession
                                           chain[i - 1].Syntax?.Initializer is ConstructorInitializerSyntax Initializer ? Counterpart.Of(Initializer.ThisOrBaseKeyword) :
                                           chain[i - 1].InitializerSyntax is SyntaxNode PrimaryBase ? Counterpart.Of(PrimaryBase) :
                                           CounterpartRules.GetConstructorCounterpart(chain[i - 1]);
-            string BodyName = GetName(IdentifierKind.ConstructorBody, Identifiers.GetMemberId(Constructor), Constructor.ContainingType.Name, DeclarationRules.GetLocation(Constructor));
+            string BodyName = Names.GetName(IdentifierKind.ConstructorBody, Identifiers.GetMemberId(Constructor), Constructor.ContainingType.Name, DeclarationRules.GetLocation(Constructor));
 
             writer.WriteText("this.", CallCounterpart);
             writer.Write(BodyName, CallCounterpart);
-            writer.WriteText($"({string.Join(", ", Constructor.Parameters.Select(GetParameterName))});", CallCounterpart);
+            writer.WriteText($"({string.Join(", ", Constructor.Parameters.Select(Names.GetParameterName))});", CallCounterpart);
             writer.WriteLine();
         }
     }
@@ -580,7 +570,7 @@ internal sealed partial class TranslationSession
             Counterpart NameCounterpart = Counterpart.Of(Fact.Target);
 
             writer.WriteText("requires this.", NameCounterpart);
-            writer.Write(GetFieldName(Fact.Field.Member), NameCounterpart);
+            writer.Write(Names.GetFieldName(Fact.Field.Member), NameCounterpart);
             writer.WriteText(" == ", NameCounterpart);
             WriteAssignedValue(writer, Fact);
             writer.WriteLine();

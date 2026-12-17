@@ -25,7 +25,7 @@ internal sealed partial class TranslationSession
     // has a root method with nullable forms would need them in its body, which is not supported.
     private List<NullableForm> GetNullableForms(IMethodSymbol method, Location location)
     {
-        IMethodSymbol Root = GetRootMethod(method.OriginalDefinition);
+        IMethodSymbol Root = Names.GetRootMethod(method.OriginalDefinition);
 
         if (!Root.DeclaringSyntaxReferences.IsEmpty || (framework.TryGetType(Root.ContainingType, out ManifestType? DeclaredType) && DeclaredType.IsModeled))
             return [];
@@ -35,12 +35,12 @@ internal sealed partial class TranslationSession
         foreach (ITypeSymbol Type in Root.Parameters.Select(p => p.Type).Append(Root.ReturnType))
             AddAnnotatedTypeParameters(AnnotatedSet, Type);
 
-        List<NullableForm> FormList = [.. Root.TypeParameters.Where(AnnotatedSet.Contains).Select(p => new NullableForm(method.OriginalDefinition.TypeParameters[p.Ordinal], GetNullableFormName(method.OriginalDefinition.TypeParameters[p.Ordinal], location)))];
+        List<NullableForm> FormList = [.. Root.TypeParameters.Where(AnnotatedSet.Contains).Select(p => new NullableForm(method.OriginalDefinition.TypeParameters[p.Ordinal], Names.GetNullableFormName(method.OriginalDefinition.TypeParameters[p.Ordinal], location)))];
 
         // A method with source that overrides or implements the root method would need the nullable form of a type parameter of its type: only a root method
         // that cannot be overridden or implemented has one, and T? stays not supported in the others, which the framework excludes, as IComparer<T>.Compare.
         if (IsSealedMember(Root))
-            FormList.AddRange(TypeRules.GetAllTypeParameters(Root.ContainingType).Where(AnnotatedSet.Contains).Select(p => new NullableForm(p, GetTypeNullableFormName(Root, p, location))));
+            FormList.AddRange(TypeRules.GetAllTypeParameters(Root.ContainingType).Where(AnnotatedSet.Contains).Select(p => new NullableForm(p, Names.GetTypeNullableFormName(Root, p, location))));
 
         // A Dafny constructor has no type parameters.
         return FormList.Count == 0 ? FormList :
@@ -73,23 +73,6 @@ internal sealed partial class TranslationSession
                 break;
         }
     }
-
-    // The name of the nullable form of a type parameter of a method: the hash of the identifier of the type parameter followed by ?, with the g_ prefix.
-    private string GetNullableFormName(ITypeParameterSymbol typeParameter, Location location)
-    {
-        ITypeParameterSymbol Named = ToImplementationTypeParameter(typeParameter);
-
-        return Identifiers.TryGetTypeParameterId(Named, framework, out string Id, out Unsupported Feature)
-            ? GetName(IdentifierKind.TypeParameter, $"{Id}?", $"{Named.Name}?", location)
-            : throw new UnsupportedException(Feature);
-    }
-
-    // The name of the nullable form of a type parameter of a type, in a method: the hash of the signature of the root method, followed by / and the identifier
-    // of the type parameter, followed by ?, with the g_ prefix.
-    private string GetTypeNullableFormName(IMethodSymbol root, ITypeParameterSymbol typeParameter, Location location)
-        => Identifiers.TryGetTypeParameterId(typeParameter, framework, out string Id, out Unsupported Feature)
-            ? GetName(IdentifierKind.TypeParameter, $"{Identifiers.GetSignature(root)}/{Id}?", $"{typeParameter.Name}?", location)
-            : throw new UnsupportedException(Feature);
 
     // T? is the nullable form of T: of the method that declares T, or, for a type parameter of a type, of the method whose signature is being declared, where
     // the nullable form of a type parameter of its root method corresponds to the type parameter of the type of the method that is its type argument.
@@ -179,7 +162,7 @@ internal sealed partial class TranslationSession
 
         // In the declaration of the type itself, the type argument of T is T, which is written as a type parameter, not substituted again.
         if (type.NullableAnnotation != NullableAnnotation.Annotated && IsTypeParameter(Argument, type))
-            writer.Write(GetTypeParameterName(type, location), counterpart);
+            writer.Write(Names.GetTypeParameterName(type, location), counterpart);
         else if (type.NullableAnnotation != NullableAnnotation.Annotated)
             WriteType(writer, Argument, counterpart, location);
         else if (!TryWriteNullableForm(writer, type, counterpart, location))

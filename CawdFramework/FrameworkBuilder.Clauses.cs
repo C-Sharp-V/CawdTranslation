@@ -43,7 +43,7 @@ internal sealed partial class FrameworkBuilder
 
         foreach (INamedTypeSymbol Symbol in typeList.Where(p => p.Declared.IsModeled && p.Declared.IsDerivable).Select(p => p.Symbol))
         {
-            string TraitName = Session.GetFrameworkTypeNames(Symbol)[0];
+            string TraitName = Session.Names.GetFrameworkTypeNames(Symbol)[0];
             DafnyWriter Redeclarations = new();
             DafnyWriter TypeArguments = new();
             bool IsFirst = true;
@@ -81,7 +81,7 @@ internal sealed partial class FrameworkBuilder
 
             foreach (IMethodSymbol Member in Members)
             {
-                string Name = session.GetFrameworkMemberName(Member);
+                string Name = session.Names.GetFrameworkMemberName(Member);
 
                 if (!TryGetDeclarationClauses(TraitBody, Name, out List<string> ModelNames, out List<string> ClauseList) || ClauseList.Count == 0)
                     continue;
@@ -111,7 +111,7 @@ internal sealed partial class FrameworkBuilder
     private static void AddConstructorClauses(List<ManifestMemberClauses> memberList, TranslationSession session, INamedTypeSymbol type, DafnyModel model, List<string> typeParameterNames)
     {
         string Text = CommentRegex.Replace(model.Content, " ");
-        string ClassName = session.GetFrameworkTypeNames(type)[1];
+        string ClassName = session.Names.GetFrameworkTypeNames(type)[1];
 
         foreach (Match Class in TypeDeclarationRegex.Matches(Text).Where(p => p.Groups["Name"].Value == ClassName))
         {
@@ -122,12 +122,12 @@ internal sealed partial class FrameworkBuilder
 
             foreach (IMethodSymbol Constructor in session.GetFrameworkMembers(type).Where(p => p.MethodKind == MethodKind.Constructor))
             {
-                string Name = session.GetFrameworkMemberName(Constructor);
+                string Name = session.Names.GetFrameworkMemberName(Constructor);
 
                 if (!TryGetDeclarationClauses(ClassBody, Name, out List<string> ModelNames, out List<string> ClauseList) || ClauseList.Count == 0)
                     continue;
 
-                List<string> ParameterNames = [.. Constructor.Parameters.Select(session.GetParameterName)];
+                List<string> ParameterNames = [.. Constructor.Parameters.Select(session.Names.GetParameterName)];
 
                 if (ModelNames.Count != ParameterNames.Count || ModelTypeParameterNames.Count != typeParameterNames.Count)
                     throw new BuilderException(BuilderExitCode.InvalidInput, $"The declaration of '{Name}' in '{model.Path}' doesn't have the parameters of the constructor that the translation library redeclares");

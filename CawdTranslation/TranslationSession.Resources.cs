@@ -103,7 +103,7 @@ internal sealed partial class TranslationSession
 
                 Writer.Write("var", NameCounterpart);
                 Writer.WriteSpace();
-                Writer.Write(GetLocalName(Local), NameCounterpart);
+                Writer.Write(Names.GetLocalName(Local), NameCounterpart);
                 Writer.WriteText(": ", NameCounterpart);
                 WriteType(Writer, Local.Type, NameCounterpart, Declared.Identifier.GetLocation());
                 Writer.WriteText(" := ", NameCounterpart);
@@ -226,7 +226,7 @@ internal sealed partial class TranslationSession
             return;
         }
 
-        Resource.Write(GetLocalName(Local), Counterpart.Of(Declarator.Identifier));
+        Resource.Write(Names.GetLocalName(Local), Counterpart.Of(Declarator.Identifier));
         WriteTryStatement(context, counterpart, () => WriteUsingDeclarators(context, declaration, index + 1, isAwait, counterpart, writeBody), writeCatches: null, () => WriteDisposal(context, Resource, Local.Type, isAwait, counterpart, Declarator.GetLocation()), declaration.GetLocation());
     }
 
@@ -248,7 +248,7 @@ internal sealed partial class TranslationSession
 
         Call.Append(resource);
         Call.Write(".", counterpart);
-        Call.Write(GetName(IdentifierKind.Method, Identifiers.GetSignature(GetRootMethod(Dispose.OriginalDefinition)), Dispose.Name, location), counterpart);
+        Call.Write(Names.GetName(IdentifierKind.Method, Identifiers.GetSignature(Names.GetRootMethod(Dispose.OriginalDefinition)), Dispose.Name, location), counterpart);
         Call.WriteText("()", counterpart);
 
         if (TypeRules.CanBeNull(type))
@@ -326,7 +326,7 @@ internal sealed partial class TranslationSession
             WriteStaticPrefix(Call, methodType, counterpart, location);
         }
 
-        Call.Write(GetName(IdentifierKind.Method, Identifiers.GetSignature(GetRootMethod(Resolved.OriginalDefinition)), name, location), counterpart);
+        Call.Write(Names.GetName(IdentifierKind.Method, Identifiers.GetSignature(Names.GetRootMethod(Resolved.OriginalDefinition)), name, location), counterpart);
         Call.Write("(", counterpart);
 
         if (!isLock)

@@ -122,17 +122,17 @@ internal sealed partial class TranslationSession
 
         if (type.TypeKind == TypeKind.Struct)
         {
-            Name = GetTypeName(type, IdentifierKind.Datatype, Location.None);
+            Name = Names.GetTypeName(type, IdentifierKind.Datatype, Location.None);
             WriteExternalStructure(Writer, type, Name, IsDeclaredGeneratedMethod);
         }
         else if (type.TypeKind == TypeKind.Interface)
         {
-            Name = GetTypeName(type, IdentifierKind.Interface, Location.None);
+            Name = Names.GetTypeName(type, IdentifierKind.Interface, Location.None);
             WriteGeneratedTrait(Writer, type, Name, GetExternalBases(type), IsDeclaredGeneratedMethod);
         }
         else if (type.TypeKind == TypeKind.Class)
         {
-            Name = GetTypeName(type, IdentifierKind.Class, Location.None);
+            Name = Names.GetTypeName(type, IdentifierKind.Class, Location.None);
             WriteExternalClass(Writer, type, Name, IsDeclaredGeneratedMethod);
         }
         else

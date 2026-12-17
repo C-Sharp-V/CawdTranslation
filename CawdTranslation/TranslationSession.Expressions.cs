@@ -27,7 +27,7 @@ internal sealed partial class TranslationSession
 
         if (expression is IdentifierNameSyntax && Model.GetSymbolInfo(expression).Symbol is IParameterSymbol Parameter)
         {
-            writer.Write(GetParameterName(Parameter), ExpressionCounterpart);
+            writer.Write(Names.GetParameterName(Parameter), ExpressionCounterpart);
             return;
         }
 
@@ -76,19 +76,6 @@ internal sealed partial class TranslationSession
 
         return Model.GetConstantValue(expression).HasValue ||
                (expression is IdentifierNameSyntax && Model.GetSymbolInfo(expression).Symbol is IParameterSymbol);
-    }
-
-    /// <summary>
-    /// Gets the name of a parameter of a method or a constructor: the hash of the documentation comment ID of the method, followed by its name.
-    /// </summary>
-    /// <param name="parameter">The parameter.</param>
-    /// <returns>The name.</returns>
-    public string GetParameterName(IParameterSymbol parameter)
-    {
-        // The receiver of an extension block is the first parameter of the implementation method of the member being written.
-        IParameterSymbol Named = parameter.ContainingSymbol is INamedTypeSymbol { IsExtension: true } ? GetImplementationReceiver(parameter) : parameter;
-
-        return GetName(IdentifierKind.Parameter, Identifiers.GetLocalId(DeclarationRules.GetContainerId(Named.ContainingSymbol), Named.Name), Named.Name, DeclarationRules.GetLocation(parameter));
     }
 
     private static bool TryWriteConstant(DafnyWriter writer, ExpressionSyntax expression, SemanticModel model, Counterpart counterpart)

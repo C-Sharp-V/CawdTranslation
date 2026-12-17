@@ -215,7 +215,7 @@ internal sealed partial class TranslationSession
 
         Writer.Write("var", TypeCounterpart);
         Writer.WriteSpace();
-        Writer.Write(GetLocalName(Local), Counterpart.Of(declarator.Identifier));
+        Writer.Write(Names.GetLocalName(Local), Counterpart.Of(declarator.Identifier));
         Writer.Write(":", TypeCounterpart);
         Writer.WriteSpace();
         WriteType(Writer, Local.Type, TypeCounterpart, declaration.Type.GetLocation());
@@ -231,14 +231,6 @@ internal sealed partial class TranslationSession
         Writer.Write(";", semicolon);
         Writer.WriteLine();
     }
-
-    /// <summary>
-    /// Gets the name of a local variable: the hash of the documentation comment ID of the member that contains it, followed by its name.
-    /// </summary>
-    /// <param name="local">The local variable.</param>
-    /// <returns>The name.</returns>
-    public string GetLocalName(ILocalSymbol local)
-        => GetName(IdentifierKind.Variable, Identifiers.GetLocalId(DeclarationRules.GetContainerId(local.ContainingSymbol), local.Name), local.Name, DeclarationRules.GetLocation(local));
 
     // return; or result := <<value>>; return;, with the Outcome of a method that can throw, and the values of its out and ref parameters.
     private void WriteReturn(BodyContext context, IOperation? value, Counterpart keyword, Counterpart semicolon)
@@ -289,7 +281,7 @@ internal sealed partial class TranslationSession
         foreach (IParameterSymbol Parameter in context.ReferenceParameters)
         {
             Writer.WriteText(", ", counterpart);
-            Writer.Write(GetParameterName(Parameter), counterpart);
+            Writer.Write(Names.GetParameterName(Parameter), counterpart);
         }
 
         if (IsTuple)

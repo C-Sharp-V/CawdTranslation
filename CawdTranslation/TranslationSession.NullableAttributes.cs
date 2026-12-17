@@ -232,7 +232,7 @@ internal sealed partial class TranslationSession
             }
 
             writer.WriteText("this.", counterpart);
-            writer.Write(GetFieldName(member), counterpart);
+            writer.Write(Names.GetFieldName(member), counterpart);
             return;
         }
 
@@ -244,7 +244,7 @@ internal sealed partial class TranslationSession
         else
             writer.WriteText("this.", counterpart);
 
-        writer.Write(GetName(IdentifierKind.Method, Identifiers.GetSignature(GetRootMethod(Getter)), Getter.Name, MemberLocation), counterpart);
+        writer.Write(Names.GetName(IdentifierKind.Method, Identifiers.GetSignature(Names.GetRootMethod(Getter)), Getter.Name, MemberLocation), counterpart);
         writer.WriteText("()", counterpart);
     }
 

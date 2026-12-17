@@ -285,7 +285,7 @@ internal sealed partial class TranslationSession
         if (member.MethodKind == MethodKind.LocalFunction)
             return !IsStaticLocalFunction(member) && DeclarationRules.GetContainingMember(member) is IMethodSymbol Containing ? GetThisInvariantType(Containing) : null;
 
-        INamedTypeSymbol RootType = GetRootMethod(member).ContainingType;
+        INamedTypeSymbol RootType = Names.GetRootMethod(member).ContainingType;
 
         // A function used by the invariant cannot require it: the subset type of the invariant would depend on itself.
         return HasInvariants(RootType) && !IsUsedByInvariant(member, RootType) ? RootType : null;
@@ -318,15 +318,15 @@ internal sealed partial class TranslationSession
 
         Location TypeLocation = DeclarationRules.GetLocation(type);
         bool IsStructure = type.TypeKind == TypeKind.Struct;
-        string BaseName = GetTypeName(type, IsStructure ? IdentifierKind.Datatype : IdentifierKind.Trait, TypeLocation);
-        string SubsetName = GetTypeName(type, IdentifierKind.InvariantSubset, TypeLocation);
-        string ConversionName = GetTypeName(type, IdentifierKind.InvariantConversion, TypeLocation);
+        string BaseName = Names.GetTypeName(type, IsStructure ? IdentifierKind.Datatype : IdentifierKind.Trait, TypeLocation);
+        string SubsetName = Names.GetTypeName(type, IdentifierKind.InvariantSubset, TypeLocation);
+        string ConversionName = Names.GetTypeName(type, IdentifierKind.InvariantConversion, TypeLocation);
 
         writer.WriteLine();
         WriteSubsetType(writer, type, SubsetName, BaseName, isNullable: false, nameCounterpart);
 
         if (!IsStructure)
-            WriteSubsetType(writer, type, GetTypeName(type, IdentifierKind.NullableInvariantSubset, TypeLocation), $"{BaseName}?", isNullable: true, nameCounterpart);
+            WriteSubsetType(writer, type, Names.GetTypeName(type, IdentifierKind.NullableInvariantSubset, TypeLocation), $"{BaseName}?", isNullable: true, nameCounterpart);
 
         writer.WriteText("function {:axiom} ", nameCounterpart);
         writer.Write(ConversionName, nameCounterpart);
@@ -372,7 +372,7 @@ internal sealed partial class TranslationSession
         Location TypeLocation = DeclarationRules.GetLocation(type);
 
         RequireType(type);
-        writer.Write(GetTypeName(type, IdentifierKind.InvariantConversion, TypeLocation), counterpart);
+        writer.Write(Names.GetTypeName(type, IdentifierKind.InvariantConversion, TypeLocation), counterpart);
         WriteTypeArguments(writer, type, counterpart, TypeLocation);
         writer.Write("(", counterpart);
         writeValue(writer);

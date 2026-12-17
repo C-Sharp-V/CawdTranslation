@@ -79,7 +79,7 @@ internal sealed partial class TranslationSession
 
             DafnyWriter Incoming = new();
 
-            Incoming.WriteText(GetIncomingName(Member.Parameters[i]), condition.Condition.AttributeCounterpart);
+            Incoming.WriteText(Names.GetIncomingName(Member.Parameters[i]), condition.Condition.AttributeCounterpart);
             OldValueParameterTable[Synthetic.Parameters[i]] = Incoming;
         }
     }

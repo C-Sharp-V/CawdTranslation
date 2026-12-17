@@ -16,9 +16,6 @@ internal sealed partial class TranslationSession
     // The translated values that replace the local variables of the synthetic method of a condition, such as its return value.
     private readonly Dictionary<ILocalSymbol, string> LocalSubstitutionTable = new(SymbolEqualityComparer.Default);
 
-    // The type parameters of the code member that replace those of the synthetic method of a condition.
-    private readonly Dictionary<ITypeParameterSymbol, ITypeParameterSymbol> TypeParameterSubstitutionTable = new(SymbolEqualityComparer.Default);
-
     /// <summary>
     /// Writes the frame clause of a method, preceded by a <c>requires</c> clause for each precondition of its code member, and followed by an <c>ensures</c>
     /// clause for each postcondition, written <c>ensures result.Normal? ==&gt; (&lt;&lt;postcondition&gt;&gt;)</c> for a method that can throw.
@@ -165,9 +162,9 @@ internal sealed partial class TranslationSession
     // A ref parameter is its incoming value in a precondition. In a postcondition, an out or ref parameter is its final value: its return value, or its
     // position in the normal result of a method that can throw.
     private string GetConditionParameterName(IParameterSymbol parameter, List<IParameterSymbol> referenceParameterList, bool isPostcondition, bool isThrowing)
-        => !isPostcondition ? (parameter.RefKind == RefKind.Ref ? GetIncomingName(parameter) : GetParameterName(parameter)) :
+        => !isPostcondition ? (parameter.RefKind == RefKind.Ref ? Names.GetIncomingName(parameter) : Names.GetParameterName(parameter)) :
            isThrowing && DeclarationRules.IsReferenceParameter(parameter) ? $"{ResultKeyword}.value.{referenceParameterList.IndexOf(parameter) + 1}" :
-           GetParameterName(parameter);
+           Names.GetParameterName(parameter);
 
     private void WriteClause(DafnyWriter writer, string keyword, BoundCondition condition, List<DafnyWriter> parameterList, string? returnValue, string? thisReplacement, bool isGuarded)
     {
@@ -227,7 +224,7 @@ internal sealed partial class TranslationSession
             ParameterSubstitutionTable[Synthetic.Parameters[i]] = parameterList[i];
 
         for (int i = 0; i < Synthetic.TypeParameters.Length && i < Member.TypeParameters.Length; i++)
-            TypeParameterSubstitutionTable[Synthetic.TypeParameters[i]] = Member.TypeParameters[i];
+            Names.Substitute(Synthetic.TypeParameters[i], Member.TypeParameters[i]);
 
         if (condition.ReturnValue is ILocalSymbol ReturnValue && returnValue is not null)
             LocalSubstitutionTable[ReturnValue] = returnValue;
@@ -247,7 +244,7 @@ internal sealed partial class TranslationSession
                 _ = ParameterSubstitutionTable.Remove(Parameter);
 
             foreach (ITypeParameterSymbol TypeParameter in Synthetic.TypeParameters)
-                _ = TypeParameterSubstitutionTable.Remove(TypeParameter);
+                Names.RemoveSubstitution(TypeParameter);
 
             if (condition.ReturnValue is ILocalSymbol Local)
                 _ = LocalSubstitutionTable.Remove(Local);

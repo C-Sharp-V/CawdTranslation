@@ -261,8 +261,8 @@ internal sealed partial class TranslationSession
             ? method.IsVirtual || method.IsOverride
             : CallsAnnotationImplementation(method);
         string Name = IsImplementation
-            ? GetName(IdentifierKind.ImplementationMethod, Identifiers.GetMemberId(method.OriginalDefinition), method.Name, CallLocation)
-            : GetName(IdentifierKind.Method, Identifiers.GetSignature(GetRootMethod(method.OriginalDefinition)), method.Name, CallLocation);
+            ? Names.GetName(IdentifierKind.ImplementationMethod, Identifiers.GetMemberId(method.OriginalDefinition), method.Name, CallLocation)
+            : Names.GetName(IdentifierKind.Method, Identifiers.GetSignature(Names.GetRootMethod(method.OriginalDefinition)), method.Name, CallLocation);
 
         writer.Write(Name, NameCounterpart);
         SupportRules.CheckStringTypeArguments(method.TypeParameters, method.TypeArguments, CallLocation);
@@ -313,7 +313,7 @@ internal sealed partial class TranslationSession
                               IdentifierKind.Trait;
 
         RequireType(type);
-        writer.Write(GetTypeName(type, Kind, location), counterpart);
+        writer.Write(Names.GetTypeName(type, Kind, location), counterpart);
         WriteTypeArguments(writer, type, counterpart, location);
         writer.Write(".", counterpart);
     }
@@ -545,7 +545,7 @@ internal sealed partial class TranslationSession
 
         RequireType(Type);
 
-        string ConstructorName = GetName(IdentifierKind.Constructor, Identifiers.GetMemberId(Constructor.OriginalDefinition), Type.Name, CreationLocation);
+        string ConstructorName = Names.GetName(IdentifierKind.Constructor, Identifiers.GetMemberId(Constructor.OriginalDefinition), Type.Name, CreationLocation);
 
         if (IsFrameworkFunction(Constructor))
         {
@@ -569,7 +569,7 @@ internal sealed partial class TranslationSession
         {
             Creation.Write("new", Counterpart.Of(creation.Syntax));
             Creation.WriteSpace();
-            Creation.Write(GetTypeName(Type, IdentifierKind.Class, CreationLocation), TypeCounterpart);
+            Creation.Write(Names.GetTypeName(Type, IdentifierKind.Class, CreationLocation), TypeCounterpart);
             WriteTypeArguments(Creation, Type, TypeCounterpart, CreationLocation);
             Creation.Write(".", TypeCounterpart);
         }
@@ -610,7 +610,7 @@ internal sealed partial class TranslationSession
 
         if (IsStructureLocal(property))
         {
-            writer.Write(GetFieldName(property.Property.OriginalDefinition), Counterpart.Of(property.Syntax));
+            writer.Write(Names.GetFieldName(property.Property.OriginalDefinition), Counterpart.Of(property.Syntax));
             return;
         }
 

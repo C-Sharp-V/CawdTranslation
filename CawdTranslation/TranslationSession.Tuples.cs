@@ -185,13 +185,13 @@ internal sealed partial class TranslationSession
                     WriteDeconstructionTargets(context, OperationRules.GetTargetTuple(Target), WriteValueTemporary(context, Element, ElementType, TargetCounterpart, Target.Syntax.GetLocation()), ElementType);
                     break;
                 case ILocalReferenceOperation Declared when Declared.IsDeclaration:
-                    BodyText.WriteTemporary(context, GetLocalName(Declared.Local), p => WriteType(p, Declared.Local.Type, TargetCounterpart, Target.Syntax.GetLocation()), Element, TargetCounterpart);
+                    BodyText.WriteTemporary(context, Names.GetLocalName(Declared.Local), p => WriteType(p, Declared.Local.Type, TargetCounterpart, Target.Syntax.GetLocation()), Element, TargetCounterpart);
                     break;
                 case IDeclarationExpressionOperation { Expression: ILocalReferenceOperation Typed }:
-                    BodyText.WriteTemporary(context, GetLocalName(Typed.Local), p => WriteType(p, Typed.Local.Type, TargetCounterpart, Target.Syntax.GetLocation()), Element, TargetCounterpart);
+                    BodyText.WriteTemporary(context, Names.GetLocalName(Typed.Local), p => WriteType(p, Typed.Local.Type, TargetCounterpart, Target.Syntax.GetLocation()), Element, TargetCounterpart);
                     break;
                 case ILocalReferenceOperation Local:
-                    context.Writer.Write(GetLocalName(Local.Local), TargetCounterpart);
+                    context.Writer.Write(Names.GetLocalName(Local.Local), TargetCounterpart);
                     context.Writer.WriteText(" := ", TargetCounterpart);
                     context.Writer.Append(Element);
                     context.Writer.Write(";", TargetCounterpart);
@@ -234,7 +234,7 @@ internal sealed partial class TranslationSession
 
                 Element.Append(value);
                 Element.Write(".", TargetsCounterpart);
-                Element.Write(GetFrameworkMemberName(Getter), TargetsCounterpart);
+                Element.Write(Names.GetFrameworkMemberName(Getter), TargetsCounterpart);
                 Element.WriteText("()", TargetsCounterpart);
                 ElementList.Add((Element, Property.Type));
             }
@@ -253,7 +253,7 @@ internal sealed partial class TranslationSession
 
             Element.Append(value);
             Element.Write(".", TargetsCounterpart);
-            Element.Write(GetName(IdentifierKind.Method, Identifiers.GetSignature(GetRootMethod(Getter)), Getter.Name, Location.None), TargetsCounterpart);
+            Element.Write(Names.GetName(IdentifierKind.Method, Identifiers.GetSignature(Names.GetRootMethod(Getter)), Getter.Name, Location.None), TargetsCounterpart);
             Element.WriteText("()", TargetsCounterpart);
             ElementList.Add((Element, Record.GetMembers(Property.Name).OfType<IPropertySymbol>().First().Type));
         }

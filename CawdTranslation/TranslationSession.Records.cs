@@ -35,8 +35,8 @@ internal sealed partial class TranslationSession
                     continue;
 
                 Counterpart NameCounterpart = Counterpart.Of(Parameter.Identifier);
-                string Name = GetName(IdentifierKind.Method, Identifiers.GetSignature(GetRootMethod(Getter)), Getter.Name, Parameter.Identifier.GetLocation());
-                bool IsOwnRoot = GetRootMethod(Getter).Equals(Getter.OriginalDefinition, SymbolEqualityComparer.Default);
+                string Name = Names.GetName(IdentifierKind.Method, Identifiers.GetSignature(Names.GetRootMethod(Getter)), Getter.Name, Parameter.Identifier.GetLocation());
+                bool IsOwnRoot = Names.GetRootMethod(Getter).Equals(Getter.OriginalDefinition, SymbolEqualityComparer.Default);
 
                 BodyText.WriteSeparator(writer, ref isFirst);
                 WriteFunctionHeader(writer, Name, Property.Type, Parameter.Identifier, Parameter.Type, Getter, isStateFree: IsOwnRoot);
@@ -50,8 +50,8 @@ internal sealed partial class TranslationSession
     {
         IMethodSymbol Operator = type.GetMembers(OperatorRules.EqualityOperatorName).OfType<IMethodSymbol>().First();
         bool IsStructure = type.TypeKind == TypeKind.Struct;
-        string Left = GetParameterName(Operator.Parameters[0]);
-        string Right = GetParameterName(Operator.Parameters[1]);
+        string Left = Names.GetParameterName(Operator.Parameters[0]);
+        string Right = Names.GetParameterName(Operator.Parameters[1]);
         List<InstanceField> FieldList = DeclarationRules.GetInstanceFields(type);
         IMethodSymbol? DeclaredEquals = DeclarationRules.GetDeclaredEquals(type);
         List<IOperation>? EqualityList = DeclaredEquals is null ? null : GetCustomEquality(type, DeclaredEquals);
@@ -61,7 +61,7 @@ internal sealed partial class TranslationSession
 
         BodyText.WriteSeparator(writer, ref isFirst);
         writer.WriteText("static predicate ", nameCounterpart);
-        writer.Write(GetName(IdentifierKind.Method, Identifiers.GetSignature(Operator), Operator.Name, location), nameCounterpart);
+        writer.Write(Names.GetName(IdentifierKind.Method, Identifiers.GetSignature(Operator), Operator.Name, location), nameCounterpart);
         writer.Write("(", nameCounterpart);
         WriteEqualityParameter(writer, type, Left, nameCounterpart, location, IsStructure);
         writer.WriteText(", ", nameCounterpart);
@@ -92,7 +92,7 @@ internal sealed partial class TranslationSession
 
         for (int i = 0; EqualityList is null && i < FieldList.Count; i++)
         {
-            string FieldName = GetFieldName(FieldList[i].Member);
+            string FieldName = Names.GetFieldName(FieldList[i].Member);
 
             if (i > 0)
                 writer.WriteText(" && ", nameCounterpart);
@@ -117,11 +117,11 @@ internal sealed partial class TranslationSession
         // The parameters of a type with invariants have its subset type, as any value of the type, so that the comparison can rely on the invariant.
         if (HasInvariants(type))
         {
-            writer.Write(GetTypeName(type, isStructure ? IdentifierKind.InvariantSubset : IdentifierKind.NullableInvariantSubset, location), nameCounterpart);
+            writer.Write(Names.GetTypeName(type, isStructure ? IdentifierKind.InvariantSubset : IdentifierKind.NullableInvariantSubset, location), nameCounterpart);
         }
         else
         {
-            writer.Write(GetTypeName(type, isStructure ? IdentifierKind.Datatype : IdentifierKind.Trait, location), nameCounterpart);
+            writer.Write(Names.GetTypeName(type, isStructure ? IdentifierKind.Datatype : IdentifierKind.Trait, location), nameCounterpart);
 
             if (!isStructure)
                 writer.Write("?", nameCounterpart);
@@ -136,11 +136,11 @@ internal sealed partial class TranslationSession
         IMethodSymbol CopyConstructor = type.InstanceConstructors.First(DeclarationRules.IsGeneratedCopyConstructor);
         string CopyId = Identifiers.GetMemberId(CopyConstructor);
         List<InstanceField> FieldList = DeclarationRules.GetInstanceFields(type);
-        List<string> ParameterNameList = [.. FieldList.Select(p => GetName(IdentifierKind.Parameter, Identifiers.GetLocalId(CopyId, p.Member.Name), p.Member.Name, p.Identifier.GetLocation()))];
+        List<string> ParameterNameList = [.. FieldList.Select(p => Names.GetName(IdentifierKind.Parameter, Identifiers.GetLocalId(CopyId, p.Member.Name), p.Member.Name, p.Identifier.GetLocation()))];
 
         BodyText.WriteSeparator(writer, ref isFirst);
         writer.WriteText("constructor ", nameCounterpart);
-        writer.Write(GetName(IdentifierKind.Constructor, CopyId, type.Name, DeclarationRules.GetLocation(type)), nameCounterpart);
+        writer.Write(Names.GetName(IdentifierKind.Constructor, CopyId, type.Name, DeclarationRules.GetLocation(type)), nameCounterpart);
         writer.Write("(", nameCounterpart);
 
         for (int i = 0; i < FieldList.Count; i++)
@@ -165,7 +165,7 @@ internal sealed partial class TranslationSession
             for (int i = 0; i < FieldList.Count; i++)
             {
                 writer.WriteText("ensures this.", nameCounterpart);
-                writer.Write(GetFieldName(FieldList[i].Member), nameCounterpart);
+                writer.Write(Names.GetFieldName(FieldList[i].Member), nameCounterpart);
                 writer.WriteText($" == {ParameterNameList[i]}", nameCounterpart);
                 writer.WriteLine();
             }
@@ -179,7 +179,7 @@ internal sealed partial class TranslationSession
 
         for (int i = 0; i < FieldList.Count; i++)
         {
-            writer.Write(GetFieldName(FieldList[i].Member), nameCounterpart);
+            writer.Write(Names.GetFieldName(FieldList[i].Member), nameCounterpart);
             writer.WriteText($" := {ParameterNameList[i]};", nameCounterpart);
             writer.WriteLine();
         }

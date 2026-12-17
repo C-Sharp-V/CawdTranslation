@@ -146,7 +146,7 @@ internal sealed partial class TranslationSession
             ?? throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, "The type System.Exception is not found.", location);
 
         RequireType(Exception);
-        return GetTypeName(Exception, IdentifierKind.Trait, location);
+        return Names.GetTypeName(Exception, IdentifierKind.Trait, location);
     }
 
     // The catch clauses, as an else if chain, or as consecutive if statements if a clause has a filter.
@@ -203,7 +203,7 @@ internal sealed partial class TranslationSession
             Counterpart NameCounterpart = Counterpart.Of(WithName.Identifier);
 
             Writer.WriteText("var ", NameCounterpart);
-            Writer.Write(GetLocalName(Local), NameCounterpart);
+            Writer.Write(Names.GetLocalName(Local), NameCounterpart);
 
             // The variable of an exception class with invariants has its subset type, and the converted value.
             if (!IsAll && Type is not null && HasInvariants(Type))

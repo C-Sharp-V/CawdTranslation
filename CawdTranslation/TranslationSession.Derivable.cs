@@ -83,7 +83,7 @@ internal sealed partial class TranslationSession
                 if (!IsMethod && !IsFunction)
                     continue;
 
-                string Name = GetName(IdentifierKind.Method, Identifiers.GetSignature(GetRootMethod(Method.OriginalDefinition)), Method.Name, Location.None);
+                string Name = Names.GetName(IdentifierKind.Method, Identifiers.GetSignature(Names.GetRootMethod(Method.OriginalDefinition)), Method.Name, Location.None);
 
                 if (!WrittenSet.Add(Name))
                     continue;
@@ -216,7 +216,7 @@ internal sealed partial class TranslationSession
             DafnyWriter ArgumentWriter = new();
 
             WriteType(ArgumentWriter, ArgumentList[i], counterpart, Location.None);
-            ArgumentTable[GetTypeParameterName(ParameterList[i], Location.None)] = ArgumentWriter.Text;
+            ArgumentTable[Names.GetTypeParameterName(ParameterList[i], Location.None)] = ArgumentWriter.Text;
         }
 
         return ArgumentTable;

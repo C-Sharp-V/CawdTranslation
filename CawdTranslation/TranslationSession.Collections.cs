@@ -128,10 +128,10 @@ internal sealed partial class TranslationSession
         RequireType(type);
         Creation.Write("new", counterpart);
         Creation.WriteSpace();
-        Creation.Write(GetTypeName(type, IdentifierKind.Class, CreationLocation), counterpart);
+        Creation.Write(Names.GetTypeName(type, IdentifierKind.Class, CreationLocation), counterpart);
         WriteTypeArguments(Creation, type, counterpart, CreationLocation);
         Creation.Write(".", counterpart);
-        Creation.Write(GetName(IdentifierKind.Constructor, Identifiers.GetMemberId(Constructor.OriginalDefinition), type.Name, CreationLocation), counterpart);
+        Creation.Write(Names.GetName(IdentifierKind.Constructor, Identifiers.GetMemberId(Constructor.OriginalDefinition), type.Name, CreationLocation), counterpart);
         Creation.WriteText("()", counterpart);
 
         DafnyWriter Temporary = WriteValueTemporary(Context, Creation, type.WithNullableAnnotation(NullableAnnotation.NotAnnotated), counterpart, CreationLocation);
@@ -178,7 +178,7 @@ internal sealed partial class TranslationSession
 
         Call.Append(temporary);
         Call.Write(".", counterpart);
-        Call.Write(GetName(IdentifierKind.Method, Identifiers.GetSignature(GetRootMethod(add.OriginalDefinition)), add.Name, location), counterpart);
+        Call.Write(Names.GetName(IdentifierKind.Method, Identifiers.GetSignature(Names.GetRootMethod(add.OriginalDefinition)), add.Name, location), counterpart);
         WriteAccessorTypeArguments(Call, add, counterpart, location);
         Call.Write("(", counterpart);
         Call.Append(element);

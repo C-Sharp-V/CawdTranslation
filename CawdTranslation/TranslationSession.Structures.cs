@@ -30,8 +30,8 @@ internal sealed partial class TranslationSession
 
         ClosureList.Clear();
         DafnyWriter Writer = new();
-        string Name = GetTypeName(type, IdentifierKind.Datatype, TypeLocation);
-        string ConstructorName = GetTypeName(type, IdentifierKind.DatatypeConstructor, TypeLocation);
+        string Name = Names.GetTypeName(type, IdentifierKind.Datatype, TypeLocation);
+        string ConstructorName = Names.GetTypeName(type, IdentifierKind.DatatypeConstructor, TypeLocation);
         List<InstanceField> FieldList = DeclarationRules.GetInstanceFields(type);
 
         Writer.Write("datatype", NameCounterpart);
@@ -49,7 +49,7 @@ internal sealed partial class TranslationSession
 
             Counterpart FieldCounterpart = Counterpart.Of(FieldList[i].Identifier);
 
-            Writer.Write(GetFieldName(FieldList[i].Member), FieldCounterpart);
+            Writer.Write(Names.GetFieldName(FieldList[i].Member), FieldCounterpart);
             Writer.WriteText(": ", FieldCounterpart);
             WriteType(Writer, FieldList[i].Type, FieldCounterpart, FieldList[i].Identifier.GetLocation());
         }
@@ -122,12 +122,12 @@ internal sealed partial class TranslationSession
         }
 
         writer.WriteText("static method ", NameCounterpart);
-        writer.Write(GetName(IdentifierKind.Constructor, Identifiers.GetMemberId(constructor), type.Name, NameLocation), NameCounterpart);
+        writer.Write(Names.GetName(IdentifierKind.Constructor, Identifiers.GetMemberId(constructor), type.Name, NameLocation), NameCounterpart);
         WriteParameters(writer, constructor, Link.ParameterList);
 
         // The static method of a structure with invariants returns its subset type, and Dafny proves the invariant at its return.
         writer.WriteText(" returns (result: ", NameCounterpart);
-        writer.Write(HasInvariants(type) ? GetTypeName(type, IdentifierKind.InvariantSubset, NameLocation) : name, NameCounterpart);
+        writer.Write(HasInvariants(type) ? Names.GetTypeName(type, IdentifierKind.InvariantSubset, NameLocation) : name, NameCounterpart);
         WriteOwnTypeArguments(writer, type, NameCounterpart);
         writer.Write(")", NameCounterpart);
         writer.WriteLine();
@@ -148,7 +148,7 @@ internal sealed partial class TranslationSession
         DafnyWriter Writer = context.Writer;
 
         context.StructureMembers = new(fieldList.Select(p => p.Member), SymbolEqualityComparer.Default);
-        context.StructureValue = $"{constructorName}({string.Join(", ", fieldList.Select(p => GetFieldName(p.Member)))})";
+        context.StructureValue = $"{constructorName}({string.Join(", ", fieldList.Select(p => Names.GetFieldName(p.Member)))})";
 
         if (link.Syntax?.Initializer is ConstructorInitializerSyntax Initializer)
         {
@@ -162,7 +162,7 @@ internal sealed partial class TranslationSession
             DafnyWriter? Value = Field.Initializer is EqualsValueClauseSyntax FieldInitializer ? TranslateExpression(FieldInitializer.Value) : null;
 
             Writer.WriteText("var ", FieldCounterpart);
-            Writer.Write(GetFieldName(Field.Member), FieldCounterpart);
+            Writer.Write(Names.GetFieldName(Field.Member), FieldCounterpart);
             Writer.WriteText(": ", FieldCounterpart);
             WriteType(Writer, Field.Type, FieldCounterpart, Field.Identifier.GetLocation());
 
@@ -183,7 +183,7 @@ internal sealed partial class TranslationSession
 
         foreach ((InstanceField Field, Action<DafnyWriter> Value, Counterpart AssignmentCounterpart) in GetPrimaryAssignments(link, fieldList))
         {
-            Writer.Write(GetFieldName(Field.Member), AssignmentCounterpart);
+            Writer.Write(Names.GetFieldName(Field.Member), AssignmentCounterpart);
             Writer.WriteText(" := ", AssignmentCounterpart);
             Value(Writer);
             Writer.Write(";", AssignmentCounterpart);
@@ -209,7 +209,7 @@ internal sealed partial class TranslationSession
         else
         {
             WriteStaticPrefix(Creation, type, InitializerCounterpart, InitializerLocation);
-            Creation.Write(GetName(IdentifierKind.Constructor, Identifiers.GetMemberId(Call.TargetMethod.OriginalDefinition), type.Name, InitializerLocation), InitializerCounterpart);
+            Creation.Write(Names.GetName(IdentifierKind.Constructor, Identifiers.GetMemberId(Call.TargetMethod.OriginalDefinition), type.Name, InitializerLocation), InitializerCounterpart);
             WriteArguments(Creation, Call.Arguments, InitializerCounterpart);
         }
 
@@ -225,7 +225,7 @@ internal sealed partial class TranslationSession
         foreach (InstanceField Field in fieldList)
         {
             Counterpart FieldCounterpart = Counterpart.Of(Field.Identifier);
-            string FieldName = GetFieldName(Field.Member);
+            string FieldName = Names.GetFieldName(Field.Member);
 
             Writer.WriteText("var ", InitializerCounterpart);
             Writer.Write(FieldName, FieldCounterpart);
@@ -249,7 +249,7 @@ internal sealed partial class TranslationSession
 
         foreach (InstanceField Field in fieldList)
             if (Field.Member is IParameterSymbol Captured)
-                AssignmentList.Add((Field, p => p.Write(GetParameterName(Captured), Counterpart.Of(Field.Identifier)), Counterpart.Of(Field.Identifier)));
+                AssignmentList.Add((Field, p => p.Write(Names.GetParameterName(Captured), Counterpart.Of(Field.Identifier)), Counterpart.Of(Field.Identifier)));
 
         return AssignmentList;
     }
@@ -274,14 +274,14 @@ internal sealed partial class TranslationSession
 
         if (type.DeclaringSyntaxReferences.IsEmpty)
         {
-            writer.Write(GetTypeName(type, IdentifierKind.Datatype, Location.None), counterpart);
+            writer.Write(Names.GetTypeName(type, IdentifierKind.Datatype, Location.None), counterpart);
             WriteTypeArguments(writer, type, counterpart, Location.None);
             writer.Write(".", counterpart);
-            writer.Write(GetTypeName(type, IdentifierKind.DatatypeConstructor, Location.None), counterpart);
+            writer.Write(Names.GetTypeName(type, IdentifierKind.DatatypeConstructor, Location.None), counterpart);
             return;
         }
 
-        writer.Write(GetTypeName(type, IdentifierKind.DatatypeConstructor, DeclarationRules.GetLocation(type)), counterpart);
+        writer.Write(Names.GetTypeName(type, IdentifierKind.DatatypeConstructor, DeclarationRules.GetLocation(type)), counterpart);
         writer.Write("(", counterpart);
 
         ImmutableArray<InstanceField> FieldList = [.. DeclarationRules.GetInstanceFields(type.OriginalDefinition)];

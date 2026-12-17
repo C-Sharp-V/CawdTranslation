@@ -27,40 +27,6 @@ internal sealed partial class TranslationSession
             : throw new ArgumentException($"The type {type.ToDisplayString()} is not declared in the framework.", nameof(type));
 
     /// <summary>
-    /// Gets the Dafny name of a method, a constructor or an accessor of a type declared in the framework, as the translated code refers to it.
-    /// </summary>
-    /// <param name="method">The member.</param>
-    /// <returns>The name.</returns>
-    public string GetFrameworkMemberName(IMethodSymbol method)
-        => method.MethodKind == MethodKind.Constructor
-            ? GetName(IdentifierKind.Constructor, Identifiers.GetMemberId(method.OriginalDefinition), method.ContainingType.Name, Location.None)
-            : GetName(IdentifierKind.Method, Identifiers.GetSignature(GetRootMethod(method.OriginalDefinition)), method.Name, Location.None);
-
-    /// <summary>
-    /// Gets the Dafny names of the declarations of a type declared in the framework, as the translated code refers to them: the trait and the class of a class,
-    /// the trait of an interface, the datatype of a structure, or the fixed name of a type such as <c>int32</c> for <see cref="int"/>, and
-    /// <c>FloatValue</c>, the datatype that declares the members of <see cref="float"/> and <see cref="double"/>, and <c>rational</c> and <c>integer</c>, the
-    /// newtypes that declare the members of <c>mpq_t</c> and <c>mpz_t</c> of MpfrDotNet.
-    /// </summary>
-    /// <param name="type">The type.</param>
-    /// <returns>The names.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="type"/> is <see langword="null"/>.</exception>
-    /// <exception cref="UnsupportedException">A name collides with that of another identifier.</exception>
-    public ImmutableArray<string> GetFrameworkTypeNames(INamedTypeSymbol type)
-    {
-        ArgumentNullException.ThrowIfNull(type);
-
-        INamedTypeSymbol Type = type.OriginalDefinition;
-
-        return TypeRules.SpecialTypeNameTable.TryGetValue(Type.SpecialType, out string? SpecialName) ? [SpecialName] :
-               Type.SpecialType is SpecialType.System_Single or SpecialType.System_Double ? [TypeRules.FloatValueName] :
-               TypeRules.ExternalValueTypeNameTable.TryGetValue(Identifiers.GetTypeId(Type), out string? ExternalName) ? [ExternalName] :
-               Type.TypeKind == TypeKind.Interface ? [GetTypeName(Type, IdentifierKind.Interface, Location.None)] :
-               Type.TypeKind == TypeKind.Struct ? [GetTypeName(Type, IdentifierKind.Datatype, Location.None)] :
-               [GetTypeName(Type, IdentifierKind.Trait, Location.None), GetTypeName(Type, IdentifierKind.Class, Location.None)];
-    }
-
-    /// <summary>
     /// Generates the declaration of a class or an interface declared in the framework that is not modeled: its trait, which extends the traits of the base
     /// class and the interfaces declared in the manifest, and the class of a class that is neither abstract nor static. Its framework functions are not
     /// generated, since they are declared in Dafny models, and the members whose declaration cannot be generated are excluded.
@@ -90,14 +56,14 @@ internal sealed partial class TranslationSession
 
         DafnyWriter Writer = new();
         bool IsInterface = Type.TypeKind == TypeKind.Interface;
-        string TraitName = GetTypeName(Type, IsInterface ? IdentifierKind.Interface : IdentifierKind.Trait, Location.None);
+        string TraitName = Names.GetTypeName(Type, IsInterface ? IdentifierKind.Interface : IdentifierKind.Trait, Location.None);
 
         WriteGeneratedTrait(Writer, Type, TraitName, GetDeclaredBases(Type, DeclaredType), IsDeclared);
 
         if (!IsInterface && !Type.IsAbstract && !Type.IsStatic)
         {
             Writer.WriteLine();
-            WriteGeneratedClass(Writer, Type, GetTypeName(Type, IdentifierKind.Class, Location.None), TraitName, GetFollowedBases(Type), IsDeclared, IsInheritedFrameworkMethod);
+            WriteGeneratedClass(Writer, Type, Names.GetTypeName(Type, IdentifierKind.Class, Location.None), TraitName, GetFollowedBases(Type), IsDeclared, IsInheritedFrameworkMethod);
         }
 
         fileName = $"{TraitName}.dfy";

@@ -46,7 +46,7 @@ internal sealed partial class TranslationSession
             return Remember(Method, Resolved.DeclaringSyntaxReferences.IsEmpty ? FrameworkMethodCanThrow(Resolved) : CanThrow(Resolved));
         }
 
-        IMethodSymbol Root = GetRootMethod(Method);
+        IMethodSymbol Root = Names.GetRootMethod(Method);
 
         // A root method without source that is declared, in the framework, in an external type or in another compilation of the list, decides with its own rule, so
         // that the methods that override or implement it have its Dafny signature. A root method that the framework excludes doesn't constrain them.
@@ -110,9 +110,6 @@ internal sealed partial class TranslationSession
         ThrowTable[method] = canThrow;
         return canThrow;
     }
-
-    private IMethodSymbol GetRootMethod(IMethodSymbol method)
-        => Identifiers.TryGetRootMethod(method, framework, out IMethodSymbol Root, out Unsupported Feature) ? Root : throw new UnsupportedException(Feature);
 
     // A throw of an exception other than an argument exception, or a call of a method that can throw, makes the body throw.
     private bool BodyCanThrow(IMethodSymbol method)
@@ -197,7 +194,7 @@ internal sealed partial class TranslationSession
 
         Counterpart NameCounterpart = Counterpart.Of(syntax.Identifier);
         Location NameLocation = syntax.Identifier.GetLocation();
-        string Name = GetName(IdentifierKind.Method, Identifiers.GetSignature(GetRootMethod(method)), method.Name, NameLocation);
+        string Name = Names.GetName(IdentifierKind.Method, Identifiers.GetSignature(Names.GetRootMethod(method)), method.Name, NameLocation);
 
         if (IsPureMethod(method))
         {
@@ -215,7 +212,7 @@ internal sealed partial class TranslationSession
 
         if (method.IsVirtual || method.IsOverride || Signature is not null)
         {
-            string ImplementationName = GetName(IdentifierKind.ImplementationMethod, Identifiers.GetMemberId(method), method.Name, NameLocation);
+            string ImplementationName = Names.GetName(IdentifierKind.ImplementationMethod, Identifiers.GetMemberId(method), method.Name, NameLocation);
 
             if (Signature is not null)
             {
@@ -287,7 +284,7 @@ internal sealed partial class TranslationSession
             return;
 
         // The type parameters of a method whose root is declared in the framework have no bounds.
-        bool HasBounds = !GetRootMethod(method).DeclaringSyntaxReferences.IsEmpty;
+        bool HasBounds = !Names.GetRootMethod(method).DeclaringSyntaxReferences.IsEmpty;
 
         writer.Write("<", syntax is null ? nameCounterpart : Counterpart.Of(syntax.LessThanToken));
 
@@ -302,7 +299,7 @@ internal sealed partial class TranslationSession
             if (HasBounds)
                 WriteTypeParameter(writer, method.TypeParameters[i], addedCounterpart: null);
             else
-                writer.Write(GetTypeParameterName(method.TypeParameters[i], DeclarationRules.GetLocation(method.TypeParameters[i])), CounterpartRules.CounterpartOf(method.TypeParameters[i]));
+                writer.Write(Names.GetTypeParameterName(method.TypeParameters[i], DeclarationRules.GetLocation(method.TypeParameters[i])), CounterpartRules.CounterpartOf(method.TypeParameters[i]));
         }
 
         BodyText.WriteNullableForms(writer, FormList, nameCounterpart, isFirst: method.TypeParameters.IsEmpty);
@@ -379,7 +376,7 @@ internal sealed partial class TranslationSession
     {
         Counterpart NameCounterpart = syntax is null ? CounterpartRules.CounterpartOf(parameter) : Counterpart.Of(syntax.Identifier);
 
-        writer.Write(parameter.RefKind == RefKind.Ref ? GetIncomingName(parameter) : GetParameterName(parameter), NameCounterpart);
+        writer.Write(parameter.RefKind == RefKind.Ref ? Names.GetIncomingName(parameter) : Names.GetParameterName(parameter), NameCounterpart);
         writer.Write(":", NameCounterpart);
         writer.WriteSpace();
 
@@ -391,14 +388,6 @@ internal sealed partial class TranslationSession
         else
             WriteType(writer, type, TypeCounterpart, DeclarationRules.GetLocation(parameter));
     }
-
-    /// <summary>
-    /// Gets the name of the incoming value of a <see langword="ref"/> parameter: the hash of the parameter, with the <c>o_</c> prefix.
-    /// </summary>
-    /// <param name="parameter">The parameter.</param>
-    /// <returns>The name.</returns>
-    public string GetIncomingName(IParameterSymbol parameter)
-        => GetName(IdentifierKind.IncomingValue, Identifiers.GetLocalId(DeclarationRules.GetContainerId(parameter.ContainingSymbol), parameter.Name), parameter.Name, DeclarationRules.GetLocation(parameter));
 
     // A method that can throw returns an Outcome, of () if the C# method returns void, or of a tuple with the values of its out and ref parameters.
     // A method that cannot throw returns the values of its out and ref parameters after its result.
@@ -463,7 +452,7 @@ internal sealed partial class TranslationSession
                 writer.WriteText(", ", counterpart);
 
             IsFirst = false;
-            writer.Write(GetParameterName(Parameter), ParameterCounterpart);
+            writer.Write(Names.GetParameterName(Parameter), ParameterCounterpart);
             writer.WriteText(": ", ParameterCounterpart);
             WriteType(writer, Parameter.Type, ParameterCounterpart, DeclarationRules.GetLocation(Parameter));
         }
@@ -478,9 +467,9 @@ internal sealed partial class TranslationSession
             TargetList.Add("result");
 
         if (!isThrowing)
-            TargetList.AddRange(DeclarationRules.GetReferenceParameters(method).Select(GetParameterName));
+            TargetList.AddRange(DeclarationRules.GetReferenceParameters(method).Select(Names.GetParameterName));
 
-        IEnumerable<string> Arguments = method.Parameters.Where(p => p.RefKind != RefKind.Out).Select(p => p.RefKind == RefKind.Ref ? GetIncomingName(p) : GetParameterName(p));
+        IEnumerable<string> Arguments = method.Parameters.Where(p => p.RefKind != RefKind.Out).Select(p => p.RefKind == RefKind.Ref ? Names.GetIncomingName(p) : Names.GetParameterName(p));
 
         writer.Write("{", nameCounterpart);
         writer.WriteLine();
@@ -492,7 +481,7 @@ internal sealed partial class TranslationSession
         writer.Write(implementationName, nameCounterpart);
 
         if (!method.TypeParameters.IsEmpty)
-            writer.WriteText($"<{string.Join(", ", method.TypeParameters.Select(p => GetTypeParameterName(p, DeclarationRules.GetLocation(p))))}>", nameCounterpart);
+            writer.WriteText($"<{string.Join(", ", method.TypeParameters.Select(p => Names.GetTypeParameterName(p, DeclarationRules.GetLocation(p))))}>", nameCounterpart);
 
         writer.WriteText($"({string.Join(", ", Arguments)});", nameCounterpart);
         writer.WriteLine();
@@ -555,7 +544,7 @@ internal sealed partial class TranslationSession
         // With out and ref parameters, the normal result of a void method is assigned when the body completes, since it includes their final values.
         if (isThrowing && ReturnsVoid && ReferenceParameters.Count > 0)
         {
-            writer.WriteText($"result := Normal(((), {string.Join(", ", ReferenceParameters.Select(GetParameterName))}));", CloseCounterpart);
+            writer.WriteText($"result := Normal(((), {string.Join(", ", ReferenceParameters.Select(Names.GetParameterName))}));", CloseCounterpart);
             writer.WriteLine();
         }
 
@@ -599,7 +588,7 @@ internal sealed partial class TranslationSession
             if (isThrowing)
                 writer.WriteText("var ", ParameterCounterpart);
 
-            writer.Write(GetParameterName(Parameter), ParameterCounterpart);
+            writer.Write(Names.GetParameterName(Parameter), ParameterCounterpart);
 
             if (isThrowing)
             {
@@ -610,7 +599,7 @@ internal sealed partial class TranslationSession
             if (IsRef)
             {
                 writer.WriteText(" := ", ParameterCounterpart);
-                writer.Write(GetIncomingName(Parameter), ParameterCounterpart);
+                writer.Write(Names.GetIncomingName(Parameter), ParameterCounterpart);
             }
 
             writer.Write(";", ParameterCounterpart);

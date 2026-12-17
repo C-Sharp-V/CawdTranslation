@@ -166,10 +166,10 @@ internal sealed partial class TranslationSession
         RequireType(type);
         Creation.Write("new", CreationCounterpart);
         Creation.WriteSpace();
-        Creation.Write(GetTypeName(type, IdentifierKind.Class, CreationLocation), TypeCounterpart);
+        Creation.Write(Names.GetTypeName(type, IdentifierKind.Class, CreationLocation), TypeCounterpart);
         WriteTypeArguments(Creation, type, TypeCounterpart, CreationLocation);
         Creation.Write(".", TypeCounterpart);
-        Creation.Write(GetName(IdentifierKind.Constructor, GetConstructorId(constructor.OriginalDefinition, InitMembers), type.Name, CreationLocation), TypeCounterpart);
+        Creation.Write(Names.GetName(IdentifierKind.Constructor, GetConstructorId(constructor.OriginalDefinition, InitMembers), type.Name, CreationLocation), TypeCounterpart);
         WriteArguments(Creation, creation.Arguments, TypeCounterpart, InitValues, InitNames);
 
         DafnyWriter Temporary = WriteValueTemporary(Context, Creation, type, CreationCounterpart, CreationLocation);
@@ -302,7 +302,7 @@ internal sealed partial class TranslationSession
         else
         {
             WriteStaticPrefix(Creation, type, TypeCounterpart, CreationLocation);
-            Creation.Write(GetName(IdentifierKind.Constructor, Identifiers.GetMemberId(constructor.OriginalDefinition), type.Name, CreationLocation), TypeCounterpart);
+            Creation.Write(Names.GetName(IdentifierKind.Constructor, Identifiers.GetMemberId(constructor.OriginalDefinition), type.Name, CreationLocation), TypeCounterpart);
             WriteArguments(Creation, creation.Arguments, TypeCounterpart);
         }
 
@@ -317,7 +317,7 @@ internal sealed partial class TranslationSession
             if (i > 0)
                 writer.WriteText(", ", InitializerCounterpart);
 
-            writer.Write(GetFieldName(GetMember(AssignmentList[i]).OriginalDefinition), Counterpart.Of(AssignmentList[i].Target.Syntax));
+            writer.Write(Names.GetFieldName(GetMember(AssignmentList[i]).OriginalDefinition), Counterpart.Of(AssignmentList[i].Target.Syntax));
             writer.WriteText(" := ", InitializerCounterpart);
             WriteNormalizedValue(writer, GetMember(AssignmentList[i]).OriginalDefinition, p => WriteValue(p, AssignmentList[i].Value));
         }
@@ -340,7 +340,7 @@ internal sealed partial class TranslationSession
             DafnyWriter Variable = new();
 
             Variable.Append(Prefix);
-            Variable.Write(GetFieldName(Field.OriginalDefinition), MemberCounterpart);
+            Variable.Write(Names.GetFieldName(Field.OriginalDefinition), MemberCounterpart);
             WriteStore(context, Variable, Prefix, property: null, TranslateValue(context, assignment.Value, isDirect: true), MemberCounterpart, MemberCounterpart);
         }
         else

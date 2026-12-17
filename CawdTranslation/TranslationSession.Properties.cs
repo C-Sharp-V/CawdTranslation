@@ -90,7 +90,7 @@ internal sealed partial class TranslationSession
     // Whether a get accessor is a pure getter is decided by its root method: an abstract or interface root makes it one, and so does a pure-eligible root.
     private bool IsPureGetter(IMethodSymbol getter)
     {
-        IMethodSymbol Root = GetRootMethod(getter);
+        IMethodSymbol Root = Names.GetRootMethod(getter);
 
         // The getter of a generated property is declared as a method, unless its root is a framework function.
         return Root.DeclaringSyntaxReferences.IsEmpty || IsExcludedMember(getter)
@@ -143,7 +143,7 @@ internal sealed partial class TranslationSession
     {
         Counterpart NameCounterpart = Counterpart.Of(syntax.Identifier);
         Location NameLocation = syntax.Identifier.GetLocation();
-        string Name = GetName(IdentifierKind.Method, Identifiers.GetSignature(GetRootMethod(getter)), getter.Name, NameLocation);
+        string Name = Names.GetName(IdentifierKind.Method, Identifiers.GetSignature(Names.GetRootMethod(getter)), getter.Name, NameLocation);
 
         if (!IsPureGetter(getter))
         {
@@ -172,7 +172,7 @@ internal sealed partial class TranslationSession
             // A getter whose type differs from that of the getter it implements gets a dispatcher function with that type.
             if (GetAnnotationSignature(getter) is IMethodSymbol Signature)
             {
-                string DispatchedName = GetName(IdentifierKind.ImplementationMethod, Identifiers.GetMemberId(getter), getter.Name, NameLocation);
+                string DispatchedName = Names.GetName(IdentifierKind.ImplementationMethod, Identifiers.GetMemberId(getter), getter.Name, NameLocation);
 
                 WriteAnnotationFunctionDispatcher(writer, syntax, getter, Signature, Name, DispatchedName);
                 writer.WriteLine();
@@ -187,7 +187,7 @@ internal sealed partial class TranslationSession
             return;
         }
 
-        string ImplementationName = GetName(IdentifierKind.ImplementationMethod, Identifiers.GetMemberId(getter), getter.Name, NameLocation);
+        string ImplementationName = Names.GetName(IdentifierKind.ImplementationMethod, Identifiers.GetMemberId(getter), getter.Name, NameLocation);
 
         if (getter.IsVirtual)
         {
@@ -230,14 +230,14 @@ internal sealed partial class TranslationSession
     {
         Counterpart NameCounterpart = Counterpart.Of(syntax.Identifier);
         Location NameLocation = syntax.Identifier.GetLocation();
-        string Name = GetName(IdentifierKind.Method, Identifiers.GetSignature(GetRootMethod(getter)), getter.Name, NameLocation);
+        string Name = Names.GetName(IdentifierKind.Method, Identifiers.GetSignature(Names.GetRootMethod(getter)), getter.Name, NameLocation);
         bool IsThrowing = CanThrow(getter);
 
         IMethodSymbol? Signature = GetAnnotationSignature(getter);
 
         if (getter.IsVirtual || getter.IsOverride || Signature is not null)
         {
-            string ImplementationName = GetName(IdentifierKind.ImplementationMethod, Identifiers.GetMemberId(getter), getter.Name, NameLocation);
+            string ImplementationName = Names.GetName(IdentifierKind.ImplementationMethod, Identifiers.GetMemberId(getter), getter.Name, NameLocation);
 
             WriteAccessorDispatcher(writer, getter, Signature, Name, ImplementationName, NameCounterpart, IsThrowing);
             writer.WriteLine();
@@ -303,7 +303,7 @@ internal sealed partial class TranslationSession
         writer.WriteLine();
         writer.Indent();
         writer.WriteText("this.", nameCounterpart);
-        writer.Write(GetFieldName(property), nameCounterpart);
+        writer.Write(Names.GetFieldName(property), nameCounterpart);
         writer.WriteLine();
         writer.Unindent();
         writer.Write("}", nameCounterpart);
@@ -314,7 +314,7 @@ internal sealed partial class TranslationSession
     {
         Counterpart NameCounterpart = Counterpart.Of(syntax.Identifier);
         Location NameLocation = syntax.Identifier.GetLocation();
-        string Name = GetName(IdentifierKind.Method, Identifiers.GetSignature(GetRootMethod(setter)), setter.Name, NameLocation);
+        string Name = Names.GetName(IdentifierKind.Method, Identifiers.GetSignature(Names.GetRootMethod(setter)), setter.Name, NameLocation);
         bool IsThrowing = CanThrow(setter);
 
         if (setter.IsAbstract || property.ContainingType.TypeKind == TypeKind.Interface)
@@ -327,7 +327,7 @@ internal sealed partial class TranslationSession
 
         if (setter.IsVirtual || setter.IsOverride || Signature is not null)
         {
-            string ImplementationName = GetName(IdentifierKind.ImplementationMethod, Identifiers.GetMemberId(setter), setter.Name, NameLocation);
+            string ImplementationName = Names.GetName(IdentifierKind.ImplementationMethod, Identifiers.GetMemberId(setter), setter.Name, NameLocation);
 
             WriteAccessorDispatcher(writer, setter, Signature, Name, ImplementationName, NameCounterpart, IsThrowing);
             writer.WriteLine();
@@ -381,9 +381,9 @@ internal sealed partial class TranslationSession
             writer.WriteLine();
         }
 
-        writer.Write(GetFieldName(property), nameCounterpart);
+        writer.Write(Names.GetFieldName(property), nameCounterpart);
         writer.WriteText(" := ", nameCounterpart);
-        writer.Write(GetParameterName(setter.Parameters[0]), nameCounterpart);
+        writer.Write(Names.GetParameterName(setter.Parameters[0]), nameCounterpart);
         writer.Write(";", nameCounterpart);
         writer.WriteLine();
         writer.Unindent();
@@ -405,13 +405,13 @@ internal sealed partial class TranslationSession
 
                 PropertyDeclarationSyntax Syntax = Property.DeclaringSyntaxReferences.Select(p => p.GetSyntax()).OfType<PropertyDeclarationSyntax>().First();
                 Location NameLocation = Syntax.Identifier.GetLocation();
-                string Name = GetName(IdentifierKind.Method, Identifiers.GetSignature(GetRootMethod(Getter)), Getter.Name, NameLocation);
+                string Name = Names.GetName(IdentifierKind.Method, Identifiers.GetSignature(Names.GetRootMethod(Getter)), Getter.Name, NameLocation);
 
                 if (!WrittenSet.Add(Name))
                     continue;
 
                 Counterpart NameCounterpart = Counterpart.Of(Syntax.Identifier);
-                string ImplementationName = GetName(IdentifierKind.ImplementationMethod, Identifiers.GetMemberId(Getter), Getter.Name, NameLocation);
+                string ImplementationName = Names.GetName(IdentifierKind.ImplementationMethod, Identifiers.GetMemberId(Getter), Getter.Name, NameLocation);
 
                 BodyText.WriteSeparator(writer, ref isFirst);
                 WriteFunctionHeader(writer, Name, Property.Type, Syntax, Getter, isStateFree: false);

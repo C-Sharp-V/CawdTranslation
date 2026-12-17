@@ -51,7 +51,7 @@ internal sealed partial class TranslationSession
                 WriteRead(writer, Local, p => WriteBoxedVariable(p, Local));
                 break;
             case ILocalReferenceOperation Local:
-                writer.Write(GetLocalName(Local.Local), ValueCounterpart);
+                writer.Write(Names.GetLocalName(Local.Local), ValueCounterpart);
                 break;
 
             // A sequence parameter is written as a source by TryWriteSequence, and has no other use.
@@ -61,7 +61,7 @@ internal sealed partial class TranslationSession
                 writer.Append(Substitute);
                 break;
             case IParameterReferenceOperation Parameter:
-                writer.Write(GetParameterName(Parameter.Parameter), ValueCounterpart);
+                writer.Write(Names.GetParameterName(Parameter.Parameter), ValueCounterpart);
                 break;
             case IInstanceReferenceOperation when ThisReplacement is string Replacement:
                 writer.WriteText(Replacement, ValueCounterpart);
@@ -240,7 +240,7 @@ internal sealed partial class TranslationSession
                 writer.Write("(", InstanceCounterpart);
                 WriteValue(writer, Instance);
                 writer.WriteText(" as ", InstanceCounterpart);
-                writer.Write(GetTypeName(Field.ContainingType, IdentifierKind.Trait, Instance.Syntax.GetLocation()), InstanceCounterpart);
+                writer.Write(Names.GetTypeName(Field.ContainingType, IdentifierKind.Trait, Instance.Syntax.GetLocation()), InstanceCounterpart);
                 WriteTypeArguments(writer, field.Field.ContainingType, InstanceCounterpart, Instance.Syntax.GetLocation());
                 writer.Write(")", InstanceCounterpart);
                 writer.Write(".", NameCounterpart);
@@ -253,7 +253,7 @@ internal sealed partial class TranslationSession
                 throw new InvalidOperationException($"The instance field {Field.Name} has no receiver.");
         }
 
-        writer.Write(GetFieldName(Field), NameCounterpart);
+        writer.Write(Names.GetFieldName(Field), NameCounterpart);
     }
 
     // The default value of a type, written default or default(T), as for a field without initializer.

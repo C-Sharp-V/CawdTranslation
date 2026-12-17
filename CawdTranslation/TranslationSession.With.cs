@@ -64,10 +64,10 @@ internal sealed partial class TranslationSession
 
         Creation.Write("new", WithCounterpart);
         Creation.WriteSpace();
-        Creation.Write(GetTypeName(Type, IdentifierKind.Class, WithLocation), WithCounterpart);
+        Creation.Write(Names.GetTypeName(Type, IdentifierKind.Class, WithLocation), WithCounterpart);
         WriteTypeArguments(Creation, Type, WithCounterpart, WithLocation);
         Creation.Write(".", WithCounterpart);
-        Creation.Write(GetName(IdentifierKind.Constructor, Identifiers.GetMemberId(CopyConstructor), Type.Name, WithLocation), WithCounterpart);
+        Creation.Write(Names.GetName(IdentifierKind.Constructor, Identifiers.GetMemberId(CopyConstructor), Type.Name, WithLocation), WithCounterpart);
         Creation.Write("(", WithCounterpart);
 
         for (int i = 0; i < FieldList.Count; i++)
@@ -83,7 +83,7 @@ internal sealed partial class TranslationSession
             {
                 Creation.Append(Receiver);
                 Creation.Write(".", WithCounterpart);
-                Creation.Write(GetFieldName(FieldList[i].Member), WithCounterpart);
+                Creation.Write(Names.GetFieldName(FieldList[i].Member), WithCounterpart);
             }
         }
 
@@ -112,7 +112,7 @@ internal sealed partial class TranslationSession
 
         Copy.Append(Receiver);
         Copy.Write(".", counterpart);
-        Copy.Write(GetFrameworkMemberName(Clone), counterpart);
+        Copy.Write(Names.GetFrameworkMemberName(Clone), counterpart);
         Copy.WriteText("()", counterpart);
         Copy = WriteValueTemporary(Context, Copy, CopyType, counterpart, location);
 
@@ -163,7 +163,7 @@ internal sealed partial class TranslationSession
             if (GetBypassedPreconditions(Member).Count > 0)
                 WriteBypassedAsserts(GetCurrentBody(with).Writer, Member, Argument);
 
-            writer.Write(GetFieldName(Member), Counterpart.Of(assignmentList[i].Target.Syntax));
+            writer.Write(Names.GetFieldName(Member), Counterpart.Of(assignmentList[i].Target.Syntax));
             writer.WriteText(" := ", counterpart);
             WriteNormalizedValue(writer, Member, p => p.Append(Argument));
         }

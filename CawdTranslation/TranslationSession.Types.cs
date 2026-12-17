@@ -104,7 +104,7 @@ internal sealed partial class TranslationSession
             return;
 
         if (type.NullableAnnotation != NullableAnnotation.Annotated)
-            writer.Write(GetTypeParameterName(type, location), counterpart);
+            writer.Write(Names.GetTypeParameterName(type, location), counterpart);
         else if (!TryWriteNullableForm(writer, type, counterpart, location))
             throw UnsupportedException.Create(UnsupportedCode.NullableTypeParameter, $"The nullable type parameter {type.ToDisplayString()} is not supported.", location);
     }
@@ -228,12 +228,12 @@ internal sealed partial class TranslationSession
         {
             IdentifierKind SubsetKind = Kind == IdentifierKind.Trait && TypeRules.CanBeNull(type) ? IdentifierKind.NullableInvariantSubset : IdentifierKind.InvariantSubset;
 
-            writer.Write(GetTypeName(type, SubsetKind, location), counterpart);
+            writer.Write(Names.GetTypeName(type, SubsetKind, location), counterpart);
             WriteTypeArguments(writer, type, counterpart, location);
             return;
         }
 
-        writer.Write(GetTypeName(type, Kind, location), counterpart);
+        writer.Write(Names.GetTypeName(type, Kind, location), counterpart);
 
         if (Kind is IdentifierKind.Trait or IdentifierKind.Interface && TypeRules.CanBeNull(type))
             writer.Write("?", counterpart);
@@ -257,14 +257,5 @@ internal sealed partial class TranslationSession
         }
 
         writer.Write(close, counterpart);
-    }
-
-    private string GetTypeParameterName(ITypeParameterSymbol typeParameter, Location location)
-    {
-        ITypeParameterSymbol Named = ToImplementationTypeParameter(typeParameter);
-
-        return Identifiers.TryGetTypeParameterId(Named, framework, out string Id, out Unsupported Feature)
-            ? GetName(IdentifierKind.TypeParameter, Id, Named.Name, location)
-            : throw new UnsupportedException(Feature);
     }
 }

@@ -165,24 +165,24 @@ internal sealed partial class TranslationSession
 
         if (type.TypeKind == TypeKind.Enum)
         {
-            Name = GetTypeName(type, IdentifierKind.Enum, Location.None);
+            Name = Names.GetTypeName(type, IdentifierKind.Enum, Location.None);
             Writer.WriteText($"newtype {Name} = ", Counterpart.Approximate);
             WriteType(Writer, type.EnumUnderlyingType ?? throw SupportRules.UnsupportedKind(type), Counterpart.Approximate, Location.None);
             Writer.WriteLine();
         }
         else if (type.TypeKind == TypeKind.Struct)
         {
-            Name = GetTypeName(type, IdentifierKind.Datatype, Location.None);
+            Name = Names.GetTypeName(type, IdentifierKind.Datatype, Location.None);
             WriteExternalStructure(Writer, type, Name, IsDeclaredExternalMethod);
         }
         else if (type.TypeKind == TypeKind.Interface)
         {
-            Name = GetTypeName(type, IdentifierKind.Interface, Location.None);
+            Name = Names.GetTypeName(type, IdentifierKind.Interface, Location.None);
             WriteGeneratedTrait(Writer, type, Name, GetExternalBases(type), IsDeclaredExternalMethod);
         }
         else if (type.TypeKind == TypeKind.Class)
         {
-            Name = GetTypeName(type, IdentifierKind.Class, Location.None);
+            Name = Names.GetTypeName(type, IdentifierKind.Class, Location.None);
             WriteExternalClass(Writer, type, Name, IsDeclaredExternalMethod);
         }
         else
@@ -216,7 +216,7 @@ internal sealed partial class TranslationSession
         if (type.BaseType is INamedTypeSymbol BaseType && BaseType.SpecialType != SpecialType.System_Object && !IsResolvedType(BaseType))
             throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The base class {BaseType.ToDisplayString()} of the external type {type.ToDisplayString()} has no source, and is not declared in the CAWD framework.", Location.None, BaseType);
 
-        string TraitName = GetTypeName(type, IdentifierKind.Trait, Location.None);
+        string TraitName = Names.GetTypeName(type, IdentifierKind.Trait, Location.None);
 
         WriteGeneratedTrait(writer, type, TraitName, GetExternalBases(type), isDeclared);
 
@@ -250,7 +250,7 @@ internal sealed partial class TranslationSession
     {
         writer.WriteText($"datatype {name}", Counterpart.Approximate);
         WriteGeneratedTypeParameters(writer, [.. TypeRules.GetAllTypeParameters(type)]);
-        writer.WriteText($" = {GetTypeName(type, IdentifierKind.DatatypeConstructor, Location.None)}()", Counterpart.Approximate);
+        writer.WriteText($" = {Names.GetTypeName(type, IdentifierKind.DatatypeConstructor, Location.None)}()", Counterpart.Approximate);
         writer.WriteLine();
         writer.Write("{", Counterpart.Approximate);
         writer.WriteLine();

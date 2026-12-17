@@ -73,7 +73,7 @@ internal sealed partial class TranslationSession
         if (pattern.DeclaredSymbol is not ILocalSymbol Local)
             return;
 
-        main.Write(GetLocalName(Local), PatternCounterpart);
+        main.Write(Names.GetLocalName(Local), PatternCounterpart);
         main.WriteText(" := ", PatternCounterpart);
         main.Append(Converted);
         main.Write(";", PatternCounterpart);
@@ -153,7 +153,7 @@ internal sealed partial class TranslationSession
             case IFieldReferenceOperation { Field.IsStatic: false } Field:
                 Value.Append(Inner);
                 Value.Write(".", MemberCounterpart);
-                Value.Write(GetFieldName(Field.Field.OriginalDefinition), MemberCounterpart);
+                Value.Write(Names.GetFieldName(Field.Field.OriginalDefinition), MemberCounterpart);
                 break;
             case IPropertyReferenceOperation Property when MemberRules.IsArrayMember(Property.Property) && Property.Property.Name == MemberRules.LengthName:
                 Value.WriteText("ArrayLength(", MemberCounterpart);
@@ -163,7 +163,7 @@ internal sealed partial class TranslationSession
             case IPropertyReferenceOperation { Property.GetMethod: IMethodSymbol Getter, Property.IsStatic: false } when IsFrameworkFunction(Getter) || IsPureGetterRead(Getter):
                 Value.Append(Inner);
                 Value.Write(".", MemberCounterpart);
-                Value.Write(GetName(IdentifierKind.Method, Identifiers.GetSignature(GetRootMethod(Getter.OriginalDefinition)), Getter.Name, member.Syntax.GetLocation()), MemberCounterpart);
+                Value.Write(Names.GetName(IdentifierKind.Method, Identifiers.GetSignature(Names.GetRootMethod(Getter.OriginalDefinition)), Getter.Name, member.Syntax.GetLocation()), MemberCounterpart);
                 Value.WriteText("()", MemberCounterpart);
                 break;
             default:

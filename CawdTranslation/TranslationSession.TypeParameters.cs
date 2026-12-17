@@ -59,7 +59,7 @@ internal sealed partial class TranslationSession
     {
         Location ParameterLocation = DeclarationRules.GetLocation(typeParameter);
         SupportRules.CheckAttributes(typeParameter, AttributeTarget.Other);
-        writer.Write(GetTypeParameterName(typeParameter, ParameterLocation), addedCounterpart ?? CounterpartRules.CounterpartOf(typeParameter));
+        writer.Write(Names.GetTypeParameterName(typeParameter, ParameterLocation), addedCounterpart ?? CounterpartRules.CounterpartOf(typeParameter));
 
         TypeParameterConstraintClauseSyntax? Clause = GetConstraintClause(typeParameter);
         List<TypeConstraintSyntax> TypeConstraintList = Clause?.Constraints.OfType<TypeConstraintSyntax>().ToList() ?? [];
