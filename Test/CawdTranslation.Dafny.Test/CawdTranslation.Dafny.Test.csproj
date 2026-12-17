@@ -1,0 +1,80 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <TargetFrameworks>net10.0</TargetFrameworks>
+        <LangVersion>14</LangVersion>
+        <Nullable>enable</Nullable>
+        <Platforms>x64</Platforms>
+        <IsTestProject>true</IsTestProject>
+        <EnableNUnitRunner>true</EnableNUnitRunner>
+        <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+        
+        <RootNamespace>CSharpV.Cawd.Translation.Test</RootNamespace>
+
+        <NeutralLanguage>en-US</NeutralLanguage>
+        <GenerateDocumentationFile>true</GenerateDocumentationFile>
+        <EnableWindowsTargeting>true</EnableWindowsTargeting>
+        <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+        <EnableNETAnalyzers>true</EnableNETAnalyzers>
+        <AnalysisLevel>latest-all</AnalysisLevel>
+        <CodeAnalysisTreatWarningsAsErrors>true</CodeAnalysisTreatWarningsAsErrors>
+        <EnforceCodeStyleInBuild>True</EnforceCodeStyleInBuild>
+    </PropertyGroup>
+
+    <!-- The reference pack of the compilations that use the .NET types as a project for .NET sees them, in their reference assemblies. -->
+    <PropertyGroup>
+        <ReferencePackVersion>10.0.14</ReferencePackVersion>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <None Include="..\..\.editorconfig" Link=".editorconfig" />
+    </ItemGroup>
+
+    <!-- The helpers shared with the fast tests, and the limit on the number of tests that run in parallel. -->
+    <ItemGroup>
+        <Compile Include="..\CawdFramework.Test\Parallelism.cs" Link="Parallelism.cs" />
+        <Compile Include="..\CawdTranslation.Test\Names.cs" Link="Names.cs" />
+        <Compile Include="..\CawdTranslation.Test\Sample.cs" Link="Sample.cs" />
+        <Compile Include="..\CawdTranslation.Test\TestFramework.cs" Link="TestFramework.cs" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="dlebansais.IDisposableAnalyzers" Version="5.1.0">
+            <PrivateAssets>all</PrivateAssets>
+            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+        </PackageReference>
+        <PackageReference Include="dlebansais.CSharpLatest" Version="3.1.0">
+            <PrivateAssets>all</PrivateAssets>
+            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+        </PackageReference>
+        <PackageReference Include="NUnit.Analyzers" Version="4.15.0">
+            <PrivateAssets>all</PrivateAssets>
+            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+        </PackageReference>
+        <PackageReference Include="PolySharp" Version="1.17.1">
+            <PrivateAssets>all</PrivateAssets>
+            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+        </PackageReference>
+
+        <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" Version="18.12.0" />
+        <PackageReference Include="NUnit" Version="5.0.0" />
+        <PackageReference Include="NUnit3TestAdapter" Version="6.4.0" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\CawdTranslation\CawdTranslation.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageDownload Include="Microsoft.NETCore.App.Ref" Version="[$(ReferencePackVersion)]" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+            <_Parameter1>ReferenceDirectory</_Parameter1>
+            <_Parameter2>$([MSBuild]::EnsureTrailingSlash('$(NuGetPackageRoot)'))microsoft.netcore.app.ref\$(ReferencePackVersion)\ref\net10.0</_Parameter2>
+        </AssemblyAttribute>
+    </ItemGroup>
+
+</Project>

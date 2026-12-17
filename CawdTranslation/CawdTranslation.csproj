@@ -94,6 +94,7 @@
     <ItemGroup>
         <InternalsVisibleTo Include="CSharpV.Cawd.Framework" />
         <InternalsVisibleTo Include="CawdFramework.Test" />
+        <InternalsVisibleTo Include="CawdTranslation.Dafny.Test" />
         <InternalsVisibleTo Include="CawdTranslation.Test" />
     </ItemGroup>
 

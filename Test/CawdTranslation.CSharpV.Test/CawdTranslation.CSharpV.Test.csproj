@@ -33,6 +33,11 @@
         <None Include="..\..\.editorconfig" Link=".editorconfig" />
     </ItemGroup>
 
+    <!-- The limit on the number of tests that run in parallel. -->
+    <ItemGroup>
+        <Compile Include="..\CawdFramework.Test\Parallelism.cs" Link="Parallelism.cs" />
+    </ItemGroup>
+
     <ItemGroup>
         <PackageReference Include="dlebansais.IDisposableAnalyzers" Version="5.1.0">
             <PrivateAssets>all</PrivateAssets>
