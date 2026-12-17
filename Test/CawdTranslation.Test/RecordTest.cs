@@ -96,8 +96,8 @@ internal class RecordTest
         string[] ExpectedFields = ["first", "start"];
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(TranslationSession.GetCapturedParameters(Counter).Select(p => p.Parameter.Name), Is.EqualTo(ExpectedCaptured), "step is only used in an initializer.");
-        Assert.That(TranslationSession.GetInstanceFields(Counter).Select(p => p.Member.Name), Is.EqualTo(ExpectedFields), "The captured parameters follow the fields.");
+        Assert.That(DeclarationRules.GetCapturedParameters(Counter).Select(p => p.Parameter.Name), Is.EqualTo(ExpectedCaptured), "step is only used in an initializer.");
+        Assert.That(DeclarationRules.GetInstanceFields(Counter).Select(p => p.Member.Name), Is.EqualTo(ExpectedFields), "The captured parameters follow the fields.");
     }
 
     [TestCase("public record Base; public record Person : Base;", "My.Person", UnsupportedCode.RecordInheritance, "The record My.Person derives from the record My.Base.")]

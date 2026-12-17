@@ -13,9 +13,6 @@ using Microsoft.CodeAnalysis.Operations;
 /// </content>
 internal sealed partial class TranslationSession
 {
-    private static bool HasReferenceArguments(IInvocationOperation invocation)
-        => invocation.Arguments.Any(p => p.Parameter is IParameterSymbol { RefKind: RefKind.Ref or RefKind.Out });
-
     // The targets of out and ref arguments are local variables, out or ref parameters, declarations or discards, and are distinct variables.
     private void CheckReferenceArguments(List<IArgumentOperation> arguments)
     {
@@ -56,7 +53,7 @@ internal sealed partial class TranslationSession
         target = value switch
         {
             ILocalReferenceOperation Local => Local.Local,
-            IParameterReferenceOperation Parameter when IsReferenceParameter(Parameter.Parameter) => Parameter.Parameter,
+            IParameterReferenceOperation Parameter when DeclarationRules.IsReferenceParameter(Parameter.Parameter) => Parameter.Parameter,
             IDeclarationExpressionOperation { Expression: ILocalReferenceOperation Local } => Local.Local,
             _ => null,
         };
@@ -70,7 +67,7 @@ internal sealed partial class TranslationSession
     {
         BodyContext Context = GetCurrentBody(invocation);
         Counterpart CallCounterpart = Counterpart.Of(invocation.Syntax);
-        ITypeSymbol? ReturnType = GetResultType(invocation.TargetMethod);
+        ITypeSymbol? ReturnType = TypeRules.GetResultType(invocation.TargetMethod);
         DafnyWriter Result = new();
 
         if (CanThrow(method))

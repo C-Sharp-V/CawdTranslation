@@ -499,11 +499,11 @@ internal class ExactRationalTest
         INamedTypeSymbol OtherRational = Other.GetTypeByMetadataName("MpirDotNet.mpq_t") ?? throw new AssertionException("No type mpq_t.");
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(TranslationSession.IsExternalValueType(Rational), Is.True);
-        Assert.That(TranslationSession.IsExternalValueType(Rational.WithNullableAnnotation(NullableAnnotation.Annotated)), Is.True);
-        Assert.That(TranslationSession.IsExternalValueType(Rounding), Is.False);
-        Assert.That(TranslationSession.IsExternalValueType(OtherRational), Is.False);
-        Assert.That(TranslationSession.IsExternalValueType(null), Is.False);
+        Assert.That(TypeRules.IsExternalValueType(Rational), Is.True);
+        Assert.That(TypeRules.IsExternalValueType(Rational.WithNullableAnnotation(NullableAnnotation.Annotated)), Is.True);
+        Assert.That(TypeRules.IsExternalValueType(Rounding), Is.False);
+        Assert.That(TypeRules.IsExternalValueType(OtherRational), Is.False);
+        Assert.That(TypeRules.IsExternalValueType(null), Is.False);
     }
 
     private static string Method(string signature)

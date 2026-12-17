@@ -23,7 +23,7 @@ internal sealed partial class TranslationSession
     // decrement, or a LINQ call with a lambda that reads mutable state or has an effect, which is a loop in a body.
     private IOperation? FindHoistedPart(IOperation operation, bool isEffectChecked)
         => operation.DescendantsAndSelf().FirstOrDefault(p => IsHoistedCall(p) || p is IThrowOperation or ISwitchExpressionOperation ||
-                                                              (p is IIsPatternOperation IsPattern && HasPatternVariables(IsPattern.Pattern)) ||
+                                                              (p is IIsPatternOperation IsPattern && OperationRules.HasPatternVariables(IsPattern.Pattern)) ||
                                                               (isEffectChecked && IsFunctionExcludedPart(p)));
 
     private bool IsFunctionExcludedPart(IOperation operation)
@@ -39,13 +39,13 @@ internal sealed partial class TranslationSession
                 ? (IsLinqMaterialization(Invocation) && Invocation.Type?.TypeKind != TypeKind.Struct) || IsStatefulLinqCall(Invocation)
                 : !IsTaskMember(Invocation.TargetMethod) && !IsFrameworkFunction(Invocation.TargetMethod) && !IsFunctionInvoke(Invocation.TargetMethod) && !IsHasFlag(Invocation.TargetMethod) && !IsEnumIsDefined(Invocation.TargetMethod) && !IsNullableMember(Invocation.TargetMethod) && !IsRecordEqualsCall(Invocation.TargetMethod) && !IsPureMethod(Invocation.TargetMethod),
             IAwaitOperation Await => IsHoistedAwait(Await),
-            IDelegateCreationOperation Creation => IsClosureType(Creation.Type),
+            IDelegateCreationOperation Creation => TypeRules.IsClosureType(Creation.Type),
             IObjectCreationOperation Creation => (Creation.Constructor is not IMethodSymbol Constructor || !IsFrameworkFunction(Constructor)) && !IsExternalValueStringCreation(Creation),
             IArrayCreationOperation => true,
-            ICollectionExpressionOperation Collection => Collection.Type?.TypeKind != TypeKind.Struct || IsWritableSpan(Collection.Type),
+            ICollectionExpressionOperation Collection => Collection.Type?.TypeKind != TypeKind.Struct || TypeRules.IsWritableSpan(Collection.Type),
             IWithOperation With => With.Type?.TypeKind != TypeKind.Struct || HasBypassedPreconditions(With),
             IArrayElementReferenceOperation Element => Element.Indices[0] is IRangeOperation,
-            IOperation StackAlloc when IsStackAlloc(StackAlloc) => true,
+            IOperation StackAlloc when OperationRules.IsStackAlloc(StackAlloc) => true,
             IPropertyReferenceOperation { Property.GetMethod: IMethodSymbol Getter } Property => !IsTaskMember(Property.Property) && !IsArrayMember(Property.Property) && !IsNullableMember(Property.Property) && !Property.Property.IsIndexer && !IsPureGetterRead(Getter) && !IsAssignmentTarget(Property),
             _ => false,
         };
@@ -156,7 +156,7 @@ internal sealed partial class TranslationSession
         main.WriteLine();
         main.Indent();
 
-        if (StripImplicitConversion(value) is IThrowOperation Throw)
+        if (OperationRules.StripImplicitConversion(value) is IThrowOperation Throw)
         {
             WriteThrowOperation(GetCurrentBody(value), Throw);
             main.Unindent();
@@ -214,6 +214,6 @@ internal sealed partial class TranslationSession
         DafnyWriter Read = new();
         write(Read);
 
-        writer.Append(WriteValueTemporary(Context, Read, GetDeclaredType(operation), Counterpart.Of(operation.Syntax), operation.Syntax.GetLocation()));
+        writer.Append(WriteValueTemporary(Context, Read, OperationRules.GetDeclaredType(operation), Counterpart.Of(operation.Syntax), operation.Syntax.GetLocation()));
     }
 }

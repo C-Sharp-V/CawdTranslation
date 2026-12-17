@@ -140,7 +140,7 @@ internal sealed partial class FrameworkBuilder
     // Each declared base class and interface must be a base of the type in .NET.
     private static void CheckBases(ManifestType type, INamedTypeSymbol symbol)
     {
-        HashSet<string> NetBaseSet = new(TranslationSession.GetNetBases(symbol).Select(Identifiers.GetTypeReference), StringComparer.Ordinal);
+        HashSet<string> NetBaseSet = new(TypeRules.GetNetBases(symbol).Select(Identifiers.GetTypeReference), StringComparer.Ordinal);
         IEnumerable<string> DeclaredList = type.BaseClass is string BaseClass ? type.Interfaces.Prepend(BaseClass) : type.Interfaces;
 
         foreach (string Base in DeclaredList)

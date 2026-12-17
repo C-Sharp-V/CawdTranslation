@@ -114,7 +114,7 @@ internal sealed partial class TranslationSession
     // function {:axiom} Elements(): BoundedSeq<<<elementType>>>, with reads this unless the function reads no mutable state.
     private void WriteElementsRedeclaration(DafnyWriter writer, INamedTypeSymbol collection, ManifestType declaredType, Counterpart counterpart, ref bool isFirst)
     {
-        ITypeSymbol ElementType = GetEnumerableElementType(collection) ?? throw new InvalidOperationException($"The collection {collection.ToDisplayString()} has no element type.");
+        ITypeSymbol ElementType = TypeRules.GetEnumerableElementType(collection) ?? throw new InvalidOperationException($"The collection {collection.ToDisplayString()} has no element type.");
 
         WriteSeparator(writer, ref isFirst);
         writer.WriteText($"function {{:axiom}} {ElementsName}(): {BoundedSequenceName}<", counterpart);
@@ -133,7 +133,7 @@ internal sealed partial class TranslationSession
         WithNullableFormContext(method, p =>
         {
             WriteParameters(writer, p, syntax: null);
-            WriteReturns(writer, GetResultType(p), GetReferenceParameters(p), counterpart, Location.None, FrameworkMethodCanThrow(method));
+            WriteReturns(writer, TypeRules.GetResultType(p), DeclarationRules.GetReferenceParameters(p), counterpart, Location.None, FrameworkMethodCanThrow(method));
         });
         writer.WriteLine();
         WriteFrame(writer, counterpart);
@@ -207,8 +207,8 @@ internal sealed partial class TranslationSession
     // The translated type argument of each type parameter of a constructed class, including those of its containing types, by the name of the type parameter.
     private Dictionary<string, string> GetTypeArgumentTable(INamedTypeSymbol constructedClass, Counterpart counterpart)
     {
-        List<ITypeParameterSymbol> ParameterList = GetAllTypeParameters(constructedClass.OriginalDefinition);
-        List<ITypeSymbol> ArgumentList = GetAllTypeArguments(constructedClass);
+        List<ITypeParameterSymbol> ParameterList = TypeRules.GetAllTypeParameters(constructedClass.OriginalDefinition);
+        List<ITypeSymbol> ArgumentList = TypeRules.GetAllTypeArguments(constructedClass);
         Dictionary<string, string> ArgumentTable = new(StringComparer.Ordinal);
 
         for (int i = 0; i < ParameterList.Count; i++)

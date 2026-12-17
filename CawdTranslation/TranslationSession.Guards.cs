@@ -21,7 +21,7 @@ internal sealed partial class TranslationSession
     private const string ArgumentOutOfRangeExceptionName = "System.ArgumentOutOfRangeException";
     private const string CallerArgumentExpressionName = "System.Runtime.CompilerServices.CallerArgumentExpressionAttribute";
 
-    private static readonly ImmutableHashSet<string> GuardClassSet = ImmutableHashSet.Create(StringComparer.Ordinal, ArgumentNullExceptionName, ArgumentExceptionName, ArgumentOutOfRangeExceptionName);
+    private static readonly ImmutableHashSet<string> GuardClassSet = ImmutableHashSet.Create(StringComparer.Ordinal, ArgumentNullExceptionName, TypeRules.ArgumentExceptionName, ArgumentOutOfRangeExceptionName);
 
     // The asserted condition of the comparison helpers of ArgumentOutOfRangeException: the operator, and the constant compared with x, or null if x is compared with y.
     private static readonly ImmutableDictionary<string, (string Operator, string? Constant)> ComparisonGuardTable = new Dictionary<string, (string Operator, string? Constant)>
@@ -65,7 +65,7 @@ internal sealed partial class TranslationSession
             return ClassName == ArgumentNullExceptionName && ParameterList.Length == 2 && ParameterList[0].Type.SpecialType == SpecialType.System_Object;
 
         if (method.Name is ThrowIfNullOrEmptyName or ThrowIfNullOrWhiteSpaceName)
-            return ClassName == ArgumentExceptionName && ParameterList.Length == 2 && ParameterList[0].Type.SpecialType == SpecialType.System_String;
+            return ClassName == TypeRules.ArgumentExceptionName && ParameterList.Length == 2 && ParameterList[0].Type.SpecialType == SpecialType.System_String;
 
         if (ClassName != ArgumentOutOfRangeExceptionName || !ComparisonGuardTable.TryGetValue(method.Name, out (string Operator, string? Constant) Guard))
             return false;
@@ -88,13 +88,13 @@ internal sealed partial class TranslationSession
         IMethodSymbol Method = invocation.TargetMethod;
         Location CallLocation = invocation.Syntax.GetLocation();
         Counterpart CallCounterpart = Counterpart.Of(invocation.Syntax);
-        IOperation X = StripImplicitConversion(GetArgument(invocation, 0));
+        IOperation X = OperationRules.StripImplicitConversion(GetArgument(invocation, 0));
         ITypeSymbol? XType = X.Type;
 
         if (Method.Name == ThrowIfNullName && AttributeRules.GetFullName(GetGuardClass(Method)) == ArgumentNullExceptionName)
             return WriteNullGuard(context, X, CallCounterpart, CallLocation);
 
-        if (Method.Name is ThrowIfNullOrEmptyName or ThrowIfNullOrWhiteSpaceName && AttributeRules.GetFullName(GetGuardClass(Method)) == ArgumentExceptionName)
+        if (Method.Name is ThrowIfNullOrEmptyName or ThrowIfNullOrWhiteSpaceName && AttributeRules.GetFullName(GetGuardClass(Method)) == TypeRules.ArgumentExceptionName)
         {
             WriteStringGuard(context, X, Method.Name == ThrowIfNullOrEmptyName, CallCounterpart, CallLocation);
             return true;
@@ -109,7 +109,7 @@ internal sealed partial class TranslationSession
         }
 
         DafnyWriter Left = TranslateValue(context, X);
-        DafnyWriter? Right = Guard.Constant is null ? TranslateValue(context, StripImplicitConversion(GetArgument(invocation, 1))) : null;
+        DafnyWriter? Right = Guard.Constant is null ? TranslateValue(context, OperationRules.StripImplicitConversion(GetArgument(invocation, 1))) : null;
         DafnyWriter Writer = context.Writer;
 
         Writer.WriteText("assert (", CallCounterpart);
@@ -141,19 +141,16 @@ internal sealed partial class TranslationSession
         };
 
         return Tested is not null &&
-               StripImplicitConversion(Tested) is IOperation Operand and (IParameterReferenceOperation or ILocalReferenceOperation) &&
-               IsNeverNull(GetDeclaredType(Operand));
+               OperationRules.StripImplicitConversion(Tested) is IOperation Operand and (IParameterReferenceOperation or ILocalReferenceOperation) &&
+               TypeRules.IsNeverNull(OperationRules.GetDeclaredType(Operand));
     }
 
     private static IOperation GetArgument(IInvocationOperation invocation, int ordinal)
         => invocation.Arguments.First(p => p.Parameter?.Ordinal == ordinal).Value;
 
-    private static IOperation StripImplicitConversion(IOperation operation)
-        => operation is IConversionOperation { IsImplicit: true } Conversion ? StripImplicitConversion(Conversion.Operand) : operation;
-
     // Integer types and char for the comparisons with zero and the ordered comparisons, and the types with a direct == for ThrowIfEqual and ThrowIfNotEqual.
     private static bool IsGuardOperandType(ITypeSymbol type, bool isOrdered)
-        => IsIntegerType(type) || type.SpecialType == SpecialType.System_Char || (!isOrdered && type is INamedTypeSymbol Named && IsSimpleEquality(Named));
+        => TypeRules.IsIntegerType(type) || type.SpecialType == SpecialType.System_Char || (!isOrdered && type is INamedTypeSymbol Named && TypeRules.IsSimpleEquality(Named));
 
     // assert x != null && x.Length > 0, or assert !string.IsNullOrWhiteSpace(x), with the framework functions of System.String.
     private void WriteStringGuard(BodyContext context, IOperation x, bool isNullOrEmpty, Counterpart counterpart, Location location)
@@ -201,15 +198,15 @@ internal sealed partial class TranslationSession
         ITypeSymbol? Type = x.Type;
 
         // mpq_t and mpz_t are Nullable values if their declared type can be null, and are never null otherwise.
-        if (IsExternalValueType(Type) && !CanBeNull(GetDeclaredType(x)))
+        if (TypeRules.IsExternalValueType(Type) && !TypeRules.CanBeNull(OperationRules.GetDeclaredType(x)))
             return false;
 
-        bool IsNullableValue = Type?.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T || IsExternalValueType(Type);
+        bool IsNullableValue = Type?.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T || TypeRules.IsExternalValueType(Type);
 
-        if (Type is null || !(IsNullableValue || IsClosureType(Type) || IsFuncType(Type) || Type.TypeKind is TypeKind.Class or TypeKind.Interface or TypeKind.Array))
+        if (Type is null || !(IsNullableValue || TypeRules.IsClosureType(Type) || TypeRules.IsFuncType(Type) || Type.TypeKind is TypeKind.Class or TypeKind.Interface or TypeKind.Array))
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedArgumentGuard, $"The argument {x.Syntax} of ThrowIfNull has a type that is not supported.", location);
 
-        if (IsFuncType(Type) || (!IsNullableValue && !CanBeNull(Type)))
+        if (TypeRules.IsFuncType(Type) || (!IsNullableValue && !TypeRules.CanBeNull(Type)))
             return false;
 
         DafnyWriter Value = TranslateValue(context, x);

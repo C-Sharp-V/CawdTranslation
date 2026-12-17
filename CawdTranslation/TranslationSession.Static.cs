@@ -11,36 +11,6 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 /// </content>
 internal sealed partial class TranslationSession
 {
-    /// <summary>
-    /// Gets the static fields of a class, other than <see langword="const"/> fields, including the backing fields of its static auto-properties, in the order of the parts and of declaration.
-    /// </summary>
-    /// <param name="type">The class.</param>
-    /// <returns>The fields.</returns>
-    public static List<InstanceField> GetStaticFields(INamedTypeSymbol type)
-    {
-        List<InstanceField> FieldList = [];
-
-        foreach (TypeDeclarationSyntax Part in GetDeclarations<TypeDeclarationSyntax>(type))
-        {
-            foreach (MemberDeclarationSyntax Member in Part.Members)
-            {
-                if (Member is FieldDeclarationSyntax Declaration)
-                {
-                    foreach (VariableDeclaratorSyntax Declarator in Declaration.Declaration.Variables)
-                        if (type.GetMembers(Declarator.Identifier.ValueText).OfType<IFieldSymbol>().FirstOrDefault() is IFieldSymbol { IsStatic: true, IsConst: false } Field)
-                            FieldList.Add(new(Field, Field.Type, Declarator.Identifier, Declarator.Initializer, Field.IsReadOnly, Field.IsRequired));
-                }
-                else if (Member is PropertyDeclarationSyntax PropertySyntax && IsAutoProperty(PropertySyntax) &&
-                         type.GetMembers(PropertySyntax.Identifier.ValueText).OfType<IPropertySymbol>().FirstOrDefault() is IPropertySymbol { IsStatic: true } Property)
-                {
-                    FieldList.Add(new(Property, Property.Type, PropertySyntax.Identifier, PropertySyntax.Initializer, Property.SetMethod is null || Property.SetMethod.IsInitOnly, Property.IsRequired));
-                }
-            }
-        }
-
-        return FieldList;
-    }
-
     // The static state is a trait with the static fields, and the function that returns its single instance.
     private void WriteStaticState(DafnyWriter writer, INamedTypeSymbol type, List<InstanceField> staticFields, Counterpart nameCounterpart, Location location)
     {
@@ -84,7 +54,7 @@ internal sealed partial class TranslationSession
     /// <param name="counterpart">The counterpart of the tokens.</param>
     public void WriteStaticFieldAccess(DafnyWriter writer, ISymbol member, Counterpart counterpart)
     {
-        writer.Write(GetTypeName(member.ContainingType, IdentifierKind.StaticStateFunction, GetLocation(member)), counterpart);
+        writer.Write(GetTypeName(member.ContainingType, IdentifierKind.StaticStateFunction, DeclarationRules.GetLocation(member)), counterpart);
         writer.WriteText("().", counterpart);
         writer.Write(GetFieldName(member), counterpart);
     }
@@ -173,7 +143,7 @@ internal sealed partial class TranslationSession
         foreach (IFieldSymbol Field in type.GetMembers().OfType<IFieldSymbol>().Where(p => p.IsConst && !p.IsImplicitlyDeclared))
         {
             CheckAttributes(Field, AttributeTarget.Other);
-            WriteType(new DafnyWriter(), Field.Type, Counterpart.Approximate, GetLocation(Field));
+            WriteType(new DafnyWriter(), Field.Type, Counterpart.Approximate, DeclarationRules.GetLocation(Field));
         }
     }
 

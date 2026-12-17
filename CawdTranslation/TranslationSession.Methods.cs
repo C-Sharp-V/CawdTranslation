@@ -14,7 +14,6 @@ using Microsoft.CodeAnalysis.Operations;
 internal sealed partial class TranslationSession
 {
     private const string FrameClause = "modifies (iset o: object {:nowarn} | true)";
-    private const string ArgumentExceptionName = "System.ArgumentException";
 
     private readonly Dictionary<IMethodSymbol, bool> ThrowTable = new(SymbolEqualityComparer.Default);
     private readonly HashSet<IMethodSymbol> ThrowInProgressSet = new(SymbolEqualityComparer.Default);
@@ -34,7 +33,7 @@ internal sealed partial class TranslationSession
             return Cached;
 
         // The Invoke method of a delegate type cannot throw, since a closure cannot (see the Closures section).
-        if (Method.MethodKind == MethodKind.DelegateInvoke && IsClosureType(Method.ContainingType))
+        if (Method.MethodKind == MethodKind.DelegateInvoke && TypeRules.IsClosureType(Method.ContainingType))
             return Remember(Method, false);
 
         // ToFrozenDictionary throws for two equal keys, which a precondition cannot exclude, since the comparer is not known to Dafny.
@@ -166,7 +165,7 @@ internal sealed partial class TranslationSession
         ExpressionSyntax? Thrown = node is ThrowStatementSyntax Statement ? Statement.Expression : ((ThrowExpressionSyntax)node).Expression;
 
         for (ITypeSymbol? Type = Thrown is null ? null : model.GetTypeInfo(Thrown).Type; Type is not null; Type = Type.BaseType)
-            if (Type is INamedTypeSymbol Named && AttributeRules.GetFullName(Named) == ArgumentExceptionName)
+            if (Type is INamedTypeSymbol Named && AttributeRules.GetFullName(Named) == TypeRules.ArgumentExceptionName)
                 return true;
 
         return false;
@@ -295,14 +294,14 @@ internal sealed partial class TranslationSession
         writer.Write(name, nameCounterpart);
         WriteMethodTypeParameters(writer, method, syntax.TypeParameterList, nameCounterpart);
         WriteParameters(writer, method, syntax.ParameterList);
-        WriteReturns(writer, GetResultType(method), GetReferenceParameters(method), Counterpart.Of(syntax.ReturnType), syntax.ReturnType.GetLocation(), isThrowing);
+        WriteReturns(writer, TypeRules.GetResultType(method), DeclarationRules.GetReferenceParameters(method), Counterpart.Of(syntax.ReturnType), syntax.ReturnType.GetLocation(), isThrowing);
         writer.WriteLine();
         WriteFrameWithContracts(writer, method, nameCounterpart, isThrowing);
     }
 
     private void WriteMethodTypeParameters(DafnyWriter writer, IMethodSymbol method, TypeParameterListSyntax? syntax, Counterpart nameCounterpart)
     {
-        List<NullableForm> FormList = GetNullableForms(method, GetLocation(method));
+        List<NullableForm> FormList = GetNullableForms(method, DeclarationRules.GetLocation(method));
 
         if (method.TypeParameters.IsEmpty && FormList.Count == 0)
             return;
@@ -323,7 +322,7 @@ internal sealed partial class TranslationSession
             if (HasBounds)
                 WriteTypeParameter(writer, method.TypeParameters[i], addedCounterpart: null);
             else
-                writer.Write(GetTypeParameterName(method.TypeParameters[i], GetLocation(method.TypeParameters[i])), CounterpartOf(method.TypeParameters[i]));
+                writer.Write(GetTypeParameterName(method.TypeParameters[i], DeclarationRules.GetLocation(method.TypeParameters[i])), CounterpartOf(method.TypeParameters[i]));
         }
 
         WriteNullableForms(writer, FormList, nameCounterpart, isFirst: method.TypeParameters.IsEmpty);
@@ -382,17 +381,17 @@ internal sealed partial class TranslationSession
     // A constructor cannot have out or ref parameters, since a Dafny constructor has no return values.
     private static void CheckParameter(IMethodSymbol method, IParameterSymbol parameter)
     {
-        Location ParameterLocation = GetLocation(parameter);
+        Location ParameterLocation = DeclarationRules.GetLocation(parameter);
 
         // The attributes of a parameter without source, such as those that the compiler emits for nullable annotations, are not written by the developer.
         if (!parameter.DeclaringSyntaxReferences.IsEmpty)
             CheckAttributes(parameter, AttributeTarget.Parameter);
 
         // An out parameter is implicitly scoped. The scoped modifier of a span only restricts where the span escapes, and is ignored.
-        if ((parameter.ScopedKind != ScopedKind.None && parameter.RefKind != RefKind.Out && !IsScopedSpan(parameter)) || (parameter.IsParams && !IsSupportedParamsType(parameter.Type)))
+        if ((parameter.ScopedKind != ScopedKind.None && parameter.RefKind != RefKind.Out && !IsScopedSpan(parameter)) || (parameter.IsParams && !TypeRules.IsSupportedParamsType(parameter.Type)))
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedParameterModifier, $"The modifier of the parameter {parameter.Name} is not supported.", ParameterLocation);
 
-        if (method.MethodKind == MethodKind.Constructor && IsReferenceParameter(parameter))
+        if (method.MethodKind == MethodKind.Constructor && DeclarationRules.IsReferenceParameter(parameter))
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedParameterModifier, $"The {(parameter.RefKind == RefKind.Out ? "out" : "ref")} parameter {parameter.Name} of the constructor {method.ToDisplayString()} is not supported.", ParameterLocation);
     }
 
@@ -408,9 +407,9 @@ internal sealed partial class TranslationSession
 
         // A sequence parameter is the sequence of its argument, evaluated at the call.
         if (IsSequenceParameter(parameter) && type is INamedTypeSymbol { TypeArguments: [ITypeSymbol ElementType] })
-            WriteSequenceParameterType(writer, ElementType, TypeCounterpart, GetLocation(parameter));
+            WriteSequenceParameterType(writer, ElementType, TypeCounterpart, DeclarationRules.GetLocation(parameter));
         else
-            WriteType(writer, type, TypeCounterpart, GetLocation(parameter));
+            WriteType(writer, type, TypeCounterpart, DeclarationRules.GetLocation(parameter));
     }
 
     /// <summary>
@@ -419,14 +418,7 @@ internal sealed partial class TranslationSession
     /// <param name="parameter">The parameter.</param>
     /// <returns>The name.</returns>
     public string GetIncomingName(IParameterSymbol parameter)
-        => GetName(IdentifierKind.IncomingValue, Identifiers.GetLocalId(GetContainerId(parameter.ContainingSymbol), parameter.Name), parameter.Name, GetLocation(parameter));
-
-    // The out and ref parameters of a method, which are translated to additional return values. An in or ref readonly parameter is a plain parameter.
-    private static List<IParameterSymbol> GetReferenceParameters(IMethodSymbol method)
-        => [.. method.Parameters.Where(IsReferenceParameter)];
-
-    private static bool IsReferenceParameter(IParameterSymbol parameter)
-        => parameter.RefKind is RefKind.Ref or RefKind.Out;
+        => GetName(IdentifierKind.IncomingValue, Identifiers.GetLocalId(DeclarationRules.GetContainerId(parameter.ContainingSymbol), parameter.Name), parameter.Name, DeclarationRules.GetLocation(parameter));
 
     // A method that can throw returns an Outcome, of () if the C# method returns void, or of a tuple with the values of its out and ref parameters.
     // A method that cannot throw returns the values of its out and ref parameters after its result.
@@ -463,7 +455,7 @@ internal sealed partial class TranslationSession
         foreach (IParameterSymbol Parameter in referenceParameters)
         {
             writer.WriteText(", ", counterpart);
-            WriteType(writer, Parameter.Type, CounterpartOf(Parameter), GetLocation(Parameter));
+            WriteType(writer, Parameter.Type, CounterpartOf(Parameter), DeclarationRules.GetLocation(Parameter));
         }
 
         if (IsTuple)
@@ -493,7 +485,7 @@ internal sealed partial class TranslationSession
             IsFirst = false;
             writer.Write(GetParameterName(Parameter), ParameterCounterpart);
             writer.WriteText(": ", ParameterCounterpart);
-            WriteType(writer, Parameter.Type, ParameterCounterpart, GetLocation(Parameter));
+            WriteType(writer, Parameter.Type, ParameterCounterpart, DeclarationRules.GetLocation(Parameter));
         }
     }
 
@@ -515,11 +507,11 @@ internal sealed partial class TranslationSession
     {
         List<string> TargetList = [];
 
-        if (isThrowing || GetResultType(method) is not null)
+        if (isThrowing || TypeRules.GetResultType(method) is not null)
             TargetList.Add("result");
 
         if (!isThrowing)
-            TargetList.AddRange(GetReferenceParameters(method).Select(GetParameterName));
+            TargetList.AddRange(DeclarationRules.GetReferenceParameters(method).Select(GetParameterName));
 
         IEnumerable<string> Arguments = method.Parameters.Where(p => p.RefKind != RefKind.Out).Select(p => p.RefKind == RefKind.Ref ? GetIncomingName(p) : GetParameterName(p));
 
@@ -533,7 +525,7 @@ internal sealed partial class TranslationSession
         writer.Write(implementationName, nameCounterpart);
 
         if (!method.TypeParameters.IsEmpty)
-            writer.WriteText($"<{string.Join(", ", method.TypeParameters.Select(p => GetTypeParameterName(p, GetLocation(p))))}>", nameCounterpart);
+            writer.WriteText($"<{string.Join(", ", method.TypeParameters.Select(p => GetTypeParameterName(p, DeclarationRules.GetLocation(p))))}>", nameCounterpart);
 
         writer.WriteText($"({string.Join(", ", Arguments)});", nameCounterpart);
         writer.WriteLine();
@@ -563,8 +555,8 @@ internal sealed partial class TranslationSession
     /// <exception cref="UnsupportedException">A statement is not supported.</exception>
     private void WriteBody(DafnyWriter writer, IMethodSymbol method, BlockSyntax? body, IEnumerable<StatementSyntax> statements, ArrowExpressionClauseSyntax? expressionBody, Counterpart nameCounterpart, bool isThrowing, Action<BodyContext>? prologue = null)
     {
-        List<IParameterSymbol> ReferenceParameters = method.MethodKind == MethodKind.Constructor ? [] : GetReferenceParameters(method);
-        bool ReturnsVoid = method.MethodKind == MethodKind.Constructor ? method.ReturnsVoid : GetResultType(method) is null;
+        List<IParameterSymbol> ReferenceParameters = method.MethodKind == MethodKind.Constructor ? [] : DeclarationRules.GetReferenceParameters(method);
+        bool ReturnsVoid = method.MethodKind == MethodKind.Constructor ? method.ReturnsVoid : TypeRules.GetResultType(method) is null;
         Counterpart OpenCounterpart = body is not null ? Counterpart.Of(body.OpenBraceToken) : expressionBody is not null ? Counterpart.Of(expressionBody.ArrowToken) : nameCounterpart;
         Counterpart CloseCounterpart = body is not null ? Counterpart.Of(body.CloseBraceToken) : OpenCounterpart;
 
@@ -645,7 +637,7 @@ internal sealed partial class TranslationSession
             if (isThrowing)
             {
                 writer.WriteText(": ", ParameterCounterpart);
-                WriteType(writer, Parameter.Type, ParameterCounterpart, GetLocation(Parameter));
+                WriteType(writer, Parameter.Type, ParameterCounterpart, DeclarationRules.GetLocation(Parameter));
             }
 
             if (IsRef)

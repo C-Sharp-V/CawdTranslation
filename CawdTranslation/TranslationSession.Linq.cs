@@ -91,7 +91,7 @@ internal sealed partial class TranslationSession
     private static bool IsSupportedOverload(IMethodSymbol method, IInvocationOperation invocation)
     {
         ImmutableArray<IParameterSymbol> ParameterList = method.Parameters;
-        bool HasFunction = ParameterList.Length == 2 && IsFuncType(ParameterList[1].Type) && ((INamedTypeSymbol)ParameterList[1].Type).TypeArguments.Length == 2;
+        bool HasFunction = ParameterList.Length == 2 && TypeRules.IsFuncType(ParameterList[1].Type) && ((INamedTypeSymbol)ParameterList[1].Type).TypeArguments.Length == 2;
 
         return method.Name switch
         {
@@ -150,7 +150,7 @@ internal sealed partial class TranslationSession
     /// <returns><see langword="true"/> if the expression is a source; otherwise, <see langword="false"/>.</returns>
     private bool TryWriteSequence(DafnyWriter writer, IOperation source, Counterpart counterpart)
     {
-        IOperation Source = StripImplicitConversion(source);
+        IOperation Source = OperationRules.StripImplicitConversion(source);
 
         if (Source is IInvocationOperation Invocation && IsLinqChain(Invocation))
         {
@@ -165,7 +165,7 @@ internal sealed partial class TranslationSession
             return true;
         }
 
-        ITypeSymbol Type = GetDeclaredType(Source);
+        ITypeSymbol Type = OperationRules.GetDeclaredType(Source);
 
         if (Type is IArrayTypeSymbol { Rank: 1 })
         {

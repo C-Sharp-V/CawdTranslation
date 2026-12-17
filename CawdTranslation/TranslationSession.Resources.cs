@@ -34,18 +34,18 @@ internal sealed partial class TranslationSession
         ForEachStatementInfo Info = Model.GetForEachStatementInfo(statement);
         ILocalSymbol? Local = statement is ForEachStatementSyntax Simple ? Model.GetDeclaredSymbol(Simple) : null;
         IOperation Collection = GetOperation<IOperation>(statement.Expression);
-        ITypeSymbol CollectionType = GetDeclaredType(Collection);
+        ITypeSymbol CollectionType = OperationRules.GetDeclaredType(Collection);
         ITypeSymbol ElementType = Info.ElementType ?? throw new InvalidOperationException($"The foreach statement {statement} has no element type.");
         bool IsArray = CollectionType is IArrayTypeSymbol { Rank: 1 };
-        bool IsSpanCollection = IsSpan(CollectionType);
+        bool IsSpanCollection = TypeRules.IsSpan(CollectionType);
         bool IsIndexed = IsArray || IsSpanCollection;
-        bool IsChain = IsLinqChain(StripImplicitConversion(Collection)) || IsSequenceParameterReference(Collection);
+        bool IsChain = IsLinqChain(OperationRules.StripImplicitConversion(Collection)) || IsSequenceParameterReference(Collection);
         Location CollectionLocation = statement.Expression.GetLocation();
 
         if (!IsArray && !IsChain && !IsFrameworkCollection(CollectionType))
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedCollection, $"The collection {statement.Expression} of type {CollectionType.ToDisplayString()} is not an array, a framework collection or a LINQ chain.", CollectionLocation);
 
-        if (IsChain && StripImplicitConversion(Collection) is IInvocationOperation StatefulChain && IsStatefulLinqCall(StatefulChain))
+        if (IsChain && OperationRules.StripImplicitConversion(Collection) is IInvocationOperation StatefulChain && IsStatefulLinqCall(StatefulChain))
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedLinqCall, $"The LINQ chain {statement.Expression} has a lambda that reads mutable state or has effects, and is the collection of a foreach statement.", CollectionLocation);
 
         if (!Info.ElementConversion.IsImplicit)
@@ -120,7 +120,7 @@ internal sealed partial class TranslationSession
 
                 Writer.WriteText($"{Index} := {Index} + 1;", ForeachCounterpart);
                 Writer.WriteLine();
-                WriteDeconstructionTargets(context, GetTargetTuple(GetOperation<IOperation>(Deconstructed.Variable)), Item, ElementType);
+                WriteDeconstructionTargets(context, OperationRules.GetTargetTuple(GetOperation<IOperation>(Deconstructed.Variable)), Item, ElementType);
             }
 
             WriteJumpTargetBody(context, new JumpTarget(JumpTargetKind.Loop, 0, HasHoistedCondition: false), () => WriteStatements(context, GetStatements(statement.Statement)));
@@ -143,11 +143,11 @@ internal sealed partial class TranslationSession
             CheckFollowedBase(variableType, elementType, "The iteration variable", location);
             writer.Append(element);
         }
-        else if (conversion.IsNumeric && IsNumericSource(elementType) && IsIntegerType(variableType))
+        else if (conversion.IsNumeric && TypeRules.IsNumericSource(elementType) && TypeRules.IsIntegerType(variableType))
         {
             WriteNumericConversion(writer, p => p.Append(element), elementType, variableType, counterpart);
         }
-        else if (conversion.IsNullable && IsNullableOf(variableType, elementType))
+        else if (conversion.IsNullable && TypeRules.IsNullableOf(variableType, elementType))
         {
             WriteNullableWrap(writer, element, counterpart);
         }
@@ -177,10 +177,10 @@ internal sealed partial class TranslationSession
         }
 
         IOperation Resource = GetOperation<IOperation>(statement.Expression ?? throw new InvalidOperationException($"The using statement {statement} has no resource."));
-        ITypeSymbol Type = GetDeclaredType(Resource);
+        ITypeSymbol Type = OperationRules.GetDeclaredType(Resource);
 
         // A resource of mpq_t or mpz_t is a value, and its disposal has no effect: only an expression that contains a hoisted part is evaluated.
-        if (IsExternalValueType(Type))
+        if (TypeRules.IsExternalValueType(Type))
         {
             if (NeedsHoisting(Resource))
                 _ = WriteValueTemporary(context, TranslateValue(context, Resource, isDirect: true), Type, UsingCounterpart, statement.GetLocation());
@@ -220,7 +220,7 @@ internal sealed partial class TranslationSession
         WriteDeclarator(context, declaration, Declarator, counterpart);
 
         // The disposal of mpq_t or mpz_t has no effect, and the variable is declared as without using.
-        if (IsExternalValueType(Local.Type))
+        if (TypeRules.IsExternalValueType(Local.Type))
         {
             WriteUsingDeclarators(context, declaration, index + 1, isAwait, counterpart, writeBody);
             return;
@@ -251,7 +251,7 @@ internal sealed partial class TranslationSession
         Call.Write(GetName(IdentifierKind.Method, Identifiers.GetSignature(GetRootMethod(Dispose.OriginalDefinition)), Dispose.Name, location), counterpart);
         Call.WriteText("()", counterpart);
 
-        if (CanBeNull(type))
+        if (TypeRules.CanBeNull(type))
         {
             context.Writer.WriteText("if ", counterpart);
             context.Writer.Append(resource);
@@ -270,11 +270,11 @@ internal sealed partial class TranslationSession
     {
         if (CanThrow(method))
         {
-            _ = WriteThrowingCall(context, GetResultType(method), call, counterpart);
+            _ = WriteThrowingCall(context, TypeRules.GetResultType(method), call, counterpart);
             return;
         }
 
-        if (GetResultType(method) is not null)
+        if (TypeRules.GetResultType(method) is not null)
             context.Writer.WriteText("var _ := ", counterpart);
 
         context.Writer.Append(call);
@@ -292,7 +292,7 @@ internal sealed partial class TranslationSession
         Counterpart LockCounterpart = Counterpart.Of(statement.LockKeyword);
         Location LockLocation = statement.GetLocation();
         IOperation Expression = GetOperation<IOperation>(statement.Expression);
-        ITypeSymbol Type = GetDeclaredType(Expression);
+        ITypeSymbol Type = OperationRules.GetDeclaredType(Expression);
         bool IsLock = Type is INamedTypeSymbol LockType && AttributeRules.GetFullName(LockType) == LockName;
 
         if (Type is not INamedTypeSymbol { TypeKind: TypeKind.Class or TypeKind.Interface } Named)

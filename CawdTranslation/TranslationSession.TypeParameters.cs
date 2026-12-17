@@ -20,7 +20,7 @@ internal sealed partial class TranslationSession
     /// <exception cref="UnsupportedException">A constraint is not supported.</exception>
     public void WriteTypeParameters(DafnyWriter writer, INamedTypeSymbol type, Counterpart nameCounterpart)
     {
-        List<ITypeParameterSymbol> ParameterList = GetAllTypeParameters(type);
+        List<ITypeParameterSymbol> ParameterList = TypeRules.GetAllTypeParameters(type);
 
         if (ParameterList.Count == 0)
             return;
@@ -50,15 +50,7 @@ internal sealed partial class TranslationSession
     /// <param name="type">The declared type.</param>
     /// <param name="counterpart">The counterpart of the tokens.</param>
     public void WriteOwnTypeArguments(DafnyWriter writer, INamedTypeSymbol type, Counterpart counterpart)
-        => WriteTypeArguments(writer, type, counterpart, GetLocation(type));
-
-    private static List<ITypeParameterSymbol> GetAllTypeParameters(INamedTypeSymbol type)
-    {
-        List<ITypeParameterSymbol> ParameterList = type.ContainingType is INamedTypeSymbol Containing ? GetAllTypeParameters(Containing) : [];
-        ParameterList.AddRange(type.TypeParameters);
-
-        return ParameterList;
-    }
+        => WriteTypeArguments(writer, type, counterpart, DeclarationRules.GetLocation(type));
 
     private static TypeParameterListSyntax? GetTypeParameterList(INamedTypeSymbol type)
         => type.DeclaringSyntaxReferences.Select(p => p.GetSyntax()).OfType<TypeDeclarationSyntax>().Select(p => p.TypeParameterList).FirstOrDefault(p => p is not null);
@@ -66,7 +58,7 @@ internal sealed partial class TranslationSession
     // A type parameter of a containing type has the name of the nested type as the counterpart of all its tokens.
     private void WriteTypeParameter(DafnyWriter writer, ITypeParameterSymbol typeParameter, Counterpart? addedCounterpart)
     {
-        Location ParameterLocation = GetLocation(typeParameter);
+        Location ParameterLocation = DeclarationRules.GetLocation(typeParameter);
         CheckAttributes(typeParameter, AttributeTarget.Other);
         writer.Write(GetTypeParameterName(typeParameter, ParameterLocation), addedCounterpart ?? CounterpartOf(typeParameter));
 

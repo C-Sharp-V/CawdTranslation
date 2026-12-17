@@ -28,7 +28,7 @@ internal sealed partial class TranslationSession
 
         IOperation Exception = GetOperation<IOperation>(exception);
 
-        if (IsArgumentException(Exception.Type))
+        if (TypeRules.IsArgumentException(Exception.Type))
         {
             context.Writer.WriteText("assert false;", keyword);
             context.Writer.WriteLine();
@@ -346,9 +346,9 @@ internal sealed partial class TranslationSession
     private void WriteCoalesce(DafnyWriter writer, ICoalesceOperation coalesce)
     {
         Counterpart OperatorCounterpart = coalesce.Syntax is BinaryExpressionSyntax Syntax ? Counterpart.Of(Syntax.OperatorToken) : Counterpart.Of(coalesce.Syntax);
-        ITypeSymbol LeftType = GetDeclaredType(coalesce.Value);
+        ITypeSymbol LeftType = OperationRules.GetDeclaredType(coalesce.Value);
 
-        if (IsNullableValueType(LeftType))
+        if (TypeRules.IsNullableValueType(LeftType))
         {
             WriteNullableCoalesce(writer, coalesce, OperatorCounterpart);
             return;
@@ -360,7 +360,7 @@ internal sealed partial class TranslationSession
         if (LeftType.TypeKind is not (TypeKind.Class or TypeKind.Interface or TypeKind.Array))
             throw UnsupportedException.Create(UnsupportedCode.NullCoalescingOperand, $"The left operand {coalesce.Value.Syntax} of ?? has a type that is not supported.", coalesce.Syntax.GetLocation());
 
-        if (!CanBeNull(LeftType))
+        if (!TypeRules.CanBeNull(LeftType))
         {
             WriteValue(writer, coalesce.Value);
             return;

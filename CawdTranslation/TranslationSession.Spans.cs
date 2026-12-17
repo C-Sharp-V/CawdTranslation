@@ -15,16 +15,6 @@ using Microsoft.CodeAnalysis.Operations;
 /// </content>
 internal sealed partial class TranslationSession
 {
-    /// <summary>
-    /// The documentation comment ID of <see cref="System.ReadOnlySpan{T}"/>.
-    /// </summary>
-    public const string ReadOnlySpanId = "T:System.ReadOnlySpan`1";
-
-    /// <summary>
-    /// The documentation comment ID of <see cref="System.Span{T}"/>.
-    /// </summary>
-    public const string WritableSpanId = "T:System.Span`1";
-
     private const string FromArrayName = "FromArray";
     private const string FromStringName = "FromString";
     private const string AsReadOnlyName = "AsReadOnly";
@@ -43,47 +33,17 @@ internal sealed partial class TranslationSession
     /// </summary>
     public static ImmutableArray<string> WritableSpanModelNames { get; } = ["Valid", "Objects", FromArrayName, AsReadOnlyName, SetItemName];
 
-    /// <summary>
-    /// Gets whether a type is <see cref="System.ReadOnlySpan{T}"/>, with any type argument.
-    /// </summary>
-    /// <param name="type">The type.</param>
-    /// <returns><see langword="true"/> if the type is a read-only span; otherwise, <see langword="false"/>.</returns>
-    private static bool IsReadOnlySpan(ITypeSymbol? type)
-        => type is INamedTypeSymbol Named && Named.OriginalDefinition.GetDocumentationCommentId() == ReadOnlySpanId;
-
-    /// <summary>
-    /// Gets whether a type is <see cref="System.Span{T}"/>, with any type argument.
-    /// </summary>
-    /// <param name="type">The type.</param>
-    /// <returns><see langword="true"/> if the type is a writable span; otherwise, <see langword="false"/>.</returns>
-    private static bool IsWritableSpan(ITypeSymbol? type)
-        => type is INamedTypeSymbol Named && Named.OriginalDefinition.GetDocumentationCommentId() == WritableSpanId;
-
-    // A span of either type.
-    private static bool IsSpan(ITypeSymbol? type)
-        => IsReadOnlySpan(type) || IsWritableSpan(type);
-
     // The indexer of a writable span, whose element is written with SetItem.
     private static bool IsWritableSpanElement(IPropertySymbol property)
-        => property.IsIndexer && IsWritableSpan(property.ContainingType);
-
-    // A params parameter is supported for a single-dimensional array and for a read-only span. The arguments of a params Span<T> parameter would be a new buffer.
-    private static bool IsSupportedParamsType(ITypeSymbol type)
-        => type is IArrayTypeSymbol { Rank: 1 } || IsReadOnlySpan(type);
+        => property.IsIndexer && TypeRules.IsWritableSpan(property.ContainingType);
 
     // The scoped modifier of a parameter of a span type, which only restricts where C# lets the span escape.
     private static bool IsScopedSpan(IParameterSymbol parameter)
-        => parameter.ScopedKind == ScopedKind.ScopedValue && IsSpan(parameter.Type);
+        => parameter.ScopedKind == ScopedKind.ScopedValue && TypeRules.IsSpan(parameter.Type);
 
     // An implicit span conversion of C# 14, from an array, a string or another span, without a user-defined operator.
     private static bool IsSpanConversion(IConversionOperation conversion)
         => conversion.GetConversion().IsSpan;
-
-    // A stackalloc expression, which C# gives as a writable span. Roslyn has no operation of its own for it.
-    private static bool IsStackAlloc(IOperation operation)
-        => operation.Kind == OperationKind.None &&
-           operation.Syntax is StackAllocArrayCreationExpressionSyntax or ImplicitStackAllocArrayCreationExpressionSyntax &&
-           IsWritableSpan(operation.Type);
 
     // The span over a new array: new <<elementType>>[<<length>>], or the array display of the elements of the initializer, whose length C# requires to be that
     // of the initializer. The operations of the expression are the length, followed by the elements of the initializer, if any.
@@ -149,13 +109,13 @@ internal sealed partial class TranslationSession
         Counterpart ValueCounterpart = Counterpart.Of(conversion.Operand.Syntax);
         ITypeSymbol? Source = conversion.Operand.Type;
 
-        if (conversion.Type is not INamedTypeSymbol Destination || !IsSpan(Destination))
+        if (conversion.Type is not INamedTypeSymbol Destination || !TypeRules.IsSpan(Destination))
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedExpression, $"The conversion of {conversion.Operand.Syntax} from {Source?.ToDisplayString()} to {conversion.Type?.ToDisplayString()} is not supported.", ConversionLocation);
 
-        if (Source is INamedTypeSymbol { IsRefLikeType: true } RefStruct && !IsSpan(RefStruct))
+        if (Source is INamedTypeSymbol { IsRefLikeType: true } RefStruct && !TypeRules.IsSpan(RefStruct))
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedSymbolKind, $"The structure {RefStruct.ToDisplayString()} is a ref struct.", ConversionLocation, RefStruct);
 
-        if (Source is INamedTypeSymbol WritableSource && IsWritableSpan(WritableSource) && IsReadOnlySpan(Destination) && WritableSource.TypeArguments[0].Equals(Destination.TypeArguments[0], SymbolEqualityComparer.Default))
+        if (Source is INamedTypeSymbol WritableSource && TypeRules.IsWritableSpan(WritableSource) && TypeRules.IsReadOnlySpan(Destination) && WritableSource.TypeArguments[0].Equals(Destination.TypeArguments[0], SymbolEqualityComparer.Default))
         {
             WriteValue(writer, conversion.Operand);
             writer.Write(".", ValueCounterpart);
@@ -165,7 +125,7 @@ internal sealed partial class TranslationSession
         }
 
         string FunctionName = Source is IArrayTypeSymbol ? FromArrayName :
-                              Source?.SpecialType == SpecialType.System_String && IsReadOnlySpan(Destination) ? FromStringName :
+                              Source?.SpecialType == SpecialType.System_String && TypeRules.IsReadOnlySpan(Destination) ? FromStringName :
                               string.Empty;
 
         if (FunctionName.Length == 0)

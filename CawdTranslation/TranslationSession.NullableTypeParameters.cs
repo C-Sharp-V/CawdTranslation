@@ -40,7 +40,7 @@ internal sealed partial class TranslationSession
         // A method with source that overrides or implements the root method would need the nullable form of a type parameter of its type: only a root method
         // that cannot be overridden or implemented has one, and T? stays not supported in the others, which the framework excludes, as IComparer<T>.Compare.
         if (IsSealedMember(Root))
-            FormList.AddRange(GetAllTypeParameters(Root.ContainingType).Where(AnnotatedSet.Contains).Select(p => new NullableForm(p, GetTypeNullableFormName(Root, p, location))));
+            FormList.AddRange(TypeRules.GetAllTypeParameters(Root.ContainingType).Where(AnnotatedSet.Contains).Select(p => new NullableForm(p, GetTypeNullableFormName(Root, p, location))));
 
         // A Dafny constructor has no type parameters.
         return FormList.Count == 0 ? FormList :
@@ -124,7 +124,7 @@ internal sealed partial class TranslationSession
 
         for (INamedTypeSymbol? Current = type; Current is not null; Current = Current.ContainingType)
         {
-            IEnumerable<INamedTypeSymbol> Candidates = GetNetBases(Current).Prepend(Current);
+            IEnumerable<INamedTypeSymbol> Candidates = TypeRules.GetNetBases(Current).Prepend(Current);
 
             if (Candidates.FirstOrDefault(p => SymbolEqualityComparer.Default.Equals(p.OriginalDefinition, Declaring)) is INamedTypeSymbol Constructed)
                 return Constructed.TypeArguments[typeParameter.Ordinal];
@@ -150,8 +150,8 @@ internal sealed partial class TranslationSession
 
         IMethodSymbol? PreviousContext = NullableFormContext;
         Dictionary<ITypeParameterSymbol, ITypeSymbol>? PreviousTable = NullableFormArgumentTable;
-        List<ITypeParameterSymbol> ParameterList = GetAllTypeParameters(signature.OriginalDefinition.ContainingType);
-        List<ITypeSymbol> ArgumentList = GetAllTypeArguments(signature.ContainingType);
+        List<ITypeParameterSymbol> ParameterList = TypeRules.GetAllTypeParameters(signature.OriginalDefinition.ContainingType);
+        List<ITypeSymbol> ArgumentList = TypeRules.GetAllTypeArguments(signature.ContainingType);
 
         NullableFormContext = signature;
         NullableFormArgumentTable = new(SymbolEqualityComparer.Default);

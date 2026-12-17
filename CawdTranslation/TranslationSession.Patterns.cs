@@ -1,6 +1,5 @@
 namespace CSharpV.Cawd.Translation;
 
-using System;
 using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -11,9 +10,6 @@ using Microsoft.CodeAnalysis.Operations;
 /// </content>
 internal sealed partial class TranslationSession
 {
-    private static bool HasPatternVariables(IPatternOperation pattern)
-        => pattern.DescendantsAndSelf().Any(p => p is IDeclarationPatternOperation { DeclaredSymbol: not null } or IRecursivePatternOperation { DeclaredSymbol: not null });
-
     // var <<#name>>: <<type>>; for each pattern variable and each out variable of an expression, written before the statement that contains it, since such a
     // variable is in scope in the enclosing block. The pattern variables of switch sections are declared by the switch statement.
     private void DeclarePatternVariables(BodyContext context, IOperation operation)
@@ -43,7 +39,7 @@ internal sealed partial class TranslationSession
         Writer.Write(GetLocalName(local), counterpart);
         Writer.Write(":", counterpart);
         Writer.WriteSpace();
-        WriteType(Writer, local.Type, counterpart, GetLocation(local));
+        WriteType(Writer, local.Type, counterpart, DeclarationRules.GetLocation(local));
         Writer.Write(";", counterpart);
         Writer.WriteLine();
     }
@@ -52,12 +48,12 @@ internal sealed partial class TranslationSession
     private void WriteIsPattern(DafnyWriter writer, IIsPatternOperation isPattern)
     {
         Counterpart IsCounterpart = isPattern.Syntax is IsPatternExpressionSyntax Syntax ? Counterpart.Of(Syntax.IsKeyword) : Counterpart.Of(isPattern.Syntax);
-        ITypeSymbol InputType = GetDeclaredType(isPattern.Value);
+        ITypeSymbol InputType = OperationRules.GetDeclaredType(isPattern.Value);
         DafnyWriter Value = new();
 
         WriteValue(Value, isPattern.Value);
 
-        if (!HasPatternVariables(isPattern.Pattern))
+        if (!OperationRules.HasPatternVariables(isPattern.Pattern))
         {
             WritePatternCondition(writer, isPattern.Pattern, Value, InputType, IsCounterpart);
             return;
@@ -86,16 +82,6 @@ internal sealed partial class TranslationSession
         writer.Write(Test, IsCounterpart);
     }
 
-    // The type of a value, with the nullable annotation of the variable, parameter or field it reads, which the operation doesn't always give.
-    private static ITypeSymbol GetDeclaredType(IOperation operation)
-        => operation switch
-        {
-            IParameterReferenceOperation Parameter => Parameter.Parameter.Type,
-            ILocalReferenceOperation Local => Local.Local.Type,
-            IFieldReferenceOperation Field => Field.Field.Type,
-            _ => operation.Type ?? throw new InvalidOperationException($"The expression {operation.Syntax} has no type."),
-        };
-
     // <<value>> is <<type>>, which C# never negates: <<value>> is not <<type>> is a pattern.
     private void WriteIsType(DafnyWriter writer, IIsTypeOperation isType)
     {
@@ -103,7 +89,7 @@ internal sealed partial class TranslationSession
         DafnyWriter Value = new();
 
         WriteValue(Value, isType.ValueOperand);
-        WriteTypeCondition(writer, GetDeclaredType(isType.ValueOperand), isType.TypeOperand, Value, IsCounterpart, isType.Syntax.GetLocation());
+        WriteTypeCondition(writer, OperationRules.GetDeclaredType(isType.ValueOperand), isType.TypeOperand, Value, IsCounterpart, isType.Syntax.GetLocation());
     }
 
     /// <summary>
@@ -167,9 +153,9 @@ internal sealed partial class TranslationSession
     // (<<value>> != null && <<value>> is <<type>>) for a derived type, without the comparison with null if the value cannot be null.
     private void WriteTypeCondition(DafnyWriter writer, ITypeSymbol inputType, ITypeSymbol matchedType, DafnyWriter value, Counterpart counterpart, Location location)
     {
-        bool CanValueBeNull = CanBeNull(inputType);
+        bool CanValueBeNull = TypeRules.CanBeNull(inputType);
 
-        if (IsExternalValueType(inputType) && SymbolEqualityComparer.Default.Equals(inputType.OriginalDefinition, matchedType.OriginalDefinition))
+        if (TypeRules.IsExternalValueType(inputType) && SymbolEqualityComparer.Default.Equals(inputType.OriginalDefinition, matchedType.OriginalDefinition))
         {
             if (CanValueBeNull)
             {
@@ -181,7 +167,7 @@ internal sealed partial class TranslationSession
                 writer.Write("true", counterpart);
             }
         }
-        else if (IsNullableOf(inputType, matchedType))
+        else if (TypeRules.IsNullableOf(inputType, matchedType))
         {
             writer.Append(value);
             writer.WriteText(".HasValue?", counterpart);
@@ -194,7 +180,7 @@ internal sealed partial class TranslationSession
         {
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedPattern, $"The type pattern {matchedType.ToDisplayString()} is not supported.", location);
         }
-        else if (IsSameOrBase(Matched, inputType))
+        else if (TypeRules.IsSameOrBase(Matched, inputType))
         {
             CheckFollowedBase(Matched, inputType, $"The type pattern {matchedType.ToDisplayString()}", location);
 
@@ -209,7 +195,7 @@ internal sealed partial class TranslationSession
                 writer.Write("true", counterpart);
             }
         }
-        else if (IsSameOrBase(inputType, Matched))
+        else if (TypeRules.IsSameOrBase(inputType, Matched))
         {
             CheckFollowedBase(inputType, Matched, $"The type pattern {matchedType.ToDisplayString()}", location);
             writer.Write("(", counterpart);
@@ -230,9 +216,6 @@ internal sealed partial class TranslationSession
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedPattern, $"The type pattern {matchedType.ToDisplayString()} is not related to the type {inputType.ToDisplayString()}.", location);
         }
     }
-
-    private static bool IsNullableOf(ITypeSymbol inputType, ITypeSymbol underlyingType)
-        => inputType is INamedTypeSymbol Nullable && Nullable.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T && Nullable.TypeArguments[0].Equals(underlyingType, SymbolEqualityComparer.Default);
 
     // <<value>> as <<trait>>, followed by the conversion to the subset type of a class with invariants: l_<<#name>>(<<value>> as <<trait>>).
     private void WriteConvertedValue(DafnyWriter writer, DafnyWriter value, INamedTypeSymbol type, Counterpart counterpart, Location location)
@@ -263,14 +246,14 @@ internal sealed partial class TranslationSession
     {
         bool IsNull = constant.ConstantValue.HasValue && constant.ConstantValue.Value is null;
 
-        if (IsNullableValueType(inputType))
+        if (TypeRules.IsNullableValueType(inputType))
         {
             WriteNullableConstantCondition(writer, value, constant, IsNull, counterpart);
             return;
         }
 
         // In a contract condition, the test always fails, as for a comparison with null.
-        if (IsNull && Counterpart.IsConditionTree(location.SourceTree) && IsNeverNull(inputType))
+        if (IsNull && Counterpart.IsConditionTree(location.SourceTree) && TypeRules.IsNeverNull(inputType))
         {
             writer.Write("false", counterpart);
         }
@@ -278,21 +261,21 @@ internal sealed partial class TranslationSession
         {
             WriteStringFunction(writer, (INamedTypeSymbol)inputType, EqualityOperatorName, p => p.Append(value), p => WriteValue(p, constant), counterpart, location, constant.Syntax.ToString());
         }
-        else if (IsNull && IsExternalValueType(inputType) && CanBeNull(inputType))
+        else if (IsNull && TypeRules.IsExternalValueType(inputType) && TypeRules.CanBeNull(inputType))
         {
             writer.Append(value);
             writer.WriteText(".NoValue?", counterpart);
         }
         else if (IsNull)
         {
-            if (!CanBeNull(inputType))
+            if (!TypeRules.CanBeNull(inputType))
                 throw UnsupportedException.Create(UnsupportedCode.NullComparison, $"A value of type {inputType.ToDisplayString()} is compared with null, but its type cannot be null.", location);
 
             writer.Write("(", counterpart);
             writer.Append(value);
             writer.WriteText(" == null)", counterpart);
         }
-        else if (inputType is INamedTypeSymbol Named && IsSimpleEquality(Named))
+        else if (inputType is INamedTypeSymbol Named && TypeRules.IsSimpleEquality(Named))
         {
             writer.Write("(", counterpart);
             writer.Append(value);
@@ -328,13 +311,13 @@ internal sealed partial class TranslationSession
     // (<<value>> <<operator>> <<constant>>), for an integer type, char or an enum, or the comparison function of the model for float and double.
     private void WriteRelationalCondition(DafnyWriter writer, ITypeSymbol inputType, DafnyWriter value, IRelationalPatternOperation relational, Counterpart counterpart)
     {
-        if (IsFloatType(inputType) && FloatComparisonTable.TryGetValue(relational.OperatorKind, out string? Function))
+        if (TypeRules.IsFloatType(inputType) && FloatComparisonTable.TryGetValue(relational.OperatorKind, out string? Function))
         {
             WriteFloatFunction(writer, relational, Function, p => p.Append(value), p => WriteValue(p, relational.Value));
             return;
         }
 
-        if (!(IsIntegerType(inputType) || inputType.SpecialType == SpecialType.System_Char || inputType.TypeKind == TypeKind.Enum) || !ComparisonOperatorTable.TryGetValue(relational.OperatorKind, out string? Operator))
+        if (!(TypeRules.IsIntegerType(inputType) || inputType.SpecialType == SpecialType.System_Char || inputType.TypeKind == TypeKind.Enum) || !ComparisonOperatorTable.TryGetValue(relational.OperatorKind, out string? Operator))
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedPattern, $"The pattern {relational.Syntax} is not supported.", relational.Syntax.GetLocation());
 
         writer.Write("(", counterpart);
@@ -354,7 +337,7 @@ internal sealed partial class TranslationSession
             _ => null,
         };
 
-        if (MatchedType is not INamedTypeSymbol { TypeKind: TypeKind.Class or TypeKind.Interface } Matched || IsSameOrBase(Matched, inputType))
+        if (MatchedType is not INamedTypeSymbol { TypeKind: TypeKind.Class or TypeKind.Interface } Matched || TypeRules.IsSameOrBase(Matched, inputType))
         {
             narrowedType = inputType;
             return value;
@@ -400,16 +383,16 @@ internal sealed partial class TranslationSession
         main.Write(GetLocalName(Local), VariableCounterpart);
         main.WriteText(" := ", VariableCounterpart);
 
-        if (IsExternalValueType(inputType) && CanBeNull(inputType) && !CanBeNull(Local.Type))
+        if (TypeRules.IsExternalValueType(inputType) && TypeRules.CanBeNull(inputType) && !TypeRules.CanBeNull(Local.Type))
         {
             main.Append(value);
             main.WriteText(".Value", VariableCounterpart);
         }
-        else if (Declaration.MatchesNull || Declaration.MatchedType is not INamedTypeSymbol Matched || Matched.Equals(inputType, SymbolEqualityComparer.Default) || IsSameOrBase(Matched, inputType))
+        else if (Declaration.MatchesNull || Declaration.MatchedType is not INamedTypeSymbol Matched || Matched.Equals(inputType, SymbolEqualityComparer.Default) || TypeRules.IsSameOrBase(Matched, inputType))
         {
             main.Append(value);
         }
-        else if (IsNullableOf(inputType, Matched))
+        else if (TypeRules.IsNullableOf(inputType, Matched))
         {
             main.Append(value);
             main.WriteText(".Value", VariableCounterpart);

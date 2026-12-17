@@ -20,12 +20,6 @@ internal sealed partial class TranslationSession
     // The implementation method of the extension member being written, whose first parameter is the receiver of the block.
     private IMethodSymbol? CurrentExtensionImplementation;
 
-    private static bool IsExtensionMember(ISymbol member)
-        => member.ContainingType is { IsExtension: true };
-
-    private static IMethodSymbol GetExtensionImplementation(IMethodSymbol member)
-        => member.OriginalDefinition.AssociatedExtensionImplementation ?? throw new InvalidOperationException($"The extension member {member.Name} has no implementation method.");
-
     // The receiver of an extension block is represented by the first parameter of the implementation method of the member being written.
     private IParameterSymbol GetImplementationReceiver(IParameterSymbol receiver)
         => CurrentExtensionImplementation is IMethodSymbol { Parameters.IsEmpty: false } Implementation ? Implementation.Parameters[0] : receiver;
@@ -41,7 +35,7 @@ internal sealed partial class TranslationSession
     // An extension block must have a receiver without modifier, and members that are methods or properties. Its guard polyfills are accepted and not translated.
     private static void CheckExtensionBlock(INamedTypeSymbol extension)
     {
-        Location BlockLocation = GetLocation(extension);
+        Location BlockLocation = DeclarationRules.GetLocation(extension);
 
         if (extension.ExtensionParameter is IParameterSymbol { RefKind: not RefKind.None } or IParameterSymbol { ScopedKind: not ScopedKind.None })
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedExtensionMember, $"The receiver of the extension block for {extension.ExtensionParameter.Type.ToDisplayString()} has a modifier.", BlockLocation);
@@ -51,7 +45,7 @@ internal sealed partial class TranslationSession
 
         foreach (ISymbol Member in extension.GetMembers().Where(p => !p.IsImplicitlyDeclared))
         {
-            Location MemberLocation = GetLocation(Member);
+            Location MemberLocation = DeclarationRules.GetLocation(Member);
 
             if (Member is IMethodSymbol { MethodKind: MethodKind.UserDefinedOperator or MethodKind.Conversion })
                 throw UnsupportedException.Create(UnsupportedCode.UnsupportedExtensionMember, $"The extension operator {Member.Name} is not supported.", MemberLocation);
@@ -88,7 +82,7 @@ internal sealed partial class TranslationSession
         CheckAttributes(method, AttributeTarget.Other);
 
         Counterpart NameCounterpart = Counterpart.Of(syntax.Identifier);
-        IMethodSymbol Implementation = GetExtensionImplementation(method);
+        IMethodSymbol Implementation = DeclarationRules.GetExtensionImplementation(method);
         bool IsThrowing = CanThrow(method);
 
         WithExtensionImplementation(Implementation, () =>
@@ -118,7 +112,7 @@ internal sealed partial class TranslationSession
 
         if (property.GetMethod is IMethodSymbol Getter)
         {
-            IMethodSymbol Implementation = GetExtensionImplementation(Getter);
+            IMethodSymbol Implementation = DeclarationRules.GetExtensionImplementation(Getter);
 
             IsFirst = false;
             WithExtensionImplementation(Implementation, () =>
@@ -140,7 +134,7 @@ internal sealed partial class TranslationSession
 
         if (property.SetMethod is IMethodSymbol Setter)
         {
-            IMethodSymbol Implementation = GetExtensionImplementation(Setter);
+            IMethodSymbol Implementation = DeclarationRules.GetExtensionImplementation(Setter);
             bool IsThrowing = CanThrow(Setter);
 
             WriteSeparator(writer, ref IsFirst);
@@ -170,7 +164,7 @@ internal sealed partial class TranslationSession
     // static method <<#name>>(<<parameters>>) returns (<<results>>), followed by the frame clause, or static function <<#name>>(<<parameters>>): <<type>>.
     private void WriteExtensionHeader(DafnyWriter writer, IMethodSymbol member, IMethodSymbol implementation, string kind, Counterpart nameCounterpart, bool isThrowing)
     {
-        Location NameLocation = GetLocation(member);
+        Location NameLocation = DeclarationRules.GetLocation(member);
 
         writer.Write("static", nameCounterpart);
         writer.WriteSpace();
@@ -205,7 +199,7 @@ internal sealed partial class TranslationSession
             return;
         }
 
-        WriteReturns(writer, GetResultType(implementation), GetReferenceParameters(implementation), nameCounterpart, NameLocation, isThrowing);
+        WriteReturns(writer, TypeRules.GetResultType(implementation), DeclarationRules.GetReferenceParameters(implementation), nameCounterpart, NameLocation, isThrowing);
         writer.WriteLine();
         WriteFrameWithContracts(writer, member, nameCounterpart, isThrowing);
     }
@@ -241,7 +235,7 @@ internal sealed partial class TranslationSession
     // those of the member.
     private void WriteExtensionAccessorName(DafnyWriter writer, IMethodSymbol member, Counterpart counterpart, Location location)
     {
-        IMethodSymbol Implementation = GetExtensionImplementation(member);
+        IMethodSymbol Implementation = DeclarationRules.GetExtensionImplementation(member);
         List<ITypeSymbol> TypeArgumentList = [.. member.ContainingType.TypeArguments, .. member.TypeArguments];
 
         CheckStringTypeArguments(member.ContainingType.TypeParameters, member.ContainingType.TypeArguments, location);
@@ -291,13 +285,13 @@ internal sealed partial class TranslationSession
         IMethodSymbol Accessor = property.Property.SetMethod ?? property.Property.GetMethod ?? throw new InvalidOperationException($"The property {property.Property.Name} has no accessor.");
         DafnyWriter Prefix = new();
 
-        WriteStaticPrefix(Prefix, GetExtensionImplementation(Accessor).ContainingType, NameCounterpart, TargetLocation);
+        WriteStaticPrefix(Prefix, DeclarationRules.GetExtensionImplementation(Accessor).ContainingType, NameCounterpart, TargetLocation);
 
         if (property.Instance is IOperation Instance)
         {
             DafnyWriter Receiver = Instance is IParameterReferenceOperation or ILocalReferenceOperation
                 ? TranslateValue(context, Instance)
-                : WriteValueTemporary(context, TranslateValue(context, Instance, isDirect: true), GetDeclaredType(Instance), Counterpart.Of(Instance.Syntax), TargetLocation);
+                : WriteValueTemporary(context, TranslateValue(context, Instance, isDirect: true), OperationRules.GetDeclaredType(Instance), Counterpart.Of(Instance.Syntax), TargetLocation);
 
             ExtensionReceiverTable[Prefix] = Receiver;
         }

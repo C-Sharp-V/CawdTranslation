@@ -13,7 +13,7 @@ internal sealed partial class TranslationSession
 {
     private void WriteSwitchExpression(DafnyWriter writer, ISwitchExpressionOperation switchExpression)
     {
-        ITypeSymbol InputType = GetDeclaredType(switchExpression.Value);
+        ITypeSymbol InputType = OperationRules.GetDeclaredType(switchExpression.Value);
 
         if (IsInlineSwitch(switchExpression))
             WriteInlineSwitch(writer, switchExpression, InputType);
@@ -27,7 +27,7 @@ internal sealed partial class TranslationSession
         ISwitchExpressionArmOperation Last = switchExpression.Arms[^1];
 
         return Last.Pattern is IDiscardPatternOperation && Last.Guard is null &&
-               switchExpression.Arms.All(p => !HasPatternVariables(p.Pattern) && (p.Guard is null || !NeedsHoisting(p.Guard)) && !NeedsHoisting(p.Value));
+               switchExpression.Arms.All(p => !OperationRules.HasPatternVariables(p.Pattern) && (p.Guard is null || !NeedsHoisting(p.Guard)) && !NeedsHoisting(p.Value));
     }
 
     private static Counterpart GetSwitchCounterpart(ISwitchExpressionOperation switchExpression)
@@ -128,7 +128,7 @@ internal sealed partial class TranslationSession
         WritePatternCondition(Condition, Arm.Pattern, value, inputType, ArmCounterpart);
         WriteTemporary(context, Test, p => p.Write("bool", ArmCounterpart), Condition, ArmCounterpart);
 
-        if (HasPatternVariables(Arm.Pattern) || Arm.Guard is not null)
+        if (OperationRules.HasPatternVariables(Arm.Pattern) || Arm.Guard is not null)
         {
             Main.WriteText($"if {Test}", ArmCounterpart);
             Main.WriteLine();
@@ -160,7 +160,7 @@ internal sealed partial class TranslationSession
     // <<result>> := <<value>>;, or the translation of the throw statement for a throw expression.
     private void WriteArmResult(BodyContext context, ISwitchExpressionArmOperation arm, string result, Counterpart counterpart)
     {
-        if (StripImplicitConversion(arm.Value) is IThrowOperation Throw)
+        if (OperationRules.StripImplicitConversion(arm.Value) is IThrowOperation Throw)
         {
             WriteThrowOperation(context, Throw);
             return;

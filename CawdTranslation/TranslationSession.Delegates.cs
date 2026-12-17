@@ -14,7 +14,7 @@ internal sealed partial class TranslationSession
     // trait <<#name>><<typeParameters>> extends object { <<invoke>> }, where invoke is the Invoke method, with the frame clause of all methods.
     private void TranslateDelegate(INamedTypeSymbol type)
     {
-        DelegateDeclarationSyntax Declaration = GetDeclarations<DelegateDeclarationSyntax>(type)[0];
+        DelegateDeclarationSyntax Declaration = DeclarationRules.GetDeclarations<DelegateDeclarationSyntax>(type)[0];
         Location TypeLocation = Declaration.Identifier.GetLocation();
         Counterpart NameCounterpart = Counterpart.Of(Declaration.Identifier);
 
@@ -24,7 +24,7 @@ internal sealed partial class TranslationSession
 
         DafnyWriter Writer = new();
         string Name = GetTypeName(type, IdentifierKind.Trait, TypeLocation);
-        List<ITypeParameterSymbol> TypeParameterList = GetAllTypeParameters(type);
+        List<ITypeParameterSymbol> TypeParameterList = TypeRules.GetAllTypeParameters(type);
 
         Writer.WriteText($"trait {Name}", NameCounterpart);
 

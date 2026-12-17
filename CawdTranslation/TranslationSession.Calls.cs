@@ -137,7 +137,7 @@ internal sealed partial class TranslationSession
         if (IsUntranslatedRecordMember(invocation.TargetMethod))
             throw UnsupportedException.Create(UnsupportedCode.RecordGeneratedMemberCall, $"The method {invocation.TargetMethod.ToDisplayString()} is generated for a record, or is its GetHashCode method, and is not translated.", CallLocation);
 
-        if (IsExtensionMember(invocation.TargetMethod))
+        if (DeclarationRules.IsExtensionMember(invocation.TargetMethod))
         {
             WriteExtensionCall(writer, invocation);
             return;
@@ -170,7 +170,7 @@ internal sealed partial class TranslationSession
     {
         BodyContext Context = GetCurrentBody(call);
         Counterpart CallCounterpart = Counterpart.Of(call.Syntax);
-        ITypeSymbol? ResultType = GetResultType(method);
+        ITypeSymbol? ResultType = TypeRules.GetResultType(method);
 
         // The call that creates a task is written in place, and its exception is tested when the task is awaited.
         if (Context.DeferredCall == call)
@@ -323,9 +323,9 @@ internal sealed partial class TranslationSession
     private void WriteStaticPrefix(DafnyWriter writer, INamedTypeSymbol type, Counterpart counterpart, Location location)
     {
         // The static members of an integer type or of char are declared in its newtype, which has a fixed name, and those of float and double in FloatValue.
-        if (SpecialTypeNameTable.TryGetValue(type.SpecialType, out string? SpecialName) || IsFloatType(type))
+        if (TypeRules.SpecialTypeNameTable.TryGetValue(type.SpecialType, out string? SpecialName) || TypeRules.IsFloatType(type))
         {
-            writer.Write(SpecialName ?? FloatValueName, counterpart);
+            writer.Write(SpecialName ?? TypeRules.FloatValueName, counterpart);
             writer.Write(".", counterpart);
             return;
         }
@@ -383,7 +383,7 @@ internal sealed partial class TranslationSession
 
             // A constant of an integer type or of char is a number, which Dafny would read with the following dot as a decimal number, and whose type is
             // inferred: (<<constant>> as <<type>>). is written instead.
-            case IOperation { ConstantValue.HasValue: true, Type.SpecialType: not SpecialType.System_Boolean and SpecialType ConstantType } when SpecialTypeNameTable.TryGetValue(ConstantType, out string? ConstantTypeName):
+            case IOperation { ConstantValue.HasValue: true, Type.SpecialType: not SpecialType.System_Boolean and SpecialType ConstantType } when TypeRules.SpecialTypeNameTable.TryGetValue(ConstantType, out string? ConstantTypeName):
                 Counterpart ConstantCounterpart = Counterpart.Of(instance.Syntax);
 
                 writer.Write("(", ConstantCounterpart);
@@ -627,7 +627,7 @@ internal sealed partial class TranslationSession
         if (IsTaskMember(property.Property))
             throw UnsupportedException.Create(UnsupportedCode.AsynchronousCode, $"The member {property.Property.ToDisplayString()} of a task type is not supported here.", ReadLocation);
 
-        if (IsExtensionMember(property.Property))
+        if (DeclarationRules.IsExtensionMember(property.Property))
         {
             WriteExtensionPropertyRead(writer, property);
             return;

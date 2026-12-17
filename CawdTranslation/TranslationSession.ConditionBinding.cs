@@ -170,7 +170,7 @@ internal sealed partial class TranslationSession
     private static string? GetReturnTypeText(IMethodSymbol member, SyntaxNode declaration)
         => declaration switch
         {
-            MethodDeclarationSyntax Method when IsTaskType(member.ReturnType) => GetTaskResultText(Method.ReturnType),
+            MethodDeclarationSyntax Method when TypeRules.IsTaskType(member.ReturnType) => GetTaskResultText(Method.ReturnType),
             MethodDeclarationSyntax Method when !member.ReturnsVoid => Method.ReturnType.ToString(),
             BasePropertyDeclarationSyntax Property when member.MethodKind == MethodKind.PropertyGet => Property.Type.ToString(),
             _ => null,
@@ -241,7 +241,7 @@ internal sealed partial class TranslationSession
                         clause.Value.DescendantNodesAndSelf().Any(p => HasSideEffect(p) || p is BaseExpressionSyntax) ||
                         ReferencesInaccessibleOrOutSymbol(model, clause.Value, synthetic, condition) ||
                         AccessesProtectedMemberOutsideThis(operation) ||
-                        (Member.MethodKind == MethodKind.Constructor && !condition.IsPostcondition && UsesThis(operation));
+                        (Member.MethodKind == MethodKind.Constructor && !condition.IsPostcondition && OperationRules.UsesThis(operation));
 
         if (HasError)
             throw UnsupportedException.Create(UnsupportedCode.InvalidContractTag, $"The condition {condition.Text} of the {(condition.IsPostcondition ? PostconditionTagName : PreconditionTagName)} tag of {Member.ToDisplayString()} is not valid.", condition.Attribute.GetLocation());

@@ -10,34 +10,6 @@ using Microsoft.CodeAnalysis;
 /// </content>
 internal sealed partial class TranslationSession
 {
-    private const string FuncPrefix = "System.Func`";
-
-    // The datatype of the values of float and double, whose subset types are float32 and float64, and which declares the members of System.Single and
-    // System.Double (see the Floating Point section of the specification).
-    private const string FloatValueName = "FloatValue";
-
-    // The newtypes with fixed names of the exact rational and integer types of MpfrDotNet, which declare their members, recognized by their documentation
-    // comment ID since their assembly is not part of .NET (see the Exact Rationals section of the framework specification).
-    private static readonly ImmutableDictionary<string, string> ExternalValueTypeNameTable = new Dictionary<string, string>
-    {
-        ["T:MpirDotNet.mpq_t"] = "rational",
-        ["T:MpirDotNet.mpz_t"] = "integer",
-    }.ToImmutableDictionary();
-
-    private static readonly ImmutableDictionary<SpecialType, string> SpecialTypeNameTable = new Dictionary<SpecialType, string>
-    {
-        [SpecialType.System_Boolean] = "bool",
-        [SpecialType.System_SByte] = "int8",
-        [SpecialType.System_Byte] = "uint8",
-        [SpecialType.System_Int16] = "int16",
-        [SpecialType.System_UInt16] = "uint16",
-        [SpecialType.System_Int32] = "int32",
-        [SpecialType.System_UInt32] = "uint32",
-        [SpecialType.System_Int64] = "int64",
-        [SpecialType.System_UInt64] = "uint64",
-        [SpecialType.System_Char] = "char16",
-    }.ToImmutableDictionary();
-
     /// <summary>
     /// Writes the translation of a type. All its tokens have the same counterpart.
     /// </summary>
@@ -85,23 +57,10 @@ internal sealed partial class TranslationSession
         for (INamedTypeSymbol? Level = type; Level is not null; Level = Level.ContainingType)
             CheckStringTypeArguments(Level.TypeParameters, Level.TypeArguments, location);
 
-        List<ITypeSymbol> ArgumentList = GetAllTypeArguments(type);
+        List<ITypeSymbol> ArgumentList = TypeRules.GetAllTypeArguments(type);
 
         if (ArgumentList.Count > 0)
             WriteTypeList(writer, "<", ArgumentList, ">", counterpart, location);
-    }
-
-    /// <summary>
-    /// Gets the type arguments of a named type, preceded by those of its containing types, from the outermost.
-    /// </summary>
-    /// <param name="type">The named type.</param>
-    /// <returns>The type arguments.</returns>
-    public static List<ITypeSymbol> GetAllTypeArguments(INamedTypeSymbol type)
-    {
-        List<ITypeSymbol> ArgumentList = type.ContainingType is INamedTypeSymbol Containing ? GetAllTypeArguments(Containing) : [];
-        ArgumentList.AddRange(type.TypeArguments);
-
-        return ArgumentList;
     }
 
     private bool TryGetSpecialTypeName(ITypeSymbol type, Location location, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? name)
@@ -121,7 +80,7 @@ internal sealed partial class TranslationSession
         // nint and nuint have the size given by the options.
         name = type.SpecialType is SpecialType.System_IntPtr or SpecialType.System_UIntPtr
             ? $"{(type.SpecialType == SpecialType.System_UIntPtr ? "u" : string.Empty)}int{(options.NativeIntegerSize == NativeIntegerSize.Bits32 ? "32" : "64")}"
-            : SpecialTypeNameTable.GetValueOrDefault(type.SpecialType);
+            : TypeRules.SpecialTypeNameTable.GetValueOrDefault(type.SpecialType);
 
         return name is not null;
     }
@@ -133,7 +92,7 @@ internal sealed partial class TranslationSession
 
         writer.Write("array", counterpart);
 
-        if (CanBeNull(type))
+        if (TypeRules.CanBeNull(type))
             writer.Write("?", counterpart);
 
         WriteTypeList(writer, "<", [type.ElementType], ">", counterpart, location);
@@ -152,20 +111,20 @@ internal sealed partial class TranslationSession
 
     private void WriteNamedType(DafnyWriter writer, INamedTypeSymbol type, Counterpart counterpart, Location location)
     {
-        if (IsExternalValueType(type))
+        if (TypeRules.IsExternalValueType(type))
         {
             WriteExternalValueType(writer, type, counterpart, location);
             return;
         }
 
-        if (IsTaskType(type))
+        if (TypeRules.IsTaskType(type))
             throw UnsupportedException.Create(UnsupportedCode.AsynchronousCode, $"The task type {type.ToDisplayString()} is only supported as the return type of a method, or as the type of a task variable.", location);
 
         if (type.IsTupleType)
             WriteTupleType(writer, type, counterpart, location);
         else if (type.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T)
             WriteNullableValueType(writer, type, counterpart, location);
-        else if (IsFuncType(type))
+        else if (TypeRules.IsFuncType(type))
             WriteFunctionType(writer, type, counterpart, location);
         else
             WriteDeclaredOrClosureType(writer, type, counterpart, location);
@@ -182,7 +141,7 @@ internal sealed partial class TranslationSession
     private void WriteNullableValueType(DafnyWriter writer, INamedTypeSymbol type, Counterpart counterpart, Location location)
     {
         ITypeSymbol Underlying = type.TypeArguments[0];
-        bool IsSupported = IsIntegerType(Underlying) ||
+        bool IsSupported = TypeRules.IsIntegerType(Underlying) ||
                            Underlying.SpecialType is SpecialType.System_Boolean or SpecialType.System_Char ||
                            Underlying.TypeKind == TypeKind.Enum ||
                            Underlying.IsTupleType ||
@@ -198,7 +157,7 @@ internal sealed partial class TranslationSession
     // A closure type, a delegate type other than a Func type, is written as the trait of a class.
     private void WriteDeclaredOrClosureType(DafnyWriter writer, INamedTypeSymbol type, Counterpart counterpart, Location location)
     {
-        if (IsClosureType(type))
+        if (TypeRules.IsClosureType(type))
             CheckClosureType(type, location);
 
         WriteDeclaredType(writer, type, counterpart, location);
@@ -206,7 +165,7 @@ internal sealed partial class TranslationSession
 
     private void WriteFunctionType(DafnyWriter writer, INamedTypeSymbol type, Counterpart counterpart, Location location)
     {
-        if (CanBeNull(type))
+        if (TypeRules.CanBeNull(type))
             throw UnsupportedException.Create(UnsupportedCode.NullableFunction, $"The function type {type.ToDisplayString()} can be null.", location);
 
         List<ITypeSymbol> ParameterList = [.. type.TypeArguments.Take(type.TypeArguments.Length - 1)];
@@ -225,7 +184,7 @@ internal sealed partial class TranslationSession
     // A parameter type or a result type that is itself an arrow type is enclosed in parentheses.
     private void WriteArrowOperand(DafnyWriter writer, ITypeSymbol type, Counterpart counterpart, Location location)
     {
-        if (IsFuncType(type))
+        if (TypeRules.IsFuncType(type))
             WriteTypeList(writer, "(", [type], ")", counterpart, location);
         else
             WriteType(writer, type, counterpart, location);
@@ -265,9 +224,9 @@ internal sealed partial class TranslationSession
 
         RequireType(type);
 
-        if (!isTrait && Kind is IdentifierKind.Trait or IdentifierKind.Datatype && (HasInvariants(type) || IsSpan(type)))
+        if (!isTrait && Kind is IdentifierKind.Trait or IdentifierKind.Datatype && (HasInvariants(type) || TypeRules.IsSpan(type)))
         {
-            IdentifierKind SubsetKind = Kind == IdentifierKind.Trait && CanBeNull(type) ? IdentifierKind.NullableInvariantSubset : IdentifierKind.InvariantSubset;
+            IdentifierKind SubsetKind = Kind == IdentifierKind.Trait && TypeRules.CanBeNull(type) ? IdentifierKind.NullableInvariantSubset : IdentifierKind.InvariantSubset;
 
             writer.Write(GetTypeName(type, SubsetKind, location), counterpart);
             WriteTypeArguments(writer, type, counterpart, location);
@@ -276,7 +235,7 @@ internal sealed partial class TranslationSession
 
         writer.Write(GetTypeName(type, Kind, location), counterpart);
 
-        if (Kind is IdentifierKind.Trait or IdentifierKind.Interface && CanBeNull(type))
+        if (Kind is IdentifierKind.Trait or IdentifierKind.Interface && TypeRules.CanBeNull(type))
             writer.Write("?", counterpart);
 
         WriteTypeArguments(writer, type, counterpart, location);
@@ -308,13 +267,4 @@ internal sealed partial class TranslationSession
             ? GetName(IdentifierKind.TypeParameter, Id, Named.Name, location)
             : throw new UnsupportedException(Feature);
     }
-
-    // A class or interface type can be null unless its annotation is NotAnnotated, which includes the types of a nullable-disabled context.
-    private static bool CanBeNull(ITypeSymbol type)
-        => type.NullableAnnotation != NullableAnnotation.NotAnnotated;
-
-    private static bool IsIntegerType(ITypeSymbol type)
-        => type.SpecialType is SpecialType.System_SByte or SpecialType.System_Byte or SpecialType.System_Int16 or SpecialType.System_UInt16 or
-                               SpecialType.System_Int32 or SpecialType.System_UInt32 or SpecialType.System_Int64 or SpecialType.System_UInt64 or
-                               SpecialType.System_IntPtr or SpecialType.System_UIntPtr;
 }

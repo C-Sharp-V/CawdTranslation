@@ -16,7 +16,7 @@ internal sealed partial class TranslationSession
 {
     private void TranslateStructure(INamedTypeSymbol type)
     {
-        List<TypeDeclarationSyntax> Parts = GetDeclarations<TypeDeclarationSyntax>(type);
+        List<TypeDeclarationSyntax> Parts = DeclarationRules.GetDeclarations<TypeDeclarationSyntax>(type);
         Location TypeLocation = Parts[0].Identifier.GetLocation();
         Counterpart NameCounterpart = Counterpart.Of(Parts[0].Identifier);
 
@@ -32,7 +32,7 @@ internal sealed partial class TranslationSession
         DafnyWriter Writer = new();
         string Name = GetTypeName(type, IdentifierKind.Datatype, TypeLocation);
         string ConstructorName = GetTypeName(type, IdentifierKind.DatatypeConstructor, TypeLocation);
-        List<InstanceField> FieldList = GetInstanceFields(type);
+        List<InstanceField> FieldList = DeclarationRules.GetInstanceFields(type);
 
         Writer.Write("datatype", NameCounterpart);
         Writer.WriteSpace();
@@ -80,7 +80,7 @@ internal sealed partial class TranslationSession
         Writer.WriteLine();
         WriteInvariantDeclarations(Writer, type, NameCounterpart);
 
-        List<InstanceField> StaticFields = GetStaticFields(type);
+        List<InstanceField> StaticFields = DeclarationRules.GetStaticFields(type);
 
         CheckConstFields(type);
 
@@ -104,7 +104,7 @@ internal sealed partial class TranslationSession
     {
         foreach (ITypeParameterSymbol TypeParameter in type.TypeParameters)
             if (TypeParameter.HasReferenceTypeConstraint || TypeParameter.HasValueTypeConstraint || TypeParameter.HasUnmanagedTypeConstraint || TypeParameter.HasConstructorConstraint || !TypeParameter.ConstraintTypes.IsEmpty)
-                throw UnsupportedException.Create(UnsupportedCode.UnsupportedConstraint, $"The type parameter {TypeParameter.Name} of the structure {type.ToDisplayString()} has a constraint other than notnull.", GetLocation(TypeParameter));
+                throw UnsupportedException.Create(UnsupportedCode.UnsupportedConstraint, $"The type parameter {TypeParameter.Name} of the structure {type.ToDisplayString()} has a constraint other than notnull.", DeclarationRules.GetLocation(TypeParameter));
     }
 
     // A constructor is a static method that declares a local variable for each field, runs its body, then builds the value of the structure from the variables.
@@ -112,7 +112,7 @@ internal sealed partial class TranslationSession
     {
         ConstructorLink Link = GetLink(constructor);
         Counterpart NameCounterpart = GetConstructorCounterpart(Link);
-        Location NameLocation = GetLocation(constructor);
+        Location NameLocation = DeclarationRules.GetLocation(constructor);
         ConstructorDeclarationSyntax? Syntax = Link.Syntax;
 
         if (Syntax is not null)
@@ -264,7 +264,7 @@ internal sealed partial class TranslationSession
         => type.TypeKind == TypeKind.Struct && type.IsReadOnly &&
            (type.DeclaringSyntaxReferences.IsEmpty
                ? framework.TryGetType(type.OriginalDefinition, out ManifestType? DeclaredType) ? DeclaredType.HasDefault : IsExternalType(type.OriginalDefinition)
-               : GetInstanceFields(type.OriginalDefinition).All(p => HasDefault(p.Type)));
+               : DeclarationRules.GetInstanceFields(type.OriginalDefinition).All(p => HasDefault(p.Type)));
 
     // <<#constructorName>>(<<default1>>, ..., <<defaultN>>), with the default values of the fields, or <<#structure>><<typeArguments>>.<<#constructorName>> for a
     // structure without source, whose datatype has a constructor without fields.
@@ -281,10 +281,10 @@ internal sealed partial class TranslationSession
             return;
         }
 
-        writer.Write(GetTypeName(type, IdentifierKind.DatatypeConstructor, GetLocation(type)), counterpart);
+        writer.Write(GetTypeName(type, IdentifierKind.DatatypeConstructor, DeclarationRules.GetLocation(type)), counterpart);
         writer.Write("(", counterpart);
 
-        ImmutableArray<InstanceField> FieldList = [.. GetInstanceFields(type.OriginalDefinition)];
+        ImmutableArray<InstanceField> FieldList = [.. DeclarationRules.GetInstanceFields(type.OriginalDefinition)];
 
         for (int i = 0; i < FieldList.Length; i++)
         {

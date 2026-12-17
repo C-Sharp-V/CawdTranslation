@@ -82,7 +82,7 @@ internal sealed partial class TranslationSession
         => type switch
         {
             IArrayTypeSymbol Array => [Array.ElementType],
-            INamedTypeSymbol Named => GetAllTypeArguments(Named),
+            INamedTypeSymbol Named => TypeRules.GetAllTypeArguments(Named),
             _ => [],
         };
 }

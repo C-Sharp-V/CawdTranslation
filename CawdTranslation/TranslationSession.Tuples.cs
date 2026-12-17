@@ -66,10 +66,10 @@ internal sealed partial class TranslationSession
         Counterpart OperatorCounterpart = binary.Syntax is BinaryExpressionSyntax Syntax ? Counterpart.Of(Syntax.OperatorToken) : Counterpart.Of(binary.Syntax);
 
         // C# converts the operands to a common tuple type, and the translation compares the elements of the operands with their own types.
-        IOperation LeftOperand = StripImplicitConversion(binary.LeftOperand);
-        IOperation RightOperand = StripImplicitConversion(binary.RightOperand);
-        ITypeSymbol Type = GetDeclaredType(LeftOperand);
-        ITypeSymbol RightType = GetDeclaredType(RightOperand);
+        IOperation LeftOperand = OperationRules.StripImplicitConversion(binary.LeftOperand);
+        IOperation RightOperand = OperationRules.StripImplicitConversion(binary.RightOperand);
+        ITypeSymbol Type = OperationRules.GetDeclaredType(LeftOperand);
+        ITypeSymbol RightType = OperationRules.GetDeclaredType(RightOperand);
         DafnyWriter Left = new();
         DafnyWriter Right = new();
 
@@ -109,9 +109,9 @@ internal sealed partial class TranslationSession
                 continue;
             }
 
-            if (IsNullableOf(LeftElementType, RightElementType) || IsNullableOf(RightElementType, LeftElementType))
+            if (TypeRules.IsNullableOf(LeftElementType, RightElementType) || TypeRules.IsNullableOf(RightElementType, LeftElementType))
             {
-                bool IsLeftNullable = IsNullableOf(LeftElementType, RightElementType);
+                bool IsLeftNullable = TypeRules.IsNullableOf(LeftElementType, RightElementType);
 
                 WriteEquality(writer,
                               IsLeftNullable ? LeftElementType : RightElementType,
@@ -122,7 +122,7 @@ internal sealed partial class TranslationSession
                 continue;
             }
 
-            if (!IsNumericSource(LeftElementType) || !IsNumericSource(RightElementType))
+            if (!TypeRules.IsNumericSource(LeftElementType) || !TypeRules.IsNumericSource(RightElementType))
                 throw UnsupportedException.Create(UnsupportedCode.UnsupportedOperator, $"The comparison {binary.Syntax} compares tuple elements of types {LeftElementType.ToDisplayString()} and {RightElementType.ToDisplayString()}.", BinaryLocation);
 
             ITypeSymbol CommonType = Compilation.ClassifyCommonConversion(LeftElementType, RightElementType).IsImplicit ? RightElementType : LeftElementType;
@@ -165,19 +165,11 @@ internal sealed partial class TranslationSession
     // var <<temporary>>: <<type>> := <<value>>; followed by the assignments of the targets.
     private void WriteDeconstruction(BodyContext context, IDeconstructionAssignmentOperation deconstruction)
     {
-        ITypeSymbol Type = GetDeclaredType(deconstruction.Value);
+        ITypeSymbol Type = OperationRules.GetDeclaredType(deconstruction.Value);
         DafnyWriter Value = WriteValueTemporary(context, TranslateValue(context, deconstruction.Value, isDirect: true), Type, Counterpart.Of(deconstruction.Value.Syntax), deconstruction.Syntax.GetLocation());
 
-        WriteDeconstructionTargets(context, GetTargetTuple(deconstruction.Target), Value, Type);
+        WriteDeconstructionTargets(context, OperationRules.GetTargetTuple(deconstruction.Target), Value, Type);
     }
-
-    private static ITupleOperation GetTargetTuple(IOperation target)
-        => target switch
-        {
-            ITupleOperation Tuple => Tuple,
-            IDeclarationExpressionOperation { Expression: ITupleOperation Tuple } => Tuple,
-            _ => throw new InvalidOperationException($"The deconstruction target {target.Syntax} is not a tuple."),
-        };
 
     /// <summary>
     /// Writes the assignments of the targets of a deconstruction, from the elements of a tuple or the positional properties of a record.
@@ -202,7 +194,7 @@ internal sealed partial class TranslationSession
                 case IDiscardOperation or IDeclarationExpressionOperation { Expression: IDiscardOperation }:
                     break;
                 case ITupleOperation or IDeclarationExpressionOperation { Expression: ITupleOperation }:
-                    WriteDeconstructionTargets(context, GetTargetTuple(Target), WriteValueTemporary(context, Element, ElementType, TargetCounterpart, Target.Syntax.GetLocation()), ElementType);
+                    WriteDeconstructionTargets(context, OperationRules.GetTargetTuple(Target), WriteValueTemporary(context, Element, ElementType, TargetCounterpart, Target.Syntax.GetLocation()), ElementType);
                     break;
                 case ILocalReferenceOperation Declared when Declared.IsDeclaration:
                     WriteTemporary(context, GetLocalName(Declared.Local), p => WriteType(p, Declared.Local.Type, TargetCounterpart, Target.Syntax.GetLocation()), Element, TargetCounterpart);
@@ -265,9 +257,9 @@ internal sealed partial class TranslationSession
         if (type is not INamedTypeSymbol { IsRecord: true } Record || Record.DeclaringSyntaxReferences.IsEmpty)
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedDeconstruction, $"The deconstruction of {targets.Syntax} calls a Deconstruct method.", targets.Syntax.GetLocation());
 
-        foreach (ParameterSyntax Parameter in GetDeclarations<TypeDeclarationSyntax>(Record.OriginalDefinition).SelectMany(p => p.ParameterList?.Parameters ?? default))
+        foreach (ParameterSyntax Parameter in DeclarationRules.GetDeclarations<TypeDeclarationSyntax>(Record.OriginalDefinition).SelectMany(p => p.ParameterList?.Parameters ?? default))
         {
-            IPropertySymbol Property = GetPositionalProperty(Record.OriginalDefinition, Parameter) ?? throw new InvalidOperationException($"The parameter {Parameter.Identifier} has no property.");
+            IPropertySymbol Property = DeclarationRules.GetPositionalProperty(Record.OriginalDefinition, Parameter) ?? throw new InvalidOperationException($"The parameter {Parameter.Identifier} has no property.");
             IMethodSymbol Getter = Property.GetMethod ?? throw new InvalidOperationException($"The property {Property.Name} has no get accessor.");
             DafnyWriter Element = new();
 

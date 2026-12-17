@@ -11,35 +11,13 @@ using Microsoft.CodeAnalysis.Operations;
 /// </content>
 internal sealed partial class TranslationSession
 {
-    private const string TaskNamespace = "System.Threading.Tasks";
     private const string InterleaveStatement = "Interleave();";
 
     private IOperation? AllowedTaskCall;
 
-    /// <summary>
-    /// Gets whether a type is a task type: <c>Task</c>, <c>Task&lt;TResult&gt;</c>, <c>ValueTask</c> or <c>ValueTask&lt;TResult&gt;</c>.
-    /// </summary>
-    /// <param name="type">The type.</param>
-    /// <returns><see langword="true"/> if the type is a task type; otherwise, <see langword="false"/>.</returns>
-    public static bool IsTaskType(ITypeSymbol? type)
-        => type is INamedTypeSymbol { Name: "Task" or "ValueTask", Arity: <= 1 } Named &&
-           Named.ContainingType is null &&
-           Named.ContainingNamespace.ToDisplayString() == TaskNamespace;
-
-    /// <summary>
-    /// Gets the result type of a method: the type argument of <c>Task&lt;TResult&gt;</c> or <c>ValueTask&lt;TResult&gt;</c>, none for <see langword="void"/>, <c>Task</c> and <c>ValueTask</c>, and the return type otherwise. A property accessor of a task type keeps its return type, which is not supported.
-    /// </summary>
-    /// <param name="method">The method.</param>
-    /// <returns>The result type, or <see langword="null"/> if the method has none.</returns>
-    public static ITypeSymbol? GetResultType(IMethodSymbol method)
-        => method.ReturnsVoid ? null : IsTaskType(method.ReturnType) && method.MethodKind is MethodKind.Ordinary or MethodKind.LocalFunction ? GetTaskResultType(method.ReturnType) : method.ReturnType;
-
-    private static ITypeSymbol? GetTaskResultType(ITypeSymbol? taskType)
-        => taskType is INamedTypeSymbol { TypeArguments: [ITypeSymbol Result] } ? Result : null;
-
     // A member of a task type, such as ConfigureAwait or Task.FromResult, is translated by the rules of task expressions, not as a call.
     private static bool IsTaskMember(ISymbol member)
-        => IsTaskType(member.ContainingType);
+        => TypeRules.IsTaskType(member.ContainingType);
 
     private static bool IsTaskMember(ISymbol member, string name)
         => member.Name == name && IsTaskMember(member);
@@ -60,7 +38,7 @@ internal sealed partial class TranslationSession
         if (IsTaskMember(invocation.TargetMethod))
             throw UnsupportedException.Create(UnsupportedCode.AsynchronousCode, $"The member {invocation.TargetMethod.ToDisplayString()} of a task type is not supported here.", invocation.Syntax.GetLocation());
 
-        if (IsTaskType(invocation.TargetMethod.ReturnType) && invocation != AllowedTaskCall)
+        if (TypeRules.IsTaskType(invocation.TargetMethod.ReturnType) && invocation != AllowedTaskCall)
             throw UnsupportedException.Create(UnsupportedCode.AsynchronousCode, $"The task of {invocation.Syntax} is not awaited, returned or stored in a task variable.", invocation.Syntax.GetLocation());
     }
 
@@ -73,7 +51,7 @@ internal sealed partial class TranslationSession
         {
             IAwaitOperation Await => StripTaskWrappers(Await.Operation),
             IInvocationOperation { Instance: IOperation Instance } Configure when IsTaskMember(Configure.TargetMethod, nameof(System.Threading.Tasks.Task.ConfigureAwait)) => StripTaskWrappers(Instance),
-            IConversionOperation { IsImplicit: true } Conversion when IsTaskType(Conversion.Type) && IsTaskType(Conversion.Operand.Type) => StripTaskWrappers(Conversion.Operand),
+            IConversionOperation { IsImplicit: true } Conversion when TypeRules.IsTaskType(Conversion.Type) && TypeRules.IsTaskType(Conversion.Operand.Type) => StripTaskWrappers(Conversion.Operand),
             _ => operation,
         };
 
@@ -128,7 +106,7 @@ internal sealed partial class TranslationSession
     {
         switch (task)
         {
-            case IConversionOperation { IsImplicit: true } Conversion when IsTaskType(Conversion.Type) && IsTaskType(Conversion.Operand.Type):
+            case IConversionOperation { IsImplicit: true } Conversion when TypeRules.IsTaskType(Conversion.Type) && TypeRules.IsTaskType(Conversion.Operand.Type):
                 WriteConvertedTaskValue(writer, Conversion, counterpart);
                 break;
             case IInvocationOperation { Instance: IOperation Instance } Configure when IsTaskMember(Configure.TargetMethod, nameof(System.Threading.Tasks.Task.ConfigureAwait)):
@@ -141,7 +119,7 @@ internal sealed partial class TranslationSession
             case IPropertyReferenceOperation Completed when IsTaskMember(Completed.Property, nameof(System.Threading.Tasks.Task.CompletedTask)):
                 break;
             case ILocalReferenceOperation Local when GetCurrentBody(task).TaskVariableTable.TryGetValue(Local.Local, out IMethodSymbol? Method):
-                WriteTaskAwaitStep(writer, GetCurrentBody(task), GetLocalName(Local.Local), Method, GetTaskResultType(Local.Local.Type) is not null, counterpart);
+                WriteTaskAwaitStep(writer, GetCurrentBody(task), GetLocalName(Local.Local), Method, TypeRules.GetTaskResultType(Local.Local.Type) is not null, counterpart);
                 break;
             case IInvocationOperation Call when !IsTaskMember(Call.TargetMethod):
                 WriteAllowedTaskCall(writer, Call);
@@ -158,7 +136,7 @@ internal sealed partial class TranslationSession
 
         WriteTaskValue(Value, conversion.Operand, counterpart);
 
-        if (GetTaskResultType(conversion.Type) is not null)
+        if (TypeRules.GetTaskResultType(conversion.Type) is not null)
         {
             writer.Append(Value);
         }
@@ -217,7 +195,7 @@ internal sealed partial class TranslationSession
             Main.WriteLine();
         }
 
-        if (hasValue && GetResultType(method) is not null)
+        if (hasValue && TypeRules.GetResultType(method) is not null)
             writer.WriteText(IsThrowing ? $"{name}.value" : name, counterpart);
     }
 
@@ -272,7 +250,7 @@ internal sealed partial class TranslationSession
         }
 
         bool IsThrowing = CanThrow(Method);
-        ITypeSymbol? ResultType = GetResultType(Method);
+        ITypeSymbol? ResultType = TypeRules.GetResultType(Method);
 
         if (IsThrowing)
         {
@@ -310,7 +288,7 @@ internal sealed partial class TranslationSession
             {
                 TaskList.Add((GetLocalName(Local.Local), Method));
             }
-            else if (Task is IInvocationOperation Call && IsTaskType(Call.Type) && !IsTaskMember(Call.TargetMethod))
+            else if (Task is IInvocationOperation Call && TypeRules.IsTaskType(Call.Type) && !IsTaskMember(Call.TargetMethod))
             {
                 string Temporary = context.CreateTemporary();
 
@@ -339,11 +317,7 @@ internal sealed partial class TranslationSession
 
     // The value of a return statement in a method that returns a task and is not async is a task expression.
     private static bool IsTaskReturn(BodyContext context)
-        => IsTaskType(context.Method.ReturnType) && !context.Method.IsAsync;
-
-    // The type of the return value of a method, Task<int> giving int in an async method.
-    private static ITypeSymbol? GetReturnValueType(IMethodSymbol method)
-        => method.IsAsync ? GetResultType(method) : method.ReturnType;
+        => TypeRules.IsTaskType(context.Method.ReturnType) && !context.Method.IsAsync;
 
     // The text of the result type of a method whose return type is written Task<<<type>>> or ValueTask<<<type>>>, or null for Task and ValueTask.
     private static string? GetTaskResultText(TypeSyntax returnType)

@@ -83,13 +83,13 @@ internal sealed partial class TranslationSession
     public bool IsOfExternalAssembly(INamedTypeSymbol type)
         => type.DeclaringSyntaxReferences.IsEmpty &&
            !IsBuiltInType(type) &&
-           !IsEmbedded(type) &&
+           !DeclarationRules.IsEmbedded(type) &&
            !framework.TryGetType(type, out _) &&
            TryGetExternalContractVersion(type.ContainingAssembly, out _);
 
     // A type that the translation maps to a Dafny type of its own, or rejects with its own code, whatever assembly declares it.
     private static bool IsBuiltInType(INamedTypeSymbol type)
-        => SpecialTypeNameTable.ContainsKey(type.SpecialType) ||
+        => TypeRules.SpecialTypeNameTable.ContainsKey(type.SpecialType) ||
            type.SpecialType is SpecialType.System_IntPtr or SpecialType.System_UIntPtr or SpecialType.System_Single or SpecialType.System_Double or SpecialType.System_Decimal ||
            type.SpecialType is SpecialType.System_Object or SpecialType.System_String or SpecialType.System_Void ||
            type.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T ||
@@ -114,7 +114,7 @@ internal sealed partial class TranslationSession
     /// <param name="method">The member.</param>
     /// <returns><see langword="true"/> if the member is declared; otherwise, <see langword="false"/>.</returns>
     private bool IsDeclaredExternalMethod(IMethodSymbol method)
-        => !IsExtensionMember(method) &&
+        => !DeclarationRules.IsExtensionMember(method) &&
            IsExternalType(method.ContainingType.OriginalDefinition) &&
            IsGeneratedCandidate(method.OriginalDefinition, isCollection: false, isInternalVisible: false) &&
            GetGenerationFailure(method) is null;
@@ -122,7 +122,7 @@ internal sealed partial class TranslationSession
     // An extension member of an external static class, whose implementation method, a static method of that class, represents it.
     private bool IsExternalExtensionMember(IMethodSymbol method, [NotNullWhen(true)] out IMethodSymbol? implementation)
     {
-        implementation = IsExtensionMember(method) && method.DeclaringSyntaxReferences.IsEmpty ? method.OriginalDefinition.AssociatedExtensionImplementation : null;
+        implementation = DeclarationRules.IsExtensionMember(method) && method.DeclaringSyntaxReferences.IsEmpty ? method.OriginalDefinition.AssociatedExtensionImplementation : null;
 
         return implementation is not null && IsExternalType(implementation.ContainingType);
     }
@@ -249,7 +249,7 @@ internal sealed partial class TranslationSession
     private void WriteExternalStructure(DafnyWriter writer, INamedTypeSymbol type, string name, Func<IMethodSymbol, bool> isDeclared)
     {
         writer.WriteText($"datatype {name}", Counterpart.Approximate);
-        WriteGeneratedTypeParameters(writer, [.. GetAllTypeParameters(type)]);
+        WriteGeneratedTypeParameters(writer, [.. TypeRules.GetAllTypeParameters(type)]);
         writer.WriteText($" = {GetTypeName(type, IdentifierKind.DatatypeConstructor, Location.None)}()", Counterpart.Approximate);
         writer.WriteLine();
         writer.Write("{", Counterpart.Approximate);

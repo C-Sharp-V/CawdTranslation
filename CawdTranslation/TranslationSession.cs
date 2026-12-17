@@ -60,7 +60,7 @@ internal sealed partial class TranslationSession(TranslatorOptions options, Fram
         // A type referenced by a condition of a contract is a type of the compilation where the condition is bound, replaced by the type of the original one.
         INamedTypeSymbol Type = ToOriginalType(type);
 
-        if (IsEmbedded(Type))
+        if (DeclarationRules.IsEmbedded(Type))
             return;
 
         if (DeferredDependencyList is List<INamedTypeSymbol> DeferredList)
@@ -113,31 +113,9 @@ internal sealed partial class TranslationSession(TranslatorOptions options, Fram
         return Model;
     }
 
-    /// <summary>
-    /// Gets the location of a symbol in the source, or <see cref="Location.None"/> if it has no source.
-    /// </summary>
-    /// <param name="symbol">The symbol.</param>
-    /// <returns>The location.</returns>
-    public static Location GetLocation(ISymbol symbol)
-        => symbol.Locations.FirstOrDefault(p => p.IsInSource) ?? Location.None;
-
-    /// <summary>
-    /// Gets whether a type is embedded: a type with the <c>Microsoft.CodeAnalysis.EmbeddedAttribute</c> attribute, that class itself, or a type nested in an embedded type.
-    /// </summary>
-    /// <param name="type">The type.</param>
-    /// <returns><see langword="true"/> if the type is embedded; otherwise, <see langword="false"/>.</returns>
-    public static bool IsEmbedded(INamedTypeSymbol type)
-    {
-        for (INamedTypeSymbol? Current = type; Current is not null; Current = Current.ContainingType)
-            if (AttributeRules.GetFullName(Current) == AttributeRules.EmbeddedAttributeName || Current.GetAttributes().Any(p => p.AttributeClass is INamedTypeSymbol Class && AttributeRules.GetFullName(Class) == AttributeRules.EmbeddedAttributeName))
-                return true;
-
-        return false;
-    }
-
     private void TranslateListed(ISymbol symbol)
     {
-        if (symbol is INamedTypeSymbol Embedded && IsEmbedded(Embedded))
+        if (symbol is INamedTypeSymbol Embedded && DeclarationRules.IsEmbedded(Embedded))
             return;
 
         if (symbol is INamedTypeSymbol Listed)
@@ -326,10 +304,10 @@ internal sealed partial class TranslationSession(TranslatorOptions options, Fram
 
     private static void CheckStructure(INamedTypeSymbol type)
     {
-        CheckUnion(type, GetLocation(type));
+        CheckUnion(type, DeclarationRules.GetLocation(type));
 
         if (type.TypeKind == TypeKind.Struct && !type.IsReadOnly)
-            throw UnsupportedException.Create(UnsupportedCode.MutableStructure, $"The structure {type.ToDisplayString()} is not readonly.", GetLocation(type));
+            throw UnsupportedException.Create(UnsupportedCode.MutableStructure, $"The structure {type.ToDisplayString()} is not readonly.", DeclarationRules.GetLocation(type));
     }
 
     private static void CheckUnion(INamedTypeSymbol type, Location location)
@@ -339,5 +317,5 @@ internal sealed partial class TranslationSession(TranslatorOptions options, Fram
     }
 
     private static UnsupportedException UnsupportedKind(ISymbol symbol)
-        => UnsupportedException.Create(UnsupportedCode.UnsupportedSymbolKind, $"The symbol {symbol.ToDisplayString()} is not a class, a record, an interface, an enum, a readonly structure or a delegate type.", GetLocation(symbol));
+        => UnsupportedException.Create(UnsupportedCode.UnsupportedSymbolKind, $"The symbol {symbol.ToDisplayString()} is not a class, a record, an interface, an enum, a readonly structure or a delegate type.", DeclarationRules.GetLocation(symbol));
 }

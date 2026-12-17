@@ -3,7 +3,6 @@ namespace CSharpV.Cawd.Translation;
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.Operations;
 
 /// <content>
 /// Translates the conditions of contracts to the <c>requires</c> and <c>ensures</c> clauses of methods (see the Contract Clauses and Conditions sections of the
@@ -142,17 +141,14 @@ internal sealed partial class TranslationSession
     /// <exception cref="UnsupportedException">The precondition uses <c>this</c>.</exception>
     private static void CheckBypassedPrecondition(BoundCondition condition)
     {
-        if (UsesThis(condition.Operation))
+        if (OperationRules.UsesThis(condition.Operation))
             throw UnsupportedException.Create(UnsupportedCode.BypassedAccessorPreconditionWithThis, $"The condition {condition.Condition.Text} of the precondition tag of {condition.Condition.Member.ToDisplayString()} uses this, but an assignment bypasses the accessor.", condition.Condition.Attribute.GetLocation());
     }
-
-    private static bool UsesThis(IOperation operation)
-        => operation.DescendantsAndSelf().Any(p => p is IInstanceReferenceOperation { ReferenceKind: InstanceReferenceKind.ContainingTypeInstance });
 
     // The translations of the parameters of the code member, with the condition attribute as their counterpart.
     private List<DafnyWriter> GetParameterWriters(IMethodSymbol member, BoundCondition condition, bool isPostcondition, bool isThrowing)
     {
-        List<IParameterSymbol> ReferenceParameterList = GetReferenceParameters(member);
+        List<IParameterSymbol> ReferenceParameterList = DeclarationRules.GetReferenceParameters(member);
         List<DafnyWriter> WriterList = [];
 
         foreach (IParameterSymbol Parameter in member.Parameters)
@@ -170,7 +166,7 @@ internal sealed partial class TranslationSession
     // position in the normal result of a method that can throw.
     private string GetConditionParameterName(IParameterSymbol parameter, List<IParameterSymbol> referenceParameterList, bool isPostcondition, bool isThrowing)
         => !isPostcondition ? (parameter.RefKind == RefKind.Ref ? GetIncomingName(parameter) : GetParameterName(parameter)) :
-           isThrowing && IsReferenceParameter(parameter) ? $"{ResultKeyword}.value.{referenceParameterList.IndexOf(parameter) + 1}" :
+           isThrowing && DeclarationRules.IsReferenceParameter(parameter) ? $"{ResultKeyword}.value.{referenceParameterList.IndexOf(parameter) + 1}" :
            GetParameterName(parameter);
 
     private void WriteClause(DafnyWriter writer, string keyword, BoundCondition condition, List<DafnyWriter> parameterList, string? returnValue, string? thisReplacement, bool isGuarded)
@@ -197,7 +193,7 @@ internal sealed partial class TranslationSession
     // ref parameters.
     private static string GetReturnValueName(IMethodSymbol member, bool isThrowing)
         => !isThrowing ? ResultKeyword :
-           GetReferenceParameters(member).Count > 0 ? $"{ResultKeyword}.value.0" :
+           DeclarationRules.GetReferenceParameters(member).Count > 0 ? $"{ResultKeyword}.value.0" :
            $"{ResultKeyword}.value";
 
     /// <summary>

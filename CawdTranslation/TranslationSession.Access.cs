@@ -22,9 +22,9 @@ internal sealed partial class TranslationSession
     // The receiver of a null-conditional operator, evaluated once: into a temporary variable if it is not a local variable, a parameter or a constant.
     private DafnyWriter TranslateConditionalReceiver(IConditionalAccessOperation access, out ITypeSymbol receiverType)
     {
-        receiverType = GetDeclaredType(access.Operation);
+        receiverType = OperationRules.GetDeclaredType(access.Operation);
 
-        if (!(receiverType.TypeKind is TypeKind.Class or TypeKind.Interface or TypeKind.Array || IsClosureType(receiverType) || IsNullableValueType(receiverType)))
+        if (!(receiverType.TypeKind is TypeKind.Class or TypeKind.Interface or TypeKind.Array || TypeRules.IsClosureType(receiverType) || TypeRules.IsNullableValueType(receiverType)))
             throw UnsupportedException.Create(UnsupportedCode.NullConditional, $"The receiver of {access.Syntax} has a type that is not supported.", access.Syntax.GetLocation());
 
         DafnyWriter Receiver = new();
@@ -46,7 +46,7 @@ internal sealed partial class TranslationSession
         target = new();
         target.Append(receiver);
 
-        if (IsNullableValueType(receiverType) || (IsExternalValueType(receiverType) && CanBeNull(receiverType)))
+        if (TypeRules.IsNullableValueType(receiverType) || (TypeRules.IsExternalValueType(receiverType) && TypeRules.CanBeNull(receiverType)))
         {
             target.WriteText(".Value", counterpart);
             Test.Append(receiver);
@@ -54,7 +54,7 @@ internal sealed partial class TranslationSession
             return Test;
         }
 
-        if (!CanBeNull(receiverType))
+        if (!TypeRules.CanBeNull(receiverType))
             return null;
 
         Test.Append(receiver);
@@ -69,8 +69,8 @@ internal sealed partial class TranslationSession
         DafnyWriter Receiver = TranslateConditionalReceiver(access, out ITypeSymbol ReceiverType);
         DafnyWriter? Test = GetConditionalTest(Receiver, ReceiverType, Question, out DafnyWriter Target);
         ITypeSymbol Type = access.Type ?? throw new InvalidOperationException($"The expression {access.Syntax} has no type.");
-        bool IsExternal = IsExternalValueType(Type);
-        bool IsWrapped = (IsNullableValueType(Type) && !IsNullableValueType(access.WhenNotNull.Type)) || (IsExternal && !IsNullableExternalValue(access.WhenNotNull));
+        bool IsExternal = TypeRules.IsExternalValueType(Type);
+        bool IsWrapped = (TypeRules.IsNullableValueType(Type) && !TypeRules.IsNullableValueType(access.WhenNotNull.Type)) || (IsExternal && !IsNullableExternalValue(access.WhenNotNull));
 
         if (Test is null)
         {
@@ -78,7 +78,7 @@ internal sealed partial class TranslationSession
             return;
         }
 
-        string None = IsNullableValueType(Type) || IsExternal ? "NoValue" : "null";
+        string None = TypeRules.IsNullableValueType(Type) || IsExternal ? "NoValue" : "null";
 
         if (NeedsConditionalHoisting(access))
         {
@@ -186,9 +186,6 @@ internal sealed partial class TranslationSession
         writer.Append(ConditionalReceiverStack.Peek());
     }
 
-    private static bool IsIndexFromEnd(IOperation operation)
-        => operation is IUnaryOperation { OperatorKind: UnaryOperatorKind.Hat };
-
     // The receiver of an index from the end or a range is used several times: it is evaluated into a temporary variable if it is not a local variable, a
     // parameter or a constant.
     private DafnyWriter TranslateIndexedReceiver(IOperation receiver, Location location)
@@ -202,7 +199,7 @@ internal sealed partial class TranslationSession
 
         return IsInExpression || receiver is ILocalReferenceOperation or IParameterReferenceOperation || receiver.ConstantValue.HasValue
             ? Value
-            : WriteValueTemporary(GetCurrentBody(receiver), Value, GetDeclaredType(receiver), Counterpart.Of(receiver.Syntax), location);
+            : WriteValueTemporary(GetCurrentBody(receiver), Value, OperationRules.GetDeclaredType(receiver), Counterpart.Of(receiver.Syntax), location);
     }
 
     // ArrayLength(<<receiver>>) for an array, and the call of the framework function get_Length for a string or a span.
@@ -250,9 +247,9 @@ internal sealed partial class TranslationSession
             return;
         }
 
-        IOperation Value = StripImplicitConversion(index);
+        IOperation Value = OperationRules.StripImplicitConversion(index);
 
-        if (Value.Type is not ITypeSymbol Type || !IsIntegerType(Type))
+        if (Value.Type is not ITypeSymbol Type || !TypeRules.IsIntegerType(Type))
             throw UnsupportedException.Create(UnsupportedCode.RangeOrIndexFromEnd, $"The index {index.Syntax} is a value of type System.Index or System.Range.", index.Syntax.GetLocation());
 
         WriteValue(writer, Value);
@@ -264,7 +261,7 @@ internal sealed partial class TranslationSession
         IOperation Index = element.Indices[0];
         Counterpart IndexCounterpart = Counterpart.Of(Index.Syntax);
         Location ElementLocation = element.Syntax.GetLocation();
-        ITypeSymbol ArrayType = GetDeclaredType(element.ArrayReference);
+        ITypeSymbol ArrayType = OperationRules.GetDeclaredType(element.ArrayReference);
         DafnyWriter Receiver = TranslateIndexedReceiver(element.ArrayReference, ElementLocation);
 
         void Length(DafnyWriter p)
@@ -318,13 +315,13 @@ internal sealed partial class TranslationSession
     private void WriteImplicitIndexer(DafnyWriter writer, IImplicitIndexerReferenceOperation indexer)
     {
         Location IndexerLocation = indexer.Syntax.GetLocation();
-        ITypeSymbol Type = GetDeclaredType(indexer.Instance);
+        ITypeSymbol Type = OperationRules.GetDeclaredType(indexer.Instance);
         Counterpart IndexCounterpart = Counterpart.Of(indexer.Argument.Syntax);
 
-        if (Type is not INamedTypeSymbol IndexedType || (IndexedType.SpecialType != SpecialType.System_String && !IsSpan(IndexedType)))
+        if (Type is not INamedTypeSymbol IndexedType || (IndexedType.SpecialType != SpecialType.System_String && !TypeRules.IsSpan(IndexedType)))
             throw UnsupportedException.Create(UnsupportedCode.RangeOrIndexFromEnd, $"The index or the range of {indexer.Syntax} is applied to a type other than an array, a string or a span.", IndexerLocation);
 
-        bool IsSpanIndexed = IsSpan(IndexedType);
+        bool IsSpanIndexed = TypeRules.IsSpan(IndexedType);
         string ElementName = IsSpanIndexed ? ItemGetterName : CharsName;
         string RangeName = IsSpanIndexed ? SliceName : SubstringName;
 
@@ -425,7 +422,7 @@ internal sealed partial class TranslationSession
 
     // A hole of type string, char, or an integer type other than nint and nuint.
     private static bool IsSupportedHoleType(ITypeSymbol type)
-        => type.SpecialType is SpecialType.System_String or SpecialType.System_Char || (IsIntegerType(type) && type.SpecialType is not (SpecialType.System_IntPtr or SpecialType.System_UIntPtr));
+        => type.SpecialType is SpecialType.System_String or SpecialType.System_Char || (TypeRules.IsIntegerType(type) && type.SpecialType is not (SpecialType.System_IntPtr or SpecialType.System_UIntPtr));
 
     // <<hole>> for a string, StringLiteral([<<hole>>]) for a char, which is formatted as itself whatever the culture, and IntegerText(<<hole>> as int) for an
     // integer, whose text depends on the current culture for a negative value.

@@ -13,17 +13,8 @@ internal sealed partial class TranslationSession
     private const string HasValueName = "HasValue";
     private const string GetValueOrDefaultName = "GetValueOrDefault";
 
-    private static bool IsNullableValueType(ITypeSymbol? type)
-        => type?.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T;
-
-    private static ITypeSymbol GetNullableUnderlyingType(ITypeSymbol type)
-        => ((INamedTypeSymbol)type).TypeArguments[0];
-
     private static bool IsNullableMember(ISymbol member)
         => member.ContainingType?.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T;
-
-    private static bool IsNullLiteral(IOperation operation)
-        => operation.ConstantValue.HasValue && operation.ConstantValue.Value is null;
 
     // HasValue(<<value>>), for an implicit conversion from the underlying type.
     private void WriteHasValue(DafnyWriter writer, IOperation operand, Counterpart counterpart)
@@ -62,7 +53,7 @@ internal sealed partial class TranslationSession
         if (invocation.Arguments.Length > 0)
             WriteValue(writer, invocation.Arguments[0].Value);
         else
-            WriteDefaultValue(writer, GetNullableUnderlyingType(GetDeclaredType(Instance)), invocation);
+            WriteDefaultValue(writer, TypeRules.GetNullableUnderlyingType(OperationRules.GetDeclaredType(Instance)), invocation);
 
         writer.Write(")", NameCounterpart);
     }
@@ -72,8 +63,8 @@ internal sealed partial class TranslationSession
     {
         IOperation Left = binary.LeftOperand;
         IOperation Right = binary.RightOperand;
-        IOperation? Value = IsNullLiteral(Right) && IsNullableValueType(Left.Type) ? Left :
-                            IsNullLiteral(Left) && IsNullableValueType(Right.Type) ? Right :
+        IOperation? Value = OperationRules.IsNullLiteral(Right) && TypeRules.IsNullableValueType(Left.Type) ? Left :
+                            OperationRules.IsNullLiteral(Left) && TypeRules.IsNullableValueType(Right.Type) ? Right :
                             null;
 
         if (Value is null)
@@ -89,11 +80,11 @@ internal sealed partial class TranslationSession
     {
         Counterpart OperatorCounterpart = GetOperatorCounterpart(binary);
         Location BinaryLocation = binary.Syntax.GetLocation();
-        ITypeSymbol OperandType = GetNullableUnderlyingType(binary.LeftOperand.Type ?? throw new InvalidOperationException($"The operand of {binary.Syntax} has no type."));
+        ITypeSymbol OperandType = TypeRules.GetNullableUnderlyingType(binary.LeftOperand.Type ?? throw new InvalidOperationException($"The operand of {binary.Syntax} has no type."));
         DafnyWriter Left = new();
         DafnyWriter Right = new();
 
-        if (IsFloatType(OperandType))
+        if (TypeRules.IsFloatType(OperandType))
             throw UnsupportedException.Create(UnsupportedCode.FloatingPoint, $"The operator of {binary.Syntax} on a nullable floating-point type is not supported.", BinaryLocation);
 
         if (OperandType.SpecialType == SpecialType.System_Boolean && binary.OperatorKind is BinaryOperatorKind.And or BinaryOperatorKind.Or)
@@ -127,7 +118,7 @@ internal sealed partial class TranslationSession
     private void WriteLiftedUnary(DafnyWriter writer, IUnaryOperation unary)
     {
         Counterpart OperatorCounterpart = GetOperatorCounterpart(unary);
-        ITypeSymbol OperandType = GetNullableUnderlyingType(unary.Operand.Type ?? throw new InvalidOperationException($"The operand of {unary.Syntax} has no type."));
+        ITypeSymbol OperandType = TypeRules.GetNullableUnderlyingType(unary.Operand.Type ?? throw new InvalidOperationException($"The operand of {unary.Syntax} has no type."));
         DafnyWriter Value = new();
 
         WriteValue(Value, unary.Operand);
@@ -144,7 +135,7 @@ internal sealed partial class TranslationSession
     // (if <<x>>.HasValue? then <<x>>.Value else <<y>>), or <<x>> rather than <<x>>.Value if the result is nullable, hoisted if y contains a hoisted part.
     private void WriteNullableCoalesce(DafnyWriter writer, ICoalesceOperation coalesce, Counterpart counterpart)
     {
-        bool IsNullableResult = IsNullableValueType(coalesce.Type) || (IsExternalValueType(coalesce.Type) && IsNullableExternalValue(coalesce.WhenNull));
+        bool IsNullableResult = TypeRules.IsNullableValueType(coalesce.Type) || (TypeRules.IsExternalValueType(coalesce.Type) && IsNullableExternalValue(coalesce.WhenNull));
         DafnyWriter Left = new();
 
         WriteValue(Left, coalesce.Value);

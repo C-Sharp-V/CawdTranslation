@@ -31,7 +31,7 @@ internal sealed partial class TranslationSession
     {
         foreach (IArgumentOperation Argument in invocation.Arguments)
         {
-            IOperation Value = StripImplicitConversion(Argument.Value);
+            IOperation Value = OperationRules.StripImplicitConversion(Argument.Value);
 
             if (Value is IDelegateCreationOperation { Target: IAnonymousFunctionOperation Lambda })
                 yield return Lambda;
@@ -43,7 +43,7 @@ internal sealed partial class TranslationSession
 
     // A lambda whose body is not a single expression that reads no mutable state and has no effect.
     private bool IsStatefulLambda(IAnonymousFunctionOperation lambda)
-        => lambda.Body.Operations is not [IReturnOperation { ReturnedValue: IOperation Value }] || FindStatefulPart(Value, GetContainingMember(lambda.Symbol)) is not null;
+        => lambda.Body.Operations is not [IReturnOperation { ReturnedValue: IOperation Value }] || FindStatefulPart(Value, DeclarationRules.GetContainingMember(lambda.Symbol)) is not null;
 
     /// <summary>
     /// Writes the loop of a stateful LINQ call before the statement that contains it, and returns its value: the result of a query, or the sequence of a chain.
@@ -94,7 +94,7 @@ internal sealed partial class TranslationSession
     {
         if (isQuery &&
             call.TargetMethod.Name == "MaxBy" &&
-            StripImplicitConversion(GetRequiredLinqArgument(call, 1)) is IDelegateCreationOperation { Target: IAnonymousFunctionOperation Key } &&
+            OperationRules.StripImplicitConversion(GetRequiredLinqArgument(call, 1)) is IDelegateCreationOperation { Target: IAnonymousFunctionOperation Key } &&
             IsStatefulLambda(Key))
         {
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedLinqCall, $"The key {Key.Syntax} of {call.Syntax} reads mutable state or has effects.", Key.Syntax.GetLocation());
@@ -113,7 +113,7 @@ internal sealed partial class TranslationSession
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedLinqCall, $"The LINQ query Aggregate without a seed in {call.Syntax} is not supported with a lambda that reads mutable state or has effects.", call.Syntax.GetLocation());
 
         if (ParameterCount == 4 &&
-            StripImplicitConversion(GetRequiredLinqArgument(call, 3)) is IDelegateCreationOperation { Target: IAnonymousFunctionOperation Selector } &&
+            OperationRules.StripImplicitConversion(GetRequiredLinqArgument(call, 3)) is IDelegateCreationOperation { Target: IAnonymousFunctionOperation Selector } &&
             IsStatefulLambda(Selector))
         {
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedLinqCall, $"The result selector {Selector.Syntax} of {call.Syntax} reads mutable state or has effects.", Selector.Syntax.GetLocation());
@@ -165,7 +165,7 @@ internal sealed partial class TranslationSession
     private static List<IInvocationOperation> GetStatefulStages(IInvocationOperation call, bool isQuery, out IOperation source)
     {
         List<IInvocationOperation> StageList = [];
-        IOperation Current = isQuery ? StripImplicitConversion(GetRequiredLinqArgument(call, 0)) : call;
+        IOperation Current = isQuery ? OperationRules.StripImplicitConversion(GetRequiredLinqArgument(call, 0)) : call;
 
         while (Current is IInvocationOperation Chain && IsLinqChain(Chain))
         {
@@ -175,7 +175,7 @@ internal sealed partial class TranslationSession
                 throw UnsupportedException.Create(UnsupportedCode.UnsupportedLinqCall, $"The LINQ chain {Chain.TargetMethod.Name} in {Chain.Syntax} is not supported with a lambda that reads mutable state or has effects.", Chain.Syntax.GetLocation());
 
             StageList.Insert(0, Chain);
-            Current = StripImplicitConversion(GetRequiredLinqArgument(Chain, 0));
+            Current = OperationRules.StripImplicitConversion(GetRequiredLinqArgument(Chain, 0));
         }
 
         source = Current;
@@ -207,7 +207,7 @@ internal sealed partial class TranslationSession
 
         foreach (IInvocationOperation Call in query is null ? stageList : [.. stageList, query])
         {
-            if (GetLinqArgument(Call, 1) is not IOperation Argument || !IsFuncType(Argument.Type) || StripImplicitConversion(Argument) is IDelegateCreationOperation { Target: IAnonymousFunctionOperation })
+            if (GetLinqArgument(Call, 1) is not IOperation Argument || !TypeRules.IsFuncType(Argument.Type) || OperationRules.StripImplicitConversion(Argument) is IDelegateCreationOperation { Target: IAnonymousFunctionOperation })
                 continue;
 
             string Temporary = context.CreateTemporary();
@@ -486,7 +486,7 @@ internal sealed partial class TranslationSession
         if (functionTable.TryGetValue(Argument, out string? Function))
             return Text($"{Function}({element})", ArgumentCounterpart);
 
-        if (StripImplicitConversion(Argument) is not IDelegateCreationOperation { Target: IAnonymousFunctionOperation Lambda })
+        if (OperationRules.StripImplicitConversion(Argument) is not IDelegateCreationOperation { Target: IAnonymousFunctionOperation Lambda })
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedLinqCall, $"The argument {Argument.Syntax} of {call.Syntax} is not a lambda or a Func value.", Argument.Syntax.GetLocation());
 
         if (Lambda.Body.Operations is not [IReturnOperation { ReturnedValue: IOperation Expression }])
@@ -502,7 +502,7 @@ internal sealed partial class TranslationSession
     {
         IOperation Argument = GetRequiredLinqArgument(call, 2);
 
-        if (StripImplicitConversion(Argument) is not IDelegateCreationOperation { Target: IAnonymousFunctionOperation Lambda })
+        if (OperationRules.StripImplicitConversion(Argument) is not IDelegateCreationOperation { Target: IAnonymousFunctionOperation Lambda })
         {
             DafnyWriter Applied = new();
 
@@ -525,7 +525,7 @@ internal sealed partial class TranslationSession
 
         CheckLambdaParameter(parameter);
         context.Writer.WriteText($"var {GetParameterName(parameter)}: ", ParameterCounterpart);
-        WriteType(context.Writer, parameter.Type, ParameterCounterpart, GetLocation(parameter));
+        WriteType(context.Writer, parameter.Type, ParameterCounterpart, DeclarationRules.GetLocation(parameter));
         context.Writer.WriteText($" := {value};", ParameterCounterpart);
         context.Writer.WriteLine();
     }

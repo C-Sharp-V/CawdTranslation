@@ -41,14 +41,14 @@ internal sealed partial class TranslationSession
         if (method.DeclaringSyntaxReferences.IsEmpty || Identifiers.GetFollowedMethods(method, framework).ToList() is not [IMethodSymbol Implemented])
             return null;
 
-        Location MethodLocation = GetLocation(method);
+        Location MethodLocation = DeclarationRules.GetLocation(method);
         bool IsDifferent = false;
 
         for (int i = 0; i < method.Parameters.Length; i++)
             IsDifferent |= IsAnnotationDifferent(method, method.Parameters[i].Type, Implemented.Parameters[i].Type, MethodLocation);
 
         // A task type is compared through its result type, which is the translated return type.
-        if (GetResultType(method) is ITypeSymbol ResultType && GetResultType(Implemented) is ITypeSymbol ImplementedResultType)
+        if (TypeRules.GetResultType(method) is ITypeSymbol ResultType && TypeRules.GetResultType(Implemented) is ITypeSymbol ImplementedResultType)
             IsDifferent |= IsAnnotationDifferent(method, ResultType, ImplementedResultType, MethodLocation);
 
         if (!IsDifferent)
@@ -56,7 +56,7 @@ internal sealed partial class TranslationSession
 
         // A dispatcher restates neither the contracts of the method, which apply to its own types, nor the values of its out and ref parameters. An init accessor
         // has no method, and a virtual or overriding pure getter has its function in each Dafny class.
-        return method.IsAbstract || !IsDispatchedKind(method) || method.Parameters.Any(IsReferenceParameter) || HasContractClauses(method)
+        return method.IsAbstract || !IsDispatchedKind(method) || method.Parameters.Any(DeclarationRules.IsReferenceParameter) || HasContractClauses(method)
             ? throw UnsupportedException.Create(UnsupportedCode.NullableAnnotationConversion, $"The method {method.ToDisplayString()} differs from {Implemented.ToDisplayString()} in the nullable annotations of its parameters or return value, and is abstract, an init accessor, a virtual or overriding pure getter, or has ref or out parameters or contracts.", MethodLocation)
             : Implemented;
     }
@@ -112,7 +112,7 @@ internal sealed partial class TranslationSession
         writer.Write(name, nameCounterpart);
         WriteMethodTypeParameters(writer, method, syntax?.TypeParameterList, nameCounterpart);
         WriteParameters(writer, method, syntax?.ParameterList, typeSource: signature);
-        WriteReturns(writer, GetResultType(signature), [], syntax is null ? nameCounterpart : Counterpart.Of(syntax.ReturnType), syntax?.ReturnType.GetLocation() ?? GetLocation(method), isThrowing);
+        WriteReturns(writer, TypeRules.GetResultType(signature), [], syntax is null ? nameCounterpart : Counterpart.Of(syntax.ReturnType), syntax?.ReturnType.GetLocation() ?? DeclarationRules.GetLocation(method), isThrowing);
         writer.WriteLine();
         WriteFrame(writer, nameCounterpart);
         writer.Write("{", nameCounterpart);
@@ -123,18 +123,18 @@ internal sealed partial class TranslationSession
             if (signature.OriginalDefinition.Parameters[i].GetAttributes().Any(p => p.AttributeClass is INamedTypeSymbol Class && AttributeRules.GetFullName(Class) == DisallowNullName))
                 WriteLine(writer, $"assume {{:axiom}} {GetParameterName(method.Parameters[i])} != null;", nameCounterpart);
 
-        string TypeArguments = method.TypeParameters.IsEmpty ? string.Empty : $"<{string.Join(", ", method.TypeParameters.Select(p => GetTypeParameterName(p, GetLocation(p))))}>";
+        string TypeArguments = method.TypeParameters.IsEmpty ? string.Empty : $"<{string.Join(", ", method.TypeParameters.Select(p => GetTypeParameterName(p, DeclarationRules.GetLocation(p))))}>";
         string Call = $"{implementationName}{TypeArguments}({string.Join(", ", method.Parameters.Select(GetParameterName))})";
 
         // The value of an outcome is converted only when it is not an exception.
-        if (isThrowing && GetResultType(method) is not null)
+        if (isThrowing && TypeRules.GetResultType(method) is not null)
         {
             WriteLine(writer, $"var h_1 := {Call};", nameCounterpart);
             WriteLine(writer, "result := if h_1.Thrown? then Thrown(h_1.exception) else Normal(h_1.value);", nameCounterpart);
         }
         else
         {
-            WriteLine(writer, isThrowing || GetResultType(method) is not null ? $"result := {Call};" : $"{Call};", nameCounterpart);
+            WriteLine(writer, isThrowing || TypeRules.GetResultType(method) is not null ? $"result := {Call};" : $"{Call};", nameCounterpart);
         }
 
         writer.Unindent();

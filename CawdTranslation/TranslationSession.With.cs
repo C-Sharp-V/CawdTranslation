@@ -18,7 +18,7 @@ internal sealed partial class TranslationSession
     {
         Counterpart WithCounterpart = with.Syntax is WithExpressionSyntax Syntax ? Counterpart.Of(Syntax.WithKeyword) : Counterpart.Of(with.Syntax);
         Location WithLocation = with.Syntax.GetLocation();
-        INamedTypeSymbol Type = ToSourceType(GetDeclaredType(with.Operand) as INamedTypeSymbol ?? throw new InvalidOperationException($"The with expression {with.Syntax} has no type."));
+        INamedTypeSymbol Type = ToSourceType(OperationRules.GetDeclaredType(with.Operand) as INamedTypeSymbol ?? throw new InvalidOperationException($"The with expression {with.Syntax} has no type."));
         List<ISimpleAssignmentOperation> AssignmentList = [.. with.Initializer.Initializers.OfType<ISimpleAssignmentOperation>()];
 
         if (AssignmentList.Count != with.Initializer.Initializers.Length || AssignmentList.Any(p => p.Target is not IMemberReferenceOperation { Member: IFieldSymbol or IPropertySymbol }))
@@ -60,9 +60,9 @@ internal sealed partial class TranslationSession
             ValueTable[Member] = Value;
         }
 
-        IMethodSymbol CopyConstructor = Type.OriginalDefinition.InstanceConstructors.First(IsGeneratedCopyConstructor);
+        IMethodSymbol CopyConstructor = Type.OriginalDefinition.InstanceConstructors.First(DeclarationRules.IsGeneratedCopyConstructor);
         DafnyWriter Creation = new();
-        List<InstanceField> FieldList = GetInstanceFields(Type.OriginalDefinition);
+        List<InstanceField> FieldList = DeclarationRules.GetInstanceFields(Type.OriginalDefinition);
 
         Creation.Write("new", WithCounterpart);
         Creation.WriteSpace();
@@ -142,7 +142,7 @@ internal sealed partial class TranslationSession
     // <<value>>.(<<#field1>> := <<value1>>, ..., <<#fieldK>> := <<valueK>>)
     private void WriteStructureWith(DafnyWriter writer, IWithOperation with, INamedTypeSymbol type, List<ISimpleAssignmentOperation> assignmentList, Counterpart counterpart)
     {
-        HashSet<ISymbol> FieldSet = new(GetInstanceFields(type.OriginalDefinition).Select(p => p.Member), SymbolEqualityComparer.Default);
+        HashSet<ISymbol> FieldSet = new(DeclarationRules.GetInstanceFields(type.OriginalDefinition).Select(p => p.Member), SymbolEqualityComparer.Default);
 
         WriteValue(writer, with.Operand);
         writer.WriteText(".(", counterpart);

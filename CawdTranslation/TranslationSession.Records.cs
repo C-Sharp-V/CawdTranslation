@@ -22,7 +22,7 @@ internal sealed partial class TranslationSession
         => type.IsRecord &&
            AttributeRules.GetFullName(interfaceType.OriginalDefinition) == EquatableName &&
            interfaceType.TypeArguments[0].Equals(type, SymbolEqualityComparer.Default) &&
-           FindBaseSyntax([.. GetDeclarations<TypeDeclarationSyntax>(type)], interfaceType) is null;
+           FindBaseSyntax([.. DeclarationRules.GetDeclarations<TypeDeclarationSyntax>(type)], interfaceType) is null;
 
     // A record must not derive from a record, be abstract, nor declare its copy constructor or its equality operators.
     private static void CheckRecord(INamedTypeSymbol type, Location location)
@@ -38,18 +38,18 @@ internal sealed partial class TranslationSession
             bool IsCopyConstructor = Method.MethodKind == MethodKind.Constructor && Method.Parameters.Length == 1 && Method.Parameters[0].Type.Equals(type, SymbolEqualityComparer.Default);
 
             if (IsCopyConstructor || Method.MethodKind == MethodKind.UserDefinedOperator)
-                throw UnsupportedException.Create(UnsupportedCode.RecordCustomEquality, $"The record {type.ToDisplayString()} declares its own {(IsCopyConstructor ? "copy constructor" : "equality operators")}.", GetLocation(Method));
+                throw UnsupportedException.Create(UnsupportedCode.RecordCustomEquality, $"The record {type.ToDisplayString()} declares its own {(IsCopyConstructor ? "copy constructor" : "equality operators")}.", DeclarationRules.GetLocation(Method));
         }
     }
 
     // The get accessor of the property of a positional parameter is a pure getter that returns its backing field. It has no set accessor, only an init accessor.
     private void WritePositionalProperties(DafnyWriter writer, INamedTypeSymbol type, ref bool isFirst)
     {
-        foreach (TypeDeclarationSyntax Part in GetDeclarations<TypeDeclarationSyntax>(type))
+        foreach (TypeDeclarationSyntax Part in DeclarationRules.GetDeclarations<TypeDeclarationSyntax>(type))
         {
             foreach (ParameterSyntax Parameter in Part.ParameterList?.Parameters ?? default)
             {
-                if (GetPositionalProperty(type, Parameter) is not IPropertySymbol { GetMethod: IMethodSymbol Getter } Property)
+                if (DeclarationRules.GetPositionalProperty(type, Parameter) is not IPropertySymbol { GetMethod: IMethodSymbol Getter } Property)
                     continue;
 
                 Counterpart NameCounterpart = Counterpart.Of(Parameter.Identifier);
@@ -70,8 +70,8 @@ internal sealed partial class TranslationSession
         bool IsStructure = type.TypeKind == TypeKind.Struct;
         string Left = GetParameterName(Operator.Parameters[0]);
         string Right = GetParameterName(Operator.Parameters[1]);
-        List<InstanceField> FieldList = GetInstanceFields(type);
-        IMethodSymbol? DeclaredEquals = GetDeclaredEquals(type);
+        List<InstanceField> FieldList = DeclarationRules.GetInstanceFields(type);
+        IMethodSymbol? DeclaredEquals = DeclarationRules.GetDeclaredEquals(type);
         List<IOperation>? EqualityList = DeclaredEquals is null ? null : GetCustomEquality(type, DeclaredEquals);
 
         foreach (InstanceField Field in FieldList.Where(p => EqualityList is null && !IsEqualitySupported(p.Type)))
@@ -151,14 +151,14 @@ internal sealed partial class TranslationSession
     // The constructor of with expressions assigns all the instance fields of the record from its parameters.
     private void WriteWithConstructor(DafnyWriter writer, INamedTypeSymbol type, Counterpart nameCounterpart, ref bool isFirst)
     {
-        IMethodSymbol CopyConstructor = type.InstanceConstructors.First(IsGeneratedCopyConstructor);
+        IMethodSymbol CopyConstructor = type.InstanceConstructors.First(DeclarationRules.IsGeneratedCopyConstructor);
         string CopyId = Identifiers.GetMemberId(CopyConstructor);
-        List<InstanceField> FieldList = GetInstanceFields(type);
+        List<InstanceField> FieldList = DeclarationRules.GetInstanceFields(type);
         List<string> ParameterNameList = [.. FieldList.Select(p => GetName(IdentifierKind.Parameter, Identifiers.GetLocalId(CopyId, p.Member.Name), p.Member.Name, p.Identifier.GetLocation()))];
 
         WriteSeparator(writer, ref isFirst);
         writer.WriteText("constructor ", nameCounterpart);
-        writer.Write(GetName(IdentifierKind.Constructor, CopyId, type.Name, GetLocation(type)), nameCounterpart);
+        writer.Write(GetName(IdentifierKind.Constructor, CopyId, type.Name, DeclarationRules.GetLocation(type)), nameCounterpart);
         writer.Write("(", nameCounterpart);
 
         for (int i = 0; i < FieldList.Count; i++)

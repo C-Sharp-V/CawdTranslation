@@ -99,7 +99,7 @@ internal sealed partial class FrameworkBuilder
     {
         ImmutableArray<IMethodSymbol> Members = session.GetFrameworkMembers(type);
         IEnumerable<IMethodSymbol> Functions = type.GetMembers().OfType<IMethodSymbol>().Where(p => framework.IsFunction(p, out _));
-        IEnumerable<IMethodSymbol> Inherited = TranslationSession.GetNetBases(type)
+        IEnumerable<IMethodSymbol> Inherited = TypeRules.GetNetBases(type)
                                                                  .Where(p => framework.IsFollowed(type, p) && framework.TryGetType(p, out _))
                                                                  .SelectMany(p => session.GetFrameworkMembers(p).Concat(p.GetMembers().OfType<IMethodSymbol>().Where(q => framework.IsFunction(q, out _))))
                                                                  .Where(p => !p.IsStatic && p.MethodKind != MethodKind.Constructor);
@@ -107,10 +107,10 @@ internal sealed partial class FrameworkBuilder
 
         AllowedSet.UnionWith(Members.Concat(Functions).Concat(Inherited).Select(session.GetFrameworkMemberName));
 
-        if (GetId(type) == TranslationSession.ReadOnlySpanId)
+        if (GetId(type) == TypeRules.ReadOnlySpanId)
             AllowedSet.UnionWith(TranslationSession.SpanModelNames);
 
-        if (GetId(type) == TranslationSession.WritableSpanId)
+        if (GetId(type) == TypeRules.WritableSpanId)
             AllowedSet.UnionWith(TranslationSession.WritableSpanModelNames);
 
         return AllowedSet;

@@ -3,7 +3,6 @@ namespace CSharpV.Cawd.Translation;
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
-using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Linq;
 using System.Numerics;
@@ -18,7 +17,6 @@ using Microsoft.CodeAnalysis.Operations;
 /// </content>
 internal sealed partial class TranslationSession
 {
-    private const string MpfrDotNetName = "MpfrDotNet";
     private const string RationalTypeId = "T:MpirDotNet.mpq_t";
     private const string DisposeName = "Dispose";
     private const string NullableName = "Nullable";
@@ -40,19 +38,11 @@ internal sealed partial class TranslationSession
         ["CompareTo"] = "use CompareTo with an argument of a numeric type, mpq_t or mpz_t",
     }.ToImmutableDictionary();
 
-    /// <summary>
-    /// Gets whether a type is <c>mpq_t</c> or <c>mpz_t</c> of MpfrDotNet, recognized by its documentation comment ID and the name of its assembly.
-    /// </summary>
-    /// <param name="type">The type.</param>
-    /// <returns><see langword="true"/> if the type is <c>mpq_t</c> or <c>mpz_t</c>, nullable or not; otherwise, <see langword="false"/>.</returns>
-    public static bool IsExternalValueType([NotNullWhen(true)] ITypeSymbol? type)
-        => type is INamedTypeSymbol { ContainingAssembly.Name: MpfrDotNetName } Named && ExternalValueTypeNameTable.ContainsKey(Identifiers.GetTypeId(Named));
-
     // rational or integer, once the version of the assembly of the type is checked.
     private string GetExternalValueTypeName(INamedTypeSymbol type, Location location)
     {
         CheckExternalAssemblyVersion(type.ContainingAssembly, location);
-        return ExternalValueTypeNameTable[Identifiers.GetTypeId(type)];
+        return TypeRules.ExternalValueTypeNameTable[Identifiers.GetTypeId(type)];
     }
 
     // The declarations of the framework are valid only for the versions of an external assembly that the manifest lists.
@@ -76,7 +66,7 @@ internal sealed partial class TranslationSession
     {
         string Name = GetExternalValueTypeName(type, location);
 
-        if (CanBeNull(type))
+        if (TypeRules.CanBeNull(type))
         {
             writer.Write(NullableName, counterpart);
             writer.Write("<", counterpart);
@@ -92,7 +82,7 @@ internal sealed partial class TranslationSession
     // rational. or integer., the newtype that declares the static members of the type.
     private bool TryWriteExternalValueStaticPrefix(DafnyWriter writer, INamedTypeSymbol type, Counterpart counterpart, Location location)
     {
-        if (!IsExternalValueType(type))
+        if (!TypeRules.IsExternalValueType(type))
             return false;
 
         writer.Write(GetExternalValueTypeName(type, location), counterpart);
@@ -104,7 +94,7 @@ internal sealed partial class TranslationSession
     // HasValue(<<value>>) where null is allowed, and <<value>>.Value elsewhere, whose precondition Dafny proves, where C# would throw NullReferenceException.
     private bool TryWriteExternalValueForm(DafnyWriter writer, IOperation operation)
     {
-        if (!IsExternalValueType(operation.Type) || GetExpectedExternalNullability(operation) is not bool IsNullableExpected || IsNullableExternalValue(operation) == IsNullableExpected)
+        if (!TypeRules.IsExternalValueType(operation.Type) || GetExpectedExternalNullability(operation) is not bool IsNullableExpected || IsNullableExternalValue(operation) == IsNullableExpected)
             return false;
 
         Counterpart ValueCounterpart = Counterpart.Of(operation.Syntax);
@@ -131,12 +121,12 @@ internal sealed partial class TranslationSession
         {
             IInvocationOperation Invocation when Invocation.Instance == operation => false,
             IPropertyReferenceOperation Property when Property.Instance == operation => false,
-            IBinaryOperation { OperatorMethod: IMethodSymbol Method } Binary => CanBeNull(Method.Parameters[Binary.LeftOperand == operation ? 0 : 1].Type),
-            IUnaryOperation { OperatorMethod: IMethodSymbol Method } => CanBeNull(Method.Parameters[0].Type),
-            IConversionOperation { OperatorMethod: IMethodSymbol Method } => CanBeNull(Method.Parameters[0].Type),
-            ICompoundAssignmentOperation { OperatorMethod: IMethodSymbol Method } Compound when Compound.Value == operation => CanBeNull(Method.Parameters[1].Type),
+            IBinaryOperation { OperatorMethod: IMethodSymbol Method } Binary => TypeRules.CanBeNull(Method.Parameters[Binary.LeftOperand == operation ? 0 : 1].Type),
+            IUnaryOperation { OperatorMethod: IMethodSymbol Method } => TypeRules.CanBeNull(Method.Parameters[0].Type),
+            IConversionOperation { OperatorMethod: IMethodSymbol Method } => TypeRules.CanBeNull(Method.Parameters[0].Type),
+            ICompoundAssignmentOperation { OperatorMethod: IMethodSymbol Method } Compound when Compound.Value == operation => TypeRules.CanBeNull(Method.Parameters[1].Type),
             IConditionalOperation Conditional when Conditional.Condition != operation => IsNullableExternalValue(Conditional),
-            _ => GetTargetType(operation) is ITypeSymbol Target && IsExternalValueType(Target) ? CanBeNull(Target) : null,
+            _ => OperationRules.GetTargetType(operation) is ITypeSymbol Target && TypeRules.IsExternalValueType(Target) ? TypeRules.CanBeNull(Target) : null,
         };
 
     // Whether the translation of a value of mpq_t or mpz_t is a Nullable value: from the declared type of what it reads, since the type of the operation follows
@@ -145,27 +135,27 @@ internal sealed partial class TranslationSession
         => operation switch
         {
             { ConstantValue: { HasValue: true, Value: null } } => true,
-            IParameterReferenceOperation Parameter => CanBeNull(Parameter.Parameter.Type),
-            ILocalReferenceOperation Local => CanBeNull(Local.Local.Type),
-            IFieldReferenceOperation Field => CanBeNull(Field.Field.Type),
-            IPropertyReferenceOperation Property => CanBeNull(Property.Property.Type),
-            IInvocationOperation Invocation => CanBeNull(Invocation.TargetMethod.ReturnType),
+            IParameterReferenceOperation Parameter => TypeRules.CanBeNull(Parameter.Parameter.Type),
+            ILocalReferenceOperation Local => TypeRules.CanBeNull(Local.Local.Type),
+            IFieldReferenceOperation Field => TypeRules.CanBeNull(Field.Field.Type),
+            IPropertyReferenceOperation Property => TypeRules.CanBeNull(Property.Property.Type),
+            IInvocationOperation Invocation => TypeRules.CanBeNull(Invocation.TargetMethod.ReturnType),
             IObjectCreationOperation or IThrowOperation or IConditionalAccessInstanceOperation => false,
-            IBinaryOperation { OperatorMethod: IMethodSymbol Method } => CanBeNull(Method.ReturnType),
-            IUnaryOperation { OperatorMethod: IMethodSymbol Method } => CanBeNull(Method.ReturnType),
-            IConversionOperation { OperatorMethod: IMethodSymbol Method } => CanBeNull(Method.ReturnType),
+            IBinaryOperation { OperatorMethod: IMethodSymbol Method } => TypeRules.CanBeNull(Method.ReturnType),
+            IUnaryOperation { OperatorMethod: IMethodSymbol Method } => TypeRules.CanBeNull(Method.ReturnType),
+            IConversionOperation { OperatorMethod: IMethodSymbol Method } => TypeRules.CanBeNull(Method.ReturnType),
             IConversionOperation Conversion => IsNullableExternalValue(Conversion.Operand),
             ICoalesceOperation Coalesce => IsNullableExternalValue(Coalesce.WhenNull),
             IConditionalOperation { WhenFalse: IOperation WhenFalse } Conditional => IsNullableExternalValue(Conditional.WhenTrue) || IsNullableExternalValue(WhenFalse),
-            IArrayElementReferenceOperation { ArrayReference.Type: IArrayTypeSymbol Array } => CanBeNull(Array.ElementType),
+            IArrayElementReferenceOperation { ArrayReference.Type: IArrayTypeSymbol Array } => TypeRules.CanBeNull(Array.ElementType),
             IDefaultValueOperation => true,
-            _ => operation.Type is null || CanBeNull(operation.Type),
+            _ => operation.Type is null || TypeRules.CanBeNull(operation.Type),
         };
 
     // x ?? y on mpq_t or mpz_t: (if <<x>>.HasValue? then <<x>>.Value else <<y>>), or <<x>> if x cannot be null.
     private bool TryWriteExternalValueCoalesce(DafnyWriter writer, ICoalesceOperation coalesce, ITypeSymbol leftType, Counterpart counterpart)
     {
-        if (!IsExternalValueType(leftType))
+        if (!TypeRules.IsExternalValueType(leftType))
             return false;
 
         if (IsNullableExternalValue(coalesce.Value))
@@ -178,13 +168,13 @@ internal sealed partial class TranslationSession
 
     // A creation of mpq_t or mpz_t from a string, translated to the constant value of the text.
     private static bool IsExternalValueStringCreation(IObjectCreationOperation creation)
-        => IsExternalValueType(creation.Type) && creation.Constructor is IMethodSymbol { Parameters: [{ Type.SpecialType: SpecialType.System_String }, ..] };
+        => TypeRules.IsExternalValueType(creation.Type) && creation.Constructor is IMethodSymbol { Parameters: [{ Type.SpecialType: SpecialType.System_String }, ..] };
 
     // A creation of mpq_t or mpz_t: the constant of a constructor from a string, or a call of the static function of the constructor, unless the constructor is
     // not declared.
     private bool TryWriteExternalValueCreation(DafnyWriter writer, IObjectCreationOperation creation, INamedTypeSymbol type, IMethodSymbol constructor)
     {
-        if (!IsExternalValueType(type))
+        if (!TypeRules.IsExternalValueType(type))
             return false;
 
         Location CreationLocation = creation.Syntax.GetLocation();
@@ -250,11 +240,11 @@ internal sealed partial class TranslationSession
 
     // A method, an operator, a conversion or an accessor of mpq_t or mpz_t.
     private static bool IsExternalValueMember(IMethodSymbol method)
-        => IsExternalValueType(method.ContainingType);
+        => TypeRules.IsExternalValueType(method.ContainingType);
 
     // Dispose() on mpq_t or mpz_t has no effect: an instance is modeled by its value, which remains available.
     private static bool IsExternalValueDispose(IInvocationOperation invocation)
-        => invocation.TargetMethod is { Name: DisposeName, Parameters.IsEmpty: true } && IsExternalValueType(invocation.TargetMethod.ContainingType);
+        => invocation.TargetMethod is { Name: DisposeName, Parameters.IsEmpty: true } && TypeRules.IsExternalValueType(invocation.TargetMethod.ContainingType);
 
     // Only a receiver that contains a hoisted part, such as a call that can have an effect, is evaluated.
     private void WriteExternalValueDispose(BodyContext context, IInvocationOperation invocation, Counterpart semicolon)
@@ -278,15 +268,15 @@ internal sealed partial class TranslationSession
         DafnyWriter? Variable = TranslateTarget(context, Target, out DafnyWriter Prefix, out IPropertySymbol? Property);
         DafnyWriter Read = ReadTarget(context, Variable, Prefix, Property, Counterpart.Of(Target.Syntax), operation.Syntax.GetLocation());
         DafnyWriter? Value = value is null ? null : TranslateValue(context, value);
-        bool IsNullableTarget = CanBeNull(Property?.Type ?? GetDeclaredType(Target));
-        bool IsWrapped = IsNullableTarget && !CanBeNull(method.ReturnType);
+        bool IsNullableTarget = TypeRules.CanBeNull(Property?.Type ?? OperationRules.GetDeclaredType(Target));
+        bool IsWrapped = IsNullableTarget && !TypeRules.CanBeNull(method.ReturnType);
         DafnyWriter NewValue = new();
 
         void Operand(DafnyWriter p)
         {
             p.Append(Read);
 
-            if (IsNullableTarget && !CanBeNull(method.Parameters[0].Type))
+            if (IsNullableTarget && !TypeRules.CanBeNull(method.Parameters[0].Type))
                 p.WriteText(".Value", OperatorCounterpart);
         }
 
@@ -307,11 +297,11 @@ internal sealed partial class TranslationSession
     // assign, is a const field with that value, so that the conditions that read it know it.
     private bool IsExternalValueConstantField(INamedTypeSymbol type, InstanceField field)
         => field is { IsReadOnly: true, Member: IFieldSymbol { IsStatic: true } } &&
-           IsExternalValueType(field.Type) &&
+           TypeRules.IsExternalValueType(field.Type) &&
            field.Initializer is EqualsValueClauseSyntax Initializer &&
            type.StaticConstructors.All(p => p.IsImplicitlyDeclared) &&
            GetSemanticModel(Initializer.SyntaxTree).GetOperation(Initializer.Value) is IOperation Value &&
-           IsExternalValueConstantExpression(GetConvertedOperation(Value));
+           IsExternalValueConstantExpression(OperationRules.GetConvertedOperation(Value));
 
     // Constants, and the creations, operators, conversions and calls of framework functions that read no mutable state, applied to constants.
     private bool IsExternalValueConstantExpression(IOperation operation)

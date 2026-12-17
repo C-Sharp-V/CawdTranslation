@@ -92,7 +92,7 @@ internal sealed partial class TranslationSession
            !method.IsStatic && !method.ContainingType.IsExtension && !SymbolEqualityComparer.Default.Equals(GetRootMethod(method), method) ? "it implements an interface method" :
            IsGeneratedMember(method) || IsUnverifiedMember(method) ? "it is generated or unverified" :
            method.ReturnsVoid ? "it doesn't return a value" :
-           method.IsAsync || IsTaskType(method.ReturnType) ? "it is asynchronous" :
+           method.IsAsync || TypeRules.IsTaskType(method.ReturnType) ? "it is asynchronous" :
            method.Parameters.Any(p => p.RefKind is RefKind.Ref or RefKind.Out) ? "it has an out or ref parameter" :
            GetPureGetterExpression(method) is null ? "its body is not an expression or a single return statement" :
            null;

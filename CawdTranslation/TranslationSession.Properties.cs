@@ -16,29 +16,17 @@ internal sealed partial class TranslationSession
     private readonly HashSet<IMethodSymbol> StateFreeGetterInProgressSet = new(SymbolEqualityComparer.Default);
     private int FunctionBoundCount;
 
-    /// <summary>
-    /// Gets whether a property declaration is an auto-property: in a class, not abstract, and with accessors that have no body.
-    /// </summary>
-    /// <param name="syntax">The declaration of the property.</param>
-    /// <returns><see langword="true"/> if the property is an auto-property; otherwise, <see langword="false"/>.</returns>
-    public static bool IsAutoProperty(PropertyDeclarationSyntax syntax)
-        => syntax.Parent is not InterfaceDeclarationSyntax &&
-           !syntax.Modifiers.Any(SyntaxKind.AbstractKeyword) &&
-           syntax.ExpressionBody is null &&
-           syntax.AccessorList is AccessorListSyntax Accessors &&
-           Accessors.Accessors.All(p => (p.Body is null && p.ExpressionBody is null) || (p.IsKind(SyntaxKind.InitAccessorDeclaration) && IsNormalizingInit(p)));
-
     private void WriteProperty(DafnyWriter writer, IPropertySymbol property, PropertyDeclarationSyntax syntax)
     {
         CheckProperty(property, syntax);
 
-        if (property.IsStatic && IsAutoProperty(syntax))
+        if (property.IsStatic && DeclarationRules.IsAutoProperty(syntax))
         {
             WriteStaticAutoProperty(writer, property, syntax);
             return;
         }
 
-        bool IsAuto = IsAutoProperty(syntax);
+        bool IsAuto = DeclarationRules.IsAutoProperty(syntax);
         bool IsFirst = true;
 
         if (property.GetMethod is IMethodSymbol Getter)
@@ -85,7 +73,7 @@ internal sealed partial class TranslationSession
 
         if (Accessors.FirstOrDefault(p => p.IsKind(SyntaxKind.InitAccessorDeclaration) && (p.Body is not null || p.ExpressionBody is not null)) is AccessorDeclarationSyntax InitWithBody)
         {
-            if (!IsNormalizingInit(InitWithBody) || WithBodyCount > 1)
+            if (!DeclarationRules.IsNormalizingInit(InitWithBody) || WithBodyCount > 1)
                 throw UnsupportedException.Create(UnsupportedCode.InitAccessorWithBody, $"The init accessor of {property.ToDisplayString()} has a body that is not a normalization.", NameLocation);
 
             CheckNormalization(property, NameLocation);
@@ -95,17 +83,8 @@ internal sealed partial class TranslationSession
         if (!IsAbstract && WithBodyCount > 0 && WithBodyCount < Accessors.Count())
             throw UnsupportedException.Create(UnsupportedCode.PropertyWithMixedAccessors, $"The property {property.ToDisplayString()} has accessors with and without body.", NameLocation);
 
-        if (syntax.Initializer is not null && !IsAutoProperty(syntax))
+        if (syntax.Initializer is not null && !DeclarationRules.IsAutoProperty(syntax))
             throw UnsupportedException.Create(UnsupportedCode.PropertyInitializer, $"The property {property.ToDisplayString()} has an initializer, but is not an auto-property.", NameLocation);
-    }
-
-    // A normalizing init accessor has the form init => field = <<normalization>>; or init { field = <<normalization>>; }.
-    private static bool IsNormalizingInit(AccessorDeclarationSyntax accessor)
-    {
-        ExpressionSyntax? Expression = accessor.ExpressionBody?.Expression ??
-                                       (accessor.Body?.Statements is [ExpressionStatementSyntax Statement] ? Statement.Expression : null);
-
-        return Expression is AssignmentExpressionSyntax { RawKind: (int)SyntaxKind.SimpleAssignmentExpression, Left: FieldExpressionSyntax };
     }
 
     // Whether a get accessor is a pure getter is decided by its root method: an abstract or interface root makes it one, and so does a pure-eligible root.
@@ -124,7 +103,7 @@ internal sealed partial class TranslationSession
     // reads itself, directly or indirectly, is assumed to be pure-eligible while its expression is examined.
     private bool IsPureEligible(IMethodSymbol getter)
     {
-        if (getter.AssociatedSymbol?.DeclaringSyntaxReferences.Select(p => p.GetSyntax()).Any(p => p is ParameterSyntax || (p is PropertyDeclarationSyntax Property && IsAutoProperty(Property))) == true)
+        if (getter.AssociatedSymbol?.DeclaringSyntaxReferences.Select(p => p.GetSyntax()).Any(p => p is ParameterSyntax || (p is PropertyDeclarationSyntax Property && DeclarationRules.IsAutoProperty(Property))) == true)
             return true;
 
         if (GetPureGetterExpression(getter) is not IOperation Expression)
@@ -157,7 +136,7 @@ internal sealed partial class TranslationSession
             _ => null,
         };
 
-        return Expression is not null && GetSemanticModel(Expression.SyntaxTree).GetOperation(Expression) is IOperation Operation ? GetConvertedOperation(Operation) : null;
+        return Expression is not null && GetSemanticModel(Expression.SyntaxTree).GetOperation(Expression) is IOperation Operation ? OperationRules.GetConvertedOperation(Operation) : null;
     }
 
     private void WriteGetter(DafnyWriter writer, IPropertySymbol property, IMethodSymbol getter, PropertyDeclarationSyntax syntax)
@@ -394,7 +373,7 @@ internal sealed partial class TranslationSession
         writer.WriteSpace();
         writer.Write(name, nameCounterpart);
         WriteParameters(writer, accessor, syntax: null);
-        WriteReturns(writer, GetResultType(accessor), referenceParameters: [], nameCounterpart, GetLocation(accessor), isThrowing);
+        WriteReturns(writer, TypeRules.GetResultType(accessor), referenceParameters: [], nameCounterpart, DeclarationRules.GetLocation(accessor), isThrowing);
         writer.WriteLine();
         WriteFrameWithContracts(writer, accessor, nameCounterpart, isThrowing);
     }

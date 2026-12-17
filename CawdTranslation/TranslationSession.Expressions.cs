@@ -5,7 +5,6 @@ using System.Globalization;
 using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
-using Microsoft.CodeAnalysis.Operations;
 
 /// <content>
 /// Translates expressions (see the Expressions section of the specification). In this version of the implementation, only constants, parameters and expressions without hoisted parts are translated.
@@ -33,7 +32,7 @@ internal sealed partial class TranslationSession
             return;
         }
 
-        if (Model.GetOperation(expression) is IOperation Operation && GetConvertedOperation(Operation) is IOperation Converted && !NeedsHoisting(Converted))
+        if (Model.GetOperation(expression) is IOperation Operation && OperationRules.GetConvertedOperation(Operation) is IOperation Converted && !NeedsHoisting(Converted))
         {
             WriteValue(writer, Converted);
             return;
@@ -54,7 +53,7 @@ internal sealed partial class TranslationSession
     {
         if (CurrentBody is BodyContext Context &&
             GetSemanticModel(expression.SyntaxTree).GetOperation(expression) is IOperation Operation &&
-            GetConvertedOperation(Operation) is IOperation Converted &&
+            OperationRules.GetConvertedOperation(Operation) is IOperation Converted &&
             NeedsHoisting(Converted))
         {
             // Dafny doesn't allow the result of a method call to be assigned to a field before new;, so calls are always hoisted into temporary variables.
@@ -66,12 +65,6 @@ internal sealed partial class TranslationSession
         WriteExpression(Fragment, expression);
         return Fragment;
     }
-
-    // The operation of an expression, with the implicit conversions to its target type, such as the conversion of a lambda to a Func type.
-    private static IOperation GetConvertedOperation(IOperation operation)
-        => operation.Parent is IConversionOperation or IDelegateCreationOperation && operation.Parent.IsImplicit && operation.Parent.Syntax == operation.Syntax
-            ? GetConvertedOperation(operation.Parent)
-            : operation;
 
     /// <summary>
     /// Gets whether an expression is a constant or a parameter, which are the values of phase one facts.
@@ -96,7 +89,7 @@ internal sealed partial class TranslationSession
         // The receiver of an extension block is the first parameter of the implementation method of the member being written.
         IParameterSymbol Named = parameter.ContainingSymbol is INamedTypeSymbol { IsExtension: true } ? GetImplementationReceiver(parameter) : parameter;
 
-        return GetName(IdentifierKind.Parameter, Identifiers.GetLocalId(GetContainerId(Named.ContainingSymbol), Named.Name), Named.Name, GetLocation(parameter));
+        return GetName(IdentifierKind.Parameter, Identifiers.GetLocalId(DeclarationRules.GetContainerId(Named.ContainingSymbol), Named.Name), Named.Name, DeclarationRules.GetLocation(parameter));
     }
 
     private static bool TryWriteConstant(DafnyWriter writer, ExpressionSyntax expression, SemanticModel model, Counterpart counterpart)
@@ -112,7 +105,7 @@ internal sealed partial class TranslationSession
             ? (ConvertedType.SpecialType == SpecialType.System_Single ? Convert.ToSingle(Constant.Value, CultureInfo.InvariantCulture) : Convert.ToDouble(Constant.Value, CultureInfo.InvariantCulture))
             : Constant.Value;
 
-        writer.WriteText(Value is null && IsExternalValueType(ConvertedType) ? "NoValue" : FormatConstant(Value), counterpart);
+        writer.WriteText(Value is null && TypeRules.IsExternalValueType(ConvertedType) ? "NoValue" : FormatConstant(Value), counterpart);
         return true;
     }
 

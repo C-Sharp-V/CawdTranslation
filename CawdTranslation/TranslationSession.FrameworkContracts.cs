@@ -169,5 +169,5 @@ internal sealed partial class TranslationSession
 
     // An exception documented by a contract is an argument exception if its type derives from System.ArgumentException. A type that is not found is not one.
     private bool IsArgumentExceptionName(FullTypeName name)
-        => compilations.Select(p => p.GetTypeByMetadataName($"{name.Namespace}.{name.TypeName}")).FirstOrDefault(p => p is not null) is INamedTypeSymbol Type && IsArgumentException(Type);
+        => compilations.Select(p => p.GetTypeByMetadataName($"{name.Namespace}.{name.TypeName}")).FirstOrDefault(p => p is not null) is INamedTypeSymbol Type && TypeRules.IsArgumentException(Type);
 }

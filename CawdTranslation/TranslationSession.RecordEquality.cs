@@ -16,15 +16,6 @@ internal sealed partial class TranslationSession
     // The value that replaces this while the expression of the Equals method of a record is written in its equality function.
     private string? ThisReplacement;
 
-    // The Equals(<<record>>) method declared by a record, or null.
-    private static IMethodSymbol? GetDeclaredEquals(INamedTypeSymbol type)
-        => type.GetMembers(nameof(Equals)).OfType<IMethodSymbol>().FirstOrDefault(p => !p.IsImplicitlyDeclared && p.Parameters.Length == 1 && p.Parameters[0].Type.Equals(type, SymbolEqualityComparer.Default));
-
-    // The Equals(<<record>>) and GetHashCode() methods declared by a record are not translated as methods: the first replaces the comparison of the fields, and the
-    // second is accepted and not translated.
-    private static bool IsRecordEqualityMember(INamedTypeSymbol type, IMethodSymbol method)
-        => type.IsRecord && (method.Equals(GetDeclaredEquals(type), SymbolEqualityComparer.Default) || (method.Name == nameof(GetHashCode) && method.Parameters.IsEmpty));
-
     /// <summary>
     /// Gets the operands of the equality of the Equals method declared by a record: the operands of <c>&amp;&amp;</c> that follow the test of the parameter against
     /// <see langword="null"/>, or all of them for a structure. Each operand must read no mutable state.
@@ -35,7 +26,7 @@ internal sealed partial class TranslationSession
     /// <exception cref="UnsupportedException">The method doesn't have one of the supported forms, or its equality reads mutable state.</exception>
     private List<IOperation> GetCustomEquality(INamedTypeSymbol type, IMethodSymbol method)
     {
-        Location MethodLocation = GetLocation(method);
+        Location MethodLocation = DeclarationRules.GetLocation(method);
         IParameterSymbol Other = method.Parameters[0];
         List<IOperation> OperandList = [];
 
@@ -74,17 +65,17 @@ internal sealed partial class TranslationSession
         => operation switch
         {
             IIsPatternOperation { Value: IParameterReferenceOperation Value, Pattern: INegatedPatternOperation { Pattern: IConstantPatternOperation Constant } } =>
-                Value.Parameter.Equals(other, SymbolEqualityComparer.Default) && IsNullLiteral(Constant.Value),
+                Value.Parameter.Equals(other, SymbolEqualityComparer.Default) && OperationRules.IsNullLiteral(Constant.Value),
             IBinaryOperation { OperatorKind: BinaryOperatorKind.NotEquals } Binary =>
-                StripImplicitConversion(Binary.LeftOperand) is IParameterReferenceOperation Value && Value.Parameter.Equals(other, SymbolEqualityComparer.Default) && IsNullLiteral(StripImplicitConversion(Binary.RightOperand)),
+                OperationRules.StripImplicitConversion(Binary.LeftOperand) is IParameterReferenceOperation Value && Value.Parameter.Equals(other, SymbolEqualityComparer.Default) && OperationRules.IsNullLiteral(OperationRules.StripImplicitConversion(Binary.RightOperand)),
             _ => false,
         };
 
     // EqualityContract == <<other>>.EqualityContract, always true since a record cannot derive from another record.
     private static bool IsEqualityContractComparison(IOperation operation)
         => operation is IBinaryOperation { OperatorKind: BinaryOperatorKind.Equals } Binary &&
-           StripImplicitConversion(Binary.LeftOperand) is IPropertyReferenceOperation { Property.Name: EqualityContractName } &&
-           StripImplicitConversion(Binary.RightOperand) is IPropertyReferenceOperation { Property.Name: EqualityContractName };
+           OperationRules.StripImplicitConversion(Binary.LeftOperand) is IPropertyReferenceOperation { Property.Name: EqualityContractName } &&
+           OperationRules.StripImplicitConversion(Binary.RightOperand) is IPropertyReferenceOperation { Property.Name: EqualityContractName };
 
     // The operands of the equality, separated by &&, where this is the left parameter of the function and the parameter of Equals is the right one.
     private void WriteCustomEquality(DafnyWriter writer, IMethodSymbol method, List<IOperation> equalityList, string left, string right, Counterpart counterpart)

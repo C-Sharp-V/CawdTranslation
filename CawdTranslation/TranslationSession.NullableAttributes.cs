@@ -31,7 +31,7 @@ internal sealed partial class TranslationSession
     /// <param name="member">The member.</param>
     private void WriteAttributeRequiresClauses(DafnyWriter writer, IMethodSymbol member)
     {
-        List<IParameterSymbol> ReferenceParameterList = GetReferenceParameters(member);
+        List<IParameterSymbol> ReferenceParameterList = DeclarationRules.GetReferenceParameters(member);
 
         foreach (IParameterSymbol Parameter in member.Parameters.Where(p => p.RefKind != RefKind.Out && CanHoldNull(p.Type)))
         {
@@ -66,7 +66,7 @@ internal sealed partial class TranslationSession
     private List<(Counterpart Counterpart, Action<DafnyWriter, Counterpart> Write)> GetAttributeEnsuresClauses(IMethodSymbol member, bool isThrowing)
     {
         List<(Counterpart Counterpart, Action<DafnyWriter, Counterpart> Write)> ClauseList = [];
-        List<IParameterSymbol> ReferenceParameterList = GetReferenceParameters(member);
+        List<IParameterSymbol> ReferenceParameterList = DeclarationRules.GetReferenceParameters(member);
         string ReturnValue = GetReturnValueName(member, isThrowing);
         bool ReturnsBool = member.ReturnType.SpecialType == SpecialType.System_Boolean;
 
@@ -82,7 +82,7 @@ internal sealed partial class TranslationSession
             if (IsNullable && ReturnsBool && FindNullableAttribute(Attributes, NotNullWhenAttributeName) is AttributeData NotNullWhen && GetBoolArgument(NotNullWhen) is string When)
                 ClauseList.Add((GetAttributeCounterpart(NotNullWhen), (p, c) => WriteWhen(p, ReturnValue, When, c, q => WriteNotNull(q, Name, Parameter.Type, c))));
 
-            if (IsNullable && IsReferenceParameter(Parameter) && FindNullableAttribute(Attributes, NotNullIfNotNullAttributeName) is AttributeData IfNotNull &&
+            if (IsNullable && DeclarationRules.IsReferenceParameter(Parameter) && FindNullableAttribute(Attributes, NotNullIfNotNullAttributeName) is AttributeData IfNotNull &&
                 FindNamedParameter(member, IfNotNull) is IParameterSymbol Source)
             {
                 string SourceName = GetConditionParameterName(Source, ReferenceParameterList, isPostcondition: false, isThrowing: false);
@@ -104,11 +104,11 @@ internal sealed partial class TranslationSession
 
     private void AddReturnClauses(List<(Counterpart Counterpart, Action<DafnyWriter, Counterpart> Write)> clauseList, IMethodSymbol member, string returnValue)
     {
-        if (member.ReturnsVoid || IsTaskType(member.ReturnType) || !CanHoldNull(member.ReturnType))
+        if (member.ReturnsVoid || TypeRules.IsTaskType(member.ReturnType) || !CanHoldNull(member.ReturnType))
             return;
 
         ImmutableArray<AttributeData> Attributes = member.GetReturnTypeAttributes();
-        List<IParameterSymbol> ReferenceParameterList = GetReferenceParameters(member);
+        List<IParameterSymbol> ReferenceParameterList = DeclarationRules.GetReferenceParameters(member);
 
         if (FindNullableAttribute(Attributes, NotNullAttributeName) is AttributeData NotNull)
             clauseList.Add((GetAttributeCounterpart(NotNull), (p, c) => WriteNotNull(p, returnValue, member.ReturnType, c)));
@@ -168,7 +168,7 @@ internal sealed partial class TranslationSession
 
     // <<name>> != null, or <<name>>.HasValue? for a nullable value type.
     private static void WriteNotNull(DafnyWriter writer, string name, ITypeSymbol type, Counterpart counterpart)
-        => writer.WriteText(IsNullableValueType(type) ? $"{name}.HasValue?" : $"{name}{NotNullText}", counterpart);
+        => writer.WriteText(TypeRules.IsNullableValueType(type) ? $"{name}.HasValue?" : $"{name}{NotNullText}", counterpart);
 
     // <<result>> == <<b>> ==> <<condition>>
     private static void WriteWhen(DafnyWriter writer, string returnValue, string when, Counterpart counterpart, Action<DafnyWriter> writeCondition)
@@ -208,7 +208,7 @@ internal sealed partial class TranslationSession
 
             ITypeSymbol Type = memberList[i] is IFieldSymbol Field ? Field.Type : ((IPropertySymbol)memberList[i]).Type;
 
-            if (IsNullableValueType(Type))
+            if (TypeRules.IsNullableValueType(Type))
                 writer.WriteText(".HasValue?", counterpart);
             else
                 writer.WriteText(NotNullText, counterpart);
@@ -237,7 +237,7 @@ internal sealed partial class TranslationSession
         }
 
         IMethodSymbol Getter = ((IPropertySymbol)member).GetMethod ?? throw new InvalidOperationException($"The property {member.Name} has no get accessor.");
-        Location MemberLocation = GetLocation(member);
+        Location MemberLocation = DeclarationRules.GetLocation(member);
 
         if (member.IsStatic)
             WriteStaticPrefix(writer, member.ContainingType, counterpart, MemberLocation);
@@ -302,7 +302,7 @@ internal sealed partial class TranslationSession
 
     // A value of the type can be null: a nullable value type, or a reference type annotated as nullable.
     private static bool CanHoldNull(ITypeSymbol type)
-        => IsNullableValueType(type) || (type.IsReferenceType && type.NullableAnnotation == NullableAnnotation.Annotated);
+        => TypeRules.IsNullableValueType(type) || (type.IsReferenceType && type.NullableAnnotation == NullableAnnotation.Annotated);
 
     private static AttributeData? FindNullableAttribute(IEnumerable<AttributeData> attributes, string name)
         => attributes.FirstOrDefault(p => IsNullableAttribute(p, name));

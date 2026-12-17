@@ -26,7 +26,7 @@ internal sealed partial class TranslationSession
             IArrayTypeSymbol => true,
             INamedTypeSymbol { IsTupleType: true } Tuple => Tuple.TupleElements.All(p => IsEqualitySupported(p.Type)),
             INamedTypeSymbol Named when Named.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T => IsEqualitySupported(Named.TypeArguments[0]),
-            INamedTypeSymbol Named => IsSimpleEquality(Named) || IsReferenceEquality(Named) || GetEqualityFunction(Named) is not null,
+            INamedTypeSymbol Named => TypeRules.IsSimpleEquality(Named) || IsReferenceEquality(Named) || GetEqualityFunction(Named) is not null,
             _ => false,
         };
 
@@ -64,7 +64,7 @@ internal sealed partial class TranslationSession
         {
             WriteNullableEquality(writer, Nullable.TypeArguments[0], left, right, counterpart, location);
         }
-        else if (type is INamedTypeSymbol Named && !IsExternalValueType(Named) && GetEqualityFunction(Named) is IMethodSymbol Function)
+        else if (type is INamedTypeSymbol Named && !TypeRules.IsExternalValueType(Named) && GetEqualityFunction(Named) is IMethodSymbol Function)
         {
             WriteFunctionEquality(writer, Named, Function, left, right, counterpart, location);
         }
@@ -77,9 +77,6 @@ internal sealed partial class TranslationSession
             writer.Write(")", counterpart);
         }
     }
-
-    private static bool IsSimpleEquality(INamedTypeSymbol type)
-        => IsIntegerType(type) || IsFloatType(type) || type.SpecialType is SpecialType.System_Boolean or SpecialType.System_Char || type.TypeKind == TypeKind.Enum;
 
     // Classes, interfaces and arrays are compared by reference, unless an equality function compares them.
     private bool IsReferenceEquality(INamedTypeSymbol type)
@@ -117,9 +114,9 @@ internal sealed partial class TranslationSession
         try
         {
             // The expression of a declared Equals method reads no mutable state, which is checked when the equality function is written.
-            return GetDeclaredEquals(Definition) is null
-                ? GetInstanceFields(Definition).All(p => p.IsReadOnly && IsStateFreeEquality(p.Type))
-                : GetInstanceFields(Definition).All(p => p.IsReadOnly);
+            return DeclarationRules.GetDeclaredEquals(Definition) is null
+                ? DeclarationRules.GetInstanceFields(Definition).All(p => p.IsReadOnly && IsStateFreeEquality(p.Type))
+                : DeclarationRules.GetInstanceFields(Definition).All(p => p.IsReadOnly);
         }
         finally
         {

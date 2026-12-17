@@ -70,7 +70,7 @@ internal sealed partial class TranslationSession
 
         if (operation.ConstantValue.HasValue)
         {
-            writer.WriteText(operation.ConstantValue.Value is null && (IsNullableValueType(operation.Type) || IsExternalValueType(operation.Type)) ? "NoValue" : FormatConstant(operation.ConstantValue.Value), ValueCounterpart);
+            writer.WriteText(operation.ConstantValue.Value is null && (TypeRules.IsNullableValueType(operation.Type) || TypeRules.IsExternalValueType(operation.Type)) ? "NoValue" : FormatConstant(operation.ConstantValue.Value), ValueCounterpart);
             return;
         }
 
@@ -79,7 +79,7 @@ internal sealed partial class TranslationSession
             case ILocalReferenceOperation Local when LocalSubstitutionTable.TryGetValue(Local.Local, out string? Substitute):
                 writer.WriteText(Substitute, ValueCounterpart);
                 break;
-            case ILocalReferenceOperation Local when IsTaskType(Local.Local.Type):
+            case ILocalReferenceOperation Local when TypeRules.IsTaskType(Local.Local.Type):
                 throw CreateNotTaskExpression(operation);
             case ILocalReferenceOperation Local when IsBoxed(Local.Local):
                 WriteRead(writer, Local, p => WriteBoxedVariable(p, Local));
@@ -146,7 +146,7 @@ internal sealed partial class TranslationSession
             case IArrayElementReferenceOperation Element when Element.Indices[0] is IRangeOperation:
                 WriteArrayIndexOrRange(writer, Element);
                 break;
-            case IArrayElementReferenceOperation Element when IsIndexFromEnd(Element.Indices[0]):
+            case IArrayElementReferenceOperation Element when OperationRules.IsIndexFromEnd(Element.Indices[0]):
                 WriteRead(writer, Element, p => WriteArrayIndexOrRange(p, Element));
                 break;
             case IImplicitIndexerReferenceOperation Indexer:
@@ -210,7 +210,7 @@ internal sealed partial class TranslationSession
             case IAwaitOperation Await:
                 WriteAwait(writer, Await);
                 break;
-            case IOperation StackAlloc when IsStackAlloc(StackAlloc):
+            case IOperation StackAlloc when OperationRules.IsStackAlloc(StackAlloc):
                 WriteStackAlloc(writer, StackAlloc);
                 break;
             default:
@@ -353,15 +353,15 @@ internal sealed partial class TranslationSession
             CheckFollowedBase(Destination, Source, $"The value {conversion.Operand.Syntax}", ConversionLocation);
             WriteValue(writer, conversion.Operand);
         }
-        else if (Conversion.IsNullable && Source is not null && Destination is not null && IsNullableOf(Destination, Source))
+        else if (Conversion.IsNullable && Source is not null && Destination is not null && TypeRules.IsNullableOf(Destination, Source))
         {
             WriteHasValue(writer, conversion.Operand, Counterpart.Of(conversion.Syntax));
         }
-        else if (Conversion.IsNumeric && Source is not null && Destination is not null && IsFloatType(Destination) && (IsNumericSource(Source) || IsFloatType(Source)))
+        else if (Conversion.IsNumeric && Source is not null && Destination is not null && TypeRules.IsFloatType(Destination) && (TypeRules.IsNumericSource(Source) || TypeRules.IsFloatType(Source)))
         {
             WriteToFloat(writer, conversion.Operand, Source, Destination, Counterpart.Of(conversion.Operand.Syntax));
         }
-        else if (Conversion.IsNumeric && Source is not null && Destination is not null && IsNumericSource(Source) && IsIntegerType(Destination))
+        else if (Conversion.IsNumeric && Source is not null && Destination is not null && TypeRules.IsNumericSource(Source) && TypeRules.IsIntegerType(Destination))
         {
             WriteNumericConversion(writer, p => WriteValue(p, conversion.Operand), Source, Destination, Counterpart.Of(conversion.Operand.Syntax));
         }
@@ -400,22 +400,9 @@ internal sealed partial class TranslationSession
         if (IsWidenedArrayArgument(operation, out _))
             return;
 
-        if (operation.Type is ITypeSymbol Source && !IsTaskType(Source) && GetTargetType(operation) is ITypeSymbol Destination && Source.Equals(Destination, SymbolEqualityComparer.Default) && HasDifferentNestedAnnotations(Source, Destination, ValueLocation))
+        if (operation.Type is ITypeSymbol Source && !TypeRules.IsTaskType(Source) && OperationRules.GetTargetType(operation) is ITypeSymbol Destination && Source.Equals(Destination, SymbolEqualityComparer.Default) && HasDifferentNestedAnnotations(Source, Destination, ValueLocation))
             throw UnsupportedException.Create(UnsupportedCode.NullableAnnotationConversion, $"The value {operation.Syntax} is converted from {Source.ToDisplayString()} to {Destination.ToDisplayString()}, which differ in the nullable annotations of their type arguments or elements.", ValueLocation);
     }
-
-    // The type of the variable, parameter, field, property or return value that receives a value, if any.
-    private static ITypeSymbol? GetTargetType(IOperation operation)
-        => operation.Parent switch
-        {
-            IReturnOperation Return when Return.ReturnedValue == operation => operation.SemanticModel?.GetEnclosingSymbol(operation.Syntax.SpanStart) is IMethodSymbol Method ? GetReturnValueType(Method) : null,
-            IVariableInitializerOperation { Parent: IVariableDeclaratorOperation Declarator } => Declarator.Symbol.Type,
-            IArgumentOperation Argument => Argument.Parameter?.Type,
-            ISimpleAssignmentOperation Assignment when Assignment.Value == operation => Assignment.Target.Type,
-            IFieldInitializerOperation Field => Field.InitializedFields.FirstOrDefault()?.Type,
-            IPropertyInitializerOperation Property => Property.InitializedProperties.FirstOrDefault()?.Type,
-            _ => null,
-        };
 
     // Dafny type parameters are invariant: types that differ in the nullable annotations of their type arguments or elements, at any depth, are different Dafny
     // types. The annotation of the type itself, such as string and string?, gives a subset type, to which a value converts.
@@ -436,10 +423,7 @@ internal sealed partial class TranslationSession
         => source is INamedTypeSymbol NamedSource &&
            destination is INamedTypeSymbol { IsGenericType: true } Named &&
            !NamedSource.Equals(Named, SymbolEqualityComparer.Default) &&
-           !GetNetBases(NamedSource).Any(p => p.Equals(Named, SymbolEqualityComparer.Default));
-
-    private static bool IsNumericSource(ITypeSymbol type)
-        => IsIntegerType(type) || type.SpecialType == SpecialType.System_Char;
+           !TypeRules.GetNetBases(NamedSource).Any(p => p.Equals(Named, SymbolEqualityComparer.Default));
 
     // (<<expression>> as <<type>>), or the expression alone if both types have the same Dafny type.
     private void WriteNumericConversion(DafnyWriter writer, Action<DafnyWriter> value, ITypeSymbol source, ITypeSymbol destination, Counterpart counterpart)
@@ -495,7 +479,7 @@ internal sealed partial class TranslationSession
         {
             writer.Write("-", OperatorCounterpart);
         }
-        else if (unary.OperatorKind != UnaryOperatorKind.Plus || Type is null || !IsIntegerType(Type))
+        else if (unary.OperatorKind != UnaryOperatorKind.Plus || Type is null || !TypeRules.IsIntegerType(Type))
         {
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedOperator, $"The operator of {unary.Syntax} is not supported.", UnaryLocation);
         }
@@ -566,8 +550,8 @@ internal sealed partial class TranslationSession
     // Arithmetic operators apply to integer types, ordered comparisons to integer types and enums, and logical operators to bool. The implies operator applies only to bool.
     private static string? GetDafnyOperator(BinaryOperatorKind kind, ITypeSymbol? type)
         => type is null ? null :
-           IsIntegerType(type) && ArithmeticOperatorTable.TryGetValue(kind, out string? Arithmetic) ? Arithmetic :
-           (IsIntegerType(type) || type.TypeKind == TypeKind.Enum) && ComparisonOperatorTable.TryGetValue(kind, out string? Comparison) ? Comparison :
+           TypeRules.IsIntegerType(type) && ArithmeticOperatorTable.TryGetValue(kind, out string? Arithmetic) ? Arithmetic :
+           (TypeRules.IsIntegerType(type) || type.TypeKind == TypeKind.Enum) && ComparisonOperatorTable.TryGetValue(kind, out string? Comparison) ? Comparison :
            type.SpecialType == SpecialType.System_Boolean && BooleanOperatorTable.TryGetValue(kind, out string? Boolean) ? Boolean :
            type.SpecialType == SpecialType.System_Boolean && IsImplies(kind) ? ImpliesOperator :
            null;
@@ -599,7 +583,7 @@ internal sealed partial class TranslationSession
     // == and != compare according to the type of the operands: integers, bool, enums and references directly, strings, records and structures with their equality function.
     private void WriteEqualityOperator(DafnyWriter writer, IBinaryOperation binary)
     {
-        if (IsFuncType(StripReferenceConversion(binary.LeftOperand).Type) || IsFuncType(StripReferenceConversion(binary.RightOperand).Type))
+        if (TypeRules.IsFuncType(OperationRules.StripReferenceConversion(binary.LeftOperand).Type) || TypeRules.IsFuncType(OperationRules.StripReferenceConversion(binary.RightOperand).Type))
             throw UnsupportedException.Create(UnsupportedCode.FunctionComparison, $"The operator of {binary.Syntax} compares a Func value.", binary.Syntax.GetLocation());
 
         if (IsActionComparison(binary))
@@ -609,8 +593,8 @@ internal sealed partial class TranslationSession
             return;
 
         Location BinaryLocation = binary.Syntax.GetLocation();
-        IOperation Left = StripReferenceConversion(binary.LeftOperand);
-        IOperation Right = StripReferenceConversion(binary.RightOperand);
+        IOperation Left = OperationRules.StripReferenceConversion(binary.LeftOperand);
+        IOperation Right = OperationRules.StripReferenceConversion(binary.RightOperand);
         ITypeSymbol? Type = binary.OperatorMethod?.Parameters[0].Type ?? Left.Type ?? Right.Type;
         bool IsEquals = binary.OperatorKind == BinaryOperatorKind.Equals;
 
@@ -628,7 +612,7 @@ internal sealed partial class TranslationSession
 
         CheckEqualityOperands(binary, Left, Right, Type);
 
-        bool IsDirect = Type is ITypeParameterSymbol or IArrayTypeSymbol || (Type is INamedTypeSymbol Named && (IsSimpleEquality(Named) || IsReferenceEquality(Named)));
+        bool IsDirect = Type is ITypeParameterSymbol or IArrayTypeSymbol || (Type is INamedTypeSymbol Named && (TypeRules.IsSimpleEquality(Named) || IsReferenceEquality(Named)));
 
         if (IsDirect)
         {
@@ -644,12 +628,6 @@ internal sealed partial class TranslationSession
 
         WriteEquality(writer, Type, p => WriteValue(p, Left), p => WriteValue(p, Right), GetOperatorCounterpart(binary), BinaryLocation);
     }
-
-    // C# compares references as object, so the operands are taken before their conversion to object.
-    private static IOperation StripReferenceConversion(IOperation operand)
-        => operand is IConversionOperation { IsImplicit: true } Conversion && (Conversion.Conversion.IsReference || Conversion.Conversion.IsIdentity || Conversion.Operand.Type is null)
-            ? StripReferenceConversion(Conversion.Operand)
-            : operand;
 
     private void CheckEqualityOperands(IBinaryOperation binary, IOperation left, IOperation right, ITypeSymbol type)
     {
@@ -669,7 +647,7 @@ internal sealed partial class TranslationSession
             return;
         }
 
-        if (!IsEqualitySupported(type) || left.Type is not ITypeSymbol LeftType || right.Type is not ITypeSymbol RightType || !(IsSameOrBase(LeftType, RightType) || IsSameOrBase(RightType, LeftType)))
+        if (!IsEqualitySupported(type) || left.Type is not ITypeSymbol LeftType || right.Type is not ITypeSymbol RightType || !(TypeRules.IsSameOrBase(LeftType, RightType) || TypeRules.IsSameOrBase(RightType, LeftType)))
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedOperator, $"The operator of {binary.Syntax} is not supported.", BinaryLocation);
     }
 
@@ -677,24 +655,20 @@ internal sealed partial class TranslationSession
     // translation already assumes.
     private static bool TryWriteConditionNullComparison(DafnyWriter writer, IBinaryOperation binary)
     {
-        IOperation Left = StripImplicitConversion(binary.LeftOperand);
-        IOperation Right = StripImplicitConversion(binary.RightOperand);
+        IOperation Left = OperationRules.StripImplicitConversion(binary.LeftOperand);
+        IOperation Right = OperationRules.StripImplicitConversion(binary.RightOperand);
 
         if (!Counterpart.IsConditionTree(binary.Syntax.SyntaxTree) || !IsNullComparison(Left, Right))
             return false;
 
         IOperation Other = Left.Type is null ? Right : Left;
 
-        if (Other.Type is null || !IsNeverNull(GetDeclaredType(Other)))
+        if (Other.Type is null || !TypeRules.IsNeverNull(OperationRules.GetDeclaredType(Other)))
             return false;
 
         writer.Write(binary.OperatorKind == BinaryOperatorKind.Equals ? "false" : "true", Counterpart.Of(binary.Syntax));
         return true;
     }
-
-    // Whether a type is a reference type or a type parameter, whose values cannot be null in the translation.
-    private static bool IsNeverNull(ITypeSymbol type)
-        => !type.IsValueType && !CanBeNull(type);
 
     // Whether an operand of an equality is the null literal.
     private static bool IsNullComparison(IOperation left, IOperation right)
@@ -705,15 +679,9 @@ internal sealed partial class TranslationSession
     {
         IOperation Other = left.Type is null ? right : left;
 
-        if (Other.Type is null || !CanBeNull(Other.Type))
+        if (Other.Type is null || !TypeRules.CanBeNull(Other.Type))
             throw UnsupportedException.Create(UnsupportedCode.NullComparison, $"The value {Other.Syntax} is compared with null, but its type cannot be null.", binary.Syntax.GetLocation());
     }
-
-    // Whether a type is another type or one of its bases, directly or indirectly.
-    private static bool IsSameOrBase(ITypeSymbol type, ITypeSymbol other)
-        => other.Equals(type, SymbolEqualityComparer.Default) ||
-           (other.BaseType is INamedTypeSymbol Base && IsSameOrBase(type, Base)) ||
-           other.AllInterfaces.Contains(type, SymbolEqualityComparer.Default);
 
     // A value of a type converts to a base class or an interface of that type in Dafny only if the type follows it: a type declared in the framework only
     // extends the bases that the manifest declares for it, directly or through the declared types (see the Expressions section of the specification).
@@ -722,7 +690,7 @@ internal sealed partial class TranslationSession
         if (baseType is not INamedTypeSymbol Base ||
             type is not INamedTypeSymbol Derived ||
             SymbolEqualityComparer.Default.Equals(Base.OriginalDefinition, Derived.OriginalDefinition) ||
-            !IsSameOrBase(Base, Derived) ||
+            !TypeRules.IsSameOrBase(Base, Derived) ||
             framework.IsFollowed(Derived, Base))
         {
             return;
@@ -735,17 +703,17 @@ internal sealed partial class TranslationSession
     }
 
     private static bool IsString(IOperation operand)
-        => StripReferenceConversion(operand).Type?.SpecialType == SpecialType.System_String;
+        => OperationRules.StripReferenceConversion(operand).Type?.SpecialType == SpecialType.System_String;
 
     private static bool IsStringOperand(IOperation operand)
-        => StripReferenceConversion(operand).Type is null or { SpecialType: SpecialType.System_String };
+        => OperationRules.StripReferenceConversion(operand).Type is null or { SpecialType: SpecialType.System_String };
 
     // <<#string>>.<<#name>>(<<left>>, <<right>>), with a framework function of System.String.
     private void WriteStringFunction(DafnyWriter writer, IBinaryOperation binary, string functionName)
     {
         Location BinaryLocation = binary.Syntax.GetLocation();
-        IOperation Left = StripReferenceConversion(binary.LeftOperand);
-        IOperation Right = StripReferenceConversion(binary.RightOperand);
+        IOperation Left = OperationRules.StripReferenceConversion(binary.LeftOperand);
+        IOperation Right = OperationRules.StripReferenceConversion(binary.RightOperand);
 
         if (!IsStringOperand(Left) || !IsStringOperand(Right))
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedOperator, $"The operator of {binary.Syntax} has an operand that is not a string.", BinaryLocation);

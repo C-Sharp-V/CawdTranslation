@@ -142,7 +142,7 @@ internal static class Identifiers
         // A local function cannot be overridden: its type parameters are represented by its own identifier, followed by their name.
         if (Method.MethodKind == MethodKind.LocalFunction)
         {
-            typeParameterId = GetLocalId(TranslationSession.GetContainerId(Method.OriginalDefinition), typeParameter.Name);
+            typeParameterId = GetLocalId(DeclarationRules.GetContainerId(Method.OriginalDefinition), typeParameter.Name);
             return true;
         }
 

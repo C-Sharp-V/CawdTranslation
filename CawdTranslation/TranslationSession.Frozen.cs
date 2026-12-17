@@ -17,7 +17,7 @@ internal sealed partial class TranslationSession
     // ToFrozenDictionary with a key selector, and an element selector or not, or ToFrozenSet, with an optional comparer.
     private static bool IsFrozenCreation(IMethodSymbol method)
         => (method.ReducedFrom ?? method).OriginalDefinition is { IsExtensionMethod: true, ContainingType: INamedTypeSymbol Type } Method &&
-           ((AttributeRules.GetFullName(Type) == FrozenDictionaryName && Method.Name == ToFrozenDictionaryName && Method.Parameters.Length >= 2 && IsFuncType(Method.Parameters[1].Type)) ||
+           ((AttributeRules.GetFullName(Type) == FrozenDictionaryName && Method.Name == ToFrozenDictionaryName && Method.Parameters.Length >= 2 && TypeRules.IsFuncType(Method.Parameters[1].Type)) ||
             (AttributeRules.GetFullName(Type) == FrozenSetName && Method.Name == ToFrozenSetName));
 
     // A comparer that the translation doesn't write, since the comparer of a frozen collection is not known to Dafny: omitted, null, or a static property of

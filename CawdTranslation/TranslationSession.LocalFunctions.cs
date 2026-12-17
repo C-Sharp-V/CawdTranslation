@@ -2,7 +2,6 @@ namespace CSharpV.Cawd.Translation;
 
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -14,57 +13,13 @@ using Microsoft.CodeAnalysis.Operations;
 /// </content>
 internal sealed partial class TranslationSession
 {
-    /// <summary>
-    /// Gets the identifier of a member, of a local function or of a lambda, which contains parameters and variables: the documentation comment ID of a member, and,
-    /// for a local function or a lambda, the identifier of the member that contains it, followed by its number and its name.
-    /// </summary>
-    /// <param name="container">The member, the local function or the lambda.</param>
-    /// <returns>The identifier.</returns>
-    public static string GetContainerId(ISymbol container)
-    {
-        if (container is not IMethodSymbol { MethodKind: MethodKind.LocalFunction or MethodKind.AnonymousFunction } Nested)
-            return Identifiers.GetMemberId(ToExtensionImplementation(container));
-
-        ISymbol Member = ToExtensionImplementation(GetContainingMember(Nested));
-        int Number = GetNestedNumber(Member, Nested);
-
-        // The parameters of a lambda are represented by the number of the lambda followed by their name.
-        return Nested.MethodKind == MethodKind.LocalFunction
-            ? Identifiers.GetNestedId(Identifiers.GetMemberId(Member), Number, Nested.Name)
-            : Identifiers.GetLocalId(Identifiers.GetMemberId(Member), Number.ToString(CultureInfo.InvariantCulture));
-    }
-
-    // An extension member is represented by its implementation method, a static method of the static class, which holds its parameters and variables.
-    private static ISymbol ToExtensionImplementation(ISymbol member)
-        => member is IMethodSymbol { ContainingType.IsExtension: true, AssociatedExtensionImplementation: IMethodSymbol Implementation } ? Implementation : member;
-
-    // The member that contains a local function, through the local functions and lambdas that contain it.
-    private static ISymbol GetContainingMember(IMethodSymbol localFunction)
-    {
-        ISymbol Member = localFunction.ContainingSymbol;
-
-        while (Member is IMethodSymbol { MethodKind: MethodKind.LocalFunction or MethodKind.AnonymousFunction })
-            Member = Member.ContainingSymbol;
-
-        return Member;
-    }
-
-    // The lambdas and local functions of a member are numbered together from 1, in the order of the source, including nested ones.
-    private static int GetNestedNumber(ISymbol member, IMethodSymbol localFunction)
-    {
-        SyntaxNode Declaration = localFunction.DeclaringSyntaxReferences[0].GetSyntax();
-        List<SyntaxNode> NestedList = [.. member.DeclaringSyntaxReferences.SelectMany(p => p.GetSyntax().DescendantNodes()).Where(p => p is LocalFunctionStatementSyntax or AnonymousFunctionExpressionSyntax)];
-
-        return NestedList.IndexOf(Declaration) + 1;
-    }
-
     private string GetLocalFunctionName(IMethodSymbol localFunction)
-        => GetName(IdentifierKind.Method, GetContainerId(localFunction), localFunction.Name, GetLocation(localFunction));
+        => GetName(IdentifierKind.Method, DeclarationRules.GetContainerId(localFunction), localFunction.Name, DeclarationRules.GetLocation(localFunction));
 
     // A local function is static if it has the static modifier, if the containing member is static, or if it doesn't use this, directly or through the
     // local functions it calls.
     private bool IsStaticLocalFunction(IMethodSymbol localFunction)
-        => localFunction.IsStatic || GetContainingMember(localFunction).IsStatic || !UsesThis(localFunction, new HashSet<IMethodSymbol>(SymbolEqualityComparer.Default));
+        => localFunction.IsStatic || DeclarationRules.GetContainingMember(localFunction).IsStatic || !UsesThis(localFunction, new HashSet<IMethodSymbol>(SymbolEqualityComparer.Default));
 
     private bool UsesThis(IMethodSymbol localFunction, HashSet<IMethodSymbol> visitedSet)
     {
@@ -141,8 +96,8 @@ internal sealed partial class TranslationSession
 
     private void CheckCapturedLocal(IMethodSymbol localFunction, ILocalSymbol local)
     {
-        if (!IsUnchangedLocal(GetContainingMember(localFunction), local))
-            throw UnsupportedException.Create(UnsupportedCode.LocalFunctionCapture, $"The local function {localFunction.Name} captures the variable {local.Name}, which is not initialized in its declaration, or is assigned.", GetLocation(localFunction));
+        if (!IsUnchangedLocal(DeclarationRules.GetContainingMember(localFunction), local))
+            throw UnsupportedException.Create(UnsupportedCode.LocalFunctionCapture, $"The local function {localFunction.Name} captures the variable {local.Name}, which is not initialized in its declaration, or is assigned.", DeclarationRules.GetLocation(localFunction));
     }
 
     // A local variable that a local function or a lambda can capture is initialized in its declaration, or is a foreach or catch variable, and is not the
@@ -154,25 +109,7 @@ internal sealed partial class TranslationSession
                              (Declaration is SingleVariableDesignationSyntax && Declaration.FirstAncestorOrSelf<ForEachVariableStatementSyntax>() is ForEachVariableStatementSyntax ForEach && ForEach.Variable.Span.Contains(Declaration.Span));
 
         return IsInitialized && !member.DeclaringSyntaxReferences.Select(p => p.GetSyntax()).Any(p => GetSemanticModel(p.SyntaxTree).GetOperation(p) is IOperation Body &&
-            Body.DescendantsAndSelf().OfType<ILocalReferenceOperation>().Any(q => q.Local.Equals(local, SymbolEqualityComparer.Default) && IsWrittenReference(q)));
-    }
-
-    // Whether a variable reference is written: the target of an assignment, an increment or a decrement, a ref or out argument, or an element of the tuple
-    // that is the target of a deconstruction.
-    private static bool IsWrittenReference(IOperation reference)
-    {
-        IOperation Written = reference;
-
-        while (Written.Parent is ITupleOperation Tuple)
-            Written = Tuple;
-
-        return Written.Parent switch
-        {
-            IAssignmentOperation Assignment => Assignment.Target == Written,
-            IIncrementOrDecrementOperation => true,
-            IArgumentOperation { Parameter.RefKind: RefKind.Ref or RefKind.Out } => true,
-            _ => false,
-        };
+            Body.DescendantsAndSelf().OfType<ILocalReferenceOperation>().Any(q => q.Local.Equals(local, SymbolEqualityComparer.Default) && OperationRules.IsWrittenReference(q)));
     }
 
     /// <summary>
@@ -192,7 +129,7 @@ internal sealed partial class TranslationSession
             throw UnsupportedException.Create(UnsupportedCode.RefReturnOrLocal, $"The ref return of the local function {LocalFunction.Name} is not supported.", syntax.ReturnType.GetLocation());
 
         bool IsThrowing = CanThrow(LocalFunction);
-        List<ITypeParameterSymbol> TypeParameterList = GetLocalFunctionTypeParameters(LocalFunction);
+        List<ITypeParameterSymbol> TypeParameterList = DeclarationRules.GetLocalFunctionTypeParameters(LocalFunction);
         List<(string Name, ITypeSymbol Type, Counterpart Counterpart)> CapturedList = [.. GetCapturedVariables(LocalFunction).Select(p => (GetVariableName(p), GetMemberTypeOfVariable(p), NameCounterpart))];
 
         writer.WriteLine();
@@ -223,7 +160,7 @@ internal sealed partial class TranslationSession
         }
 
         WriteParameters(writer, LocalFunction, syntax.ParameterList, CapturedList);
-        WriteReturns(writer, GetResultType(LocalFunction), GetReferenceParameters(LocalFunction), Counterpart.Of(syntax.ReturnType), syntax.ReturnType.GetLocation(), IsThrowing);
+        WriteReturns(writer, TypeRules.GetResultType(LocalFunction), DeclarationRules.GetReferenceParameters(LocalFunction), Counterpart.Of(syntax.ReturnType), syntax.ReturnType.GetLocation(), IsThrowing);
         writer.WriteLine();
         WriteFrameWithContracts(writer, LocalFunction, NameCounterpart, IsThrowing);
         WriteBody(writer, LocalFunction, syntax.Body, syntax.Body?.Statements ?? [], syntax.ExpressionBody, NameCounterpart, IsThrowing);
@@ -234,22 +171,6 @@ internal sealed partial class TranslationSession
 
     private static ITypeSymbol GetMemberTypeOfVariable(ISymbol variable)
         => variable is ILocalSymbol Local ? Local.Type : ((IParameterSymbol)variable).Type;
-
-    // The type parameters of a local function: those of the containing method and of the local functions that contain it, from the outermost, followed by its own.
-    private static List<ITypeParameterSymbol> GetLocalFunctionTypeParameters(IMethodSymbol localFunction)
-    {
-        List<ITypeParameterSymbol> TypeParameterList = [];
-
-        for (ISymbol? Current = localFunction; Current is IMethodSymbol Method; Current = Method.ContainingSymbol)
-        {
-            TypeParameterList.InsertRange(0, Method.TypeParameters);
-
-            if (Method.MethodKind is not (MethodKind.LocalFunction or MethodKind.AnonymousFunction))
-                break;
-        }
-
-        return TypeParameterList;
-    }
 
     // A call of a local function: <<#type>>.<<#name>> for a static one, with the type parameters of the containing method and of the local functions that contain it,
     // followed by its own type arguments, and the captured variables after the arguments.
@@ -264,7 +185,7 @@ internal sealed partial class TranslationSession
 
         writer.Write(GetLocalFunctionName(LocalFunction), NameCounterpart);
 
-        List<ITypeParameterSymbol> TypeParameterList = GetLocalFunctionTypeParameters(LocalFunction);
+        List<ITypeParameterSymbol> TypeParameterList = DeclarationRules.GetLocalFunctionTypeParameters(LocalFunction);
         List<ITypeParameterSymbol> EnclosingList = [.. TypeParameterList.Take(TypeParameterList.Count - LocalFunction.TypeParameters.Length)];
 
         CheckStringTypeArguments(localFunction.TypeParameters, localFunction.TypeArguments, CallLocation);

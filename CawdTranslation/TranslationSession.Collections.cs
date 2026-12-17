@@ -55,7 +55,7 @@ internal sealed partial class TranslationSession
                 continue;
             }
 
-            CheckSpreadConversion(Spread, collection.Type is ITypeSymbol CollectionType ? GetEnumerableElementType(CollectionType) : null);
+            CheckSpreadConversion(Spread, collection.Type is ITypeSymbol CollectionType ? TypeRules.GetEnumerableElementType(CollectionType) : null);
             PartList.Add((Spread.Operand, true, Spread.Syntax is SpreadElementSyntax Syntax ? Counterpart.Of(Syntax.OperatorToken) : Counterpart.Of(Spread.Syntax)));
         }
 
@@ -156,7 +156,7 @@ internal sealed partial class TranslationSession
     // The instance Add method with one parameter of the element type of the class, declared by the class or a base class.
     private static IMethodSymbol? FindAddMethod(INamedTypeSymbol type)
     {
-        if (GetEnumerableElementType(type) is not ITypeSymbol ElementType)
+        if (TypeRules.GetEnumerableElementType(type) is not ITypeSymbol ElementType)
             return null;
 
         for (INamedTypeSymbol? Current = type; Current is not null; Current = Current.BaseType)
@@ -168,17 +168,6 @@ internal sealed partial class TranslationSession
         }
 
         return null;
-    }
-
-    // The type T of the IEnumerable<T> interface of a type, or of the type itself.
-    private static ITypeSymbol? GetEnumerableElementType(ITypeSymbol type)
-    {
-        if (type is IArrayTypeSymbol Array)
-            return Array.ElementType;
-
-        IEnumerable<INamedTypeSymbol> CandidateList = type is INamedTypeSymbol Named ? [Named, .. type.AllInterfaces] : type.AllInterfaces;
-
-        return CandidateList.FirstOrDefault(p => p.OriginalDefinition.SpecialType == SpecialType.System_Collections_Generic_IEnumerable_T)?.TypeArguments[0];
     }
 
     // <<temporary>>.<<#add>>(<<element>>);, as an expression statement.
@@ -202,11 +191,11 @@ internal sealed partial class TranslationSession
     private void WriteSpreadAdds(BodyContext context, DafnyWriter temporary, IMethodSymbol add, IOperation source, Counterpart counterpart)
     {
         DafnyWriter Writer = context.Writer;
-        IOperation Source = StripImplicitConversion(source);
-        ITypeSymbol SourceType = GetDeclaredType(Source);
+        IOperation Source = OperationRules.StripImplicitConversion(source);
+        ITypeSymbol SourceType = OperationRules.GetDeclaredType(Source);
         Location SourceLocation = source.Syntax.GetLocation();
         bool IsArray = SourceType is IArrayTypeSymbol { Rank: 1 };
-        ITypeSymbol ElementType = (IsLinqChain(Source) ? GetEnumerableElementType(Source.Type ?? SourceType) : GetEnumerableElementType(SourceType)) ?? add.Parameters[0].Type;
+        ITypeSymbol ElementType = (IsLinqChain(Source) ? TypeRules.GetEnumerableElementType(Source.Type ?? SourceType) : TypeRules.GetEnumerableElementType(SourceType)) ?? add.Parameters[0].Type;
         string Suffix = (++context.ForeachCount).ToString(CultureInfo.InvariantCulture);
         string Sequence = $"q_{Suffix}";
         string Index = $"j_{Suffix}";

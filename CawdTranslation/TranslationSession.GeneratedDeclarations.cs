@@ -114,7 +114,7 @@ internal sealed partial class TranslationSession
     private void WriteGeneratedTrait(DafnyWriter writer, INamedTypeSymbol type, string name, IEnumerable<INamedTypeSymbol> bases, Func<IMethodSymbol, bool> isDeclared)
     {
         writer.WriteText($"trait {name}", Counterpart.Approximate);
-        WriteGeneratedTypeParameters(writer, [.. GetAllTypeParameters(type)]);
+        WriteGeneratedTypeParameters(writer, [.. TypeRules.GetAllTypeParameters(type)]);
         writer.WriteText(" extends object", Counterpart.Approximate);
 
         foreach (INamedTypeSymbol Base in bases)
@@ -150,7 +150,7 @@ internal sealed partial class TranslationSession
     private void WriteGeneratedClass(DafnyWriter writer, INamedTypeSymbol type, string name, string traitName, IEnumerable<INamedTypeSymbol> inheritedTypes, Func<IMethodSymbol, bool> isDeclared, Func<IMethodSymbol, bool> isInheritedWithoutBody)
     {
         writer.WriteText($"class {name}", Counterpart.Approximate);
-        WriteGeneratedTypeParameters(writer, [.. GetAllTypeParameters(type)]);
+        WriteGeneratedTypeParameters(writer, [.. TypeRules.GetAllTypeParameters(type)]);
         writer.WriteText($" extends {traitName}", Counterpart.Approximate);
         WriteOwnTypeArguments(writer, type, Counterpart.Approximate);
         writer.WriteLine();
@@ -240,7 +240,7 @@ internal sealed partial class TranslationSession
             }
             else if (!IsConstructor)
             {
-                WriteReturns(writer, GetResultType(p), GetReferenceParameters(p), Counterpart.Approximate, Location.None, IsThrowing);
+                WriteReturns(writer, TypeRules.GetResultType(p), DeclarationRules.GetReferenceParameters(p), Counterpart.Approximate, Location.None, IsThrowing);
             }
         });
 
@@ -288,7 +288,7 @@ internal sealed partial class TranslationSession
         {
             IParameterSymbol Parameter = method.Parameters[i];
 
-            if (Parameter.IsParams && !IsSupportedParamsType(Parameter.Type))
+            if (Parameter.IsParams && !TypeRules.IsSupportedParamsType(Parameter.Type))
                 throw UnsupportedException.Create(UnsupportedCode.UnsupportedParameterModifier, $"The modifier of the parameter {Parameter.Name} is not supported.", Location.None);
 
             if (Parameter.RefKind == RefKind.Out)

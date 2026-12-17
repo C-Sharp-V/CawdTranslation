@@ -67,9 +67,9 @@ internal sealed partial class TranslationSession
 
         if (GetBitwiseFunction(binary.OperatorKind) is string Function)
         {
-            if (IsIntegerType(operandType))
+            if (TypeRules.IsIntegerType(operandType))
             {
-                string ResultName = GetNumericName(GetNullableUnderlyingType(binary.Type ?? throw new InvalidOperationException($"The operation {binary.Syntax} has no type.")));
+                string ResultName = GetNumericName(TypeRules.GetNullableUnderlyingType(binary.Type ?? throw new InvalidOperationException($"The operation {binary.Syntax} has no type.")));
 
                 return p =>
                 {
@@ -83,7 +83,7 @@ internal sealed partial class TranslationSession
 
             if (operandType.TypeKind == TypeKind.Enum && binary.OperatorKind is BinaryOperatorKind.And or BinaryOperatorKind.Or or BinaryOperatorKind.ExclusiveOr)
             {
-                return IsFlagsEnum(operandType)
+                return TypeRules.IsFlagsEnum(operandType)
                     ? p => WriteEnumBitwise(p, Function, operandType, LeftValue, RightValue, counterpart)
                     : throw UnsupportedException.Create(UnsupportedCode.BitwiseOperator, $"The operator of {binary.Syntax} is applied to the enum {operandType.ToDisplayString()}, which doesn't have the Flags attribute.", BinaryLocation);
             }
@@ -124,7 +124,7 @@ internal sealed partial class TranslationSession
         if (unary.OperatorMethod is IMethodSymbol Method)
             return p => WriteOperatorFunction(p, unary, Method, [Value], counterpart);
 
-        if (unary.OperatorKind == UnaryOperatorKind.BitwiseNegation && IsIntegerType(operandType))
+        if (unary.OperatorKind == UnaryOperatorKind.BitwiseNegation && TypeRules.IsIntegerType(operandType))
         {
             return p =>
             {
@@ -134,12 +134,12 @@ internal sealed partial class TranslationSession
             };
         }
 
-        if (unary.OperatorKind == UnaryOperatorKind.BitwiseNegation && IsFlagsEnum(operandType))
+        if (unary.OperatorKind == UnaryOperatorKind.BitwiseNegation && TypeRules.IsFlagsEnum(operandType))
             return p => WriteEnumBitwise(p, "BitNot", operandType, Value, right: null, counterpart);
 
         string Operator = unary.OperatorKind == UnaryOperatorKind.Not && operandType.SpecialType == SpecialType.System_Boolean ? "!" :
                           unary.OperatorKind == UnaryOperatorKind.Minus && operandType.SpecialType is SpecialType.System_Int32 or SpecialType.System_Int64 or SpecialType.System_IntPtr ? "-" :
-                          unary.OperatorKind == UnaryOperatorKind.Plus && IsIntegerType(operandType) ? string.Empty :
+                          unary.OperatorKind == UnaryOperatorKind.Plus && TypeRules.IsIntegerType(operandType) ? string.Empty :
                           throw UnsupportedException.Create(UnsupportedCode.UnsupportedOperator, $"The operator of {unary.Syntax} is not supported.", unary.Syntax.GetLocation());
 
         return p =>

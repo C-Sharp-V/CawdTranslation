@@ -38,7 +38,7 @@ internal sealed partial class TranslationSession
         Counterpart Close = element.Syntax is ElementAccessExpressionSyntax Other ? Counterpart.Of(Other.ArgumentList.CloseBracketToken) : Counterpart.Of(element.Syntax);
         IOperation Index = element.Indices[0];
 
-        if (index is null && (Index.Type is not ITypeSymbol IndexType || !IsIntegerType(IndexType)))
+        if (index is null && (Index.Type is not ITypeSymbol IndexType || !TypeRules.IsIntegerType(IndexType)))
             throw UnsupportedException.Create(UnsupportedCode.RangeOrIndexFromEnd, $"The index {Index.Syntax} is a value of type System.Index or System.Range.", Index.Syntax.GetLocation());
 
         if (array is null)
@@ -63,8 +63,8 @@ internal sealed partial class TranslationSession
         DafnyWriter Array = TranslateTargetPart(context, element.ArrayReference);
         DafnyWriter Index = new();
 
-        if (IsIndexFromEnd(element.Indices[0]))
-            WriteIndex(Index, element.Indices[0], p => WriteLengthOf(p, Array, GetDeclaredType(element.ArrayReference), Counterpart.Of(element.Indices[0].Syntax), element.Syntax.GetLocation()), Counterpart.Of(element.Indices[0].Syntax));
+        if (OperationRules.IsIndexFromEnd(element.Indices[0]))
+            WriteIndex(Index, element.Indices[0], p => WriteLengthOf(p, Array, OperationRules.GetDeclaredType(element.ArrayReference), Counterpart.Of(element.Indices[0].Syntax), element.Syntax.GetLocation()), Counterpart.Of(element.Indices[0].Syntax));
         else
             Index = TranslateTargetPart(context, element.Indices[0]);
         DafnyWriter Target = new();
@@ -83,7 +83,7 @@ internal sealed partial class TranslationSession
             return Fragment;
         }
 
-        return WriteValueTemporary(context, TranslateValue(context, part, isDirect: true), GetDeclaredType(part), Counterpart.Of(part.Syntax), part.Syntax.GetLocation());
+        return WriteValueTemporary(context, TranslateValue(context, part, isDirect: true), OperationRules.GetDeclaredType(part), Counterpart.Of(part.Syntax), part.Syntax.GetLocation());
     }
 
     // new <<elementType>>[<<size>>], or new <<elementType>>[<<count>>][<<elements>>] with an initializer, in place in a direct position and hoisted elsewhere.
@@ -166,7 +166,7 @@ internal sealed partial class TranslationSession
         Counterpart OpenCounterpart = collection.Syntax is CollectionExpressionSyntax Syntax ? Counterpart.Of(Syntax.OpenBracketToken) : Counterpart.Of(collection.Syntax);
 
         // A writable span is created over a new array, which has the elements of the collection expression.
-        if (collection.Type is INamedTypeSymbol SpanType && IsWritableSpan(SpanType))
+        if (collection.Type is INamedTypeSymbol SpanType && TypeRules.IsWritableSpan(SpanType))
         {
             IArrayTypeSymbol ArrayType = GetSpanArrayType(collection, SpanType);
 

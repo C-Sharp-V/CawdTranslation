@@ -52,9 +52,9 @@ internal sealed partial class TranslationSession
 
         INamedTypeSymbol Type = type.OriginalDefinition;
 
-        return SpecialTypeNameTable.TryGetValue(Type.SpecialType, out string? SpecialName) ? [SpecialName] :
-               Type.SpecialType is SpecialType.System_Single or SpecialType.System_Double ? [FloatValueName] :
-               ExternalValueTypeNameTable.TryGetValue(Identifiers.GetTypeId(Type), out string? ExternalName) ? [ExternalName] :
+        return TypeRules.SpecialTypeNameTable.TryGetValue(Type.SpecialType, out string? SpecialName) ? [SpecialName] :
+               Type.SpecialType is SpecialType.System_Single or SpecialType.System_Double ? [TypeRules.FloatValueName] :
+               TypeRules.ExternalValueTypeNameTable.TryGetValue(Identifiers.GetTypeId(Type), out string? ExternalName) ? [ExternalName] :
                Type.TypeKind == TypeKind.Interface ? [GetTypeName(Type, IdentifierKind.Interface, Location.None)] :
                Type.TypeKind == TypeKind.Struct ? [GetTypeName(Type, IdentifierKind.Datatype, Location.None)] :
                [GetTypeName(Type, IdentifierKind.Trait, Location.None), GetTypeName(Type, IdentifierKind.Class, Location.None)];
@@ -119,7 +119,7 @@ internal sealed partial class TranslationSession
     // The bases of the type in .NET that the manifest declares for it: its base class, then its interfaces, in the order of the manifest.
     private static List<INamedTypeSymbol> GetDeclaredBases(INamedTypeSymbol type, ManifestType declaredType)
     {
-        List<INamedTypeSymbol> NetBases = GetNetBases(type);
+        List<INamedTypeSymbol> NetBases = TypeRules.GetNetBases(type);
         IEnumerable<string> ReferenceList = declaredType.BaseClass is string BaseClass ? declaredType.Interfaces.Prepend(BaseClass) : declaredType.Interfaces;
 
         return [.. ReferenceList.Select(p => NetBases.First(q => Identifiers.GetTypeReference(q) == p))];
@@ -127,21 +127,5 @@ internal sealed partial class TranslationSession
 
     // The bases of the type in .NET that the framework follows from it, directly or through the declared types, which are declared types.
     private List<INamedTypeSymbol> GetFollowedBases(INamedTypeSymbol type)
-        => [.. GetNetBases(type).Where(p => framework.IsFollowed(type, p) && framework.TryGetType(p, out _))];
-
-    /// <summary>
-    /// Gets the bases of a type in .NET: its base classes, from the nearest, and all its interfaces.
-    /// </summary>
-    /// <param name="type">The type.</param>
-    /// <returns>The base classes and the interfaces, as types constructed with the type parameters of the type.</returns>
-    public static List<INamedTypeSymbol> GetNetBases(INamedTypeSymbol type)
-    {
-        List<INamedTypeSymbol> BaseList = [];
-
-        for (INamedTypeSymbol? Base = type.BaseType; Base is not null; Base = Base.BaseType)
-            BaseList.Add(Base);
-
-        BaseList.AddRange(type.AllInterfaces);
-        return BaseList;
-    }
+        => [.. TypeRules.GetNetBases(type).Where(p => framework.IsFollowed(type, p) && framework.TryGetType(p, out _))];
 }

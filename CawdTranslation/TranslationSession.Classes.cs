@@ -16,7 +16,7 @@ internal sealed partial class TranslationSession
     {
         CheckTopLevelStatements(type);
 
-        List<TypeDeclarationSyntax> Parts = GetDeclarations<TypeDeclarationSyntax>(type);
+        List<TypeDeclarationSyntax> Parts = DeclarationRules.GetDeclarations<TypeDeclarationSyntax>(type);
         Location TypeLocation = Parts[0].Identifier.GetLocation();
         Counterpart NameCounterpart = Counterpart.Of(Parts[0].Identifier);
 
@@ -46,7 +46,7 @@ internal sealed partial class TranslationSession
 
         WriteInvariantDeclarations(Writer, type, NameCounterpart);
 
-        List<InstanceField> StaticFields = GetStaticFields(type);
+        List<InstanceField> StaticFields = DeclarationRules.GetStaticFields(type);
 
         CheckConstFields(type);
 
@@ -84,13 +84,13 @@ internal sealed partial class TranslationSession
 
         bool IsFirst = true;
 
-        foreach (InstanceField Field in GetInstanceFields(type))
+        foreach (InstanceField Field in DeclarationRules.GetInstanceFields(type))
         {
             _ = Recover(() => WriteField(writer, Field));
             IsFirst = false;
         }
 
-        foreach (IMethodSymbol Constructor in type.InstanceConstructors.Where(p => !IsGeneratedCopyConstructor(p) && !IsExcludedMember(p)))
+        foreach (IMethodSymbol Constructor in type.InstanceConstructors.Where(p => !DeclarationRules.IsGeneratedCopyConstructor(p) && !IsExcludedMember(p)))
         {
             WriteSeparator(writer, ref IsFirst);
             _ = Recover(() => WriteConstructorBodyMethod(writer, Constructor));
@@ -100,7 +100,7 @@ internal sealed partial class TranslationSession
         WriteMembers(writer, type, parts, ref IsFirst);
 
         if (type.IsRecord)
-            WriteEqualityFunction(writer, type, nameCounterpart, GetLocation(type), ref IsFirst);
+            WriteEqualityFunction(writer, type, nameCounterpart, DeclarationRules.GetLocation(type), ref IsFirst);
 
         writer.Unindent();
         writer.Write("}", nameCounterpart);
@@ -122,7 +122,7 @@ internal sealed partial class TranslationSession
             {
                 IMethodSymbol MethodSymbol = Model.GetDeclaredSymbol(Method) ?? throw UnsupportedKind(type);
 
-                if (IsRecordEqualityMember(type, MethodSymbol) || IsUnsupportedSymbol(MethodSymbol))
+                if (DeclarationRules.IsRecordEqualityMember(type, MethodSymbol) || IsUnsupportedSymbol(MethodSymbol))
                     continue;
 
                 if (IsExcludedMember(MethodSymbol))
@@ -182,7 +182,7 @@ internal sealed partial class TranslationSession
 
         bool IsFirst = true;
 
-        foreach (IMethodSymbol Constructor in type.InstanceConstructors.Where(p => !IsGeneratedCopyConstructor(p) && !IsExcludedMember(p) && !NeedsInitializerConstructor(type, p)))
+        foreach (IMethodSymbol Constructor in type.InstanceConstructors.Where(p => !DeclarationRules.IsGeneratedCopyConstructor(p) && !IsExcludedMember(p) && !NeedsInitializerConstructor(type, p)))
         {
             WriteSeparator(writer, ref IsFirst);
             _ = Recover(() => WriteConstructor(writer, Constructor));
@@ -253,7 +253,7 @@ internal sealed partial class TranslationSession
 
     private static void CheckClassMember(INamedTypeSymbol type, ISymbol member)
     {
-        Location MemberLocation = GetLocation(member);
+        Location MemberLocation = DeclarationRules.GetLocation(member);
 
         if (member is IEventSymbol)
             throw UnsupportedException.Create(UnsupportedCode.EventDeclaration, $"The event {member.Name} of {type.ToDisplayString()} is not supported.", MemberLocation);

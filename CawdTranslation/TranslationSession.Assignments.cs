@@ -154,7 +154,7 @@ internal sealed partial class TranslationSession
                 return BoxedTarget;
             case ILocalReferenceOperation:
                 break;
-            case IParameterReferenceOperation Parameter when !IsReferenceParameter(Parameter.Parameter):
+            case IParameterReferenceOperation Parameter when !DeclarationRules.IsReferenceParameter(Parameter.Parameter):
                 throw UnsupportedException.Create(UnsupportedCode.ParameterAssignment, $"The parameter {Parameter.Parameter.Name} is assigned.", TargetLocation);
             case IParameterReferenceOperation:
                 break;
@@ -215,7 +215,7 @@ internal sealed partial class TranslationSession
         if (!IsSpanElement && (Property.SetMethod is null || Property.SetMethod.IsInitOnly))
             throw UnsupportedException.Create(UnsupportedCode.ReadonlyFieldAssignment, $"The property {Property.Name} is assigned outside the first phase of a constructor.", TargetLocation);
 
-        if (IsExtensionMember(Property))
+        if (DeclarationRules.IsExtensionMember(Property))
             return TranslateExtensionPropertyPrefix(context, property);
 
         if (Property.IsIndexer && property.Arguments.Length != 1)
@@ -251,7 +251,7 @@ internal sealed partial class TranslationSession
     // The name of an accessor of a property target: the implementation method of a virtual or overriding accessor accessed through base, and the accessor
     // method otherwise.
     private string GetAccessorName(IMethodSymbol accessor, DafnyWriter prefix, Location location)
-        => IsExtensionMember(accessor) ? GetName(IdentifierKind.Method, Identifiers.GetSignature(GetExtensionImplementation(accessor)), accessor.Name, location) :
+        => DeclarationRules.IsExtensionMember(accessor) ? GetName(IdentifierKind.Method, Identifiers.GetSignature(DeclarationRules.GetExtensionImplementation(accessor)), accessor.Name, location) :
            (BasePrefixSet.Contains(prefix) && (accessor.IsVirtual || accessor.IsOverride)) || CallsAnnotationImplementation(accessor) ? GetName(IdentifierKind.ImplementationMethod, Identifiers.GetMemberId(accessor.OriginalDefinition), accessor.Name, location) :
            GetName(IdentifierKind.Method, Identifiers.GetSignature(GetRootMethod(accessor.OriginalDefinition)), accessor.Name, location);
 
@@ -372,11 +372,11 @@ internal sealed partial class TranslationSession
         ITypeSymbol OperatorType = IsShift ? GetShiftOperatorType(compound, TargetType) : OperandType;
         bool IsString = TargetType.SpecialType == SpecialType.System_String && compound.OperatorKind == BinaryOperatorKind.Add;
         bool IsEnum = TargetType.TypeKind == TypeKind.Enum;
-        bool IsFloat = IsFloatType(TargetType) && IsFloatType(OperandType);
+        bool IsFloat = TypeRules.IsFloatType(TargetType) && TypeRules.IsFloatType(OperandType);
         string? Operator = null;
         bool IsSupported = IsString || IsFloat ||
                            (IsEnum && (compound.OperatorKind is BinaryOperatorKind.Add or BinaryOperatorKind.Subtract || (Function is not null && !IsShift))) ||
-                           (!IsEnum && IsIntegerType(OperatorType) && (Function is not null || ArithmeticOperatorTable.TryGetValue(compound.OperatorKind, out Operator)));
+                           (!IsEnum && TypeRules.IsIntegerType(OperatorType) && (Function is not null || ArithmeticOperatorTable.TryGetValue(compound.OperatorKind, out Operator)));
 
         if (!IsSupported || (compound.OperatorMethod is not null && !IsString))
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedOperator, $"The operator of the compound assignment {compound.Syntax} is not supported.", CompoundLocation);
@@ -384,7 +384,7 @@ internal sealed partial class TranslationSession
         if (Operator is not null)
             CheckDivision(compound.OperatorKind, OperatorType, CompoundLocation);
 
-        if (IsEnum && Function is not null && !IsFlagsEnum(TargetType))
+        if (IsEnum && Function is not null && !TypeRules.IsFlagsEnum(TargetType))
             throw UnsupportedException.Create(UnsupportedCode.BitwiseOperator, $"The operator of {compound.Syntax} is applied to the enum {TargetType.ToDisplayString()}, which doesn't have the Flags attribute.", CompoundLocation);
 
         DafnyWriter? Variable = TranslateTarget(context, compound.Target, out DafnyWriter Prefix, out IPropertySymbol? Property);
@@ -490,7 +490,7 @@ internal sealed partial class TranslationSession
             return;
         }
 
-        if (increment.OperatorMethod is not null || Type is null || !(IsCastType(Type) || IsFloatType(Type)))
+        if (increment.OperatorMethod is not null || Type is null || !(TypeRules.IsCastType(Type) || TypeRules.IsFloatType(Type)))
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedOperator, $"The operator of {increment.Syntax} is not supported.", increment.Syntax.GetLocation());
 
         DafnyWriter? Variable = TranslateTarget(context, increment.Target, out DafnyWriter Prefix, out IPropertySymbol? Property);
@@ -499,9 +499,9 @@ internal sealed partial class TranslationSession
         BinaryOperatorKind Kind = increment.Kind == OperationKind.Increment ? BinaryOperatorKind.Add : BinaryOperatorKind.Subtract;
 
         // x++ on a float or a double is x + 1, computed by the function of the model.
-        if (IsFloatType(Type))
+        if (TypeRules.IsFloatType(Type))
         {
-            WriteFloatCompound(NewValue, Kind, Type, increment, Read, p => p.WriteText(FormatFloat(1, GetFloatSize(Type)), OperatorCounterpart));
+            WriteFloatCompound(NewValue, Kind, Type, increment, Read, p => p.WriteText(FormatFloat(1, TypeRules.GetFloatSize(Type)), OperatorCounterpart));
         }
         else
         {

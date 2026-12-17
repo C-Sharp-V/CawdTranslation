@@ -19,7 +19,7 @@ internal sealed partial class TranslationSession
         ISwitchOperation Switch = GetOperation<ISwitchOperation>(statement);
         DafnyWriter Writer = context.Writer;
         Counterpart SwitchCounterpart = Counterpart.Of(statement.SwitchKeyword);
-        ITypeSymbol Type = GetDeclaredType(Switch.Value);
+        ITypeSymbol Type = OperationRules.GetDeclaredType(Switch.Value);
         int Number = ++context.SwitchCount;
         DafnyWriter Value = WriteValueTemporary(context, TranslateValue(context, Switch.Value, isDirect: true), Type, SwitchCounterpart, statement.Expression.GetLocation());
         List<ISwitchCaseOperation> CaseList = [.. Switch.Cases.Where(p => !IsDefaultCase(p)), .. Switch.Cases.Where(IsDefaultCase)];
@@ -59,9 +59,9 @@ internal sealed partial class TranslationSession
         IPatternCaseClauseOperation? SingleClause = Case.Clauses.Length == 1 ? Case.Clauses[0] as IPatternCaseClauseOperation : null;
         IPatternOperation? SinglePattern = SingleClause?.Pattern;
         IOperation? Guard = SingleClause?.Guard;
-        bool HasBindings = SinglePattern is not null && HasPatternVariables(SinglePattern);
+        bool HasBindings = SinglePattern is not null && OperationRules.HasPatternVariables(SinglePattern);
 
-        if (Case.Clauses.Length > 1 && PatternList.Any(HasPatternVariables))
+        if (Case.Clauses.Length > 1 && PatternList.Any(OperationRules.HasPatternVariables))
             throw UnsupportedException.Create(UnsupportedCode.SwitchSectionVariables, "A switch section with several labels declares pattern variables.", Section.Labels[0].GetLocation());
 
         if (SinglePattern is not null)

@@ -59,7 +59,7 @@ internal sealed partial class TranslationSession
         HashSet<string> WrittenSet = new(StringComparer.Ordinal);
         List<IMethodSymbol> BaseConstructorList = [];
 
-        foreach (IMethodSymbol Constructor in type.InstanceConstructors.Where(p => !IsGeneratedCopyConstructor(p) && !IsExcludedMember(p)))
+        foreach (IMethodSymbol Constructor in type.InstanceConstructors.Where(p => !DeclarationRules.IsGeneratedCopyConstructor(p) && !IsExcludedMember(p)))
         {
             // The constructor reports the features of its chain that are not supported.
             _ = Recover(() =>

@@ -284,7 +284,7 @@ internal sealed partial class TranslationSession
             return HasInvariants(member.ContainingType) ? member.ContainingType : null;
 
         if (member.MethodKind == MethodKind.LocalFunction)
-            return !IsStaticLocalFunction(member) && GetContainingMember(member) is IMethodSymbol Containing ? GetThisInvariantType(Containing) : null;
+            return !IsStaticLocalFunction(member) && DeclarationRules.GetContainingMember(member) is IMethodSymbol Containing ? GetThisInvariantType(Containing) : null;
 
         INamedTypeSymbol RootType = GetRootMethod(member).ContainingType;
 
@@ -317,7 +317,7 @@ internal sealed partial class TranslationSession
         if (!HasInvariants(type))
             return;
 
-        Location TypeLocation = GetLocation(type);
+        Location TypeLocation = DeclarationRules.GetLocation(type);
         bool IsStructure = type.TypeKind == TypeKind.Struct;
         string BaseName = GetTypeName(type, IsStructure ? IdentifierKind.Datatype : IdentifierKind.Trait, TypeLocation);
         string SubsetName = GetTypeName(type, IdentifierKind.InvariantSubset, TypeLocation);
@@ -370,7 +370,7 @@ internal sealed partial class TranslationSession
     // l_<<#name>><<typeArguments>>(<<value>>), the conversion of a value of the trait or the datatype of a type with invariants.
     private void WriteInvariantConversion(DafnyWriter writer, INamedTypeSymbol type, Counterpart counterpart, Action<DafnyWriter> writeValue)
     {
-        Location TypeLocation = GetLocation(type);
+        Location TypeLocation = DeclarationRules.GetLocation(type);
 
         RequireType(type);
         writer.Write(GetTypeName(type, IdentifierKind.InvariantConversion, TypeLocation), counterpart);

@@ -23,12 +23,12 @@ internal sealed partial class TranslationSession
     {
         foreach (AttributeData Attribute in symbol.GetAttributes())
             if (Attribute.AttributeClass is not INamedTypeSymbol Class || !AttributeRules.IsIgnored(Class, target))
-                throw UnsupportedException.Create(UnsupportedCode.UnsupportedAttribute, $"The attribute {Attribute.AttributeClass?.ToDisplayString()} is not supported.", Attribute.ApplicationSyntaxReference?.GetSyntax().GetLocation() ?? GetLocation(symbol), Attribute.AttributeClass);
+                throw UnsupportedException.Create(UnsupportedCode.UnsupportedAttribute, $"The attribute {Attribute.AttributeClass?.ToDisplayString()} is not supported.", Attribute.ApplicationSyntaxReference?.GetSyntax().GetLocation() ?? DeclarationRules.GetLocation(symbol), Attribute.AttributeClass);
     }
 
     private void TranslateEnum(INamedTypeSymbol type)
     {
-        EnumDeclarationSyntax Declaration = GetDeclarations<EnumDeclarationSyntax>(type)[0];
+        EnumDeclarationSyntax Declaration = DeclarationRules.GetDeclarations<EnumDeclarationSyntax>(type)[0];
         Location TypeLocation = Declaration.Identifier.GetLocation();
         Counterpart NameCounterpart = Counterpart.Of(Declaration.Identifier);
 
@@ -57,7 +57,7 @@ internal sealed partial class TranslationSession
 
     private void TranslateInterface(INamedTypeSymbol type)
     {
-        List<InterfaceDeclarationSyntax> Parts = GetDeclarations<InterfaceDeclarationSyntax>(type);
+        List<InterfaceDeclarationSyntax> Parts = DeclarationRules.GetDeclarations<InterfaceDeclarationSyntax>(type);
         Location TypeLocation = Parts[0].Identifier.GetLocation();
         Counterpart NameCounterpart = Counterpart.Of(Parts[0].Identifier);
 
@@ -105,13 +105,13 @@ internal sealed partial class TranslationSession
     private static void CheckInterfaceMember(INamedTypeSymbol type, ISymbol member)
     {
         if (member.IsStatic)
-            throw UnsupportedException.Create(UnsupportedCode.InterfaceStaticMember, $"The static member {member.Name} of the interface {type.ToDisplayString()} is not supported.", GetLocation(member));
+            throw UnsupportedException.Create(UnsupportedCode.InterfaceStaticMember, $"The static member {member.Name} of the interface {type.ToDisplayString()} is not supported.", DeclarationRules.GetLocation(member));
 
         if (member is not (IMethodSymbol or IPropertySymbol))
-            throw UnsupportedException.Create(UnsupportedCode.UnsupportedMemberKind, $"The member {member.Name} of the interface {type.ToDisplayString()} is not a method or a property.", GetLocation(member));
+            throw UnsupportedException.Create(UnsupportedCode.UnsupportedMemberKind, $"The member {member.Name} of the interface {type.ToDisplayString()} is not a method or a property.", DeclarationRules.GetLocation(member));
 
         if (!member.IsAbstract)
-            throw UnsupportedException.Create(UnsupportedCode.InterfaceMemberWithBody, $"The member {member.Name} of the interface {type.ToDisplayString()} has a body.", GetLocation(member));
+            throw UnsupportedException.Create(UnsupportedCode.InterfaceMemberWithBody, $"The member {member.Name} of the interface {type.ToDisplayString()} has a body.", DeclarationRules.GetLocation(member));
     }
 
     // The trait extends object, then the trait of each base, in the order of the symbol. A base listed in several parts has the place where it is first listed as its counterpart.
@@ -130,7 +130,7 @@ internal sealed partial class TranslationSession
         {
             BaseTypeSyntax? BaseSyntax = FindBaseSyntax(parts, Base);
             Counterpart BaseCounterpart = BaseSyntax is null ? nameCounterpart : Counterpart.Of(BaseSyntax);
-            Location BaseLocation = BaseSyntax?.GetLocation() ?? GetLocation(type);
+            Location BaseLocation = BaseSyntax?.GetLocation() ?? DeclarationRules.GetLocation(type);
 
             writer.Write(",", BaseCounterpart);
             writer.WriteSpace();
@@ -214,8 +214,4 @@ internal sealed partial class TranslationSession
                 throw UnsupportedException.Create(UnsupportedCode.UnsupportedModifier, $"The modifier {Modifier.ValueText} of {type.ToDisplayString()} is not supported.", Modifier.GetLocation());
         }
     }
-
-    private static List<T> GetDeclarations<T>(INamedTypeSymbol type)
-        where T : SyntaxNode
-        => [.. type.DeclaringSyntaxReferences.Select(p => p.GetSyntax()).OfType<T>()];
 }

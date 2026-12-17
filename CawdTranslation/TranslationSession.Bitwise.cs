@@ -5,7 +5,6 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Operations;
 
@@ -15,14 +14,7 @@ using Microsoft.CodeAnalysis.Operations;
 /// </content>
 internal sealed partial class TranslationSession
 {
-    private const string FlagsAttributeName = "System.FlagsAttribute";
     private const string EnumName = "System.Enum";
-
-    private static bool IsCastType(ITypeSymbol type)
-        => IsIntegerType(type) || type.SpecialType == SpecialType.System_Char || type.TypeKind == TypeKind.Enum;
-
-    private static bool IsFlagsEnum(ITypeSymbol type)
-        => type is INamedTypeSymbol { TypeKind: TypeKind.Enum } Enum && Enum.GetAttributes().Any(p => p.AttributeClass is INamedTypeSymbol Class && AttributeRules.GetFullName(Class) == FlagsAttributeName);
 
     // The Dafny name of an integer type or char, such as int32, used in the names of the functions of the framework.
     private string GetNumericName(ITypeSymbol type)
@@ -30,21 +22,6 @@ internal sealed partial class TranslationSession
 
     private static ITypeSymbol GetUnderlyingType(ITypeSymbol enumType)
         => ((INamedTypeSymbol)enumType).EnumUnderlyingType ?? throw new InvalidOperationException($"The enum {enumType.ToDisplayString()} has no underlying type.");
-
-    // A cast is in an unchecked expression if the innermost checked or unchecked expression that contains it, outside of lambdas, is unchecked.
-    private static bool IsUnchecked(SyntaxNode node)
-    {
-        foreach (SyntaxNode Ancestor in node.Ancestors())
-        {
-            if (Ancestor is AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax or MemberDeclarationSyntax)
-                return false;
-
-            if (Ancestor is CheckedExpressionSyntax Checked)
-                return Checked.IsKind(SyntaxKind.UncheckedExpression);
-        }
-
-        return false;
-    }
 
     // (<<expression>> as <<type>>), between integer types, char and enums, or Wrap_<<t>>(<<expression>> as int) in an unchecked expression.
     private void WriteCast(DafnyWriter writer, IConversionOperation conversion)
@@ -55,7 +32,7 @@ internal sealed partial class TranslationSession
         Counterpart TypeCounterpart = conversion.Syntax is CastExpressionSyntax Cast ? Counterpart.Of(Cast.Type) : WholeCounterpart;
         Location CastLocation = conversion.Syntax.GetLocation();
 
-        if (Source is not null && Destination is not null && IsNullableOf(Source, Destination))
+        if (Source is not null && Destination is not null && TypeRules.IsNullableOf(Source, Destination))
         {
             WriteNullableCast(writer, conversion);
             return;
@@ -64,10 +41,10 @@ internal sealed partial class TranslationSession
         if (Source is not null && Destination is not null && TryWriteFloatCast(writer, conversion, Source, Destination))
             return;
 
-        if (Source is null || Destination is null || !IsCastType(Source) || !IsCastType(Destination))
+        if (Source is null || Destination is null || !TypeRules.IsCastType(Source) || !TypeRules.IsCastType(Destination))
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedCast, $"The cast {conversion.Syntax} is not between integer types, char and enums.", CastLocation);
 
-        if (IsUnchecked(conversion.Syntax))
+        if (OperationRules.IsUnchecked(conversion.Syntax))
         {
             bool IsEnum = Destination.TypeKind == TypeKind.Enum;
             string Target = GetNumericName(IsEnum ? GetUnderlyingType(Destination) : Destination);
@@ -110,21 +87,21 @@ internal sealed partial class TranslationSession
     // <<expression>> for a type it converts to, and (if <<expression>> != null && <<expression>> is <<type>> then <<expression>> as <<type>> else null) for a derived type.
     private void WriteAs(DafnyWriter writer, IConversionOperation conversion)
     {
-        ITypeSymbol Source = GetDeclaredType(conversion.Operand);
+        ITypeSymbol Source = OperationRules.GetDeclaredType(conversion.Operand);
         Counterpart AsCounterpart = conversion.Syntax is BinaryExpressionSyntax Syntax ? Counterpart.Of(Syntax.OperatorToken) : Counterpart.Of(conversion.Syntax);
         Location AsLocation = conversion.Syntax.GetLocation();
 
         if (conversion.Type is not INamedTypeSymbol { TypeKind: TypeKind.Class or TypeKind.Interface } Destination || Source.TypeKind is not (TypeKind.Class or TypeKind.Interface))
             throw UnsupportedException.Create(UnsupportedCode.AsOperator, $"The as operator in {conversion.Syntax} is not between classes or interfaces.", AsLocation);
 
-        if (IsSameOrBase(Destination, Source))
+        if (TypeRules.IsSameOrBase(Destination, Source))
         {
             CheckFollowedBase(Destination, Source, $"The as operator in {conversion.Syntax}", AsLocation);
             WriteValue(writer, conversion.Operand);
             return;
         }
 
-        if (!IsSameOrBase(Source, Destination))
+        if (!TypeRules.IsSameOrBase(Source, Destination))
             throw UnsupportedException.Create(UnsupportedCode.AsOperator, $"The types of the as operator in {conversion.Syntax} are not related.", AsLocation);
 
         CheckFollowedBase(Source, Destination, $"The as operator in {conversion.Syntax}", AsLocation);
@@ -134,7 +111,7 @@ internal sealed partial class TranslationSession
 
         writer.WriteText("(if ", AsCounterpart);
 
-        if (CanBeNull(Source))
+        if (TypeRules.CanBeNull(Source))
         {
             writer.Append(Value);
             writer.WriteText(" != null && ", AsCounterpart);
@@ -159,7 +136,7 @@ internal sealed partial class TranslationSession
         if (Left is null || Right is null)
             return false;
 
-        if (Function is not null && IsIntegerType(Left))
+        if (Function is not null && TypeRules.IsIntegerType(Left))
         {
             writer.WriteText($"{Function}_{GetNumericName(binary.Type ?? Left)}(", OperatorCounterpart);
             WriteValue(writer, binary.LeftOperand);
@@ -174,7 +151,7 @@ internal sealed partial class TranslationSession
 
         if (Function is not null && binary.OperatorKind is BinaryOperatorKind.And or BinaryOperatorKind.Or or BinaryOperatorKind.ExclusiveOr)
         {
-            if (!IsFlagsEnum(Left))
+            if (!TypeRules.IsFlagsEnum(Left))
                 throw UnsupportedException.Create(UnsupportedCode.BitwiseOperator, $"The operator of {binary.Syntax} is applied to the enum {Left.ToDisplayString()}, which doesn't have the Flags attribute.", binary.Syntax.GetLocation());
 
             WriteEnumBitwise(writer, Function, Left, p => WriteValue(p, binary.LeftOperand), p => WriteValue(p, binary.RightOperand), OperatorCounterpart);
@@ -261,7 +238,7 @@ internal sealed partial class TranslationSession
         ITypeSymbol? Type = unary.Operand.Type;
         Counterpart OperatorCounterpart = GetOperatorCounterpart(unary);
 
-        if (Type is not null && IsIntegerType(Type))
+        if (Type is not null && TypeRules.IsIntegerType(Type))
         {
             writer.WriteText($"BitNot_{GetNumericName(Type)}(", OperatorCounterpart);
             WriteValue(writer, unary.Operand);
@@ -269,7 +246,7 @@ internal sealed partial class TranslationSession
             return;
         }
 
-        if (Type is null || !IsFlagsEnum(Type))
+        if (Type is null || !TypeRules.IsFlagsEnum(Type))
             throw UnsupportedException.Create(UnsupportedCode.BitwiseOperator, $"The operator of {unary.Syntax} is applied to a type that is not an integer type or an enum with the Flags attribute.", unary.Syntax.GetLocation());
 
         WriteEnumBitwise(writer, "BitNot", Type, p => WriteValue(p, unary.Operand), right: null, OperatorCounterpart);
@@ -285,7 +262,7 @@ internal sealed partial class TranslationSession
     private void WriteIsDefined(DafnyWriter writer, IInvocationOperation invocation)
     {
         Counterpart IsDefinedCounterpart = GetCallNameCounterpart(invocation.Syntax);
-        IOperation Value = StripImplicitConversion(invocation.Arguments[^1].Value);
+        IOperation Value = OperationRules.StripImplicitConversion(invocation.Arguments[^1].Value);
         ITypeSymbol? EnumType = invocation.TargetMethod.IsGenericMethod
             ? invocation.TargetMethod.TypeArguments[0]
             : (invocation.Arguments[0].Value as ITypeOfOperation)?.TypeOperand;
@@ -326,11 +303,11 @@ internal sealed partial class TranslationSession
     // (BitAnd_<<u>>(<<x>> as <<u>>, <<y>> as <<u>>) == (<<y>> as <<u>>)), where the argument has the type of the enum.
     private void WriteHasFlag(DafnyWriter writer, IInvocationOperation invocation)
     {
-        IOperation X = StripImplicitConversion(invocation.Instance ?? throw new InvalidOperationException("HasFlag has no receiver."));
-        IOperation Y = StripImplicitConversion(invocation.Arguments[0].Value);
+        IOperation X = OperationRules.StripImplicitConversion(invocation.Instance ?? throw new InvalidOperationException("HasFlag has no receiver."));
+        IOperation Y = OperationRules.StripImplicitConversion(invocation.Arguments[0].Value);
         Counterpart HasFlagCounterpart = GetCallNameCounterpart(invocation.Syntax);
 
-        if (X.Type is not ITypeSymbol EnumType || !IsFlagsEnum(EnumType) || !EnumType.Equals(Y.Type, SymbolEqualityComparer.Default))
+        if (X.Type is not ITypeSymbol EnumType || !TypeRules.IsFlagsEnum(EnumType) || !EnumType.Equals(Y.Type, SymbolEqualityComparer.Default))
             throw UnsupportedException.Create(UnsupportedCode.BitwiseOperator, $"HasFlag in {invocation.Syntax} is not called on an enum with the Flags attribute, with an argument of the same type.", invocation.Syntax.GetLocation());
 
         string Underlying = GetNumericName(GetUnderlyingType(EnumType));

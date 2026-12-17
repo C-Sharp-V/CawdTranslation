@@ -202,6 +202,6 @@ internal sealed partial class TranslationSession
         };
 
         if (Kind is not null)
-            throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The generated {Kind} {member.ToDisplayString()} of {type.ToDisplayString()} is not supported in a type written by hand.", GetLocation(member), member);
+            throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The generated {Kind} {member.ToDisplayString()} of {type.ToDisplayString()} is not supported in a type written by hand.", DeclarationRules.GetLocation(member), member);
     }
 }

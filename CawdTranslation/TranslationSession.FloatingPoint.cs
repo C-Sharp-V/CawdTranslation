@@ -38,13 +38,6 @@ internal sealed partial class TranslationSession
         [BinaryOperatorKind.NotEquals] = "FloatNotEqual",
     }.ToImmutableDictionary();
 
-    private static bool IsFloatType(ITypeSymbol? type)
-        => type?.SpecialType is SpecialType.System_Single or SpecialType.System_Double;
-
-    // 32 for float and 64 for double, the suffix of the names of the functions of the model.
-    private static string GetFloatSize(ITypeSymbol type)
-        => type.SpecialType == SpecialType.System_Single ? "32" : "64";
-
     /// <summary>
     /// Formats a float or a double as a Dafny value of the model: <c>FloatValue.NaN</c>, <c>FloatValue.PosInf</c> or <c>FloatValue.NegInf</c> for the special
     /// values, and <c>Literal64(&lt;&lt;v&gt;&gt;, &lt;&lt;m&gt;&gt;, &lt;&lt;k&gt;&gt;)</c> for a finite value v = m * 2^k, with m odd, where v is written as its exact
@@ -56,10 +49,10 @@ internal sealed partial class TranslationSession
     internal static string FormatFloat(double value, string size)
     {
         if (double.IsNaN(value))
-            return $"{FloatValueName}.NaN";
+            return $"{TypeRules.FloatValueName}.NaN";
 
         if (double.IsInfinity(value))
-            return $"{FloatValueName}.{(value > 0 ? "PosInf" : "NegInf")}";
+            return $"{TypeRules.FloatValueName}.{(value > 0 ? "PosInf" : "NegInf")}";
 
         if (value == 0)
             return $"Literal{size}(0.0, 0, 0)";
@@ -99,11 +92,11 @@ internal sealed partial class TranslationSession
     // The arithmetic operators, the comparisons and the IEEE 754 equality on float and double are functions of the model. % is not supported.
     private bool TryWriteFloatBinary(DafnyWriter writer, IBinaryOperation binary)
     {
-        if (binary.OperatorMethod is not null || !IsFloatType(binary.LeftOperand.Type) || binary.LeftOperand.Type is not ITypeSymbol Type)
+        if (binary.OperatorMethod is not null || !TypeRules.IsFloatType(binary.LeftOperand.Type) || binary.LeftOperand.Type is not ITypeSymbol Type)
             return false;
 
         Location BinaryLocation = binary.Syntax.GetLocation();
-        string Function = FloatArithmeticTable.TryGetValue(binary.OperatorKind, out string? Arithmetic) ? $"{Arithmetic}{GetFloatSize(Type)}" :
+        string Function = FloatArithmeticTable.TryGetValue(binary.OperatorKind, out string? Arithmetic) ? $"{Arithmetic}{TypeRules.GetFloatSize(Type)}" :
                           FloatComparisonTable.TryGetValue(binary.OperatorKind, out string? Comparison) ? Comparison :
                           binary.OperatorKind == BinaryOperatorKind.Remainder ? throw UnsupportedException.Create(UnsupportedCode.FloatingPoint, $"The operator % is applied to the floating-point type {Type.ToDisplayString()}.", BinaryLocation) :
                           throw UnsupportedException.Create(UnsupportedCode.UnsupportedOperator, $"The operator of {binary.Syntax} is not supported.", BinaryLocation);
@@ -131,14 +124,14 @@ internal sealed partial class TranslationSession
     // Negate64(<<operand>>) for -, and the operand for +.
     private bool TryWriteFloatUnary(DafnyWriter writer, IUnaryOperation unary)
     {
-        if (unary.OperatorMethod is not null || !IsFloatType(unary.Operand.Type) || unary.Operand.Type is not ITypeSymbol Type)
+        if (unary.OperatorMethod is not null || !TypeRules.IsFloatType(unary.Operand.Type) || unary.Operand.Type is not ITypeSymbol Type)
             return false;
 
         if (unary.OperatorKind == UnaryOperatorKind.Minus)
         {
             Counterpart WholeCounterpart = Counterpart.Of(unary.Syntax);
 
-            writer.Write($"Negate{GetFloatSize(Type)}", GetOperatorCounterpart(unary));
+            writer.Write($"Negate{TypeRules.GetFloatSize(Type)}", GetOperatorCounterpart(unary));
             writer.Write("(", WholeCounterpart);
             WriteValue(writer, unary.Operand);
             writer.Write(")", WholeCounterpart);
@@ -165,17 +158,17 @@ internal sealed partial class TranslationSession
                 : UnsupportedException.Create(UnsupportedCode.UnsupportedOperator, $"The operator of the compound assignment {operation.Syntax} is not supported.", operation.Syntax.GetLocation());
         }
 
-        WriteFloatFunction(writer, operation, $"{Arithmetic}{GetFloatSize(type)}", p => p.Append(read), value);
+        WriteFloatFunction(writer, operation, $"{Arithmetic}{TypeRules.GetFloatSize(type)}", p => p.Append(read), value);
     }
 
     // The implicit conversions to float and double: IntegerToFloat64(<<value>> as int) from an integer type or char, and Float32ToFloat64(<<value>>) from float.
     private void WriteToFloat(DafnyWriter writer, IOperation operand, ITypeSymbol source, ITypeSymbol destination, Counterpart counterpart)
     {
-        string Size = GetFloatSize(destination);
+        string Size = TypeRules.GetFloatSize(destination);
 
-        if (IsFloatType(source))
+        if (TypeRules.IsFloatType(source))
         {
-            if (GetFloatSize(source) == Size)
+            if (TypeRules.GetFloatSize(source) == Size)
             {
                 WriteValue(writer, operand);
             }
@@ -198,24 +191,24 @@ internal sealed partial class TranslationSession
     // <<type>>), whose operand must be finite and whose value must be in the range of the type, or Saturate64_<<t>>(<<value>>) in an unchecked expression.
     private bool TryWriteFloatCast(DafnyWriter writer, IConversionOperation conversion, ITypeSymbol source, ITypeSymbol destination)
     {
-        if (!IsFloatType(source) && !IsFloatType(destination))
+        if (!TypeRules.IsFloatType(source) && !TypeRules.IsFloatType(destination))
             return false;
 
         Counterpart WholeCounterpart = Counterpart.Of(conversion.Syntax);
         Location CastLocation = conversion.Syntax.GetLocation();
 
-        if (IsFloatType(destination) && (IsFloatType(source) || IsNumericSource(source)))
+        if (TypeRules.IsFloatType(destination) && (TypeRules.IsFloatType(source) || TypeRules.IsNumericSource(source)))
         {
             WriteToFloat(writer, conversion.Operand, source, destination, WholeCounterpart);
             return true;
         }
 
-        if (!IsNumericSource(destination))
+        if (!TypeRules.IsNumericSource(destination))
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedCast, $"The cast {conversion.Syntax} is not between numeric types and char.", CastLocation);
 
-        if (IsUnchecked(conversion.Syntax))
+        if (OperationRules.IsUnchecked(conversion.Syntax))
         {
-            writer.WriteText($"Saturate{GetFloatSize(source)}_{GetNumericName(destination)}(", WholeCounterpart);
+            writer.WriteText($"Saturate{TypeRules.GetFloatSize(source)}_{GetNumericName(destination)}(", WholeCounterpart);
             WriteValue(writer, conversion.Operand);
             writer.Write(")", WholeCounterpart);
             return true;

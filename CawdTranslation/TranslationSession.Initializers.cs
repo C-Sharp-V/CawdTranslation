@@ -27,11 +27,6 @@ internal sealed partial class TranslationSession
             _ => false,
         };
 
-    private static ITypeSymbol GetMemberType(ISymbol member)
-        => member is IPropertySymbol Property ? Property.Type :
-           member is IFieldSymbol Field ? Field.Type :
-           throw new InvalidOperationException($"The member {member.Name} is neither a field nor a property.");
-
     // The identifier of a constructor, followed by /init/ and the names of the members of an initializer constructor.
     private static string GetConstructorId(IMethodSymbol constructor, List<ISymbol> initMembers)
         => initMembers.Count == 0
@@ -45,7 +40,7 @@ internal sealed partial class TranslationSession
         HashSet<ISymbol> MemberSet = new(members.Select(p => p.OriginalDefinition), SymbolEqualityComparer.Default);
 
         for (INamedTypeSymbol? Current = type.OriginalDefinition; Current is not null && !Current.DeclaringSyntaxReferences.IsEmpty; Current = Current.BaseType?.OriginalDefinition)
-            DeclarationList.InsertRange(0, GetInstanceFields(Current).Select(p => p.Member));
+            DeclarationList.InsertRange(0, DeclarationRules.GetInstanceFields(Current).Select(p => p.Member));
 
         return [.. DeclarationList.Where(MemberSet.Contains)];
     }
@@ -57,7 +52,7 @@ internal sealed partial class TranslationSession
             return false;
 
         for (INamedTypeSymbol? Current = type.OriginalDefinition; Current is not null && !Current.DeclaringSyntaxReferences.IsEmpty; Current = Current.BaseType?.OriginalDefinition)
-            if (GetInstanceFields(Current).Any(p => p.IsRequired && !HasDefault(p.Type)))
+            if (DeclarationRules.GetInstanceFields(Current).Any(p => p.IsRequired && !HasDefault(p.Type)))
                 return true;
 
         return false;
@@ -211,7 +206,7 @@ internal sealed partial class TranslationSession
     // fields and auto-properties.
     private bool IsEffectFreeConstructor(INamedTypeSymbol type, IMethodSymbol constructor)
         => type.BaseType?.SpecialType == SpecialType.System_Object &&
-           !GetInstanceFields(type.OriginalDefinition).Any(p => p.Initializer is EqualsValueClauseSyntax Initializer && SyntaxNeedsHoisting(Initializer.Value)) &&
+           !DeclarationRules.GetInstanceFields(type.OriginalDefinition).Any(p => p.Initializer is EqualsValueClauseSyntax Initializer && SyntaxNeedsHoisting(Initializer.Value)) &&
            (constructor.IsImplicitlyDeclared || constructor.DeclaringSyntaxReferences.All(p => p.GetSyntax() is not ConstructorDeclarationSyntax Declaration || IsEffectFreeDeclaration(Declaration)));
 
     // A constructor declaration whose body only assigns members of this, with values without call or creation, and whose constructor initializer has no call or
@@ -225,7 +220,7 @@ internal sealed partial class TranslationSession
     private bool IsOwnMemberAssignment(ExpressionSyntax expression)
         => GetSemanticModel(expression.SyntaxTree).GetOperation(expression) is ISimpleAssignmentOperation { Target: IMemberReferenceOperation { Instance: IInstanceReferenceOperation } Target } Assignment &&
            (Target is IFieldReferenceOperation ||
-            (Target is IPropertyReferenceOperation Property && Property.Property.DeclaringSyntaxReferences.All(p => p.GetSyntax() is PropertyDeclarationSyntax Declaration && IsAutoProperty(Declaration)))) &&
+            (Target is IPropertyReferenceOperation Property && Property.Property.DeclaringSyntaxReferences.All(p => p.GetSyntax() is PropertyDeclarationSyntax Declaration && DeclarationRules.IsAutoProperty(Declaration)))) &&
            !NeedsHoisting(Assignment.Value);
 
     // Whether the operations of a node contain a hoisted part.
@@ -287,7 +282,7 @@ internal sealed partial class TranslationSession
         Location CreationLocation = creation.Syntax.GetLocation();
         Counterpart CreationCounterpart = Counterpart.Of(creation.Syntax);
         Counterpart TypeCounterpart = creation.Syntax is ObjectCreationExpressionSyntax Syntax ? Counterpart.Of(Syntax.Type) : CreationCounterpart;
-        HashSet<ISymbol> FieldSet = new(GetInstanceFields(type.OriginalDefinition).Select(p => p.Member), SymbolEqualityComparer.Default);
+        HashSet<ISymbol> FieldSet = new(DeclarationRules.GetInstanceFields(type.OriginalDefinition).Select(p => p.Member), SymbolEqualityComparer.Default);
         List<ISimpleAssignmentOperation> AssignmentList = GetInitializerAssignments(initializer);
 
         if (initializer.Initializers.Length != AssignmentList.Count)

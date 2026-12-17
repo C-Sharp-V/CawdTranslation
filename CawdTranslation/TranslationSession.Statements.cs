@@ -162,7 +162,7 @@ internal sealed partial class TranslationSession
         => operation switch
         {
             IInvocationOperation Frozen when IsFrozenCreation(Frozen.TargetMethod) => CanThrow(Frozen.TargetMethod),
-            IInvocationOperation Invocation => !IsFrameworkFunction(Invocation.TargetMethod) && !IsFunctionInvoke(Invocation.TargetMethod) && !IsLinqMethod(Invocation.TargetMethod) && (HasReferenceArguments(Invocation) || CanThrow(ResolveCalled(Invocation))),
+            IInvocationOperation Invocation => !IsFrameworkFunction(Invocation.TargetMethod) && !IsFunctionInvoke(Invocation.TargetMethod) && !IsLinqMethod(Invocation.TargetMethod) && (OperationRules.HasReferenceArguments(Invocation) || CanThrow(ResolveCalled(Invocation))),
             IPropertyReferenceOperation { Property.GetMethod: IMethodSymbol Getter } Property => CanThrow(ResolveMember(Getter, Property.Syntax.GetLocation())),
             IObjectCreationOperation { Initializer: not null } => true,
             _ => false,
@@ -199,7 +199,7 @@ internal sealed partial class TranslationSession
         Counterpart TypeCounterpart = Counterpart.Of(declaration.Type);
         ILocalSymbol Local = GetSemanticModel(declaration.SyntaxTree).GetDeclaredSymbol(declarator) as ILocalSymbol ?? throw new InvalidOperationException($"The declarator {declarator} declares no local variable.");
 
-        if (IsTaskType(Local.Type))
+        if (TypeRules.IsTaskType(Local.Type))
         {
             WriteTaskVariable(context, declarator, Local);
             return;
@@ -238,7 +238,7 @@ internal sealed partial class TranslationSession
     /// <param name="local">The local variable.</param>
     /// <returns>The name.</returns>
     public string GetLocalName(ILocalSymbol local)
-        => GetName(IdentifierKind.Variable, Identifiers.GetLocalId(GetContainerId(local.ContainingSymbol), local.Name), local.Name, GetLocation(local));
+        => GetName(IdentifierKind.Variable, Identifiers.GetLocalId(DeclarationRules.GetContainerId(local.ContainingSymbol), local.Name), local.Name, DeclarationRules.GetLocation(local));
 
     // return; or result := <<value>>; return;, with the Outcome of a method that can throw, and the values of its out and ref parameters.
     private void WriteReturn(BodyContext context, IOperation? value, Counterpart keyword, Counterpart semicolon)
@@ -544,15 +544,6 @@ internal sealed partial class TranslationSession
 
         context.Writer.WriteText(Text, Counterpart.Of(statement));
         context.Writer.WriteLine();
-    }
-
-    private static bool IsArgumentException(ITypeSymbol? type)
-    {
-        for (ITypeSymbol? Type = type; Type is not null; Type = Type.BaseType)
-            if (Type is INamedTypeSymbol Named && AttributeRules.GetFullName(Named) == ArgumentExceptionName)
-                return true;
-
-        return false;
     }
 
     /// <summary>

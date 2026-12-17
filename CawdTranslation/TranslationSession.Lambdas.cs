@@ -14,16 +14,13 @@ using Microsoft.CodeAnalysis.Operations;
 /// </content>
 internal sealed partial class TranslationSession
 {
-    private static bool IsFuncType(ITypeSymbol? type)
-        => type is INamedTypeSymbol { TypeKind: TypeKind.Delegate } Named && AttributeRules.GetFullName(Named.OriginalDefinition).StartsWith(FuncPrefix, StringComparison.Ordinal);
-
     private static bool IsFunctionInvoke(IMethodSymbol method)
-        => method.MethodKind == MethodKind.DelegateInvoke && IsFuncType(method.ContainingType);
+        => method.MethodKind == MethodKind.DelegateInvoke && TypeRules.IsFuncType(method.ContainingType);
 
     // A lambda converted to a Func type. A method group, an anonymous method and a conversion to another delegate type are not supported.
     private void WriteDelegateCreation(DafnyWriter writer, IDelegateCreationOperation creation)
     {
-        if (IsClosureType(creation.Type))
+        if (TypeRules.IsClosureType(creation.Type))
         {
             WriteClosureCreation(writer, creation);
             return;
@@ -43,7 +40,7 @@ internal sealed partial class TranslationSession
         if (creation.Target is not IAnonymousFunctionOperation { Syntax: LambdaExpressionSyntax } Lambda)
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedDelegateType, $"The conversion of {creation.Target.Syntax} to {creation.Type?.ToDisplayString()} is not supported: only lambdas are converted to delegates.", CreationLocation);
 
-        if (!IsFuncType(creation.Type))
+        if (!TypeRules.IsFuncType(creation.Type))
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedDelegateType, $"The lambda {Lambda.Syntax} is converted to {creation.Type?.ToDisplayString()}, which is not a Func type.", CreationLocation);
 
         WriteLambda(writer, Lambda, (LambdaExpressionSyntax)Lambda.Syntax);
@@ -52,7 +49,7 @@ internal sealed partial class TranslationSession
     // The method group of a framework function that reads no mutable state, not generic, converted to a Func type, whose receiver can be captured by a lambda:
     // it is equivalent to the lambda that calls the function with the parameters of the Func type.
     private bool IsFunctionMethodGroup(IDelegateCreationOperation creation, IMethodReferenceOperation reference)
-        => IsFuncType(creation.Type) &&
+        => TypeRules.IsFuncType(creation.Type) &&
            !reference.Method.IsGenericMethod &&
            IsStateFreeCall(reference.Method) &&
            (reference.Instance is null || FindStatefulPart(reference.Instance, GetSemanticModel(creation.Syntax.SyntaxTree).GetEnclosingSymbol(creation.Syntax.SpanStart)) is null);
@@ -142,7 +139,7 @@ internal sealed partial class TranslationSession
         CheckAttributes(parameter, AttributeTarget.Parameter);
 
         if (parameter.RefKind != RefKind.None || parameter.ScopedKind != ScopedKind.None || parameter.IsParams || parameter.HasExplicitDefaultValue || parameter.IsDiscard)
-            throw UnsupportedException.Create(UnsupportedCode.UnsupportedParameterModifier, $"The parameter {parameter.Name} of a lambda has a modifier or a default value, or is a discard.", GetLocation(parameter));
+            throw UnsupportedException.Create(UnsupportedCode.UnsupportedParameterModifier, $"The parameter {parameter.Name} of a lambda has a modifier or a default value, or is a discard.", DeclarationRules.GetLocation(parameter));
     }
 
     // The body of a lambda is an expression, or a block that contains only a return statement with a value.
@@ -176,7 +173,7 @@ internal sealed partial class TranslationSession
     // The computed expression of a lambda reads no mutable state and has no effect. A nested lambda is checked when it is written.
     private void CheckComputedExpression(IOperation operation, IAnonymousFunctionOperation lambda)
     {
-        if (FindStatefulPart(operation, GetContainingMember(lambda.Symbol)) is not IOperation Part)
+        if (FindStatefulPart(operation, DeclarationRules.GetContainingMember(lambda.Symbol)) is not IOperation Part)
             return;
 
         if (Part is IThrowOperation)
@@ -222,7 +219,7 @@ internal sealed partial class TranslationSession
             case IRangeOperation:
             case IConversionOperation { Type.Name: nameof(Index), Type.ContainingNamespace.Name: nameof(System), Operand.Type.SpecialType: SpecialType.System_Int32 }:
             case IConditionalOperation or ICoalesceOperation or IArgumentOperation:
-            case IObjectCreationOperation Creation when IsExternalValueType(Creation.Type) && (IsExternalValueStringCreation(Creation) || (Creation.Constructor is IMethodSymbol Constructor && IsStateFreeCall(Constructor))):
+            case IObjectCreationOperation Creation when TypeRules.IsExternalValueType(Creation.Type) && (IsExternalValueStringCreation(Creation) || (Creation.Constructor is IMethodSymbol Constructor && IsStateFreeCall(Constructor))):
                 break;
             default:
                 return operation;
@@ -240,7 +237,7 @@ internal sealed partial class TranslationSession
     // An index from the end or a range on a string, which calls the framework functions get_Length, and get_Chars or Substring, or on a span, which calls
     // get_Length, and get_Item or Slice. get_Item reads the elements of a span, so only a range on a span reads no mutable state.
     private bool IsStateFreeRange(IImplicitIndexerReferenceOperation implicitIndexer)
-        => (implicitIndexer.Instance.Type?.SpecialType == SpecialType.System_String || IsSpan(implicitIndexer.Instance.Type)) &&
+        => (implicitIndexer.Instance.Type?.SpecialType == SpecialType.System_String || TypeRules.IsSpan(implicitIndexer.Instance.Type)) &&
            implicitIndexer.LengthSymbol is IPropertySymbol Length &&
            IsStateFreeProperty(Length) &&
            implicitIndexer.IndexerSymbol switch
@@ -309,11 +306,11 @@ internal sealed partial class TranslationSession
 
     private bool IsStateFreeLinqSource(IOperation source)
     {
-        IOperation Source = StripImplicitConversion(source);
+        IOperation Source = OperationRules.StripImplicitConversion(source);
 
         return IsLinqChain(Source) ||
                IsSequenceParameterReference(Source) ||
-               (GetDeclaredType(Source) is INamedTypeSymbol Named && framework.TryGetType(Named.OriginalDefinition, out ManifestType? DeclaredType) && DeclaredType.ElementsReadsNoState);
+               (OperationRules.GetDeclaredType(Source) is INamedTypeSymbol Named && framework.TryGetType(Named.OriginalDefinition, out ManifestType? DeclaredType) && DeclaredType.ElementsReadsNoState);
     }
 
     // A built-in operator, or the operator of a framework type that the framework declares as a framework function that reads no mutable state.
@@ -324,7 +321,7 @@ internal sealed partial class TranslationSession
     // equality function.
     private bool IsStateFreeOperator(IBinaryOperation binary)
     {
-        ITypeSymbol? Type = binary.OperatorMethod?.Parameters[0].Type ?? StripReferenceConversion(binary.LeftOperand).Type ?? StripReferenceConversion(binary.RightOperand).Type;
+        ITypeSymbol? Type = binary.OperatorMethod?.Parameters[0].Type ?? OperationRules.StripReferenceConversion(binary.LeftOperand).Type ?? OperationRules.StripReferenceConversion(binary.RightOperand).Type;
         bool IsEquality = binary.OperatorKind is BinaryOperatorKind.Equals or BinaryOperatorKind.NotEquals;
 
         if (Type is INamedTypeSymbol { SpecialType: SpecialType.System_String } StringType)

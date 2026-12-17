@@ -22,7 +22,7 @@ internal sealed partial class TranslationSession
         {
             PartList.Add(p => WriteTypeCondition(p, inputType, pattern.MatchedType ?? inputType, value, counterpart, PatternLocation));
         }
-        else if (IsNullableValueType(inputType))
+        else if (TypeRules.IsNullableValueType(inputType))
         {
             PartList.Add(p =>
             {
@@ -30,7 +30,7 @@ internal sealed partial class TranslationSession
                 p.WriteText(".HasValue?", counterpart);
             });
         }
-        else if (CanBeNull(inputType))
+        else if (TypeRules.CanBeNull(inputType))
         {
             PartList.Add(p =>
             {
@@ -86,16 +86,16 @@ internal sealed partial class TranslationSession
         ITypeSymbol Matched = pattern.MatchedType ?? inputType;
         DafnyWriter Converted = new();
 
-        hasTypeTest = !Matched.Equals(inputType, SymbolEqualityComparer.Default) && !IsNullableOf(inputType, Matched);
+        hasTypeTest = !Matched.Equals(inputType, SymbolEqualityComparer.Default) && !TypeRules.IsNullableOf(inputType, Matched);
         convertedType = Matched;
         Converted.Append(value);
 
-        if (IsNullableValueType(inputType))
+        if (TypeRules.IsNullableValueType(inputType))
         {
             Converted.WriteText(".Value", counterpart);
-            convertedType = GetNullableUnderlyingType(inputType);
+            convertedType = TypeRules.GetNullableUnderlyingType(inputType);
         }
-        else if (hasTypeTest && Matched is INamedTypeSymbol { TypeKind: TypeKind.Class or TypeKind.Interface } Named && !IsSameOrBase(Named, inputType))
+        else if (hasTypeTest && Matched is INamedTypeSymbol { TypeKind: TypeKind.Class or TypeKind.Interface } Named && !TypeRules.IsSameOrBase(Named, inputType))
         {
             DafnyWriter Narrowed = new();
 

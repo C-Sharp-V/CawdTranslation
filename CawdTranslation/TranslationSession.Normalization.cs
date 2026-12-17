@@ -37,7 +37,7 @@ internal sealed partial class TranslationSession
             return false;
         }
 
-        normalization = GetConvertedOperation(Operation);
+        normalization = OperationRules.GetConvertedOperation(Operation);
         value = Init.Parameters[0];
         return true;
     }

@@ -14,113 +14,15 @@ using Microsoft.CodeAnalysis.Operations;
 internal sealed partial class TranslationSession
 {
     /// <summary>
-    /// Gets the instance fields of a class or a structure, in the order of declaration: the backing fields of the properties of the positional parameters of a record, the fields and the backing fields of the auto-properties, in the order of the parts, then the fields of the captured parameters of a primary constructor.
-    /// </summary>
-    /// <param name="type">The class or the structure.</param>
-    /// <returns>The fields.</returns>
-    public static List<InstanceField> GetInstanceFields(INamedTypeSymbol type)
-    {
-        List<InstanceField> FieldList = [];
-        List<TypeDeclarationSyntax> Parts = GetDeclarations<TypeDeclarationSyntax>(type);
-
-        foreach (TypeDeclarationSyntax Part in Parts)
-            foreach (ParameterSyntax Parameter in Part.ParameterList?.Parameters ?? default)
-                if (GetPositionalProperty(type, Parameter) is IPropertySymbol Property)
-                    FieldList.Add(new(Property, Property.Type, Parameter.Identifier, Initializer: null, IsReadOnly: true, Property.IsRequired));
-
-        foreach (MemberDeclarationSyntax Member in Parts.SelectMany(p => p.Members))
-        {
-            if (Member is FieldDeclarationSyntax Declaration)
-            {
-                foreach (VariableDeclaratorSyntax Declarator in Declaration.Declaration.Variables)
-                    if (type.GetMembers(Declarator.Identifier.ValueText).OfType<IFieldSymbol>().FirstOrDefault() is IFieldSymbol { IsStatic: false, IsConst: false } Field)
-                        FieldList.Add(new(Field, Field.Type, Declarator.Identifier, Declarator.Initializer, Field.IsReadOnly || type.IsReadOnly, Field.IsRequired));
-            }
-            else if (Member is PropertyDeclarationSyntax PropertySyntax && IsAutoProperty(PropertySyntax) &&
-                     type.GetMembers(PropertySyntax.Identifier.ValueText).OfType<IPropertySymbol>().FirstOrDefault() is IPropertySymbol { IsStatic: false } Property)
-            {
-                FieldList.Add(new(Property, Property.Type, PropertySyntax.Identifier, PropertySyntax.Initializer, Property.SetMethod is null || Property.SetMethod.IsInitOnly, Property.IsRequired));
-            }
-        }
-
-        foreach ((IParameterSymbol Parameter, ParameterSyntax Syntax) in GetCapturedParameters(type))
-            FieldList.Add(new(Parameter, Parameter.Type, Syntax.Identifier, Initializer: null, IsReadOnly: true, IsRequired: false));
-
-        return FieldList;
-    }
-
-    // The property that C# generates for a positional parameter of a record, unless the record declares a property with the same name.
-    private static IPropertySymbol? GetPositionalProperty(INamedTypeSymbol type, ParameterSyntax parameter)
-        => type.IsRecord
-            ? type.GetMembers(parameter.Identifier.ValueText).OfType<IPropertySymbol>().FirstOrDefault(p => p.DeclaringSyntaxReferences.Any(q => q.GetSyntax() == parameter))
-            : null;
-
-    /// <summary>
-    /// Gets the parameters of the primary constructor of a class or a structure that are captured: used outside the initializers of fields and properties and the arguments of the base class.
-    /// </summary>
-    /// <param name="type">The class or the structure.</param>
-    /// <returns>The captured parameters, with their declarations.</returns>
-    /// <exception cref="UnsupportedException">A parameter is assigned.</exception>
-    public static List<(IParameterSymbol Parameter, ParameterSyntax Syntax)> GetCapturedParameters(INamedTypeSymbol type)
-    {
-        List<(IParameterSymbol Parameter, ParameterSyntax Syntax)> CapturedList = [];
-
-        if (GetPrimaryConstructor(type) is not (IMethodSymbol Constructor, TypeDeclarationSyntax Declaration) || Declaration.ParameterList is not ParameterListSyntax ParameterList)
-            return CapturedList;
-
-        foreach (IParameterSymbol Parameter in Constructor.Parameters)
-        {
-            List<IdentifierNameSyntax> UseList = [.. GetDeclarations<TypeDeclarationSyntax>(type).SelectMany(p => p.DescendantNodes()).OfType<IdentifierNameSyntax>().Where(p => IsUseOf(p, Parameter))];
-
-            foreach (IdentifierNameSyntax Use in UseList)
-                if ((Use.Parent is AssignmentExpressionSyntax Assignment && Assignment.Left == Use) || Use.Parent is ArgumentSyntax { RefKindKeyword.RawKind: not 0 } or PrefixUnaryExpressionSyntax or PostfixUnaryExpressionSyntax)
-                    throw UnsupportedException.Create(UnsupportedCode.AssignedPrimaryConstructorParameter, $"The parameter {Parameter.Name} of the primary constructor of {type.ToDisplayString()} is assigned.", Use.GetLocation());
-
-            if (UseList.Any(p => !p.Ancestors().Any(q => q is EqualsValueClauseSyntax or PrimaryConstructorBaseTypeSyntax)))
-                CapturedList.Add((Parameter, ParameterList.Parameters[Parameter.Ordinal]));
-        }
-
-        return CapturedList;
-    }
-
-    private static bool IsUseOf(IdentifierNameSyntax name, IParameterSymbol parameter)
-        => name.Identifier.ValueText == parameter.Name &&
-           parameter.ContainingAssembly is ISourceAssemblySymbol Source &&
-           SymbolEqualityComparer.Default.Equals(Source.Compilation.GetSemanticModel(name.SyntaxTree).GetSymbolInfo(name).Symbol, parameter);
-
-    /// <summary>
-    /// Gets the primary constructor of a class or a structure, with the declaration of the type that has its parameter list.
-    /// </summary>
-    /// <param name="type">The class or the structure.</param>
-    /// <returns>The constructor and the declaration, or <see langword="null"/> if the type has no primary constructor.</returns>
-    public static (IMethodSymbol Constructor, TypeDeclarationSyntax Declaration)? GetPrimaryConstructor(INamedTypeSymbol type)
-    {
-        foreach (IMethodSymbol Constructor in type.InstanceConstructors)
-            if (Constructor.DeclaringSyntaxReferences.Select(p => p.GetSyntax()).OfType<TypeDeclarationSyntax>().FirstOrDefault() is TypeDeclarationSyntax Declaration)
-                return (Constructor, Declaration);
-
-        return null;
-    }
-
-    /// <summary>
-    /// Gets whether a constructor is the copy constructor that C# generates for a record, which is not translated.
-    /// </summary>
-    /// <param name="constructor">The constructor.</param>
-    /// <returns><see langword="true"/> if the constructor is the generated copy constructor; otherwise, <see langword="false"/>.</returns>
-    public static bool IsGeneratedCopyConstructor(IMethodSymbol constructor)
-        => constructor.ContainingType.IsRecord && constructor.IsImplicitlyDeclared && constructor.Parameters.Length == 1 &&
-           constructor.Parameters[0].Type.Equals(constructor.ContainingType, SymbolEqualityComparer.Default);
-
-    /// <summary>
     /// Gets whether a type has a default value: the value of a field before any initializer or constructor runs.
     /// </summary>
     /// <param name="type">The type.</param>
     /// <returns><see langword="true"/> if the type has a default value; otherwise, <see langword="false"/>.</returns>
     public bool HasDefault(ITypeSymbol type)
-        => IsIntegerType(type) || IsFloatType(type) || type.SpecialType is SpecialType.System_Boolean or SpecialType.System_Char || type.TypeKind == TypeKind.Enum ||
+        => TypeRules.IsIntegerType(type) || TypeRules.IsFloatType(type) || type.SpecialType is SpecialType.System_Boolean or SpecialType.System_Char || type.TypeKind == TypeKind.Enum ||
            type.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T ||
            (type is INamedTypeSymbol { IsTupleType: true } Tuple && Tuple.TupleElements.All(p => HasDefault(p.Type))) ||
-           (type.IsReferenceType && type.TypeKind != TypeKind.Delegate && type is not ITypeParameterSymbol && CanBeNull(type)) ||
+           (type.IsReferenceType && type.TypeKind != TypeKind.Delegate && type is not ITypeParameterSymbol && TypeRules.CanBeNull(type)) ||
            (type is INamedTypeSymbol Structure && HasStructureDefault(Structure));
 
     private void WriteDefault(DafnyWriter writer, ITypeSymbol type, Counterpart counterpart)
@@ -129,19 +31,19 @@ internal sealed partial class TranslationSession
         {
             WriteStructureDefault(writer, Structure, counterpart);
         }
-        else if (IsIntegerType(type) || type.SpecialType == SpecialType.System_Char || type.TypeKind == TypeKind.Enum)
+        else if (TypeRules.IsIntegerType(type) || type.SpecialType == SpecialType.System_Char || type.TypeKind == TypeKind.Enum)
         {
             writer.Write("0", counterpart);
         }
-        else if (IsFloatType(type))
+        else if (TypeRules.IsFloatType(type))
         {
-            writer.WriteText(FormatFloat(0, GetFloatSize(type)), counterpart);
+            writer.WriteText(FormatFloat(0, TypeRules.GetFloatSize(type)), counterpart);
         }
         else if (type.SpecialType == SpecialType.System_Boolean)
         {
             writer.Write("false", counterpart);
         }
-        else if (type.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T || IsExternalValueType(type))
+        else if (type.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T || TypeRules.IsExternalValueType(type))
         {
             writer.Write("NoValue", counterpart);
         }
@@ -209,8 +111,8 @@ internal sealed partial class TranslationSession
     /// <returns>The name.</returns>
     public string GetFieldName(ISymbol member)
         => member is IParameterSymbol Parameter
-            ? GetName(IdentifierKind.Field, Identifiers.GetLocalId(Identifiers.GetMemberId(Parameter.ContainingSymbol), Parameter.Name), Parameter.Name, GetLocation(Parameter))
-            : GetName(IdentifierKind.Field, Identifiers.GetMemberId(member), member.Name, GetLocation(member));
+            ? GetName(IdentifierKind.Field, Identifiers.GetLocalId(Identifiers.GetMemberId(Parameter.ContainingSymbol), Parameter.Name), Parameter.Name, DeclarationRules.GetLocation(Parameter))
+            : GetName(IdentifierKind.Field, Identifiers.GetMemberId(member), member.Name, DeclarationRules.GetLocation(member));
 
     private void WriteConstructorBodyMethod(DafnyWriter writer, IMethodSymbol constructor)
     {
@@ -225,7 +127,7 @@ internal sealed partial class TranslationSession
 
         writer.Write("method", NameCounterpart);
         writer.WriteSpace();
-        writer.Write(GetName(IdentifierKind.ConstructorBody, Identifiers.GetMemberId(constructor), constructor.ContainingType.Name, GetLocation(constructor)), NameCounterpart);
+        writer.Write(GetName(IdentifierKind.ConstructorBody, Identifiers.GetMemberId(constructor), constructor.ContainingType.Name, DeclarationRules.GetLocation(constructor)), NameCounterpart);
         WriteParameters(writer, constructor, Link.ParameterList);
         writer.WriteLine();
         WriteRequiresClauses(writer, constructor);
@@ -247,13 +149,13 @@ internal sealed partial class TranslationSession
         List<ISymbol> InitMembers = initMembers ?? [];
         HashSet<ISymbol> InitSet = new(InitMembers, SymbolEqualityComparer.Default);
         string Id = GetConstructorId(constructor, InitMembers);
-        List<(string Name, ITypeSymbol Type, Counterpart Counterpart)> InitParameterList = [.. InitMembers.Select(p => (GetName(IdentifierKind.Parameter, Identifiers.GetLocalId(Id, p.Name), p.Name, GetLocation(p)), GetMemberType(p), NameCounterpart))];
+        List<(string Name, ITypeSymbol Type, Counterpart Counterpart)> InitParameterList = [.. InitMembers.Select(p => (GetName(IdentifierKind.Parameter, Identifiers.GetLocalId(Id, p.Name), p.Name, DeclarationRules.GetLocation(p)), DeclarationRules.GetMemberType(p), NameCounterpart))];
 
         CheckChainAssignments(Chain);
 
         writer.Write("constructor", NameCounterpart);
         writer.WriteSpace();
-        writer.Write(GetName(IdentifierKind.Constructor, Id, constructor.ContainingType.Name, GetLocation(constructor)), NameCounterpart);
+        writer.Write(GetName(IdentifierKind.Constructor, Id, constructor.ContainingType.Name, DeclarationRules.GetLocation(constructor)), NameCounterpart);
         WriteParameters(writer, constructor, Chain[0].ParameterList, InitParameterList);
         writer.WriteLine();
         WriteRequiresClauses(writer, constructor);
@@ -353,10 +255,10 @@ internal sealed partial class TranslationSession
 
         if (link.Primary is TypeDeclarationSyntax Primary)
         {
-            List<InstanceField> FieldList = GetInstanceFields(link.Class);
+            List<InstanceField> FieldList = DeclarationRules.GetInstanceFields(link.Class);
 
             foreach (ParameterSyntax Parameter in Primary.ParameterList?.Parameters ?? default)
-                if (GetPositionalProperty(link.Class, Parameter) is IPropertySymbol Property)
+                if (DeclarationRules.GetPositionalProperty(link.Class, Parameter) is IPropertySymbol Property)
                     AssignmentList.Add(new(FieldList.First(p => p.Member.Equals(Property, SymbolEqualityComparer.Default)), Value: null, link.Constructor.Parameters.First(p => p.Name == Parameter.Identifier.ValueText), Parameter.Identifier, Parameter));
 
             return AssignmentList;
@@ -452,7 +354,7 @@ internal sealed partial class TranslationSession
     {
         for (INamedTypeSymbol? Current = type; Current is not null; Current = Current.BaseType)
             if (member.ContainingType.OriginalDefinition.Equals(Current.OriginalDefinition, SymbolEqualityComparer.Default))
-                return GetInstanceFields(Current.OriginalDefinition).FirstOrDefault(p => p.Member.Equals(member.OriginalDefinition, SymbolEqualityComparer.Default));
+                return DeclarationRules.GetInstanceFields(Current.OriginalDefinition).FirstOrDefault(p => p.Member.Equals(member.OriginalDefinition, SymbolEqualityComparer.Default));
 
         return null;
     }
@@ -465,7 +367,7 @@ internal sealed partial class TranslationSession
         foreach (ConstructorLink Link in chain)
         {
             if (!Link.CallsThis)
-                foreach (InstanceField Field in GetInstanceFields(Link.Class).Where(p => p.Initializer is not null || (p.Member is IParameterSymbol && Link.Primary is not null)))
+                foreach (InstanceField Field in DeclarationRules.GetInstanceFields(Link.Class).Where(p => p.Initializer is not null || (p.Member is IParameterSymbol && Link.Primary is not null)))
                     CountTable[Field.Member] = GetCount(CountTable, Field.Member) + 1;
 
             foreach (PhaseOneAssignment Assignment in GetPhaseOneAssignments(Link, out _))
@@ -474,7 +376,7 @@ internal sealed partial class TranslationSession
 
         foreach (INamedTypeSymbol Class in chain.Select(p => p.Class).Distinct(SymbolEqualityComparer.Default).Cast<INamedTypeSymbol>())
         {
-            foreach (InstanceField Field in GetInstanceFields(Class))
+            foreach (InstanceField Field in DeclarationRules.GetInstanceFields(Class))
             {
                 int Count = GetCount(CountTable, Field.Member);
 
@@ -494,7 +396,7 @@ internal sealed partial class TranslationSession
     private void WriteDefaults(DafnyWriter writer, List<ConstructorLink> chain)
     {
         foreach (INamedTypeSymbol Class in chain.Select(p => p.Class).Distinct(SymbolEqualityComparer.Default).Cast<INamedTypeSymbol>())
-            foreach (InstanceField Field in GetInstanceFields(Class).Where(p => !p.IsReadOnly && HasDefault(p.Type)))
+            foreach (InstanceField Field in DeclarationRules.GetInstanceFields(Class).Where(p => !p.IsReadOnly && HasDefault(p.Type)))
                 WriteDefaultAssignment(writer, Field);
     }
 
@@ -582,7 +484,7 @@ internal sealed partial class TranslationSession
     private void WriteFieldInitializers(DafnyWriter writer, ConstructorLink link, List<ConstructorLink> chain, HashSet<ISymbol> initSet)
     {
         HashSet<ISymbol> PhaseOneSet = new(chain.Where(p => p.Class.Equals(link.Class, SymbolEqualityComparer.Default)).SelectMany(p => GetPhaseOneAssignments(p, out _)).Select(p => p.Field.Member), SymbolEqualityComparer.Default);
-        List<InstanceField> FieldList = GetInstanceFields(link.Class);
+        List<InstanceField> FieldList = DeclarationRules.GetInstanceFields(link.Class);
 
         if (link.Primary is TypeDeclarationSyntax Primary)
             foreach (InstanceField Field in FieldList)
@@ -660,7 +562,7 @@ internal sealed partial class TranslationSession
                                           chain[i - 1].Syntax?.Initializer is ConstructorInitializerSyntax Initializer ? Counterpart.Of(Initializer.ThisOrBaseKeyword) :
                                           chain[i - 1].InitializerSyntax is SyntaxNode PrimaryBase ? Counterpart.Of(PrimaryBase) :
                                           GetConstructorCounterpart(chain[i - 1]);
-            string BodyName = GetName(IdentifierKind.ConstructorBody, Identifiers.GetMemberId(Constructor), Constructor.ContainingType.Name, GetLocation(Constructor));
+            string BodyName = GetName(IdentifierKind.ConstructorBody, Identifiers.GetMemberId(Constructor), Constructor.ContainingType.Name, DeclarationRules.GetLocation(Constructor));
 
             writer.WriteText("this.", CallCounterpart);
             writer.Write(BodyName, CallCounterpart);
@@ -676,7 +578,7 @@ internal sealed partial class TranslationSession
 
         if (!link.CallsThis)
         {
-            foreach (InstanceField Field in GetInstanceFields(link.Class))
+            foreach (InstanceField Field in DeclarationRules.GetInstanceFields(link.Class))
             {
                 if (Field.Initializer is EqualsValueClauseSyntax Initializer)
                     FactList.Add(new(Field, Initializer.Value, Parameter: null, Field.Identifier, Initializer));
