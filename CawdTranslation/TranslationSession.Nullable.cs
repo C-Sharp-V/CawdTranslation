@@ -24,7 +24,7 @@ internal sealed partial class TranslationSession
     // <<x>>.HasValue? and <<x>>.Value.
     private void WriteNullableProperty(DafnyWriter writer, IPropertyReferenceOperation property)
     {
-        Counterpart NameCounterpart = GetCallNameCounterpart(property.Syntax);
+        Counterpart NameCounterpart = CounterpartRules.GetCallNameCounterpart(property.Syntax);
 
         WriteValue(writer, property.Instance ?? throw new InvalidOperationException($"The property {property.Syntax} has no receiver."));
         writer.WriteText(property.Property.Name == HasValueName ? ".HasValue?" : ".Value", NameCounterpart);
@@ -33,7 +33,7 @@ internal sealed partial class TranslationSession
     // (if <<x>>.HasValue? then <<x>>.Value else <<default>>), or with the argument of GetValueOrDefault(<<y>>).
     private void WriteGetValueOrDefault(DafnyWriter writer, IInvocationOperation invocation)
     {
-        Counterpart NameCounterpart = GetCallNameCounterpart(invocation.Syntax);
+        Counterpart NameCounterpart = CounterpartRules.GetCallNameCounterpart(invocation.Syntax);
         IOperation Instance = invocation.Instance ?? throw new InvalidOperationException($"The call {invocation.Syntax} has no receiver.");
         DafnyWriter Value = new();
 
@@ -150,12 +150,12 @@ internal sealed partial class TranslationSession
             ITypeSymbol Type = coalesce.Type ?? throw new InvalidOperationException($"The expression {coalesce.Syntax} has no type.");
             string Temporary = Context.CreateTemporary();
 
-            WriteTemporary(Context, Temporary, p => WriteType(p, Type, counterpart, coalesce.Syntax.GetLocation()), value: null, counterpart);
+            BodyText.WriteTemporary(Context, Temporary, p => WriteType(p, Type, counterpart, coalesce.Syntax.GetLocation()), value: null, counterpart);
             Main.WriteText("if ", counterpart);
             Main.Append(Left);
             Main.WriteText(".HasValue?", counterpart);
             Main.WriteLine();
-            WriteInBlock(Main, counterpart, () =>
+            BodyText.WriteInBlock(Main, counterpart, () =>
             {
                 Main.WriteText($"{Temporary} := ", counterpart);
                 Main.Append(Taken);

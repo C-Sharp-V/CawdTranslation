@@ -122,8 +122,8 @@ internal sealed partial class TranslationSession
         IMethodSymbol LocalFunction = GetSemanticModel(syntax.SyntaxTree).GetDeclaredSymbol(syntax) ?? throw new InvalidOperationException($"The local function {syntax.Identifier} has no symbol.");
         Counterpart NameCounterpart = Counterpart.Of(syntax.Identifier);
 
-        CheckMemberModifiers(syntax.Modifiers, [SyntaxKind.StaticKeyword], LocalFunction);
-        CheckAttributes(LocalFunction, AttributeTarget.Other);
+        SupportRules.CheckMemberModifiers(syntax.Modifiers, [SyntaxKind.StaticKeyword], LocalFunction);
+        SupportRules.CheckAttributes(LocalFunction, AttributeTarget.Other);
 
         if (LocalFunction.RefKind != RefKind.None)
             throw UnsupportedException.Create(UnsupportedCode.RefReturnOrLocal, $"The ref return of the local function {LocalFunction.Name} is not supported.", syntax.ReturnType.GetLocation());
@@ -177,7 +177,7 @@ internal sealed partial class TranslationSession
     private void WriteLocalFunctionCall(DafnyWriter writer, IMethodSymbol localFunction, SyntaxNode syntax, System.Collections.Immutable.ImmutableArray<IArgumentOperation> arguments)
     {
         IMethodSymbol LocalFunction = localFunction.OriginalDefinition;
-        Counterpart NameCounterpart = GetCallNameCounterpart(syntax);
+        Counterpart NameCounterpart = CounterpartRules.GetCallNameCounterpart(syntax);
         Location CallLocation = syntax.GetLocation();
 
         if (IsStaticLocalFunction(LocalFunction))
@@ -188,7 +188,7 @@ internal sealed partial class TranslationSession
         List<ITypeParameterSymbol> TypeParameterList = DeclarationRules.GetLocalFunctionTypeParameters(LocalFunction);
         List<ITypeParameterSymbol> EnclosingList = [.. TypeParameterList.Take(TypeParameterList.Count - LocalFunction.TypeParameters.Length)];
 
-        CheckStringTypeArguments(localFunction.TypeParameters, localFunction.TypeArguments, CallLocation);
+        SupportRules.CheckStringTypeArguments(localFunction.TypeParameters, localFunction.TypeArguments, CallLocation);
 
         if (EnclosingList.Count > 0 || !localFunction.TypeArguments.IsEmpty)
         {

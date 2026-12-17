@@ -36,7 +36,7 @@ internal sealed partial class TranslationSession
 
         if (operation.ConstantValue.HasValue)
         {
-            writer.WriteText(operation.ConstantValue.Value is null && (TypeRules.IsNullableValueType(operation.Type) || TypeRules.IsExternalValueType(operation.Type)) ? "NoValue" : FormatConstant(operation.ConstantValue.Value), ValueCounterpart);
+            writer.WriteText(operation.ConstantValue.Value is null && (TypeRules.IsNullableValueType(operation.Type) || TypeRules.IsExternalValueType(operation.Type)) ? "NoValue" : ValueText.FormatConstant(operation.ConstantValue.Value), ValueCounterpart);
             return;
         }
 
@@ -509,22 +509,8 @@ internal sealed partial class TranslationSession
 
         bool IsAbandoned = false;
 
-        WriteBinaryOperation(writer, binary, p => WriteSibling(ref IsAbandoned, () => WriteValue(p, binary.LeftOperand)), Operator, p => WriteSibling(ref IsAbandoned, () => WriteValue(p, binary.RightOperand)));
+        ValueText.WriteBinaryOperation(writer, binary, p => WriteSibling(ref IsAbandoned, () => WriteValue(p, binary.LeftOperand)), Operator, p => WriteSibling(ref IsAbandoned, () => WriteValue(p, binary.RightOperand)));
         ThrowIfAbandoned(IsAbandoned);
-    }
-
-    // (<<left>> <<operator>> <<right>>), where the parentheses have the whole expression as their counterpart.
-    private static void WriteBinaryOperation(DafnyWriter writer, IOperation operation, Action<DafnyWriter> left, string dafnyOperator, Action<DafnyWriter> right)
-    {
-        Counterpart WholeCounterpart = Counterpart.Of(operation.Syntax);
-
-        writer.Write("(", WholeCounterpart);
-        left(writer);
-        writer.WriteSpace();
-        writer.Write(dafnyOperator, OperatorRules.GetOperatorCounterpart(operation));
-        writer.WriteSpace();
-        right(writer);
-        writer.Write(")", WholeCounterpart);
     }
 
     // == and != compare according to the type of the operands: integers, bool, enums and references directly, strings, records and structures with their equality function.
@@ -563,7 +549,7 @@ internal sealed partial class TranslationSession
 
         if (IsDirect)
         {
-            WriteBinaryOperation(writer, binary, p => WriteValue(p, Left), IsEquals ? "==" : "!=", p => WriteValue(p, Right));
+            ValueText.WriteBinaryOperation(writer, binary, p => WriteValue(p, Left), IsEquals ? "==" : "!=", p => WriteValue(p, Right));
             return;
         }
 

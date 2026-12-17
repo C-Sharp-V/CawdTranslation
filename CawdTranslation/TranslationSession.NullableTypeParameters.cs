@@ -188,22 +188,6 @@ internal sealed partial class TranslationSession
         return true;
     }
 
-    // <<#nullableForm>> for each nullable form of a method declaration, each preceded by , unless it is the first type parameter.
-    private static void WriteNullableForms(DafnyWriter writer, List<NullableForm> formList, Counterpart counterpart, bool isFirst)
-    {
-        foreach (NullableForm Form in formList)
-        {
-            if (!isFirst)
-            {
-                writer.Write(",", counterpart);
-                writer.WriteSpace();
-            }
-
-            isFirst = false;
-            writer.Write(Form.Name, counterpart);
-        }
-    }
-
     // <<typeArgument>> for each nullable form of a called method, each preceded by , unless it is the first type argument: the type argument of the type
     // parameter, of the call or of the receiver's type, with the ? annotation, or as it is for a value type. A type parameter has no nullable form.
     private void WriteNullableTypeArguments(DafnyWriter writer, IMethodSymbol method, List<NullableForm> formList, Counterpart counterpart, Location location)

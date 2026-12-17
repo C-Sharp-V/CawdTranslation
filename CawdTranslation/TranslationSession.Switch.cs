@@ -31,7 +31,7 @@ internal sealed partial class TranslationSession
         Writer.Indent();
 
         if (CaseList.Count > 0)
-            WriteJumpTargetBody(context, new JumpTarget(JumpTargetKind.Switch, Number, HasHoistedCondition: false), () => WriteSwitchTests(context, CaseList, 0, Value, Type));
+            BodyText.WriteJumpTargetBody(context, new JumpTarget(JumpTargetKind.Switch, Number, HasHoistedCondition: false), () => WriteSwitchTests(context, CaseList, 0, Value, Type));
 
         Writer.Unindent();
         Writer.Write("}", SwitchCounterpart);

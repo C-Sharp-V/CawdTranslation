@@ -21,9 +21,9 @@ internal sealed partial class TranslationSession
         Counterpart NameCounterpart = Counterpart.Of(Parts[0].Identifier);
 
         foreach (TypeDeclarationSyntax Part in Parts)
-            CheckModifiers(Part.Modifiers, [SyntaxKind.ReadOnlyKeyword], type);
+            SupportRules.CheckModifiers(Part.Modifiers, [SyntaxKind.ReadOnlyKeyword], type);
 
-        CheckAttributes(type, AttributeTarget.Other);
+        SupportRules.CheckAttributes(type, AttributeTarget.Other);
         CheckStructureBases(type, TypeLocation);
         CheckStructureConstraints(type);
         CheckClassMembers(type);
@@ -66,7 +66,7 @@ internal sealed partial class TranslationSession
 
         foreach (IMethodSymbol Constructor in type.InstanceConstructors.Where(p => !p.IsImplicitlyDeclared))
         {
-            WriteSeparator(Writer, ref IsFirst);
+            BodyText.WriteSeparator(Writer, ref IsFirst);
             _ = Recover(() => WriteStructureConstructor(Writer, type, Constructor, Name, ConstructorName, FieldList));
         }
 
@@ -111,14 +111,14 @@ internal sealed partial class TranslationSession
     private void WriteStructureConstructor(DafnyWriter writer, INamedTypeSymbol type, IMethodSymbol constructor, string name, string constructorName, List<InstanceField> fieldList)
     {
         ConstructorLink Link = GetLink(constructor);
-        Counterpart NameCounterpart = GetConstructorCounterpart(Link);
+        Counterpart NameCounterpart = CounterpartRules.GetConstructorCounterpart(Link);
         Location NameLocation = DeclarationRules.GetLocation(constructor);
         ConstructorDeclarationSyntax? Syntax = Link.Syntax;
 
         if (Syntax is not null)
         {
-            CheckMemberModifiers(Syntax.Modifiers, [], constructor);
-            CheckAttributes(constructor, AttributeTarget.Other);
+            SupportRules.CheckMemberModifiers(Syntax.Modifiers, [], constructor);
+            SupportRules.CheckAttributes(constructor, AttributeTarget.Other);
         }
 
         writer.WriteText("static method ", NameCounterpart);
@@ -132,7 +132,7 @@ internal sealed partial class TranslationSession
         writer.Write(")", NameCounterpart);
         writer.WriteLine();
         WriteRequiresClauses(writer, constructor);
-        WriteFrame(writer, NameCounterpart);
+        BodyText.WriteFrame(writer, NameCounterpart);
 
         // In a postcondition, this is the created value.
         WriteEnsuresClauses(writer, constructor, isThrowing: false, thisReplacement: ResultKeyword);

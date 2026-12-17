@@ -16,7 +16,7 @@ internal sealed partial class TranslationSession
     // ArrayLength(<<array>>). Other members of arrays are not supported.
     private void WriteArrayLength(DafnyWriter writer, IPropertyReferenceOperation property)
     {
-        Counterpart LengthCounterpart = GetCallNameCounterpart(property.Syntax);
+        Counterpart LengthCounterpart = CounterpartRules.GetCallNameCounterpart(property.Syntax);
 
         if (property.Property.Name != MemberRules.LengthName || property.Instance is null)
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedArrayMember, $"The member {property.Property.Name} of an array is not supported.", property.Syntax.GetLocation());
@@ -225,7 +225,7 @@ internal sealed partial class TranslationSession
         string Temporary = Context.CreateTemporary();
         DafnyWriter Creation = new();
 
-        WriteTemporary(Context, Temporary, p => WriteSequenceType(p, type.ElementType, counterpart, CreationLocation), sequence, counterpart);
+        BodyText.WriteTemporary(Context, Temporary, p => WriteSequenceType(p, type.ElementType, counterpart, CreationLocation), sequence, counterpart);
         Creation.Write("new", counterpart);
         Creation.WriteSpace();
         WriteType(Creation, type.ElementType, counterpart, CreationLocation);

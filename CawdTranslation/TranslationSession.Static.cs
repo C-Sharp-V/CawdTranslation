@@ -72,8 +72,8 @@ internal sealed partial class TranslationSession
 
         if (StaticConstructor is not null && Syntax is not null)
         {
-            CheckMemberModifiers(Syntax.Modifiers, [SyntaxKind.StaticKeyword], StaticConstructor);
-            CheckAttributes(StaticConstructor, AttributeTarget.Other);
+            SupportRules.CheckMemberModifiers(Syntax.Modifiers, [SyntaxKind.StaticKeyword], StaticConstructor);
+            SupportRules.CheckAttributes(StaticConstructor, AttributeTarget.Other);
         }
 
         writer.WriteLine();
@@ -82,7 +82,7 @@ internal sealed partial class TranslationSession
         writer.Write(GetTypeName(type, IdentifierKind.StaticInitializer, location), MethodCounterpart);
         writer.WriteText("()", MethodCounterpart);
         writer.WriteLine();
-        WriteFrame(writer, MethodCounterpart);
+        BodyText.WriteFrame(writer, MethodCounterpart);
 
         // The body of the static constructor follows the initialization of the static fields. The method cannot throw.
         if (StaticConstructor is not null && Syntax is not null)
@@ -142,7 +142,7 @@ internal sealed partial class TranslationSession
     {
         foreach (IFieldSymbol Field in type.GetMembers().OfType<IFieldSymbol>().Where(p => p.IsConst && !p.IsImplicitlyDeclared))
         {
-            CheckAttributes(Field, AttributeTarget.Other);
+            SupportRules.CheckAttributes(Field, AttributeTarget.Other);
             WriteType(new DafnyWriter(), Field.Type, Counterpart.Approximate, DeclarationRules.GetLocation(Field));
         }
     }
@@ -171,7 +171,7 @@ internal sealed partial class TranslationSession
 
         if (property.SetMethod is IMethodSymbol { IsInitOnly: false } Setter)
         {
-            WriteSeparator(writer, ref IsFirst);
+            BodyText.WriteSeparator(writer, ref IsFirst);
             writer.WriteText("static ", NameCounterpart);
             WriteAccessorHeader(writer, Setter, GetName(IdentifierKind.Method, Identifiers.GetSignature(Setter), Setter.Name, NameLocation), NameCounterpart, isThrowing: false);
             writer.Write("{", NameCounterpart);

@@ -118,11 +118,11 @@ internal sealed partial class TranslationSession
     {
         Counterpart ArrowCounterpart = Counterpart.Of(syntax.ArrowToken);
 
-        CheckMemberModifiers(syntax.Modifiers, [SyntaxKind.StaticKeyword], lambda.Symbol);
-        CheckAttributes(lambda.Symbol, AttributeTarget.Other);
+        SupportRules.CheckMemberModifiers(syntax.Modifiers, [SyntaxKind.StaticKeyword], lambda.Symbol);
+        SupportRules.CheckAttributes(lambda.Symbol, AttributeTarget.Other);
 
         foreach (IParameterSymbol Parameter in lambda.Symbol.Parameters)
-            CheckLambdaParameter(Parameter);
+            SupportRules.CheckLambdaParameter(Parameter);
 
         // A local function is a method of the containing type, which the class of the closure cannot call without its captured variables.
         if (lambda.Descendants().OfType<IInvocationOperation>().FirstOrDefault(p => p.TargetMethod.MethodKind == MethodKind.LocalFunction) is IInvocationOperation LocalCall)
@@ -292,7 +292,7 @@ internal sealed partial class TranslationSession
         }
 
         writer.WriteLine();
-        WriteFrame(writer, counterpart);
+        BodyText.WriteFrame(writer, counterpart);
     }
 
     private static IMethodSymbol GetActionInvoke(INamedTypeSymbol actionType)

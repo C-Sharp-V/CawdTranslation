@@ -91,7 +91,7 @@ internal sealed partial class TranslationSession
 
         Writer.WriteText($"while {Index} < {Length}", ForeachCounterpart);
         Writer.WriteLine();
-        WriteInBlock(Writer, ForeachCounterpart, () =>
+        BodyText.WriteInBlock(Writer, ForeachCounterpart, () =>
         {
             DafnyWriter Element = new();
 
@@ -123,7 +123,7 @@ internal sealed partial class TranslationSession
                 WriteDeconstructionTargets(context, OperationRules.GetTargetTuple(GetOperation<IOperation>(Deconstructed.Variable)), Item, ElementType);
             }
 
-            WriteJumpTargetBody(context, new JumpTarget(JumpTargetKind.Loop, 0, HasHoistedCondition: false), () => WriteStatements(context, GetStatements(statement.Statement)));
+            BodyText.WriteJumpTargetBody(context, new JumpTarget(JumpTargetKind.Loop, 0, HasHoistedCondition: false), () => WriteStatements(context, GetStatements(statement.Statement)));
         });
         Writer.Unindent();
         Writer.Write("}", ForeachCounterpart);
@@ -185,7 +185,7 @@ internal sealed partial class TranslationSession
             if (NeedsHoisting(Resource))
                 _ = WriteValueTemporary(context, TranslateValue(context, Resource, isDirect: true), Type, UsingCounterpart, statement.GetLocation());
 
-            WriteInBlock(context.Writer, UsingCounterpart, () => WriteStatements(context, Body));
+            BodyText.WriteInBlock(context.Writer, UsingCounterpart, () => WriteStatements(context, Body));
             return;
         }
 
@@ -257,7 +257,7 @@ internal sealed partial class TranslationSession
             context.Writer.Append(resource);
             context.Writer.WriteText(" != null", counterpart);
             context.Writer.WriteLine();
-            WriteInBlock(context.Writer, counterpart, () => WriteCallStatement(context, ResolveMember(Dispose, location), Call, counterpart));
+            BodyText.WriteInBlock(context.Writer, counterpart, () => WriteCallStatement(context, ResolveMember(Dispose, location), Call, counterpart));
         }
         else
         {
@@ -302,7 +302,7 @@ internal sealed partial class TranslationSession
         string Temporary = context.CreateTemporary();
         DafnyWriter Target = new();
 
-        WriteTemporary(context, Temporary, p => WriteNonNullTypeName(p, Named, LockCounterpart, LockLocation), Value, LockCounterpart);
+        BodyText.WriteTemporary(context, Temporary, p => WriteNonNullTypeName(p, Named, LockCounterpart, LockLocation), Value, LockCounterpart);
         Target.Write(Temporary, LockCounterpart);
 
         INamedTypeSymbol MethodType = IsLock ? Named : FindFrameworkType(MonitorName) ?? throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The type {MonitorName} is not found.", LockLocation);

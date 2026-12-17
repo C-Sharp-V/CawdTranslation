@@ -13,35 +13,22 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 /// </content>
 internal sealed partial class TranslationSession
 {
-    /// <summary>
-    /// Checks the attributes of a symbol: each must be ignored on its target (see the Attributes section).
-    /// </summary>
-    /// <param name="symbol">The symbol.</param>
-    /// <param name="target">What the attributes apply to.</param>
-    /// <exception cref="UnsupportedException">An attribute is not ignored on the target.</exception>
-    public static void CheckAttributes(ISymbol symbol, AttributeTarget target)
-    {
-        foreach (AttributeData Attribute in symbol.GetAttributes())
-            if (Attribute.AttributeClass is not INamedTypeSymbol Class || !AttributeRules.IsIgnored(Class, target))
-                throw UnsupportedException.Create(UnsupportedCode.UnsupportedAttribute, $"The attribute {Attribute.AttributeClass?.ToDisplayString()} is not supported.", Attribute.ApplicationSyntaxReference?.GetSyntax().GetLocation() ?? DeclarationRules.GetLocation(symbol), Attribute.AttributeClass);
-    }
-
     private void TranslateEnum(INamedTypeSymbol type)
     {
         EnumDeclarationSyntax Declaration = DeclarationRules.GetDeclarations<EnumDeclarationSyntax>(type)[0];
         Location TypeLocation = Declaration.Identifier.GetLocation();
         Counterpart NameCounterpart = Counterpart.Of(Declaration.Identifier);
 
-        CheckModifiers(Declaration.Modifiers, [], type);
-        CheckAttributes(type, AttributeTarget.Enum);
+        SupportRules.CheckModifiers(Declaration.Modifiers, [], type);
+        SupportRules.CheckAttributes(type, AttributeTarget.Enum);
 
         foreach (IFieldSymbol Member in type.GetMembers().OfType<IFieldSymbol>())
-            CheckAttributes(Member, AttributeTarget.Other);
+            SupportRules.CheckAttributes(Member, AttributeTarget.Other);
 
         DafnyWriter Writer = new();
         string Name = GetTypeName(type, IdentifierKind.Enum, TypeLocation);
         TypeSyntax? UnderlyingSyntax = Declaration.BaseList?.Types.FirstOrDefault()?.Type;
-        INamedTypeSymbol Underlying = type.EnumUnderlyingType ?? throw UnsupportedKind(type);
+        INamedTypeSymbol Underlying = type.EnumUnderlyingType ?? throw SupportRules.UnsupportedKind(type);
 
         Writer.Write("newtype", NameCounterpart);
         Writer.WriteSpace();
@@ -62,12 +49,12 @@ internal sealed partial class TranslationSession
         Counterpart NameCounterpart = Counterpart.Of(Parts[0].Identifier);
 
         foreach (InterfaceDeclarationSyntax Part in Parts)
-            CheckModifiers(Part.Modifiers, [], type);
+            SupportRules.CheckModifiers(Part.Modifiers, [], type);
 
         // An interface has no invariants: a tag is reported.
         _ = GetOwnInvariants(type);
 
-        CheckAttributes(type, AttributeTarget.Other);
+        SupportRules.CheckAttributes(type, AttributeTarget.Other);
         CheckBases(type, TypeLocation);
         CheckInterfaceMembers(type);
 
@@ -201,17 +188,5 @@ internal sealed partial class TranslationSession
         }
 
         return BaseList;
-    }
-
-    private static void CheckModifiers(SyntaxTokenList modifiers, ImmutableArray<SyntaxKind> supportedKinds, INamedTypeSymbol type)
-    {
-        foreach (SyntaxToken Modifier in modifiers)
-        {
-            bool IsIgnored = Modifier.Kind() is SyntaxKind.PublicKeyword or SyntaxKind.PrivateKeyword or SyntaxKind.ProtectedKeyword or
-                                                SyntaxKind.InternalKeyword or SyntaxKind.FileKeyword or SyntaxKind.PartialKeyword;
-
-            if (!IsIgnored && !supportedKinds.Contains(Modifier.Kind()))
-                throw UnsupportedException.Create(UnsupportedCode.UnsupportedModifier, $"The modifier {Modifier.ValueText} of {type.ToDisplayString()} is not supported.", Modifier.GetLocation());
-        }
     }
 }

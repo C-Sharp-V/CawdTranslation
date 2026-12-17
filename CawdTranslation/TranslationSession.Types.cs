@@ -55,7 +55,7 @@ internal sealed partial class TranslationSession
     public void WriteTypeArguments(DafnyWriter writer, INamedTypeSymbol type, Counterpart counterpart, Location location)
     {
         for (INamedTypeSymbol? Level = type; Level is not null; Level = Level.ContainingType)
-            CheckStringTypeArguments(Level.TypeParameters, Level.TypeArguments, location);
+            SupportRules.CheckStringTypeArguments(Level.TypeParameters, Level.TypeArguments, location);
 
         List<ITypeSymbol> ArgumentList = TypeRules.GetAllTypeArguments(type);
 
@@ -217,7 +217,7 @@ internal sealed partial class TranslationSession
                               type.TypeKind == TypeKind.Struct ? IdentifierKind.Datatype :
                               IdentifierKind.Trait;
 
-        CheckUnion(type, location);
+        SupportRules.CheckUnion(type, location);
 
         if (Kind == IdentifierKind.Datatype && !type.IsReadOnly)
             throw UnsupportedException.Create(UnsupportedCode.MutableStructure, $"The structure {type.ToDisplayString()} is not readonly.", location);

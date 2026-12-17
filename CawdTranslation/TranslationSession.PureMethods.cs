@@ -169,7 +169,7 @@ internal sealed partial class TranslationSession
     // expression as body.
     private void WritePureMethod(DafnyWriter writer, IMethodSymbol method, MethodDeclarationSyntax syntax, string name, Counterpart nameCounterpart)
     {
-        WriteStaticModifier(writer, method, nameCounterpart);
+        BodyText.WriteStaticModifier(writer, method, nameCounterpart);
         writer.Write("function", nameCounterpart);
         writer.WriteSpace();
         writer.Write(name, nameCounterpart);

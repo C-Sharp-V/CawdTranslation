@@ -197,7 +197,7 @@ internal sealed partial class TranslationSession
 
         string Name = context.CreateTemporary();
 
-        WriteTemporary(context, Name, p => WriteType(p, Type, ValueCounterpart, ValueLocation), Value, ValueCounterpart);
+        BodyText.WriteTemporary(context, Name, p => WriteType(p, Type, ValueCounterpart, ValueLocation), Value, ValueCounterpart);
         return Name;
     }
 
@@ -271,7 +271,7 @@ internal sealed partial class TranslationSession
             context.Writer.WriteText("var _ := ", counterpart);
 
         context.Writer.Append(call);
-        EndStatement(context.Writer, counterpart);
+        BodyText.EndStatement(context.Writer, counterpart);
     }
 
     // The structure is created into a temporary variable, and the members of the initializer are assigned with a datatype update, as for a with expression:

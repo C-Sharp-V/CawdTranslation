@@ -29,16 +29,8 @@ internal sealed partial class TranslationSession
     // The method of a call, resolved as specified in the Referenced Assemblies section, after the check of its receiver.
     private IMethodSymbol ResolveCalled(IInvocationOperation invocation)
     {
-        CheckTypeParameterReceiver(invocation);
+        SupportRules.CheckTypeParameterReceiver(invocation);
         return ResolveMember(invocation.TargetMethod, invocation.Syntax.GetLocation());
-    }
-
-    // A method called on a value of a type parameter through a type that is not one of its bounds, such as a method of object, has no declaration that the
-    // translated code can call.
-    private static void CheckTypeParameterReceiver(IInvocationOperation invocation)
-    {
-        if (invocation.Instance?.Type is ITypeParameterSymbol TypeParameter && !TypeParameter.ConstraintTypes.Any(p => p.OriginalDefinition.Equals(invocation.TargetMethod.ContainingType.OriginalDefinition, SymbolEqualityComparer.Default)))
-            throw UnsupportedException.Create(UnsupportedCode.TypeParameterReceiver, $"The method {invocation.TargetMethod.ToDisplayString()} is called on a value of the type parameter {TypeParameter.Name}, through a type that is not one of its bounds.", invocation.Syntax.GetLocation());
     }
 
     // The other methods that C# generates for a record, such as ToString, and the GetHashCode method that a record declares, are not translated.
@@ -123,7 +115,7 @@ internal sealed partial class TranslationSession
             return;
         }
 
-        CheckTypeParameterReceiver(invocation);
+        SupportRules.CheckTypeParameterReceiver(invocation);
         CheckTaskCall(invocation);
 
         if (IsUntranslatedRecordMember(invocation.TargetMethod))
@@ -197,13 +189,13 @@ internal sealed partial class TranslationSession
         DafnyWriter Main = context.Writer;
         string Temporary = context.CreateTemporary();
 
-        WriteTemporary(context, Temporary, p => WriteOutcomeOf(p, returnType, counterpart), call, counterpart);
+        BodyText.WriteTemporary(context, Temporary, p => WriteOutcomeOf(p, returnType, counterpart), call, counterpart);
         Main.WriteText($"if {Temporary}.Thrown?", counterpart);
         Main.WriteLine();
         Main.Write("{", counterpart);
         Main.WriteLine();
         Main.Indent();
-        WriteExceptionExit(context, $"{Temporary}.exception", counterpart);
+        BodyText.WriteExceptionExit(context, $"{Temporary}.exception", counterpart);
         Main.Unindent();
         Main.Write("}", counterpart);
         Main.WriteLine();
@@ -245,7 +237,7 @@ internal sealed partial class TranslationSession
             return;
         }
 
-        Counterpart NameCounterpart = GetCallNameCounterpart(syntax);
+        Counterpart NameCounterpart = CounterpartRules.GetCallNameCounterpart(syntax);
         Location CallLocation = syntax.GetLocation();
         bool IsBase = false;
 
@@ -273,7 +265,7 @@ internal sealed partial class TranslationSession
             : GetName(IdentifierKind.Method, Identifiers.GetSignature(GetRootMethod(method.OriginalDefinition)), method.Name, CallLocation);
 
         writer.Write(Name, NameCounterpart);
-        CheckStringTypeArguments(method.TypeParameters, method.TypeArguments, CallLocation);
+        SupportRules.CheckStringTypeArguments(method.TypeParameters, method.TypeArguments, CallLocation);
 
         List<NullableForm> FormList = GetNullableForms(method, CallLocation);
 
@@ -301,15 +293,6 @@ internal sealed partial class TranslationSession
         => CurrentBody is { StructureMembers: HashSet<ISymbol> MemberSet } &&
            reference.Instance is IInstanceReferenceOperation { Syntax: not BaseExpressionSyntax } &&
            MemberSet.Contains(reference.Member.OriginalDefinition);
-
-    private static Counterpart GetCallNameCounterpart(SyntaxNode syntax)
-        => syntax switch
-        {
-            InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax Access } => Counterpart.Of(Access.Name),
-            InvocationExpressionSyntax Invocation => Counterpart.Of(Invocation.Expression),
-            MemberAccessExpressionSyntax Access => Counterpart.Of(Access.Name),
-            _ => Counterpart.Of(syntax),
-        };
 
     // <<#type>><<classTypeArguments>>., with the trait of a class, the datatype of a structure, an interface, or the fixed name of an integer type or of char.
     private void WriteStaticPrefix(DafnyWriter writer, INamedTypeSymbol type, Counterpart counterpart, Location location)

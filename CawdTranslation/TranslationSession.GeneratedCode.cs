@@ -137,7 +137,7 @@ internal sealed partial class TranslationSession
         }
         else
         {
-            throw UnsupportedKind(type);
+            throw SupportRules.UnsupportedKind(type);
         }
 
         FileList.Add(new DafnyFile { Name = $"{Name}.dfy", Content = Writer.ToFile($"{Name}.dfy").Content });
@@ -172,7 +172,7 @@ internal sealed partial class TranslationSession
 
         foreach (IMethodSymbol Method in Methods.Where(IsDeclaredGeneratedMember))
         {
-            WriteSeparator(writer, ref isFirst);
+            BodyText.WriteSeparator(writer, ref isFirst);
             WriteGeneratedMethod(writer, Method, GetImplementedSignature(Method), isRedeclaration: type.TypeKind == TypeKind.Struct && !Method.IsStatic);
         }
     }
@@ -183,25 +183,8 @@ internal sealed partial class TranslationSession
     {
         foreach (IMethodSymbol Method in GetSortedMembers(type).Where(p => !p.IsStatic && p.MethodKind is MethodKind.Ordinary or MethodKind.PropertyGet or MethodKind.PropertySet && IsExcludedMember(p) && IsDeclaredGeneratedMember(p)))
         {
-            WriteSeparator(writer, ref isFirst);
+            BodyText.WriteSeparator(writer, ref isFirst);
             WriteGeneratedMethod(writer, Method, Method, isRedeclaration: true);
         }
-    }
-
-    // A generated field, constructor, operator, conversion or event of a type written by hand is not supported. Its generated methods and properties are
-    // declared without body, and not checked.
-    private static void CheckGeneratedMember(INamedTypeSymbol type, ISymbol member)
-    {
-        string? Kind = member switch
-        {
-            IFieldSymbol => "field",
-            IEventSymbol => "event",
-            IMethodSymbol { MethodKind: MethodKind.Constructor or MethodKind.StaticConstructor } => "constructor",
-            IMethodSymbol { MethodKind: MethodKind.UserDefinedOperator or MethodKind.Conversion } => "operator",
-            _ => null,
-        };
-
-        if (Kind is not null)
-            throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The generated {Kind} {member.ToDisplayString()} of {type.ToDisplayString()} is not supported in a type written by hand.", DeclarationRules.GetLocation(member), member);
     }
 }

@@ -125,7 +125,7 @@ internal sealed partial class TranslationSession(TranslatorOptions options, Fram
         if (symbol is INamedTypeSymbol Excluded && IsExcludedType(Excluded))
             return;
 
-        Translate(symbol is INamedTypeSymbol Type ? Type.OriginalDefinition : throw UnsupportedKind(symbol));
+        Translate(symbol is INamedTypeSymbol Type ? Type.OriginalDefinition : throw SupportRules.UnsupportedKind(symbol));
     }
 
     private void TranslateDependencies()
@@ -201,7 +201,7 @@ internal sealed partial class TranslationSession(TranslatorOptions options, Fram
         }
         else
         {
-            throw UnsupportedKind(type);
+            throw SupportRules.UnsupportedKind(type);
         }
     }
 
@@ -304,18 +304,9 @@ internal sealed partial class TranslationSession(TranslatorOptions options, Fram
 
     private static void CheckStructure(INamedTypeSymbol type)
     {
-        CheckUnion(type, DeclarationRules.GetLocation(type));
+        SupportRules.CheckUnion(type, DeclarationRules.GetLocation(type));
 
         if (type.TypeKind == TypeKind.Struct && !type.IsReadOnly)
             throw UnsupportedException.Create(UnsupportedCode.MutableStructure, $"The structure {type.ToDisplayString()} is not readonly.", DeclarationRules.GetLocation(type));
     }
-
-    private static void CheckUnion(INamedTypeSymbol type, Location location)
-    {
-        if (type.IsUnion)
-            throw UnsupportedException.Create(UnsupportedCode.UnionType, $"The union {type.ToDisplayString()} is not supported.", location);
-    }
-
-    private static UnsupportedException UnsupportedKind(ISymbol symbol)
-        => UnsupportedException.Create(UnsupportedCode.UnsupportedSymbolKind, $"The symbol {symbol.ToDisplayString()} is not a class, a record, an interface, an enum, a readonly structure or a delegate type.", DeclarationRules.GetLocation(symbol));
 }

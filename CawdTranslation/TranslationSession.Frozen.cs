@@ -34,7 +34,7 @@ internal sealed partial class TranslationSession
 
         if (Method.Name == LinqRules.ToFrozenSetName)
         {
-            WriteParts(Call, NameCounterpart, "FrozenSetOf(", Source, ")");
+            ValueText.WriteParts(Call, NameCounterpart, "FrozenSetOf(", Source, ")");
             writer.Append(Context.DirectOperation == invocation ? Call : WriteValueTemporary(Context, Call, Type, NameCounterpart, CreationLocation));
             return;
         }
@@ -42,14 +42,14 @@ internal sealed partial class TranslationSession
         DafnyWriter Keys = new();
         DafnyWriter Values = new();
 
-        WriteParts(Keys, NameCounterpart, "LinqSelect(", Source, ", ", TranslateLinqArgument(invocation, 1), ")");
+        ValueText.WriteParts(Keys, NameCounterpart, "LinqSelect(", Source, ", ", TranslateLinqArgument(invocation, 1), ")");
 
         if (Method.Parameters.Length == 4)
-            WriteParts(Values, NameCounterpart, "LinqSelect(", Source, ", ", TranslateLinqArgument(invocation, 2), ")");
+            ValueText.WriteParts(Values, NameCounterpart, "LinqSelect(", Source, ", ", TranslateLinqArgument(invocation, 2), ")");
         else
             Values.Append(Source);
 
-        WriteParts(Call, NameCounterpart, "FrozenDictionaryOf(", Keys, ", ", Values, ")");
+        ValueText.WriteParts(Call, NameCounterpart, "FrozenDictionaryOf(", Keys, ", ", Values, ")");
         writer.Append(WriteThrowingCall(Context, Type, Call, NameCounterpart));
     }
 }

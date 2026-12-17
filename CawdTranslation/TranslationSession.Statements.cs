@@ -266,7 +266,7 @@ internal sealed partial class TranslationSession
             Writer.WriteLine();
         }
 
-        WriteReturnExit(context, keyword, semicolon);
+        BodyText.WriteReturnExit(context, keyword, semicolon);
     }
 
     // Normal(<<value>>), or Normal((<<value>>, <<#name1>>, ..., <<#nameN>>)) with the values of the out and ref parameters, and () as the value of a void method.
@@ -359,7 +359,7 @@ internal sealed partial class TranslationSession
         Writer.Write("{", open);
         Writer.WriteLine();
         Writer.Indent();
-        WriteJumpTargetBody(context, target, () => WriteStatements(context, GetStatements(body)));
+        BodyText.WriteJumpTargetBody(context, target, () => WriteStatements(context, GetStatements(body)));
         writeEnd();
         Writer.Unindent();
         Writer.Write("}", close);
@@ -389,20 +389,6 @@ internal sealed partial class TranslationSession
         });
     }
 
-    private static void WriteJumpTargetBody(BodyContext context, JumpTarget target, Action write)
-    {
-        context.JumpTargetStack.Push(target);
-
-        try
-        {
-            write();
-        }
-        finally
-        {
-            _ = context.JumpTargetStack.Pop();
-        }
-    }
-
     // The body is translated twice: the first iteration, in the block dc_k of the block dw_k, then the body of a while loop.
     private void WriteDo(BodyContext context, DoStatementSyntax statement)
     {
@@ -418,7 +404,7 @@ internal sealed partial class TranslationSession
         Writer.Indent();
         Writer.WriteText($"label dc_{Suffix}:", DoCounterpart);
         Writer.WriteLine();
-        WriteJumpTargetBody(context, new JumpTarget(JumpTargetKind.FirstIteration, Number, HasHoistedCondition: false), () => WriteBranch(context, statement.Statement));
+        BodyText.WriteJumpTargetBody(context, new JumpTarget(JumpTargetKind.FirstIteration, Number, HasHoistedCondition: false), () => WriteBranch(context, statement.Statement));
 
         DafnyWriter Condition = TranslateLoopCondition(context, statement.Condition, out int FirstTemporary, out bool IsHoisted);
 
@@ -516,7 +502,7 @@ internal sealed partial class TranslationSession
         Counterpart BreakCounterpart = Counterpart.Of(statement);
         JumpTarget Target = context.JumpTargetStack.Peek();
 
-        CheckJumpOutOfFinally(context, Target, statement);
+        BodyText.CheckJumpOutOfFinally(context, Target, statement);
 
         string Suffix = Target.Number.ToString(CultureInfo.InvariantCulture);
         string Text = Target.Kind == JumpTargetKind.FirstIteration ? $"break dw_{Suffix};" :
@@ -532,7 +518,7 @@ internal sealed partial class TranslationSession
     {
         JumpTarget Target = context.JumpTargetStack.First(p => p.Kind != JumpTargetKind.Switch);
 
-        CheckJumpOutOfFinally(context, Target, statement);
+        BodyText.CheckJumpOutOfFinally(context, Target, statement);
 
         if (Target.Kind == JumpTargetKind.ForLoop)
             throw UnsupportedException.Create(UnsupportedCode.ContinueInFor, "A continue statement applies to a for loop.", statement.GetLocation());

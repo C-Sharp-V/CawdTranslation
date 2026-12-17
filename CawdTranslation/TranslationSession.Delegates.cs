@@ -18,8 +18,8 @@ internal sealed partial class TranslationSession
         Location TypeLocation = Declaration.Identifier.GetLocation();
         Counterpart NameCounterpart = Counterpart.Of(Declaration.Identifier);
 
-        CheckModifiers(Declaration.Modifiers, [], type);
-        CheckAttributes(type, AttributeTarget.Other);
+        SupportRules.CheckModifiers(Declaration.Modifiers, [], type);
+        SupportRules.CheckAttributes(type, AttributeTarget.Other);
         CheckDelegateSignature(type, Declaration);
 
         DafnyWriter Writer = new();

@@ -37,7 +37,7 @@ internal sealed partial class TranslationSession
 
         if (property.SetMethod is IMethodSymbol { IsInitOnly: false } Setter)
         {
-            WriteSeparator(writer, ref IsFirst);
+            BodyText.WriteSeparator(writer, ref IsFirst);
             WriteSetter(writer, property, Setter, syntax, IsAuto);
         }
     }
@@ -46,8 +46,8 @@ internal sealed partial class TranslationSession
     {
         Location NameLocation = syntax.Identifier.GetLocation();
 
-        CheckMemberModifiers(syntax.Modifiers, [SyntaxKind.VirtualKeyword, SyntaxKind.OverrideKeyword, SyntaxKind.SealedKeyword, SyntaxKind.AbstractKeyword, SyntaxKind.RequiredKeyword, SyntaxKind.StaticKeyword], property);
-        CheckAttributes(property, AttributeTarget.Other);
+        SupportRules.CheckMemberModifiers(syntax.Modifiers, [SyntaxKind.VirtualKeyword, SyntaxKind.OverrideKeyword, SyntaxKind.SealedKeyword, SyntaxKind.AbstractKeyword, SyntaxKind.RequiredKeyword, SyntaxKind.StaticKeyword], property);
+        SupportRules.CheckAttributes(property, AttributeTarget.Other);
 
         if (syntax.ExplicitInterfaceSpecifier is not null)
             throw UnsupportedException.Create(UnsupportedCode.ExplicitInterfaceImplementation, $"The explicit interface implementation {property.ToDisplayString()} is not supported.", NameLocation);
@@ -64,7 +64,7 @@ internal sealed partial class TranslationSession
         int WithBodyCount = Accessors.Count(p => p.Body is not null || p.ExpressionBody is not null);
 
         foreach (AccessorDeclarationSyntax Accessor in Accessors)
-            CheckMemberModifiers(Accessor.Modifiers, [], property);
+            SupportRules.CheckMemberModifiers(Accessor.Modifiers, [], property);
 
         // An init accessor has no method, and its preconditions are translated only where an assignment bypasses it: they are checked here.
         if (property.SetMethod is { IsInitOnly: true } Init)
@@ -181,7 +181,7 @@ internal sealed partial class TranslationSession
                 return;
             }
 
-            WriteStaticModifier(writer, getter, NameCounterpart);
+            BodyText.WriteStaticModifier(writer, getter, NameCounterpart);
             WriteFunctionHeader(writer, Name, property.Type, syntax, getter, isStateFree: IsStateFreeGetter(getter));
             WritePureGetterBody(writer, property, getter, NameCounterpart);
             return;
@@ -197,16 +197,6 @@ internal sealed partial class TranslationSession
 
         WriteFunctionHeader(writer, ImplementationName, property.Type, syntax, getter, isStateFree: false);
         WritePureGetterBody(writer, property, getter, NameCounterpart);
-    }
-
-    // The accessors of a static property are static methods or functions.
-    private static void WriteStaticModifier(DafnyWriter writer, IMethodSymbol accessor, Counterpart nameCounterpart)
-    {
-        if (!accessor.IsStatic)
-            return;
-
-        writer.Write("static", nameCounterpart);
-        writer.WriteSpace();
     }
 
     // The body of a pure getter: its expression, or the backing field of an auto-property.
@@ -254,7 +244,7 @@ internal sealed partial class TranslationSession
             Name = ImplementationName;
         }
 
-        WriteStaticModifier(writer, getter, NameCounterpart);
+        BodyText.WriteStaticModifier(writer, getter, NameCounterpart);
         WriteAccessorHeader(writer, getter, Name, NameCounterpart, IsThrowing);
         WriteAccessorBody(writer, getter, syntax, SyntaxKind.GetAccessorDeclaration, NameCounterpart, IsThrowing);
     }
@@ -344,7 +334,7 @@ internal sealed partial class TranslationSession
             Name = ImplementationName;
         }
 
-        WriteStaticModifier(writer, setter, NameCounterpart);
+        BodyText.WriteStaticModifier(writer, setter, NameCounterpart);
         WriteAccessorHeader(writer, setter, Name, NameCounterpart, IsThrowing);
 
         if (isAuto)
@@ -423,7 +413,7 @@ internal sealed partial class TranslationSession
                 Counterpart NameCounterpart = Counterpart.Of(Syntax.Identifier);
                 string ImplementationName = GetName(IdentifierKind.ImplementationMethod, Identifiers.GetMemberId(Getter), Getter.Name, NameLocation);
 
-                WriteSeparator(writer, ref isFirst);
+                BodyText.WriteSeparator(writer, ref isFirst);
                 WriteFunctionHeader(writer, Name, Property.Type, Syntax, Getter, isStateFree: false);
                 writer.Write("{", NameCounterpart);
                 writer.WriteLine();

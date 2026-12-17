@@ -224,7 +224,7 @@ internal sealed partial class TranslationSession
         Writer.WriteLine();
         Writer.WriteText(IsArray ? $"while {Index} < ArrayLength({Sequence}) as int" : $"while {Index} < |{Sequence}|", counterpart);
         Writer.WriteLine();
-        WriteInBlock(Writer, counterpart, () =>
+        BodyText.WriteInBlock(Writer, counterpart, () =>
         {
             string Item = context.CreateTemporary();
             DafnyWriter ItemValue = new();

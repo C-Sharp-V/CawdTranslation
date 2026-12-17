@@ -193,7 +193,7 @@ internal sealed partial class TranslationSession
         if (left.TypeKind == TypeKind.Enum && right.TypeKind == TypeKind.Enum)
         {
             writer.Write("(", WholeCounterpart);
-            WriteBinaryOperation(writer, binary, p => WriteValue(p, binary.LeftOperand), Operator, p => WriteValue(p, binary.RightOperand));
+            ValueText.WriteBinaryOperation(writer, binary, p => WriteValue(p, binary.LeftOperand), Operator, p => WriteValue(p, binary.RightOperand));
             writer.WriteText(" as ", counterpart);
             WriteType(writer, GetUnderlyingType(left), counterpart, Location.None);
             writer.Write(")", WholeCounterpart);
@@ -202,7 +202,7 @@ internal sealed partial class TranslationSession
 
         ITypeSymbol EnumType = left.TypeKind == TypeKind.Enum ? left : right;
 
-        WriteBinaryOperation(writer, binary, p => WriteAsEnum(p, binary.LeftOperand, EnumType, counterpart), Operator, p => WriteAsEnum(p, binary.RightOperand, EnumType, counterpart));
+        ValueText.WriteBinaryOperation(writer, binary, p => WriteAsEnum(p, binary.LeftOperand, EnumType, counterpart), Operator, p => WriteAsEnum(p, binary.RightOperand, EnumType, counterpart));
     }
 
     // An operand of the underlying type is converted to the enum, since Dafny requires both operands of an operator to have the same type.
@@ -244,7 +244,7 @@ internal sealed partial class TranslationSession
     // (<<value>> == <<c1>> || ... || <<value>> == <<cN>>), with the distinct values of the members of the enum in increasing order, or false if it has no member.
     private void WriteIsDefined(DafnyWriter writer, IInvocationOperation invocation)
     {
-        Counterpart IsDefinedCounterpart = GetCallNameCounterpart(invocation.Syntax);
+        Counterpart IsDefinedCounterpart = CounterpartRules.GetCallNameCounterpart(invocation.Syntax);
         IOperation Value = OperationRules.StripImplicitConversion(invocation.Arguments[^1].Value);
         ITypeSymbol? EnumType = invocation.TargetMethod.IsGenericMethod
             ? invocation.TargetMethod.TypeArguments[0]
@@ -277,7 +277,7 @@ internal sealed partial class TranslationSession
                 writer.WriteText(" || ", IsDefinedCounterpart);
 
             writer.Append(Tested);
-            writer.WriteText($" == {FormatConstant(ValueList[i])}", IsDefinedCounterpart);
+            writer.WriteText($" == {ValueText.FormatConstant(ValueList[i])}", IsDefinedCounterpart);
         }
 
         writer.Write(")", IsDefinedCounterpart);
@@ -288,7 +288,7 @@ internal sealed partial class TranslationSession
     {
         IOperation X = OperationRules.StripImplicitConversion(invocation.Instance ?? throw new InvalidOperationException("HasFlag has no receiver."));
         IOperation Y = OperationRules.StripImplicitConversion(invocation.Arguments[0].Value);
-        Counterpart HasFlagCounterpart = GetCallNameCounterpart(invocation.Syntax);
+        Counterpart HasFlagCounterpart = CounterpartRules.GetCallNameCounterpart(invocation.Syntax);
 
         if (X.Type is not ITypeSymbol EnumType || !TypeRules.IsFlagsEnum(EnumType) || !EnumType.Equals(Y.Type, SymbolEqualityComparer.Default))
             throw UnsupportedException.Create(UnsupportedCode.BitwiseOperator, $"HasFlag in {invocation.Syntax} is not called on an enum with the Flags attribute, with an argument of the same type.", invocation.Syntax.GetLocation());

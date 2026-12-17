@@ -167,7 +167,7 @@ internal sealed partial class TranslationSession
         {
             Name = GetTypeName(type, IdentifierKind.Enum, Location.None);
             Writer.WriteText($"newtype {Name} = ", Counterpart.Approximate);
-            WriteType(Writer, type.EnumUnderlyingType ?? throw UnsupportedKind(type), Counterpart.Approximate, Location.None);
+            WriteType(Writer, type.EnumUnderlyingType ?? throw SupportRules.UnsupportedKind(type), Counterpart.Approximate, Location.None);
             Writer.WriteLine();
         }
         else if (type.TypeKind == TypeKind.Struct)
@@ -187,7 +187,7 @@ internal sealed partial class TranslationSession
         }
         else
         {
-            throw UnsupportedKind(type);
+            throw SupportRules.UnsupportedKind(type);
         }
 
         FileList.Add(new DafnyFile { Name = $"{Name}.dfy", Content = Writer.ToFile($"{Name}.dfy").Content });

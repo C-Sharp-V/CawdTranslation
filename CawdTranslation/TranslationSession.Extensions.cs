@@ -32,29 +32,6 @@ internal sealed partial class TranslationSession
            typeParameter.DeclaringMethod is IMethodSymbol { ContainingType: { IsExtension: true } Block } Member && Member.OriginalDefinition.AssociatedExtensionImplementation is IMethodSymbol Implementation ? Implementation.TypeParameters[Block.TypeParameters.Length + typeParameter.Ordinal] :
            typeParameter;
 
-    // An extension block must have a receiver without modifier, and members that are methods or properties. Its guard polyfills are accepted and not translated.
-    private static void CheckExtensionBlock(INamedTypeSymbol extension)
-    {
-        Location BlockLocation = DeclarationRules.GetLocation(extension);
-
-        if (extension.ExtensionParameter is IParameterSymbol { RefKind: not RefKind.None } or IParameterSymbol { ScopedKind: not ScopedKind.None })
-            throw UnsupportedException.Create(UnsupportedCode.UnsupportedExtensionMember, $"The receiver of the extension block for {extension.ExtensionParameter.Type.ToDisplayString()} has a modifier.", BlockLocation);
-
-        if (extension.ExtensionParameter is IParameterSymbol Receiver)
-            CheckAttributes(Receiver, AttributeTarget.Parameter);
-
-        foreach (ISymbol Member in extension.GetMembers().Where(p => !p.IsImplicitlyDeclared))
-        {
-            Location MemberLocation = DeclarationRules.GetLocation(Member);
-
-            if (Member is IMethodSymbol { MethodKind: MethodKind.UserDefinedOperator or MethodKind.Conversion })
-                throw UnsupportedException.Create(UnsupportedCode.UnsupportedExtensionMember, $"The extension operator {Member.Name} is not supported.", MemberLocation);
-
-            if (Member is not (IMethodSymbol or IPropertySymbol))
-                throw UnsupportedException.Create(UnsupportedCode.UnsupportedExtensionMember, $"The extension member {Member.Name} is not a method or a property.", MemberLocation);
-        }
-    }
-
     // The members of an extension block, in the order of declaration. The guard polyfills are not translated.
     private void WriteExtensionBlock(DafnyWriter writer, ExtensionBlockDeclarationSyntax block, ref bool isFirst)
     {
@@ -64,12 +41,12 @@ internal sealed partial class TranslationSession
         {
             if (Member is MethodDeclarationSyntax Method && Model.GetDeclaredSymbol(Method) is IMethodSymbol MethodSymbol && !GuardRules.IsGuardPolyfill(MethodSymbol))
             {
-                WriteSeparator(writer, ref isFirst);
+                BodyText.WriteSeparator(writer, ref isFirst);
                 _ = Recover(() => WriteExtensionMethod(writer, MethodSymbol, Method));
             }
             else if (Member is PropertyDeclarationSyntax Property && Model.GetDeclaredSymbol(Property) is IPropertySymbol PropertySymbol)
             {
-                WriteSeparator(writer, ref isFirst);
+                BodyText.WriteSeparator(writer, ref isFirst);
                 _ = Recover(() => WriteExtensionProperty(writer, PropertySymbol, Property));
             }
         }
@@ -78,8 +55,8 @@ internal sealed partial class TranslationSession
     // static method <<#name>>(<<parameters>>) returns (<<results>>), named after the signature of the implementation method and with its parameters.
     private void WriteExtensionMethod(DafnyWriter writer, IMethodSymbol method, MethodDeclarationSyntax syntax)
     {
-        CheckMemberModifiers(syntax.Modifiers, [SyntaxKind.StaticKeyword], method);
-        CheckAttributes(method, AttributeTarget.Other);
+        SupportRules.CheckMemberModifiers(syntax.Modifiers, [SyntaxKind.StaticKeyword], method);
+        SupportRules.CheckAttributes(method, AttributeTarget.Other);
 
         Counterpart NameCounterpart = Counterpart.Of(syntax.Identifier);
         IMethodSymbol Implementation = DeclarationRules.GetExtensionImplementation(method);
@@ -104,8 +81,8 @@ internal sealed partial class TranslationSession
     // The accessors of an extension property: a static function for a pure getter, and static methods otherwise.
     private void WriteExtensionProperty(DafnyWriter writer, IPropertySymbol property, PropertyDeclarationSyntax syntax)
     {
-        CheckMemberModifiers(syntax.Modifiers, [SyntaxKind.StaticKeyword], property);
-        CheckAttributes(property, AttributeTarget.Other);
+        SupportRules.CheckMemberModifiers(syntax.Modifiers, [SyntaxKind.StaticKeyword], property);
+        SupportRules.CheckAttributes(property, AttributeTarget.Other);
 
         Counterpart NameCounterpart = Counterpart.Of(syntax.Identifier);
         bool IsFirst = true;
@@ -137,7 +114,7 @@ internal sealed partial class TranslationSession
             IMethodSymbol Implementation = DeclarationRules.GetExtensionImplementation(Setter);
             bool IsThrowing = CanThrow(Setter);
 
-            WriteSeparator(writer, ref IsFirst);
+            BodyText.WriteSeparator(writer, ref IsFirst);
             WithExtensionImplementation(Implementation, () =>
             {
                 WriteExtensionHeader(writer, Setter, Implementation, "method", NameCounterpart, IsThrowing);
@@ -216,8 +193,8 @@ internal sealed partial class TranslationSession
 
         DafnyWriter Call = new();
 
-        WriteExtensionAccessorName(Call, invocation.TargetMethod, GetCallNameCounterpart(invocation.Syntax), CallLocation);
-        WriteArguments(Call, invocation.Arguments, GetCallNameCounterpart(invocation.Syntax), leadingValue: invocation.Instance);
+        WriteExtensionAccessorName(Call, invocation.TargetMethod, CounterpartRules.GetCallNameCounterpart(invocation.Syntax), CallLocation);
+        WriteArguments(Call, invocation.Arguments, CounterpartRules.GetCallNameCounterpart(invocation.Syntax), leadingValue: invocation.Instance);
 
         if (IsPureMethod(invocation.TargetMethod))
         {
@@ -238,8 +215,8 @@ internal sealed partial class TranslationSession
         IMethodSymbol Implementation = DeclarationRules.GetExtensionImplementation(member);
         List<ITypeSymbol> TypeArgumentList = [.. member.ContainingType.TypeArguments, .. member.TypeArguments];
 
-        CheckStringTypeArguments(member.ContainingType.TypeParameters, member.ContainingType.TypeArguments, location);
-        CheckStringTypeArguments(member.TypeParameters, member.TypeArguments, location);
+        SupportRules.CheckStringTypeArguments(member.ContainingType.TypeParameters, member.ContainingType.TypeArguments, location);
+        SupportRules.CheckStringTypeArguments(member.TypeParameters, member.TypeArguments, location);
 
         WriteStaticPrefix(writer, Implementation.ContainingType, counterpart, location);
         writer.Write(GetName(IdentifierKind.Method, Identifiers.GetSignature(Implementation), member.Name, location), counterpart);
@@ -264,7 +241,7 @@ internal sealed partial class TranslationSession
     private void WriteExtensionPropertyRead(DafnyWriter writer, IPropertyReferenceOperation property)
     {
         IMethodSymbol Getter = property.Property.GetMethod ?? throw new InvalidOperationException($"The property {property.Property.Name} has no get accessor.");
-        Counterpart NameCounterpart = GetCallNameCounterpart(property.Syntax);
+        Counterpart NameCounterpart = CounterpartRules.GetCallNameCounterpart(property.Syntax);
         Location ReadLocation = property.Syntax.GetLocation();
         DafnyWriter Call = new();
 
@@ -280,7 +257,7 @@ internal sealed partial class TranslationSession
     // The prefix of an extension property target: <<#class>>., with the receiver, evaluated into a temporary variable if needed, given to the accessors.
     private DafnyWriter TranslateExtensionPropertyPrefix(BodyContext context, IPropertyReferenceOperation property)
     {
-        Counterpart NameCounterpart = GetCallNameCounterpart(property.Syntax);
+        Counterpart NameCounterpart = CounterpartRules.GetCallNameCounterpart(property.Syntax);
         Location TargetLocation = property.Syntax.GetLocation();
         IMethodSymbol Accessor = property.Property.SetMethod ?? property.Property.GetMethod ?? throw new InvalidOperationException($"The property {property.Property.Name} has no accessor.");
         DafnyWriter Prefix = new();

@@ -24,24 +24,6 @@ internal sealed partial class TranslationSession
            interfaceType.TypeArguments[0].Equals(type, SymbolEqualityComparer.Default) &&
            FindBaseSyntax([.. DeclarationRules.GetDeclarations<TypeDeclarationSyntax>(type)], interfaceType) is null;
 
-    // A record must not derive from a record, be abstract, nor declare its copy constructor or its equality operators.
-    private static void CheckRecord(INamedTypeSymbol type, Location location)
-    {
-        if (type.BaseType is INamedTypeSymbol { IsRecord: true })
-            throw UnsupportedException.Create(UnsupportedCode.RecordInheritance, $"The record {type.ToDisplayString()} derives from the record {type.BaseType.ToDisplayString()}.", location);
-
-        if (type.IsAbstract)
-            throw UnsupportedException.Create(UnsupportedCode.AbstractRecord, $"The record {type.ToDisplayString()} is abstract.", location);
-
-        foreach (IMethodSymbol Method in type.GetMembers().OfType<IMethodSymbol>().Where(p => !p.IsImplicitlyDeclared))
-        {
-            bool IsCopyConstructor = Method.MethodKind == MethodKind.Constructor && Method.Parameters.Length == 1 && Method.Parameters[0].Type.Equals(type, SymbolEqualityComparer.Default);
-
-            if (IsCopyConstructor || Method.MethodKind == MethodKind.UserDefinedOperator)
-                throw UnsupportedException.Create(UnsupportedCode.RecordCustomEquality, $"The record {type.ToDisplayString()} declares its own {(IsCopyConstructor ? "copy constructor" : "equality operators")}.", DeclarationRules.GetLocation(Method));
-        }
-    }
-
     // The get accessor of the property of a positional parameter is a pure getter that returns its backing field. It has no set accessor, only an init accessor.
     private void WritePositionalProperties(DafnyWriter writer, INamedTypeSymbol type, ref bool isFirst)
     {
@@ -56,7 +38,7 @@ internal sealed partial class TranslationSession
                 string Name = GetName(IdentifierKind.Method, Identifiers.GetSignature(GetRootMethod(Getter)), Getter.Name, Parameter.Identifier.GetLocation());
                 bool IsOwnRoot = GetRootMethod(Getter).Equals(Getter.OriginalDefinition, SymbolEqualityComparer.Default);
 
-                WriteSeparator(writer, ref isFirst);
+                BodyText.WriteSeparator(writer, ref isFirst);
                 WriteFunctionHeader(writer, Name, Property.Type, Parameter.Identifier, Parameter.Type, Getter, isStateFree: IsOwnRoot);
                 WriteBackingFieldBody(writer, Property, NameCounterpart);
             }
@@ -77,7 +59,7 @@ internal sealed partial class TranslationSession
         foreach (InstanceField Field in FieldList.Where(p => EqualityList is null && !IsEqualitySupported(p.Type)))
             throw UnsupportedException.Create(UnsupportedCode.RecordFieldWithoutEquality, $"The field {Field.Member.Name} of {type.ToDisplayString()} has a type whose == is not supported.", Field.Identifier.GetLocation());
 
-        WriteSeparator(writer, ref isFirst);
+        BodyText.WriteSeparator(writer, ref isFirst);
         writer.WriteText("static predicate ", nameCounterpart);
         writer.Write(GetName(IdentifierKind.Method, Identifiers.GetSignature(Operator), Operator.Name, location), nameCounterpart);
         writer.Write("(", nameCounterpart);
@@ -156,7 +138,7 @@ internal sealed partial class TranslationSession
         List<InstanceField> FieldList = DeclarationRules.GetInstanceFields(type);
         List<string> ParameterNameList = [.. FieldList.Select(p => GetName(IdentifierKind.Parameter, Identifiers.GetLocalId(CopyId, p.Member.Name), p.Member.Name, p.Identifier.GetLocation()))];
 
-        WriteSeparator(writer, ref isFirst);
+        BodyText.WriteSeparator(writer, ref isFirst);
         writer.WriteText("constructor ", nameCounterpart);
         writer.Write(GetName(IdentifierKind.Constructor, CopyId, type.Name, DeclarationRules.GetLocation(type)), nameCounterpart);
         writer.Write("(", nameCounterpart);
@@ -173,7 +155,7 @@ internal sealed partial class TranslationSession
 
         writer.Write(")", nameCounterpart);
         writer.WriteLine();
-        WriteFrame(writer, nameCounterpart);
+        BodyText.WriteFrame(writer, nameCounterpart);
 
         // The constructor of a with expression on a record with invariants cannot prove the invariant: it states the values of the fields instead.
         if (HasInvariants(type))

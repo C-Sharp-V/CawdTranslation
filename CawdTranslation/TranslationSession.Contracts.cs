@@ -30,7 +30,7 @@ internal sealed partial class TranslationSession
     private void WriteFrameWithContracts(DafnyWriter writer, IMethodSymbol member, Counterpart counterpart, bool isThrowing)
     {
         WriteRequiresClauses(writer, member);
-        WriteFrame(writer, counterpart);
+        BodyText.WriteFrame(writer, counterpart);
         WriteEnsuresClauses(writer, member, isThrowing);
     }
 
@@ -98,7 +98,7 @@ internal sealed partial class TranslationSession
             _ = Recover(() =>
             {
                 CheckBypassedPrecondition(Condition);
-                Value.WriteText(parameter, CounterpartOf(member));
+                Value.WriteText(parameter, CounterpartRules.CounterpartOf(member));
                 WriteClause(writer, RequiresKeyword, Condition, [Value], returnValue: null, thisReplacement: null, isGuarded: false);
             });
         }

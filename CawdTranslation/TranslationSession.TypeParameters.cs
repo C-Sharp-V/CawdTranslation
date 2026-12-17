@@ -1,7 +1,6 @@
 namespace CSharpV.Cawd.Translation;
 
 using System.Collections.Generic;
-using System.Collections.Immutable;
 using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -59,8 +58,8 @@ internal sealed partial class TranslationSession
     private void WriteTypeParameter(DafnyWriter writer, ITypeParameterSymbol typeParameter, Counterpart? addedCounterpart)
     {
         Location ParameterLocation = DeclarationRules.GetLocation(typeParameter);
-        CheckAttributes(typeParameter, AttributeTarget.Other);
-        writer.Write(GetTypeParameterName(typeParameter, ParameterLocation), addedCounterpart ?? CounterpartOf(typeParameter));
+        SupportRules.CheckAttributes(typeParameter, AttributeTarget.Other);
+        writer.Write(GetTypeParameterName(typeParameter, ParameterLocation), addedCounterpart ?? CounterpartRules.CounterpartOf(typeParameter));
 
         TypeParameterConstraintClauseSyntax? Clause = GetConstraintClause(typeParameter);
         List<TypeConstraintSyntax> TypeConstraintList = Clause?.Constraints.OfType<TypeConstraintSyntax>().ToList() ?? [];
@@ -83,7 +82,7 @@ internal sealed partial class TranslationSession
         for (int i = 0; i < typeParameter.ConstraintTypes.Length; i++)
         {
             Location ConstraintLocation = i < TypeConstraintList.Count ? TypeConstraintList[i].GetLocation() : ParameterLocation;
-            Counterpart ConstraintCounterpart = addedCounterpart ?? (i < TypeConstraintList.Count ? Counterpart.Of(TypeConstraintList[i]) : CounterpartOf(typeParameter));
+            Counterpart ConstraintCounterpart = addedCounterpart ?? (i < TypeConstraintList.Count ? Counterpart.Of(TypeConstraintList[i]) : CounterpartRules.CounterpartOf(typeParameter));
 
             WriteTypeBound(writer, typeParameter, typeParameter.ConstraintTypes[i], typeParameter.ConstraintNullableAnnotations[i], ConstraintCounterpart, ConstraintLocation);
         }
@@ -135,20 +134,9 @@ internal sealed partial class TranslationSession
         return null;
     }
 
-    private static Counterpart CounterpartOf(ISymbol symbol)
-        => symbol.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax() is SyntaxNode Node ? Counterpart.Of(Node) : Counterpart.Approximate;
-
     private static Counterpart CounterpartOf(SyntaxNode? node, ISymbol fallback)
-        => node is not null ? Counterpart.Of(node) : CounterpartOf(fallback);
+        => node is not null ? Counterpart.Of(node) : CounterpartRules.CounterpartOf(fallback);
 
     private static UnsupportedException UnsupportedConstraint(ITypeParameterSymbol typeParameter, string constraint, Location location)
         => UnsupportedException.Create(UnsupportedCode.UnsupportedConstraint, $"The constraint {constraint} of the type parameter {typeParameter.Name} is not supported.", location);
-
-    // string is not supported as the type argument of a type parameter with the class constraint, through which the code could compare strings by reference.
-    private static void CheckStringTypeArguments(ImmutableArray<ITypeParameterSymbol> typeParameters, ImmutableArray<ITypeSymbol> typeArguments, Location location)
-    {
-        for (int i = 0; i < typeParameters.Length && i < typeArguments.Length; i++)
-            if (typeArguments[i].SpecialType == SpecialType.System_String && typeParameters[i].HasReferenceTypeConstraint)
-                throw UnsupportedException.Create(UnsupportedCode.StringConversion, $"The type argument string of the type parameter {typeParameters[i].Name} has the class constraint.", location);
-    }
 }

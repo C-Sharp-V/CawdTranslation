@@ -2,7 +2,6 @@ namespace CSharpV.Cawd.Translation;
 
 using System;
 using System.Globalization;
-using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
@@ -105,22 +104,7 @@ internal sealed partial class TranslationSession
             ? (ConvertedType.SpecialType == SpecialType.System_Single ? Convert.ToSingle(Constant.Value, CultureInfo.InvariantCulture) : Convert.ToDouble(Constant.Value, CultureInfo.InvariantCulture))
             : Constant.Value;
 
-        writer.WriteText(Value is null && TypeRules.IsExternalValueType(ConvertedType) ? "NoValue" : FormatConstant(Value), counterpart);
+        writer.WriteText(Value is null && TypeRules.IsExternalValueType(ConvertedType) ? "NoValue" : ValueText.FormatConstant(Value), counterpart);
         return true;
     }
-
-    // A negative integer is enclosed in parentheses, a char is its UTF-16 code unit, a string is the sequence of its code units, and a float or a double is a
-    // literal of the model.
-    private static string FormatConstant(object? value)
-        => value switch
-        {
-            null => "null",
-            bool Boolean => Boolean ? "true" : "false",
-            char Character => ((int)Character).ToString(CultureInfo.InvariantCulture),
-            string Text => $"StringLiteral([{string.Join(", ", Text.Select(p => ((int)p).ToString(CultureInfo.InvariantCulture)))}])",
-            double Double => FormatFloat(Double, "64"),
-            float Single => FormatFloat(Single, "32"),
-            IFormattable Number when Number.ToString(null, CultureInfo.InvariantCulture) is string Digits => Digits[0] == '-' ? $"({Digits})" : Digits,
-            _ => throw new InvalidOperationException($"The constant {value} has a type that is not supported."),
-        };
 }

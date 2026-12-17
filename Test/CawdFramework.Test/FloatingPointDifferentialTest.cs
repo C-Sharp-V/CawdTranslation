@@ -257,7 +257,7 @@ internal class FloatingPointDifferentialTest
         => Builder.GetName(IdentifierKind.Method, signature);
 
     private static string Literal(double value, string size = "64")
-        => TranslationSession.FormatFloat(value, size);
+        => ValueText.FormatFloat(value, size);
 
     private static string Integer(long value)
         => value.ToString(CultureInfo.InvariantCulture);

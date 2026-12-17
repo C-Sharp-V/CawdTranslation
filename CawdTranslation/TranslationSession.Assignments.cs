@@ -29,7 +29,7 @@ internal sealed partial class TranslationSession
 
                 Writer.WriteText("var _ := ", Counterpart.Of(Discard.Syntax));
                 Writer.Append(Value);
-                EndStatement(Writer, semicolon);
+                BodyText.EndStatement(Writer, semicolon);
                 break;
             case ISimpleAssignmentOperation Assignment:
                 WriteAssignment(context, Assignment, semicolon);
@@ -48,11 +48,11 @@ internal sealed partial class TranslationSession
                 break;
             case IInvocationOperation Invocation when MemberRules.IsDebugAssert(Invocation.TargetMethod):
                 WriteAssertion(context, Invocation);
-                EndStatement(Writer, semicolon);
+                BodyText.EndStatement(Writer, semicolon);
                 break;
             case IInvocationOperation Invocation when GuardRules.IsArgumentGuard(Invocation.TargetMethod):
                 if (WriteArgumentGuard(context, Invocation))
-                    EndStatement(Writer, semicolon);
+                    BodyText.EndStatement(Writer, semicolon);
 
                 break;
             case IConditionalAccessOperation { WhenNotNull: IAssignmentOperation } Assigned:
@@ -76,12 +76,6 @@ internal sealed partial class TranslationSession
     private static bool IsConstStaticTarget(IOperation target)
         => target is IFieldReferenceOperation { Field: { IsStatic: true, IsReadOnly: true } } or IPropertyReferenceOperation { Property: { IsStatic: true, SetMethod: null } };
 
-    private static void EndStatement(DafnyWriter writer, Counterpart semicolon)
-    {
-        writer.Write(";", semicolon);
-        writer.WriteLine();
-    }
-
     // <<call>>; for a method that returns void, and var _ := <<call>>; otherwise. A call of a method that can throw and returns void gives only its hoisted statements.
     private void WriteCallStatement(BodyContext context, IOperation operation, Counterpart semicolon)
     {
@@ -94,7 +88,7 @@ internal sealed partial class TranslationSession
             context.Writer.WriteText("var _ := ", Counterpart.Of(operation.Syntax));
 
         context.Writer.Append(Value);
-        EndStatement(context.Writer, semicolon);
+        BodyText.EndStatement(context.Writer, semicolon);
     }
 
     // <<target>> := <<value>>;, or the call of the set accessor of a property.
@@ -191,7 +185,7 @@ internal sealed partial class TranslationSession
     private DafnyWriter TranslatePropertyPrefix(BodyContext context, IPropertyReferenceOperation property)
     {
         Location TargetLocation = property.Syntax.GetLocation();
-        Counterpart NameCounterpart = GetCallNameCounterpart(property.Syntax);
+        Counterpart NameCounterpart = CounterpartRules.GetCallNameCounterpart(property.Syntax);
         IPropertySymbol Property = property.Property;
         DafnyWriter Prefix = new();
 
@@ -302,7 +296,7 @@ internal sealed partial class TranslationSession
             Writer.Append(variable);
             Writer.WriteText(" := ", operatorCounterpart);
             Writer.Append(value);
-            EndStatement(Writer, semicolon);
+            BodyText.EndStatement(Writer, semicolon);
             return;
         }
 
@@ -315,7 +309,7 @@ internal sealed partial class TranslationSession
             Call.Write(SetItemName, operatorCounterpart);
             WriteAccessorArguments(Call, prefix, value, operatorCounterpart);
             Writer.Append(Call);
-            EndStatement(Writer, semicolon);
+            BodyText.EndStatement(Writer, semicolon);
             return;
         }
 
@@ -333,7 +327,7 @@ internal sealed partial class TranslationSession
         }
 
         Writer.Append(Call);
-        EndStatement(Writer, semicolon);
+        BodyText.EndStatement(Writer, semicolon);
     }
 
     // <<target>> := <<target>> <<operator>> (<<value>>);, with the conversions of the target before and after the operation.
@@ -381,7 +375,7 @@ internal sealed partial class TranslationSession
         if (IsString)
             WriteStringFunction(NewValue, (INamedTypeSymbol)TargetType, ConcatName, p => p.Append(Read), p => p.Append(Value), OperatorCounterpart, CompoundLocation, compound.Syntax.ToString());
         else if (IsFloat)
-            WriteFloatCompound(NewValue, compound.OperatorKind, TargetType, compound, Read, p => p.Append(Value));
+            ValueText.WriteFloatCompound(NewValue, compound.OperatorKind, TargetType, compound, Read, p => p.Append(Value));
         else if (IsEnum)
             WriteEnumCompound(NewValue, compound, TargetType, Function, Read, Value, OperatorCounterpart);
         else
@@ -487,7 +481,7 @@ internal sealed partial class TranslationSession
         // x++ on a float or a double is x + 1, computed by the function of the model.
         if (TypeRules.IsFloatType(Type))
         {
-            WriteFloatCompound(NewValue, Kind, Type, increment, Read, p => p.WriteText(FormatFloat(1, TypeRules.GetFloatSize(Type)), OperatorCounterpart));
+            ValueText.WriteFloatCompound(NewValue, Kind, Type, increment, Read, p => p.WriteText(ValueText.FormatFloat(1, TypeRules.GetFloatSize(Type)), OperatorCounterpart));
         }
         else
         {

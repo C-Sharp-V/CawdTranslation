@@ -70,52 +70,12 @@ internal sealed partial class TranslationSession
     private BodyContext GetCurrentBody(IOperation operation)
         => CurrentBody ?? throw new InvalidOperationException($"The expression {operation.Syntax} is hoisted outside a body.");
 
-    /// <summary>
-    /// Writes the declaration of a temporary variable, with a value or not, or, when the statements of a loop condition are written again at the end of the loop body, its assignment.
-    /// </summary>
-    /// <param name="context">The context of the body.</param>
-    /// <param name="name">The name of the variable.</param>
-    /// <param name="writeType">Writes the type of the variable.</param>
-    /// <param name="value">The value, or <see langword="null"/> for a declaration without value.</param>
-    /// <param name="counterpart">The counterpart of the tokens.</param>
-    private static void WriteTemporary(BodyContext context, string name, Action<DafnyWriter> writeType, DafnyWriter? value, Counterpart counterpart)
-    {
-        DafnyWriter Main = context.Writer;
-
-        if (context.IsReassigning && value is null)
-            return;
-
-        if (!context.IsReassigning)
-        {
-            Main.Write("var", counterpart);
-            Main.WriteSpace();
-        }
-
-        Main.Write(name, counterpart);
-
-        if (!context.IsReassigning)
-        {
-            Main.Write(":", counterpart);
-            Main.WriteSpace();
-            writeType(Main);
-        }
-
-        if (value is not null)
-        {
-            Main.WriteText(" := ", counterpart);
-            Main.Append(value);
-        }
-
-        Main.Write(";", counterpart);
-        Main.WriteLine();
-    }
-
     // var <<temporary>>: <<type>> := <<value>>;, and a fragment with the temporary variable, which replaces the value.
     private DafnyWriter WriteValueTemporary(BodyContext context, DafnyWriter value, ITypeSymbol type, Counterpart counterpart, Location location)
     {
         string Temporary = context.CreateTemporary();
 
-        WriteTemporary(context, Temporary, p => WriteType(p, type, counterpart, location), value, counterpart);
+        BodyText.WriteTemporary(context, Temporary, p => WriteType(p, type, counterpart, location), value, counterpart);
 
         DafnyWriter Fragment = new();
         Fragment.Write(Temporary, counterpart);
@@ -142,7 +102,7 @@ internal sealed partial class TranslationSession
 
         string Temporary = Context.CreateTemporary();
 
-        WriteTemporary(Context, Temporary, p => p.Write("bool", WholeCounterpart), Left, WholeCounterpart);
+        BodyText.WriteTemporary(Context, Temporary, p => p.Write("bool", WholeCounterpart), Left, WholeCounterpart);
         Main.WriteText(binary.OperatorKind == BinaryOperatorKind.ConditionalOr || IsImpliesOperator ? $"if !{Temporary}" : $"if {Temporary}", WholeCounterpart);
         Main.WriteLine();
         WriteHoistedAssignmentBlock(Main, Temporary, binary.RightOperand, WholeCounterpart);
@@ -190,7 +150,7 @@ internal sealed partial class TranslationSession
 
         string Temporary = Context.CreateTemporary();
 
-        WriteTemporary(Context, Temporary, p => WriteType(p, Type, WholeCounterpart, syntax.GetLocation()), value: null, WholeCounterpart);
+        BodyText.WriteTemporary(Context, Temporary, p => WriteType(p, Type, WholeCounterpart, syntax.GetLocation()), value: null, WholeCounterpart);
         Main.WriteText("if ", WholeCounterpart);
         Main.Append(Condition);
         Main.WriteLine();

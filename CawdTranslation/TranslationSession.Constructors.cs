@@ -37,7 +37,7 @@ internal sealed partial class TranslationSession
         }
         else if (TypeRules.IsFloatType(type))
         {
-            writer.WriteText(FormatFloat(0, TypeRules.GetFloatSize(type)), counterpart);
+            writer.WriteText(ValueText.FormatFloat(0, TypeRules.GetFloatSize(type)), counterpart);
         }
         else if (type.SpecialType == SpecialType.System_Boolean)
         {
@@ -90,8 +90,8 @@ internal sealed partial class TranslationSession
             if (Declaration.Modifiers.Any(SyntaxKind.VolatileKeyword))
                 throw UnsupportedException.Create(UnsupportedCode.SharedState, $"The volatile field {Field.Name} is not supported.", NameLocation);
 
-            CheckMemberModifiers(Declaration.Modifiers, [SyntaxKind.ReadOnlyKeyword, SyntaxKind.NewKeyword, SyntaxKind.RequiredKeyword, SyntaxKind.StaticKeyword], Field);
-            CheckAttributes(Field, AttributeTarget.Other);
+            SupportRules.CheckMemberModifiers(Declaration.Modifiers, [SyntaxKind.ReadOnlyKeyword, SyntaxKind.NewKeyword, SyntaxKind.RequiredKeyword, SyntaxKind.StaticKeyword], Field);
+            SupportRules.CheckAttributes(Field, AttributeTarget.Other);
         }
 
         writer.Write(field.IsReadOnly ? "const" : "var", NameCounterpart);
@@ -117,12 +117,12 @@ internal sealed partial class TranslationSession
     private void WriteConstructorBodyMethod(DafnyWriter writer, IMethodSymbol constructor)
     {
         ConstructorLink Link = GetLink(constructor);
-        Counterpart NameCounterpart = GetConstructorCounterpart(Link);
+        Counterpart NameCounterpart = CounterpartRules.GetConstructorCounterpart(Link);
 
         if (Link.Syntax is ConstructorDeclarationSyntax Syntax)
         {
-            CheckMemberModifiers(Syntax.Modifiers, [], constructor);
-            CheckAttributes(constructor, AttributeTarget.Other);
+            SupportRules.CheckMemberModifiers(Syntax.Modifiers, [], constructor);
+            SupportRules.CheckAttributes(constructor, AttributeTarget.Other);
         }
 
         writer.Write("method", NameCounterpart);
@@ -134,7 +134,7 @@ internal sealed partial class TranslationSession
         WritePhaseOneFacts(writer, Link);
         WriteBaseFacts(writer, Link);
         WriteThisInvariantClause(writer, constructor);
-        WriteFrame(writer, NameCounterpart);
+        BodyText.WriteFrame(writer, NameCounterpart);
         WriteEnsuresClauses(writer, constructor, isThrowing: false);
 
         _ = GetPhaseOneAssignments(Link, out List<StatementSyntax> RemainingStatements);
@@ -145,7 +145,7 @@ internal sealed partial class TranslationSession
     private void WriteConstructor(DafnyWriter writer, IMethodSymbol constructor, List<ISymbol>? initMembers = null)
     {
         List<ConstructorLink> Chain = GetChain(constructor);
-        Counterpart NameCounterpart = GetConstructorCounterpart(Chain[0]);
+        Counterpart NameCounterpart = CounterpartRules.GetConstructorCounterpart(Chain[0]);
         List<ISymbol> InitMembers = initMembers ?? [];
         HashSet<ISymbol> InitSet = new(InitMembers, SymbolEqualityComparer.Default);
         string Id = GetConstructorId(constructor, InitMembers);
@@ -163,7 +163,7 @@ internal sealed partial class TranslationSession
         for (int i = 0; i < InitMembers.Count; i++)
             WriteInitMemberRequiresClauses(writer, InitMembers[i], InitParameterList[i].Name);
 
-        WriteFrame(writer, NameCounterpart);
+        BodyText.WriteFrame(writer, NameCounterpart);
 
         // The invariant comes first, so that the postconditions can call the members that require it.
         WriteInvariantClause(writer, constructor.ContainingType, NameCounterpart);
@@ -198,11 +198,6 @@ internal sealed partial class TranslationSession
         writer.Write("}", NameCounterpart);
         writer.WriteLine();
     }
-
-    private static Counterpart GetConstructorCounterpart(ConstructorLink link)
-        => link.Syntax is ConstructorDeclarationSyntax Syntax ? Counterpart.Of(Syntax.Identifier) :
-           link.Primary is TypeDeclarationSyntax Primary ? Counterpart.Of(Primary.Identifier) :
-           CounterpartOf(link.Class);
 
     private static ConstructorLink GetLink(IMethodSymbol constructor)
     {
@@ -549,10 +544,10 @@ internal sealed partial class TranslationSession
         for (int i = chain.Count - 1; i >= 0; i--)
         {
             IMethodSymbol Constructor = chain[i].Constructor;
-            Counterpart CallCounterpart = i == 0 ? GetConstructorCounterpart(chain[0]) :
+            Counterpart CallCounterpart = i == 0 ? CounterpartRules.GetConstructorCounterpart(chain[0]) :
                                           chain[i - 1].Syntax?.Initializer is ConstructorInitializerSyntax Initializer ? Counterpart.Of(Initializer.ThisOrBaseKeyword) :
                                           chain[i - 1].InitializerSyntax is SyntaxNode PrimaryBase ? Counterpart.Of(PrimaryBase) :
-                                          GetConstructorCounterpart(chain[i - 1]);
+                                          CounterpartRules.GetConstructorCounterpart(chain[i - 1]);
             string BodyName = GetName(IdentifierKind.ConstructorBody, Identifiers.GetMemberId(Constructor), Constructor.ContainingType.Name, DeclarationRules.GetLocation(Constructor));
 
             writer.WriteText("this.", CallCounterpart);

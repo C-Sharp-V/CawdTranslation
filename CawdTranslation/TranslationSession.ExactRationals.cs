@@ -215,7 +215,7 @@ internal sealed partial class TranslationSession
 
         context.Writer.WriteText("var _ := ", Counterpart.Of(invocation.Syntax));
         context.Writer.Append(Value);
-        EndStatement(context.Writer, semicolon);
+        BodyText.EndStatement(context.Writer, semicolon);
     }
 
     // <<target>> := <<#type>>.<<#operator>>(<<target>>, <<value>>);, for a compound assignment or an increment with an operator of mpq_t or mpz_t, with the

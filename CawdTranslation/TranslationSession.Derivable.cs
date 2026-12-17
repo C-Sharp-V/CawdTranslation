@@ -88,7 +88,7 @@ internal sealed partial class TranslationSession
                 if (!WrittenSet.Add(Name))
                     continue;
 
-                WriteSeparator(writer, ref isFirst);
+                BodyText.WriteSeparator(writer, ref isFirst);
 
                 if (IsFunction)
                     WriteFunctionRedeclaration(writer, Method, Name, Function?.ReadsNoState ?? false, counterpart);
@@ -116,7 +116,7 @@ internal sealed partial class TranslationSession
     {
         ITypeSymbol ElementType = TypeRules.GetEnumerableElementType(collection) ?? throw new InvalidOperationException($"The collection {collection.ToDisplayString()} has no element type.");
 
-        WriteSeparator(writer, ref isFirst);
+        BodyText.WriteSeparator(writer, ref isFirst);
         writer.WriteText($"function {{:axiom}} {ElementsName}(): {BoundedSequenceName}<", counterpart);
         WriteType(writer, ElementType, counterpart, Location.None);
         writer.Write(">", counterpart);
@@ -136,7 +136,7 @@ internal sealed partial class TranslationSession
             WriteReturns(writer, TypeRules.GetResultType(p), DeclarationRules.GetReferenceParameters(p), counterpart, Location.None, FrameworkMethodCanThrow(method));
         });
         writer.WriteLine();
-        WriteFrame(writer, counterpart);
+        BodyText.WriteFrame(writer, counterpart);
     }
 
     // function {:axiom} <<#name>><<typeParameters>>(<<parameters>>): <<returnType>>, with reads this unless the function reads no mutable state.

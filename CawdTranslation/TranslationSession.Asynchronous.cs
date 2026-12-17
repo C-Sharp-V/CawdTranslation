@@ -155,7 +155,7 @@ internal sealed partial class TranslationSession
             Main.Write("{", counterpart);
             Main.WriteLine();
             Main.Indent();
-            WriteExceptionExit(context, $"{name}.exception", counterpart);
+            BodyText.WriteExceptionExit(context, $"{name}.exception", counterpart);
             Main.Unindent();
             Main.Write("}", counterpart);
             Main.WriteLine();
@@ -220,11 +220,11 @@ internal sealed partial class TranslationSession
 
         if (IsThrowing)
         {
-            WriteTemporary(context, name, p => WriteOutcomeOf(p, ResultType, counterpart), Call, counterpart);
+            BodyText.WriteTemporary(context, name, p => WriteOutcomeOf(p, ResultType, counterpart), Call, counterpart);
         }
         else if (ResultType is not null)
         {
-            WriteTemporary(context, name, p => WriteType(p, ResultType, counterpart, call.Syntax.GetLocation()), Call, counterpart);
+            BodyText.WriteTemporary(context, name, p => WriteType(p, ResultType, counterpart, call.Syntax.GetLocation()), Call, counterpart);
         }
         else
         {

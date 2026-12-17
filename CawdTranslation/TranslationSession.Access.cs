@@ -86,11 +86,11 @@ internal sealed partial class TranslationSession
             DafnyWriter Main = Context.Writer;
             string Temporary = Context.CreateTemporary();
 
-            WriteTemporary(Context, Temporary, p => WriteType(p, Type, Question, access.Syntax.GetLocation()), value: null, Question);
+            BodyText.WriteTemporary(Context, Temporary, p => WriteType(p, Type, Question, access.Syntax.GetLocation()), value: null, Question);
             Main.WriteText("if ", Question);
             Main.Append(Test);
             Main.WriteLine();
-            WriteInBlock(Main, Question, () =>
+            BodyText.WriteInBlock(Main, Question, () =>
             {
                 DafnyWriter Value = new();
 
@@ -102,7 +102,7 @@ internal sealed partial class TranslationSession
             });
             Main.Write("else", Question);
             Main.WriteLine();
-            WriteInBlock(Main, Question, () =>
+            BodyText.WriteInBlock(Main, Question, () =>
             {
                 Main.WriteText($"{Temporary} := {None};", Question);
                 Main.WriteLine();
@@ -175,7 +175,7 @@ internal sealed partial class TranslationSession
         context.Writer.WriteText("if ", Question);
         context.Writer.Append(Test);
         context.Writer.WriteLine();
-        WriteInBlock(context.Writer, Question, WriteAccess);
+        BodyText.WriteInBlock(context.Writer, Question, WriteAccess);
     }
 
     private void WriteConditionalReceiver(DafnyWriter writer, IConditionalAccessInstanceOperation instance)
@@ -292,7 +292,7 @@ internal sealed partial class TranslationSession
         string Temporary = Context.CreateTemporary();
         DafnyWriter Creation = new();
 
-        WriteTemporary(Context, Temporary, p => WriteSequenceType(p, ElementType, IndexCounterpart, ElementLocation), Slice, IndexCounterpart);
+        BodyText.WriteTemporary(Context, Temporary, p => WriteSequenceType(p, ElementType, IndexCounterpart, ElementLocation), Slice, IndexCounterpart);
         Creation.Write("new", IndexCounterpart);
         Creation.WriteSpace();
         WriteType(Creation, ElementType, IndexCounterpart, ElementLocation);
@@ -450,7 +450,7 @@ internal sealed partial class TranslationSession
     }
 
     private static Action<DafnyWriter> WriteTextPart(string text, Counterpart counterpart)
-        => p => p.WriteText(FormatConstant(text), counterpart);
+        => p => p.WriteText(ValueText.FormatConstant(text), counterpart);
 
     // Concat(Concat(<<part1>>, <<part2>>), <<part3>>), from left to right.
     private void WriteConcatenation(DafnyWriter writer, INamedTypeSymbol stringType, List<Action<DafnyWriter>> partList, int count, Counterpart counterpart, Location location)

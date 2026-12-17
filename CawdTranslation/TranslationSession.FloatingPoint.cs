@@ -1,10 +1,5 @@
 namespace CSharpV.Cawd.Translation;
 
-using System;
-using System.Collections.Generic;
-using System.Collections.Immutable;
-using System.Globalization;
-using System.Numerics;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Operations;
 
@@ -13,71 +8,6 @@ using Microsoft.CodeAnalysis.Operations;
 /// </content>
 internal sealed partial class TranslationSession
 {
-    private const int DoubleSignificandBits = 52;
-    private const int DoubleExponentBias = 1075;
-    private const long DoubleFractionMask = 0xF_FFFF_FFFF_FFFF;
-    private const int DoubleExponentMask = 0x7FF;
-
-    // The functions of the arithmetic operators, followed by the size of the type, such as Add64.
-    private static readonly ImmutableDictionary<BinaryOperatorKind, string> FloatArithmeticTable = new Dictionary<BinaryOperatorKind, string>
-    {
-        [BinaryOperatorKind.Add] = "Add",
-        [BinaryOperatorKind.Subtract] = "Subtract",
-        [BinaryOperatorKind.Multiply] = "Multiply",
-        [BinaryOperatorKind.Divide] = "Divide",
-    }.ToImmutableDictionary();
-
-    /// <summary>
-    /// Formats a float or a double as a Dafny value of the model: <c>FloatValue.NaN</c>, <c>FloatValue.PosInf</c> or <c>FloatValue.NegInf</c> for the special
-    /// values, and <c>Literal64(&lt;&lt;v&gt;&gt;, &lt;&lt;m&gt;&gt;, &lt;&lt;k&gt;&gt;)</c> for a finite value v = m * 2^k, with m odd, where v is written as its exact
-    /// decimal value. Negative zero is zero.
-    /// </summary>
-    /// <param name="value">The value, a float converted to double for a float.</param>
-    /// <param name="size">The size of the type, <c>32</c> for a float or <c>64</c> for a double.</param>
-    /// <returns>The Dafny value.</returns>
-    internal static string FormatFloat(double value, string size)
-    {
-        if (double.IsNaN(value))
-            return $"{TypeRules.FloatValueName}.NaN";
-
-        if (double.IsInfinity(value))
-            return $"{TypeRules.FloatValueName}.{(value > 0 ? "PosInf" : "NegInf")}";
-
-        if (value == 0)
-            return $"Literal{size}(0.0, 0, 0)";
-
-        long Bits = BitConverter.DoubleToInt64Bits(value);
-        int Exponent = (int)((Bits >> DoubleSignificandBits) & DoubleExponentMask);
-        long Fraction = Bits & DoubleFractionMask;
-        long Significand = Exponent == 0 ? Fraction : Fraction | (1L << DoubleSignificandBits);
-        int Power = Math.Max(Exponent, 1) - DoubleExponentBias;
-
-        while ((Significand & 1) == 0)
-        {
-            Significand >>= 1;
-            Power++;
-        }
-
-        BigInteger Mantissa = Bits < 0 ? -Significand : Significand;
-
-        return $"Literal{size}({FormatExactDecimal(Mantissa, Power)}, {Mantissa.ToString(CultureInfo.InvariantCulture)}, {Power.ToString(CultureInfo.InvariantCulture)})";
-    }
-
-    // The decimal expansion of m * 2^k, which is finite: m * 2^k = m * 5^-k / 10^-k for k < 0.
-    private static string FormatExactDecimal(BigInteger mantissa, int power)
-    {
-        string Sign = mantissa.Sign < 0 ? "-" : string.Empty;
-        BigInteger Magnitude = BigInteger.Abs(mantissa);
-
-        if (power >= 0)
-            return $"{Sign}{(Magnitude << power).ToString(CultureInfo.InvariantCulture)}.0";
-
-        int Decimals = -power;
-        string Digits = (Magnitude * BigInteger.Pow(5, Decimals)).ToString(CultureInfo.InvariantCulture).PadLeft(Decimals + 1, '0');
-
-        return $"{Sign}{Digits[..^Decimals]}.{Digits[^Decimals..]}";
-    }
-
     // The arithmetic operators, the comparisons and the IEEE 754 equality on float and double are functions of the model. % is not supported.
     private bool TryWriteFloatBinary(DafnyWriter writer, IBinaryOperation binary)
     {
@@ -85,29 +15,15 @@ internal sealed partial class TranslationSession
             return false;
 
         Location BinaryLocation = binary.Syntax.GetLocation();
-        string Function = FloatArithmeticTable.TryGetValue(binary.OperatorKind, out string? Arithmetic) ? $"{Arithmetic}{TypeRules.GetFloatSize(Type)}" :
+        string Function = ValueText.FloatArithmeticTable.TryGetValue(binary.OperatorKind, out string? Arithmetic) ? $"{Arithmetic}{TypeRules.GetFloatSize(Type)}" :
                           OperatorRules.FloatComparisonTable.TryGetValue(binary.OperatorKind, out string? Comparison) ? Comparison :
                           binary.OperatorKind == BinaryOperatorKind.Remainder ? throw UnsupportedException.Create(UnsupportedCode.FloatingPoint, $"The operator % is applied to the floating-point type {Type.ToDisplayString()}.", BinaryLocation) :
                           throw UnsupportedException.Create(UnsupportedCode.UnsupportedOperator, $"The operator of {binary.Syntax} is not supported.", BinaryLocation);
         bool IsAbandoned = false;
 
-        WriteFloatFunction(writer, binary, Function, p => WriteSibling(ref IsAbandoned, () => WriteValue(p, binary.LeftOperand)), p => WriteSibling(ref IsAbandoned, () => WriteValue(p, binary.RightOperand)));
+        ValueText.WriteFloatFunction(writer, binary, Function, p => WriteSibling(ref IsAbandoned, () => WriteValue(p, binary.LeftOperand)), p => WriteSibling(ref IsAbandoned, () => WriteValue(p, binary.RightOperand)));
         ThrowIfAbandoned(IsAbandoned);
         return true;
-    }
-
-    // <<function>>(<<left>>, <<right>>), where the name of the function has the operator as its counterpart.
-    private static void WriteFloatFunction(DafnyWriter writer, IOperation operation, string function, Action<DafnyWriter> left, Action<DafnyWriter> right)
-    {
-        Counterpart WholeCounterpart = Counterpart.Of(operation.Syntax);
-
-        writer.Write(function, OperatorRules.GetOperatorCounterpart(operation));
-        writer.Write("(", WholeCounterpart);
-        left(writer);
-        writer.Write(",", WholeCounterpart);
-        writer.WriteSpace();
-        right(writer);
-        writer.Write(")", WholeCounterpart);
     }
 
     // Negate64(<<operand>>) for -, and the operand for +.
@@ -135,19 +51,6 @@ internal sealed partial class TranslationSession
         }
 
         return true;
-    }
-
-    // The new value of a compound assignment or of an increment of a float or a double: <<function>>(<<read>>, <<value>>).
-    private static void WriteFloatCompound(DafnyWriter writer, BinaryOperatorKind kind, ITypeSymbol type, IOperation operation, DafnyWriter read, Action<DafnyWriter> value)
-    {
-        if (!FloatArithmeticTable.TryGetValue(kind, out string? Arithmetic))
-        {
-            throw kind == BinaryOperatorKind.Remainder
-                ? UnsupportedException.Create(UnsupportedCode.FloatingPoint, $"The operator % is applied to the floating-point type {type.ToDisplayString()}.", operation.Syntax.GetLocation())
-                : UnsupportedException.Create(UnsupportedCode.UnsupportedOperator, $"The operator of the compound assignment {operation.Syntax} is not supported.", operation.Syntax.GetLocation());
-        }
-
-        WriteFloatFunction(writer, operation, $"{Arithmetic}{TypeRules.GetFloatSize(type)}", p => p.Append(read), value);
     }
 
     // The implicit conversions to float and double: IntegerToFloat64(<<value>> as int) from an integer type or char, and Float32ToFloat64(<<value>>) from float.

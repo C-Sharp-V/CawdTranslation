@@ -13,8 +13,6 @@ using Microsoft.CodeAnalysis.Operations;
 /// </content>
 internal sealed partial class TranslationSession
 {
-    private const string FrameClause = "modifies (iset o: object {:nowarn} | true)";
-
     private readonly Dictionary<IMethodSymbol, bool> ThrowTable = new(SymbolEqualityComparer.Default);
     private readonly HashSet<IMethodSymbol> ThrowInProgressSet = new(SymbolEqualityComparer.Default);
     private bool IsThrowAnalysisTentative;
@@ -130,7 +128,7 @@ internal sealed partial class TranslationSession
                     return true;
 
                 if (Model.GetOperation(Node) is IInvocationOperation Invocation)
-                    CheckTypeParameterReceiver(Invocation);
+                    SupportRules.CheckTypeParameterReceiver(Invocation);
 
                 if (Node is InvocationExpressionSyntax && Model.GetSymbolInfo(Node).Symbol is IMethodSymbol Called && !MemberRules.IsFunctionInvoke(Called) && !LinqRules.IsLinqMethod(Called) && !MemberRules.IsDebugAssert(Called) && !TaskRules.IsTaskMember(Called) && !GuardRules.IsArgumentGuard(Called) && !MemberRules.IsHasFlag(Called) && !MemberRules.IsEnumIsDefined(Called) && !MemberRules.IsNullableMember(Called) && CanThrow(Called))
                     return true;
@@ -242,8 +240,8 @@ internal sealed partial class TranslationSession
 
     private static void CheckMethod(IMethodSymbol method, MethodDeclarationSyntax syntax)
     {
-        CheckMemberModifiers(syntax.Modifiers, [SyntaxKind.VirtualKeyword, SyntaxKind.OverrideKeyword, SyntaxKind.SealedKeyword, SyntaxKind.AbstractKeyword, SyntaxKind.StaticKeyword, SyntaxKind.ExternKeyword, SyntaxKind.PartialKeyword], method);
-        CheckAttributes(method, AttributeTarget.Other);
+        SupportRules.CheckMemberModifiers(syntax.Modifiers, [SyntaxKind.VirtualKeyword, SyntaxKind.OverrideKeyword, SyntaxKind.SealedKeyword, SyntaxKind.AbstractKeyword, SyntaxKind.StaticKeyword, SyntaxKind.ExternKeyword, SyntaxKind.PartialKeyword], method);
+        SupportRules.CheckAttributes(method, AttributeTarget.Other);
 
         foreach (AttributeData Attribute in method.GetReturnTypeAttributes())
             if (Attribute.AttributeClass is not INamedTypeSymbol Class || !AttributeRules.IsIgnored(Class, AttributeTarget.Other))
@@ -260,24 +258,6 @@ internal sealed partial class TranslationSession
 
         if (!method.IsAbstract && syntax.Body is null && syntax.ExpressionBody is null)
             throw UnsupportedException.Create(UnsupportedCode.MethodWithoutBody, $"The method {method.ToDisplayString()} has no body.", syntax.Identifier.GetLocation());
-    }
-
-    private static void CheckMemberModifiers(SyntaxTokenList modifiers, SyntaxKind[] supportedKinds, ISymbol member)
-    {
-        foreach (SyntaxToken Modifier in modifiers)
-        {
-            bool IsIgnored = Modifier.Kind() is SyntaxKind.PublicKeyword or SyntaxKind.PrivateKeyword or SyntaxKind.ProtectedKeyword or SyntaxKind.InternalKeyword;
-
-            // Asynchronous code is translated as synchronous code, and async is ignored where it is supported.
-            if (Modifier.IsKind(SyntaxKind.AsyncKeyword))
-            {
-                TaskRules.CheckAsyncModifier(Modifier, member);
-                continue;
-            }
-
-            if (!IsIgnored && !supportedKinds.Contains(Modifier.Kind()))
-                throw UnsupportedException.Create(UnsupportedCode.UnsupportedModifier, $"The modifier {Modifier.ValueText} of {member.ToDisplayString()} is not supported.", Modifier.GetLocation());
-        }
     }
 
     // method <<#name>><<typeParameters>>(<<parameters>>) returns (result: <<returnType>>), followed by the frame clause.
@@ -322,10 +302,10 @@ internal sealed partial class TranslationSession
             if (HasBounds)
                 WriteTypeParameter(writer, method.TypeParameters[i], addedCounterpart: null);
             else
-                writer.Write(GetTypeParameterName(method.TypeParameters[i], DeclarationRules.GetLocation(method.TypeParameters[i])), CounterpartOf(method.TypeParameters[i]));
+                writer.Write(GetTypeParameterName(method.TypeParameters[i], DeclarationRules.GetLocation(method.TypeParameters[i])), CounterpartRules.CounterpartOf(method.TypeParameters[i]));
         }
 
-        WriteNullableForms(writer, FormList, nameCounterpart, isFirst: method.TypeParameters.IsEmpty);
+        BodyText.WriteNullableForms(writer, FormList, nameCounterpart, isFirst: method.TypeParameters.IsEmpty);
         writer.Write(">", syntax is null ? nameCounterpart : Counterpart.Of(syntax.GreaterThanToken));
     }
 
@@ -340,7 +320,7 @@ internal sealed partial class TranslationSession
     /// <exception cref="UnsupportedException">A parameter has a modifier that is not supported.</exception>
     private void WriteParameters(DafnyWriter writer, IMethodSymbol method, ParameterListSyntax? syntax, List<(string Name, ITypeSymbol Type, Counterpart Counterpart)>? extraParameters = null, IMethodSymbol? typeSource = null)
     {
-        Counterpart ListCounterpart = syntax is null ? CounterpartOf(method.ContainingType) : Counterpart.Of(syntax.OpenParenToken);
+        Counterpart ListCounterpart = syntax is null ? CounterpartRules.CounterpartOf(method.ContainingType) : Counterpart.Of(syntax.OpenParenToken);
         bool IsFirst = true;
 
         writer.Write("(", ListCounterpart);
@@ -385,7 +365,7 @@ internal sealed partial class TranslationSession
 
         // The attributes of a parameter without source, such as those that the compiler emits for nullable annotations, are not written by the developer.
         if (!parameter.DeclaringSyntaxReferences.IsEmpty)
-            CheckAttributes(parameter, AttributeTarget.Parameter);
+            SupportRules.CheckAttributes(parameter, AttributeTarget.Parameter);
 
         // An out parameter is implicitly scoped. The scoped modifier of a span only restricts where the span escapes, and is ignored.
         if ((parameter.ScopedKind != ScopedKind.None && parameter.RefKind != RefKind.Out && !IsScopedSpan(parameter)) || (parameter.IsParams && !TypeRules.IsSupportedParamsType(parameter.Type)))
@@ -397,7 +377,7 @@ internal sealed partial class TranslationSession
 
     private void WriteParameter(DafnyWriter writer, IParameterSymbol parameter, ParameterSyntax? syntax, ITypeSymbol type)
     {
-        Counterpart NameCounterpart = syntax is null ? CounterpartOf(parameter) : Counterpart.Of(syntax.Identifier);
+        Counterpart NameCounterpart = syntax is null ? CounterpartRules.CounterpartOf(parameter) : Counterpart.Of(syntax.Identifier);
 
         writer.Write(parameter.RefKind == RefKind.Ref ? GetIncomingName(parameter) : GetParameterName(parameter), NameCounterpart);
         writer.Write(":", NameCounterpart);
@@ -455,7 +435,7 @@ internal sealed partial class TranslationSession
         foreach (IParameterSymbol Parameter in referenceParameters)
         {
             writer.WriteText(", ", counterpart);
-            WriteType(writer, Parameter.Type, CounterpartOf(Parameter), DeclarationRules.GetLocation(Parameter));
+            WriteType(writer, Parameter.Type, CounterpartRules.CounterpartOf(Parameter), DeclarationRules.GetLocation(Parameter));
         }
 
         if (IsTuple)
@@ -477,7 +457,7 @@ internal sealed partial class TranslationSession
 
         foreach (IParameterSymbol Parameter in referenceParameters)
         {
-            Counterpart ParameterCounterpart = CounterpartOf(Parameter);
+            Counterpart ParameterCounterpart = CounterpartRules.CounterpartOf(Parameter);
 
             if (!IsFirst)
                 writer.WriteText(", ", counterpart);
@@ -487,19 +467,6 @@ internal sealed partial class TranslationSession
             writer.WriteText(": ", ParameterCounterpart);
             WriteType(writer, Parameter.Type, ParameterCounterpart, DeclarationRules.GetLocation(Parameter));
         }
-    }
-
-    /// <summary>
-    /// Writes the frame clause of a method or a constructor, on its own indented line.
-    /// </summary>
-    /// <param name="writer">The writer.</param>
-    /// <param name="counterpart">The counterpart of the tokens, the name of the method.</param>
-    public static void WriteFrame(DafnyWriter writer, Counterpart counterpart)
-    {
-        writer.Indent();
-        writer.WriteText(FrameClause, counterpart);
-        writer.WriteLine();
-        writer.Unindent();
     }
 
     // The dispatcher method only calls the implementation method, which has the same type parameters and parameters, and returns its return values.
@@ -623,7 +590,7 @@ internal sealed partial class TranslationSession
     {
         foreach (IParameterSymbol Parameter in referenceParameters)
         {
-            Counterpart ParameterCounterpart = CounterpartOf(Parameter);
+            Counterpart ParameterCounterpart = CounterpartRules.CounterpartOf(Parameter);
             bool IsRef = Parameter.RefKind == RefKind.Ref;
 
             if (!isThrowing && !IsRef)

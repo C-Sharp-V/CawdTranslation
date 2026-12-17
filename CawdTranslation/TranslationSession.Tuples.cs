@@ -185,10 +185,10 @@ internal sealed partial class TranslationSession
                     WriteDeconstructionTargets(context, OperationRules.GetTargetTuple(Target), WriteValueTemporary(context, Element, ElementType, TargetCounterpart, Target.Syntax.GetLocation()), ElementType);
                     break;
                 case ILocalReferenceOperation Declared when Declared.IsDeclaration:
-                    WriteTemporary(context, GetLocalName(Declared.Local), p => WriteType(p, Declared.Local.Type, TargetCounterpart, Target.Syntax.GetLocation()), Element, TargetCounterpart);
+                    BodyText.WriteTemporary(context, GetLocalName(Declared.Local), p => WriteType(p, Declared.Local.Type, TargetCounterpart, Target.Syntax.GetLocation()), Element, TargetCounterpart);
                     break;
                 case IDeclarationExpressionOperation { Expression: ILocalReferenceOperation Typed }:
-                    WriteTemporary(context, GetLocalName(Typed.Local), p => WriteType(p, Typed.Local.Type, TargetCounterpart, Target.Syntax.GetLocation()), Element, TargetCounterpart);
+                    BodyText.WriteTemporary(context, GetLocalName(Typed.Local), p => WriteType(p, Typed.Local.Type, TargetCounterpart, Target.Syntax.GetLocation()), Element, TargetCounterpart);
                     break;
                 case ILocalReferenceOperation Local:
                     context.Writer.Write(GetLocalName(Local.Local), TargetCounterpart);

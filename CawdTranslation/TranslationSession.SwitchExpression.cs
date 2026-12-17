@@ -97,7 +97,7 @@ internal sealed partial class TranslationSession
 
         string Result = Context.CreateTemporary();
 
-        WriteTemporary(Context, Result, p => WriteType(p, Type, SwitchCounterpart, SwitchLocation), value: null, SwitchCounterpart);
+        BodyText.WriteTemporary(Context, Result, p => WriteType(p, Type, SwitchCounterpart, SwitchLocation), value: null, SwitchCounterpart);
         WriteSwitchArms(Context, switchExpression, 0, Value, inputType, Result);
         writer.Write(Result, SwitchCounterpart);
     }
@@ -126,13 +126,13 @@ internal sealed partial class TranslationSession
         DafnyWriter Condition = new();
 
         WritePatternCondition(Condition, Arm.Pattern, value, inputType, ArmCounterpart);
-        WriteTemporary(context, Test, p => p.Write("bool", ArmCounterpart), Condition, ArmCounterpart);
+        BodyText.WriteTemporary(context, Test, p => p.Write("bool", ArmCounterpart), Condition, ArmCounterpart);
 
         if (OperationRules.HasPatternVariables(Arm.Pattern) || Arm.Guard is not null)
         {
             Main.WriteText($"if {Test}", ArmCounterpart);
             Main.WriteLine();
-            WriteInBlock(Main, ArmCounterpart, () =>
+            BodyText.WriteInBlock(Main, ArmCounterpart, () =>
             {
                 WritePatternBindings(Main, Arm.Pattern, value, inputType);
 
@@ -151,10 +151,10 @@ internal sealed partial class TranslationSession
 
         Main.WriteText($"if {Test}", ArmCounterpart);
         Main.WriteLine();
-        WriteInBlock(Main, ArmCounterpart, () => WriteArmResult(context, Arm, result, ArmCounterpart));
+        BodyText.WriteInBlock(Main, ArmCounterpart, () => WriteArmResult(context, Arm, result, ArmCounterpart));
         Main.Write("else", ArmCounterpart);
         Main.WriteLine();
-        WriteInBlock(Main, ArmCounterpart, () => WriteSwitchArms(context, switchExpression, index + 1, value, inputType, result));
+        BodyText.WriteInBlock(Main, ArmCounterpart, () => WriteSwitchArms(context, switchExpression, index + 1, value, inputType, result));
     }
 
     // <<result>> := <<value>>;, or the translation of the throw statement for a throw expression.

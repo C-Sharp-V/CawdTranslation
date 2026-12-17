@@ -76,13 +76,13 @@ internal sealed partial class TranslationSession
 
             string Temporary = Context.CreateTemporary();
 
-            WriteTemporary(Context, Temporary, p => WriteReferenceOutcome(p, ReturnType, referenceArguments, CallCounterpart), call, CallCounterpart);
+            BodyText.WriteTemporary(Context, Temporary, p => WriteReferenceOutcome(p, ReturnType, referenceArguments, CallCounterpart), call, CallCounterpart);
             Context.Writer.WriteText($"if {Temporary}.Thrown?", CallCounterpart);
             Context.Writer.WriteLine();
             Context.Writer.Write("{", CallCounterpart);
             Context.Writer.WriteLine();
             Context.Writer.Indent();
-            WriteExceptionExit(Context, $"{Temporary}.exception", CallCounterpart);
+            BodyText.WriteExceptionExit(Context, $"{Temporary}.exception", CallCounterpart);
             Context.Writer.Unindent();
             Context.Writer.Write("}", CallCounterpart);
             Context.Writer.WriteLine();

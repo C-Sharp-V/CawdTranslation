@@ -114,7 +114,7 @@ internal sealed partial class TranslationSession
         WriteParameters(writer, method, syntax?.ParameterList, typeSource: signature);
         WriteReturns(writer, TypeRules.GetResultType(signature), [], syntax is null ? nameCounterpart : Counterpart.Of(syntax.ReturnType), syntax?.ReturnType.GetLocation() ?? DeclarationRules.GetLocation(method), isThrowing);
         writer.WriteLine();
-        WriteFrame(writer, nameCounterpart);
+        BodyText.WriteFrame(writer, nameCounterpart);
         writer.Write("{", nameCounterpart);
         writer.WriteLine();
         writer.Indent();

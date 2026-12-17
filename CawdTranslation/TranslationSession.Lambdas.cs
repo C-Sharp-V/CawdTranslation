@@ -86,11 +86,11 @@ internal sealed partial class TranslationSession
     {
         Counterpart ArrowCounterpart = Counterpart.Of(syntax.ArrowToken);
 
-        CheckMemberModifiers(syntax.Modifiers, [SyntaxKind.StaticKeyword], lambda.Symbol);
-        CheckAttributes(lambda.Symbol, AttributeTarget.Other);
+        SupportRules.CheckMemberModifiers(syntax.Modifiers, [SyntaxKind.StaticKeyword], lambda.Symbol);
+        SupportRules.CheckAttributes(lambda.Symbol, AttributeTarget.Other);
 
         foreach (IParameterSymbol Parameter in lambda.Symbol.Parameters)
-            CheckLambdaParameter(Parameter);
+            SupportRules.CheckLambdaParameter(Parameter);
 
         IOperation Expression = GetLambdaExpression(lambda);
         CheckComputedExpression(Expression, lambda);
@@ -129,14 +129,6 @@ internal sealed partial class TranslationSession
         }
 
         writer.Write(")", ArrowCounterpart);
-    }
-
-    private static void CheckLambdaParameter(IParameterSymbol parameter)
-    {
-        CheckAttributes(parameter, AttributeTarget.Parameter);
-
-        if (parameter.RefKind != RefKind.None || parameter.ScopedKind != ScopedKind.None || parameter.IsParams || parameter.HasExplicitDefaultValue || parameter.IsDiscard)
-            throw UnsupportedException.Create(UnsupportedCode.UnsupportedParameterModifier, $"The parameter {parameter.Name} of a lambda has a modifier or a default value, or is a discard.", DeclarationRules.GetLocation(parameter));
     }
 
     // The body of a lambda is an expression, or a block that contains only a return statement with a value.

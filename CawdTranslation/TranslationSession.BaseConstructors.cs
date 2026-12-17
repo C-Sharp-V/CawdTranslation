@@ -49,7 +49,7 @@ internal sealed partial class TranslationSession
 
         writer.Write(")", counterpart);
         writer.WriteLine();
-        WriteFrame(writer, counterpart);
+        BodyText.WriteFrame(writer, counterpart);
         WriteMemberClauses(writer, baseConstructor, baseConstructor.ContainingType, counterpart);
     }
 
@@ -71,7 +71,7 @@ internal sealed partial class TranslationSession
 
         foreach (IMethodSymbol BaseConstructor in BaseConstructorList)
         {
-            WriteSeparator(writer, ref isFirst);
+            BodyText.WriteSeparator(writer, ref isFirst);
             WriteBaseConstructorRedeclaration(writer, BaseConstructor, counterpart);
         }
     }
@@ -160,5 +160,5 @@ internal sealed partial class TranslationSession
     private static Counterpart GetBaseCounterpart(ConstructorLink last)
         => last.Syntax?.Initializer is ConstructorInitializerSyntax Initializer ? Counterpart.Of(Initializer.ThisOrBaseKeyword) :
            last.Primary?.BaseList?.Types.FirstOrDefault() is BaseTypeSyntax BaseType ? Counterpart.Of(BaseType) :
-           GetConstructorCounterpart(last);
+           CounterpartRules.GetConstructorCounterpart(last);
 }

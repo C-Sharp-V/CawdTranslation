@@ -22,7 +22,7 @@ internal sealed partial class TranslationSession
         {
             TryRegion Region = context.TryRegionStack.First(p => p.IsCatch);
 
-            WriteExceptionExit(context, $"r_{Region.Number.ToString(CultureInfo.InvariantCulture)}", keyword);
+            BodyText.WriteExceptionExit(context, $"r_{Region.Number.ToString(CultureInfo.InvariantCulture)}", keyword);
             return;
         }
 
@@ -39,8 +39,8 @@ internal sealed partial class TranslationSession
         DafnyWriter Value = TranslateValue(context, Exception, isDirect: true);
         string Temporary = context.CreateTemporary();
 
-        WriteTemporary(context, Temporary, p => WriteNonNullTypeName(p, Type, keyword, exception.GetLocation()), Value, keyword);
-        WriteExceptionExit(context, Temporary, keyword);
+        BodyText.WriteTemporary(context, Temporary, p => WriteNonNullTypeName(p, Type, keyword, exception.GetLocation()), Value, keyword);
+        BodyText.WriteExceptionExit(context, Temporary, keyword);
     }
 
     // A throw expression in a branch of a hoisted operator is translated as a throw statement in the block of its branch.
@@ -49,63 +49,6 @@ internal sealed partial class TranslationSession
         Counterpart Keyword = throwOperation.Syntax is ThrowExpressionSyntax Syntax ? Counterpart.Of(Syntax.ThrowKeyword) : Counterpart.Of(throwOperation.Syntax);
 
         WriteThrow(context, (throwOperation.Syntax as ThrowExpressionSyntax)?.Expression, Keyword);
-    }
-
-    /// <summary>
-    /// Writes an exception exit: the assignment of the exception and the exit of the block of the innermost <see langword="try"/> statement, <c>return Thrown(&lt;&lt;exception&gt;&gt;);</c> in a method that can throw, and <c>assert false;</c> otherwise.
-    /// </summary>
-    /// <param name="context">The context of the body.</param>
-    /// <param name="exception">The translated exception.</param>
-    /// <param name="counterpart">The counterpart of the tokens.</param>
-    private static void WriteExceptionExit(BodyContext context, string exception, Counterpart counterpart)
-    {
-        string Text;
-
-        if (context.TryRegionStack.Count > 0)
-        {
-            TryRegion Region = context.TryRegionStack.Peek();
-            string Suffix = Region.Number.ToString(CultureInfo.InvariantCulture);
-
-            Text = $"e_{Suffix} := {exception}; break {(Region.IsCatch ? "d" : "l")}_{Suffix};";
-        }
-        else
-        {
-            Text = context.IsThrowing ? $"return Thrown({exception});" : "assert false;";
-        }
-
-        context.Writer.WriteText(Text, counterpart);
-        context.Writer.WriteLine();
-    }
-
-    /// <summary>
-    /// Writes the end of a <see langword="return"/> statement: <c>return;</c>, or, inside a <see langword="try"/> statement that has a <see langword="finally"/> block, the assignment of its pending return and the exit of its block.
-    /// </summary>
-    /// <param name="context">The context of the body.</param>
-    /// <param name="keyword">The counterpart of the added tokens.</param>
-    /// <param name="semicolon">The counterpart of the semicolon of <c>return;</c>.</param>
-    private static void WriteReturnExit(BodyContext context, Counterpart keyword, Counterpart semicolon)
-    {
-        if (context.TryRegionStack.FirstOrDefault(p => p.HasFinally) is TryRegion Region)
-        {
-            string Suffix = Region.Number.ToString(CultureInfo.InvariantCulture);
-
-            context.Writer.WriteText($"w_{Suffix} := true; break {(Region.IsCatch ? "d" : "l")}_{Suffix};", keyword);
-            context.Writer.WriteLine();
-            return;
-        }
-
-        context.Writer.Write("return", keyword);
-        context.Writer.Write(";", semicolon);
-        context.Writer.WriteLine();
-    }
-
-    // A break or continue statement must not leave a try statement that has a finally block, since the finally block would not run.
-    private static void CheckJumpOutOfFinally(BodyContext context, JumpTarget target, SyntaxNode statement)
-    {
-        int TargetDepth = context.JumpTargetStack.Count - context.JumpTargetStack.ToList().IndexOf(target);
-
-        if (context.TryRegionStack.Any(p => p.HasFinally && p.JumpDepth >= TargetDepth))
-            throw UnsupportedException.Create(UnsupportedCode.JumpOutOfFinally, $"The statement {statement} leaves a try statement that has a finally block.", statement.GetLocation());
     }
 
     // var e_k: <<#exception>>? := null; label l_k: { <<block>> } label d_k: { <<catchClauses>> } <<finally>> if e_k != null { <<exit>> } if w_k { <<returnExit>> }
@@ -146,24 +89,24 @@ internal sealed partial class TranslationSession
 
         Writer.WriteText($"label l_{Suffix}:", TryCounterpart);
         Writer.WriteLine();
-        WriteTryRegion(context, new TryRegion(Number, IsCatch: false, HasFinally, context.JumpTargetStack.Count), () => WriteInBlock(Writer, TryCounterpart, writeBlock));
+        WriteTryRegion(context, new TryRegion(Number, IsCatch: false, HasFinally, context.JumpTargetStack.Count), () => BodyText.WriteInBlock(Writer, TryCounterpart, writeBlock));
 
         if (writeCatches is not null)
         {
             Writer.WriteText($"label d_{Suffix}:", TryCounterpart);
             Writer.WriteLine();
-            WriteTryRegion(context, new TryRegion(Number, IsCatch: true, HasFinally, context.JumpTargetStack.Count), () => WriteInBlock(Writer, TryCounterpart, () => writeCatches(Suffix, ExceptionTrait)));
+            WriteTryRegion(context, new TryRegion(Number, IsCatch: true, HasFinally, context.JumpTargetStack.Count), () => BodyText.WriteInBlock(Writer, TryCounterpart, () => writeCatches(Suffix, ExceptionTrait)));
         }
 
         if (writeFinally is not null)
-            WriteInBlock(Writer, TryCounterpart, writeFinally);
+            BodyText.WriteInBlock(Writer, TryCounterpart, writeFinally);
 
         Writer.WriteText($"if e_{Suffix} != null", TryCounterpart);
         Writer.WriteLine();
         Writer.Write("{", TryCounterpart);
         Writer.WriteLine();
         Writer.Indent();
-        WriteExceptionExit(context, $"e_{Suffix}", TryCounterpart);
+        BodyText.WriteExceptionExit(context, $"e_{Suffix}", TryCounterpart);
         Writer.Unindent();
         Writer.Write("}", TryCounterpart);
         Writer.WriteLine();
@@ -175,23 +118,11 @@ internal sealed partial class TranslationSession
             Writer.Write("{", TryCounterpart);
             Writer.WriteLine();
             Writer.Indent();
-            WriteReturnExit(context, TryCounterpart, TryCounterpart);
+            BodyText.WriteReturnExit(context, TryCounterpart, TryCounterpart);
             Writer.Unindent();
             Writer.Write("}", TryCounterpart);
             Writer.WriteLine();
         }
-    }
-
-    // { <<content>> }
-    private static void WriteInBlock(DafnyWriter writer, Counterpart counterpart, Action write)
-    {
-        writer.Write("{", counterpart);
-        writer.WriteLine();
-        writer.Indent();
-        write();
-        writer.Unindent();
-        writer.Write("}", counterpart);
-        writer.WriteLine();
     }
 
     private static void WriteTryRegion(BodyContext context, TryRegion region, Action write)
@@ -376,7 +307,7 @@ internal sealed partial class TranslationSession
             ITypeSymbol Type = coalesce.Type ?? LeftType;
             string Temporary = Context.CreateTemporary();
 
-            WriteTemporary(Context, Temporary, p => WriteType(p, Type, OperatorCounterpart, coalesce.Syntax.GetLocation()), value: null, OperatorCounterpart);
+            BodyText.WriteTemporary(Context, Temporary, p => WriteType(p, Type, OperatorCounterpart, coalesce.Syntax.GetLocation()), value: null, OperatorCounterpart);
             Main.WriteText("if ", OperatorCounterpart);
             Main.Append(Left);
             Main.WriteText(" != null", OperatorCounterpart);

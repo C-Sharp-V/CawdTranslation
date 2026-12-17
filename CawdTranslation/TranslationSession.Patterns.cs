@@ -69,7 +69,7 @@ internal sealed partial class TranslationSession
         DafnyWriter Condition = new();
 
         WritePatternCondition(Condition, isPattern.Pattern, Value, InputType, IsCounterpart);
-        WriteTemporary(Context, Test, p => p.Write("bool", IsCounterpart), Condition, IsCounterpart);
+        BodyText.WriteTemporary(Context, Test, p => p.Write("bool", IsCounterpart), Condition, IsCounterpart);
         Main.WriteText($"if {Test}", IsCounterpart);
         Main.WriteLine();
         Main.Write("{", IsCounterpart);
@@ -304,7 +304,7 @@ internal sealed partial class TranslationSession
         writer.WriteText(".HasValue? && (", counterpart);
         writer.Append(value);
         writer.WriteText(".Value == ", counterpart);
-        writer.WriteText(FormatConstant(constant.ConstantValue.Value), counterpart);
+        writer.WriteText(ValueText.FormatConstant(constant.ConstantValue.Value), counterpart);
         writer.WriteText("))", counterpart);
     }
 
@@ -313,7 +313,7 @@ internal sealed partial class TranslationSession
     {
         if (TypeRules.IsFloatType(inputType) && OperatorRules.FloatComparisonTable.TryGetValue(relational.OperatorKind, out string? Function))
         {
-            WriteFloatFunction(writer, relational, Function, p => p.Append(value), p => WriteValue(p, relational.Value));
+            ValueText.WriteFloatFunction(writer, relational, Function, p => p.Append(value), p => WriteValue(p, relational.Value));
             return;
         }
 
