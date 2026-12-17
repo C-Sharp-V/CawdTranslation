@@ -1,0 +1,300 @@
+namespace CSharpV.Cawd.Translation;
+
+using System;
+using System.Collections.Generic;
+using System.Collections.Immutable;
+using System.Globalization;
+using System.Linq;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Operations;
+
+/// <summary>
+/// Translates tuples and deconstructions (see the Tuples and Deconstruction section of the specification).
+/// </summary>
+/// <param name="sources">The compilations of the translation.</param>
+/// <param name="names">The names of the translation.</param>
+/// <param name="types">Writes the types.</param>
+/// <param name="hoister">Hoists the parts of expressions.</param>
+/// <param name="conversions">Writes conversions.</param>
+/// <param name="equalities">Writes the comparisons of values.</param>
+/// <param name="valueWriter">Writes the values of expressions.</param>
+internal sealed class TupleWriter(SourceCompilations sources, DafnyNames names, TypeWriter types, ValueHoister hoister, ConversionWriter conversions, EqualityWriter equalities, IValueWriter valueWriter)
+{
+    private const string KeyValuePairName = "System.Collections.Generic.KeyValuePair`2";
+
+    private static readonly ImmutableArray<string> KeyValuePairPropertyNameList = ["Key", "Value"];
+
+    /// <summary>
+    /// Writes a tuple, <c>(&lt;&lt;element1&gt;&gt;, ..., &lt;&lt;elementN&gt;&gt;)</c>.
+    /// </summary>
+    /// <param name="writer">The writer.</param>
+    /// <param name="tuple">The tuple.</param>
+    /// <exception cref="UnsupportedException">An element is not supported.</exception>
+    public void WriteTupleLiteral(DafnyWriter writer, ITupleOperation tuple)
+    {
+        Counterpart TupleCounterpart = Counterpart.Of(tuple.Syntax);
+
+        if (tuple.Elements.Length is < 2 or > 7)
+            throw UnsupportedException.Create(UnsupportedCode.TupleArity, $"The tuple {tuple.Syntax} doesn't have between 2 and 7 elements.", tuple.Syntax.GetLocation());
+
+        writer.Write("(", TupleCounterpart);
+
+        for (int i = 0; i < tuple.Elements.Length; i++)
+        {
+            if (i > 0)
+                writer.WriteText(", ", TupleCounterpart);
+
+            valueWriter.WriteValue(writer, tuple.Elements[i]);
+        }
+
+        writer.Write(")", TupleCounterpart);
+    }
+
+    /// <summary>
+    /// Writes the access to an element of a tuple, <c>&lt;&lt;tuple&gt;&gt;.&lt;&lt;i - 1&gt;&gt;</c>.
+    /// </summary>
+    /// <param name="writer">The writer.</param>
+    /// <param name="field">The access to the field of the element.</param>
+    /// <exception cref="UnsupportedException">The tuple is not supported.</exception>
+    public void WriteTupleElement(DafnyWriter writer, IFieldReferenceOperation field)
+    {
+        Counterpart NameCounterpart = field.Syntax is MemberAccessExpressionSyntax Access ? Counterpart.Of(Access.Name) : Counterpart.Of(field.Syntax);
+
+        valueWriter.WriteValue(writer, field.Instance ?? throw new InvalidOperationException($"The tuple element {field.Syntax} has no tuple."));
+        writer.WriteText($".{MemberRules.GetTupleIndex(field.Field).ToString(CultureInfo.InvariantCulture)}", NameCounterpart);
+    }
+
+    /// <summary>
+    /// Writes the comparison of two tuples, with the comparison of the elements one by one, preceded by <c>!</c> for <c>!=</c>.
+    /// </summary>
+    /// <param name="writer">The writer.</param>
+    /// <param name="binary">The comparison.</param>
+    /// <exception cref="UnsupportedException">The comparison of an element is not supported.</exception>
+    public void WriteTupleBinary(DafnyWriter writer, ITupleBinaryOperation binary)
+    {
+        Counterpart OperatorCounterpart = binary.Syntax is BinaryExpressionSyntax Syntax ? Counterpart.Of(Syntax.OperatorToken) : Counterpart.Of(binary.Syntax);
+
+        // C# converts the operands to a common tuple type, and the translation compares the elements of the operands with their own types.
+        IOperation LeftOperand = OperationRules.StripImplicitConversion(binary.LeftOperand);
+        IOperation RightOperand = OperationRules.StripImplicitConversion(binary.RightOperand);
+        ITypeSymbol Type = OperationRules.GetDeclaredType(LeftOperand);
+        ITypeSymbol RightType = OperationRules.GetDeclaredType(RightOperand);
+        DafnyWriter Left = new();
+        DafnyWriter Right = new();
+
+        valueWriter.WriteValue(Left, LeftOperand);
+        valueWriter.WriteValue(Right, RightOperand);
+
+        if (binary.OperatorKind == BinaryOperatorKind.NotEquals)
+            writer.Write("!", OperatorCounterpart);
+
+        if (GetTupleUnderlyingType(Type).Equals(GetTupleUnderlyingType(RightType), SymbolEqualityComparer.Default))
+            equalities.WriteEquality(writer, Type, p => p.Append(Left), p => p.Append(Right), OperatorCounterpart, binary.Syntax.GetLocation());
+        else
+            WriteMixedTupleEquality(writer, binary, (INamedTypeSymbol)Type, (INamedTypeSymbol)RightType, Left, Right, OperatorCounterpart);
+    }
+
+    /// <summary>
+    /// Writes a deconstruction: the declaration of a temporary variable with the value, followed by the assignments of the targets.
+    /// </summary>
+    /// <param name="context">The context of the body.</param>
+    /// <param name="deconstruction">The deconstruction.</param>
+    /// <exception cref="UnsupportedException">The value or a target is not supported.</exception>
+    public void WriteDeconstruction(BodyContext context, IDeconstructionAssignmentOperation deconstruction)
+    {
+        ITypeSymbol Type = OperationRules.GetDeclaredType(deconstruction.Value);
+        DafnyWriter Value = hoister.WriteValueTemporary(context, hoister.TranslateValue(context, deconstruction.Value, isDirect: true), Type, Counterpart.Of(deconstruction.Value.Syntax), deconstruction.Syntax.GetLocation());
+
+        WriteDeconstructionTargets(context, OperationRules.GetTargetTuple(deconstruction.Target), Value, Type);
+    }
+
+    /// <summary>
+    /// Writes the assignments of the targets of a deconstruction, from the elements of a tuple or the positional properties of a record.
+    /// </summary>
+    /// <param name="context">The context of the body.</param>
+    /// <param name="targets">The targets.</param>
+    /// <param name="value">The translated value, a temporary variable.</param>
+    /// <param name="type">The type of the value.</param>
+    /// <exception cref="UnsupportedException">The value is not a tuple, a record or a readonly record structure, or a target is not supported.</exception>
+    public void WriteDeconstructionTargets(BodyContext context, ITupleOperation targets, DafnyWriter value, ITypeSymbol type)
+    {
+        List<(DafnyWriter Element, ITypeSymbol Type)> ElementList = GetDeconstructedElements(value, type, targets);
+
+        for (int i = 0; i < targets.Elements.Length; i++)
+        {
+            IOperation Target = targets.Elements[i];
+            Counterpart TargetCounterpart = Counterpart.Of(Target.Syntax);
+            (DafnyWriter Element, ITypeSymbol ElementType) = ElementList[i];
+
+            switch (Target)
+            {
+                case IDiscardOperation or IDeclarationExpressionOperation { Expression: IDiscardOperation }:
+                    break;
+                case ITupleOperation or IDeclarationExpressionOperation { Expression: ITupleOperation }:
+                    WriteDeconstructionTargets(context, OperationRules.GetTargetTuple(Target), hoister.WriteValueTemporary(context, Element, ElementType, TargetCounterpart, Target.Syntax.GetLocation()), ElementType);
+                    break;
+                case ILocalReferenceOperation Declared when Declared.IsDeclaration:
+                    BodyText.WriteTemporary(context, names.GetLocalName(Declared.Local), p => types.WriteType(p, Declared.Local.Type, TargetCounterpart, Target.Syntax.GetLocation()), Element, TargetCounterpart);
+                    break;
+                case IDeclarationExpressionOperation { Expression: ILocalReferenceOperation Typed }:
+                    BodyText.WriteTemporary(context, names.GetLocalName(Typed.Local), p => types.WriteType(p, Typed.Local.Type, TargetCounterpart, Target.Syntax.GetLocation()), Element, TargetCounterpart);
+                    break;
+                case ILocalReferenceOperation Local:
+                    context.Writer.Write(names.GetLocalName(Local.Local), TargetCounterpart);
+                    context.Writer.WriteText(" := ", TargetCounterpart);
+                    context.Writer.Append(Element);
+                    context.Writer.Write(";", TargetCounterpart);
+                    context.Writer.WriteLine();
+                    break;
+                default:
+                    throw UnsupportedException.Create(UnsupportedCode.UnsupportedAssignmentTarget, $"The deconstruction target {Target.Syntax} is not supported.", Target.Syntax.GetLocation());
+            }
+        }
+    }
+
+    /// <summary>
+    /// Gets the elements of a deconstructed value: those of a tuple, or the positional properties of a record.
+    /// </summary>
+    /// <param name="value">The translated value.</param>
+    /// <param name="type">The type of the value.</param>
+    /// <param name="targets">The targets of the deconstruction.</param>
+    /// <returns>The elements, with their types.</returns>
+    /// <exception cref="UnsupportedException">The value is not a tuple, a record or a readonly record structure.</exception>
+    /// <remarks>
+    /// &lt;&lt;temporary&gt;&gt;.&lt;&lt;i - 1&gt;&gt; for a tuple, and the read of the positional property of a record or a readonly record structure.
+    /// </remarks>
+    public List<(DafnyWriter Element, ITypeSymbol Type)> GetDeconstructedElements(DafnyWriter value, ITypeSymbol type, IOperation targets)
+    {
+        Counterpart TargetsCounterpart = Counterpart.Of(targets.Syntax);
+        List<(DafnyWriter Element, ITypeSymbol Type)> ElementList = [];
+
+        if (type is INamedTypeSymbol { IsTupleType: true } Tuple)
+        {
+            for (int i = 0; i < Tuple.TupleElements.Length; i++)
+            {
+                DafnyWriter Element = new();
+
+                Element.Append(value);
+                Element.WriteText($".{i.ToString(CultureInfo.InvariantCulture)}", TargetsCounterpart);
+                ElementList.Add((Element, Tuple.TupleElements[i].Type));
+            }
+
+            return ElementList;
+        }
+
+        // KeyValuePair<TKey, TValue>.Deconstruct gives Key and Value, which are framework functions.
+        if (type is INamedTypeSymbol Pair && AttributeRules.GetFullName(Pair.OriginalDefinition) == KeyValuePairName)
+        {
+            foreach (string PropertyName in KeyValuePairPropertyNameList)
+            {
+                IPropertySymbol Property = Pair.GetMembers(PropertyName).OfType<IPropertySymbol>().First();
+                IMethodSymbol Getter = Property.GetMethod ?? throw new InvalidOperationException($"The property {Property.Name} has no get accessor.");
+                DafnyWriter Element = new();
+
+                Element.Append(value);
+                Element.Write(".", TargetsCounterpart);
+                Element.Write(names.GetFrameworkMemberName(Getter), TargetsCounterpart);
+                Element.WriteText("()", TargetsCounterpart);
+                ElementList.Add((Element, Property.Type));
+            }
+
+            return ElementList;
+        }
+
+        if (type is not INamedTypeSymbol { IsRecord: true } Record || Record.DeclaringSyntaxReferences.IsEmpty)
+            throw UnsupportedException.Create(UnsupportedCode.UnsupportedDeconstruction, $"The deconstruction of {targets.Syntax} calls a Deconstruct method.", targets.Syntax.GetLocation());
+
+        foreach (ParameterSyntax Parameter in DeclarationRules.GetDeclarations<TypeDeclarationSyntax>(Record.OriginalDefinition).SelectMany(p => p.ParameterList?.Parameters ?? default))
+        {
+            IPropertySymbol Property = DeclarationRules.GetPositionalProperty(Record.OriginalDefinition, Parameter) ?? throw new InvalidOperationException($"The parameter {Parameter.Identifier} has no property.");
+            IMethodSymbol Getter = Property.GetMethod ?? throw new InvalidOperationException($"The property {Property.Name} has no get accessor.");
+            DafnyWriter Element = new();
+
+            Element.Append(value);
+            Element.Write(".", TargetsCounterpart);
+            Element.Write(names.GetName(IdentifierKind.Method, Identifiers.GetSignature(names.GetRootMethod(Getter)), Getter.Name, Location.None), TargetsCounterpart);
+            Element.WriteText("()", TargetsCounterpart);
+            ElementList.Add((Element, Record.GetMembers(Property.Name).OfType<IPropertySymbol>().First().Type));
+        }
+
+        return ElementList;
+    }
+
+    // The element names of a tuple type are not part of its translation.
+    private static ITypeSymbol GetTupleUnderlyingType(ITypeSymbol type)
+        => type is INamedTypeSymbol { TupleUnderlyingType: INamedTypeSymbol Underlying } ? Underlying : type;
+
+    // (<<equality1>> && ... && <<equalityN>>) for tuples whose element types differ, where elements of different integer types are converted to their common
+    // type, as C# does.
+    private void WriteMixedTupleEquality(DafnyWriter writer, ITupleBinaryOperation binary, INamedTypeSymbol leftType, INamedTypeSymbol rightType, DafnyWriter left, DafnyWriter right, Counterpart counterpart)
+    {
+        Location BinaryLocation = binary.Syntax.GetLocation();
+        Compilation Compilation = sources.GetSemanticModel(binary.Syntax.SyntaxTree).Compilation;
+
+        writer.Write("(", counterpart);
+
+        for (int i = 0; i < leftType.TupleElements.Length; i++)
+        {
+            ITypeSymbol LeftElementType = leftType.TupleElements[i].Type;
+            ITypeSymbol RightElementType = rightType.TupleElements[i].Type;
+            string Index = $".{i.ToString(CultureInfo.InvariantCulture)}";
+
+            if (i > 0)
+                writer.WriteText(" && ", counterpart);
+
+            if (LeftElementType.Equals(RightElementType, SymbolEqualityComparer.Default))
+            {
+                equalities.WriteEquality(writer, LeftElementType, p => WriteTupleElement(p, left, Index, counterpart), p => WriteTupleElement(p, right, Index, counterpart), counterpart, BinaryLocation);
+                continue;
+            }
+
+            if (TypeRules.IsNullableOf(LeftElementType, RightElementType) || TypeRules.IsNullableOf(RightElementType, LeftElementType))
+            {
+                bool IsLeftNullable = TypeRules.IsNullableOf(LeftElementType, RightElementType);
+
+                equalities.WriteEquality(writer,
+                                         IsLeftNullable ? LeftElementType : RightElementType,
+                                         p => WriteTupleElement(p, left, Index, isWrapped: !IsLeftNullable, counterpart),
+                                         p => WriteTupleElement(p, right, Index, isWrapped: IsLeftNullable, counterpart),
+                                         counterpart,
+                                         BinaryLocation);
+                continue;
+            }
+
+            if (!TypeRules.IsNumericSource(LeftElementType) || !TypeRules.IsNumericSource(RightElementType))
+                throw UnsupportedException.Create(UnsupportedCode.UnsupportedOperator, $"The comparison {binary.Syntax} compares tuple elements of types {LeftElementType.ToDisplayString()} and {RightElementType.ToDisplayString()}.", BinaryLocation);
+
+            ITypeSymbol CommonType = Compilation.ClassifyCommonConversion(LeftElementType, RightElementType).IsImplicit ? RightElementType : LeftElementType;
+
+            equalities.WriteEquality(writer,
+                                     CommonType,
+                                     p => conversions.WriteNumericConversion(p, q => WriteTupleElement(q, left, Index, counterpart), LeftElementType, CommonType, counterpart),
+                                     p => conversions.WriteNumericConversion(p, q => WriteTupleElement(q, right, Index, counterpart), RightElementType, CommonType, counterpart),
+                                     counterpart,
+                                     BinaryLocation);
+        }
+
+        writer.Write(")", counterpart);
+    }
+
+    // The element, or HasValue(<<element>>) for an element compared with an element of the nullable value type.
+    private static void WriteTupleElement(DafnyWriter writer, DafnyWriter tuple, string index, bool isWrapped, Counterpart counterpart)
+    {
+        if (!isWrapped)
+        {
+            WriteTupleElement(writer, tuple, index, counterpart);
+            return;
+        }
+
+        writer.WriteText("HasValue(", counterpart);
+        WriteTupleElement(writer, tuple, index, counterpart);
+        writer.Write(")", counterpart);
+    }
+
+    private static void WriteTupleElement(DafnyWriter writer, DafnyWriter tuple, string index, Counterpart counterpart)
+    {
+        writer.Append(tuple);
+        writer.WriteText(index, counterpart);
+    }
+}

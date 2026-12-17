@@ -5,10 +5,16 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Operations;
 
-/// <content>
-/// Translates the static throw helpers of the argument exceptions to the assertion of the condition that they check (see the Argument Guards section of the specification).
-/// </content>
-internal sealed partial class TranslationSession
+/// <summary>
+/// Translates argument guards to assertions (see the Argument Guards section of the specification).
+/// </summary>
+/// <param name="framework">The description of the CAWD framework.</param>
+/// <param name="sources">The compilations of the translation.</param>
+/// <param name="names">The names of the translation.</param>
+/// <param name="hoister">Hoists the parts of expressions.</param>
+/// <param name="parts">Writes the parts of calls.</param>
+/// <param name="equalities">Writes the comparisons of values.</param>
+internal sealed class GuardWriter(FrameworkDescription framework, SourceCompilations sources, DafnyNames names, ValueHoister hoister, CallParts parts, EqualityWriter equalities)
 {
     /// <summary>
     /// Writes <c>assert &lt;&lt;condition&gt;&gt;</c> for a call of a throw helper of an argument exception, without the ending semicolon.
@@ -16,7 +22,7 @@ internal sealed partial class TranslationSession
     /// <param name="context">The context of the body.</param>
     /// <param name="invocation">The call.</param>
     /// <returns><see langword="true"/> if the assertion is written; <see langword="false"/> if the translation is empty, since the condition always holds.</returns>
-    private bool WriteArgumentGuard(BodyContext context, IInvocationOperation invocation)
+    public bool WriteArgumentGuard(BodyContext context, IInvocationOperation invocation)
     {
         IMethodSymbol Method = invocation.TargetMethod;
         Location CallLocation = invocation.Syntax.GetLocation();
@@ -41,8 +47,8 @@ internal sealed partial class TranslationSession
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedArgumentGuard, $"The throw helper {GuardRules.GetGuardClass(Method).Name}.{Method.Name} is not supported with these arguments.", CallLocation);
         }
 
-        DafnyWriter Left = Hoister.TranslateValue(context, X);
-        DafnyWriter? Right = Guard.Constant is null ? Hoister.TranslateValue(context, OperationRules.StripImplicitConversion(GetArgument(invocation, 1))) : null;
+        DafnyWriter Left = hoister.TranslateValue(context, X);
+        DafnyWriter? Right = Guard.Constant is null ? hoister.TranslateValue(context, OperationRules.StripImplicitConversion(GetArgument(invocation, 1))) : null;
         DafnyWriter Writer = context.Writer;
 
         Writer.WriteText("assert (", CallCounterpart);
@@ -58,14 +64,21 @@ internal sealed partial class TranslationSession
         return true;
     }
 
-    // if (x is null) throw e;, or with x == null, where x is a parameter or a local variable whose type cannot be null: the translation is empty, as for
-    // ThrowIfNull, since the condition never holds.
-    private bool IsNeverNullGuard(IfStatementSyntax statement)
+    /// <summary>
+    /// Gets whether a statement throws if a parameter or a local variable is <see langword="null"/>, while its type cannot be <see langword="null"/>: its translation is empty, since the condition never holds.
+    /// </summary>
+    /// <param name="statement">The statement.</param>
+    /// <returns><see langword="true"/> if the translation of the statement is empty; otherwise, <see langword="false"/>.</returns>
+    /// <remarks>
+    /// if (x is null) throw e;, or with x == null, where x is a parameter or a local variable whose type cannot be null: the translation is empty, as for
+    /// ThrowIfNull, since the condition never holds.
+    /// </remarks>
+    public bool IsNeverNullGuard(IfStatementSyntax statement)
     {
         if (statement.Else is not null || GuardRules.GetGuardThrow(statement.Statement) is null)
             return false;
 
-        IOperation? Tested = Sources.GetOperation<IOperation>(statement.Condition) switch
+        IOperation? Tested = sources.GetOperation<IOperation>(statement.Condition) switch
         {
             IIsPatternOperation { Pattern: IConstantPatternOperation { Value.ConstantValue: { HasValue: true, Value: null } } } IsPattern => IsPattern.Value,
             IBinaryOperation { OperatorKind: BinaryOperatorKind.Equals } Binary when Binary.RightOperand.ConstantValue is { HasValue: true, Value: null } => Binary.LeftOperand,
@@ -80,45 +93,6 @@ internal sealed partial class TranslationSession
 
     private static IOperation GetArgument(IInvocationOperation invocation, int ordinal)
         => invocation.Arguments.First(p => p.Parameter?.Ordinal == ordinal).Value;
-
-    // assert x != null && x.Length > 0, or assert !string.IsNullOrWhiteSpace(x), with the framework functions of System.String.
-    private void WriteStringGuard(BodyContext context, IOperation x, bool isNullOrEmpty, Counterpart counterpart, Location location)
-    {
-        if (x.Type is not INamedTypeSymbol { SpecialType: SpecialType.System_String } StringType)
-            throw UnsupportedException.Create(UnsupportedCode.UnsupportedArgumentGuard, $"The argument {x.Syntax} of the throw helper is not a string.", location);
-
-        string FunctionName = isNullOrEmpty ? "get_Length" : "IsNullOrWhiteSpace";
-        IMethodSymbol? Function = isNullOrEmpty
-            ? StringType.GetMembers("Length").OfType<IPropertySymbol>().FirstOrDefault()?.GetMethod
-            : StringType.GetMembers(FunctionName).OfType<IMethodSymbol>().FirstOrDefault(p => p.Parameters.Length == 1);
-
-        if (Function is null || !Framework.IsFunction(Function, out _))
-            throw UnsupportedException.Create(UnsupportedCode.UnsupportedArgumentGuard, $"The throw helper needs the framework function {FunctionName} of System.String.", location);
-
-        DafnyWriter Value = Hoister.TranslateValue(context, x);
-        DafnyWriter Writer = context.Writer;
-        string Name = Names.GetName(IdentifierKind.Method, Identifiers.GetSignature(Names.GetRootMethod(Function)), Function.Name, location);
-
-        Writer.WriteText("assert ", counterpart);
-
-        if (isNullOrEmpty)
-        {
-            Writer.Write("(", counterpart);
-            Equalities.WriteStringFunction(Writer, StringType, OperatorRules.InequalityOperatorName, p => p.Append(Value), p => p.Write("null", counterpart), counterpart, location, x.Syntax.ToString());
-            Writer.WriteText(" && (", counterpart);
-            Writer.Append(Value);
-            Writer.WriteText($".{Name}() > 0))", counterpart);
-        }
-        else
-        {
-            Writer.Write("!", counterpart);
-            Parts.WriteStaticPrefix(Writer, StringType, counterpart, location);
-            Writer.Write(Name, counterpart);
-            Writer.Write("(", counterpart);
-            Writer.Append(Value);
-            Writer.Write(")", counterpart);
-        }
-    }
 
     // assert x != null;, or assert x.HasValue?; for a nullable value type. The translation is empty if x cannot be null. A closure type is a trait, as a class,
     // and a Func value is a function value, which is never null.
@@ -138,7 +112,7 @@ internal sealed partial class TranslationSession
         if (TypeRules.IsFuncType(Type) || (!IsNullableValue && !TypeRules.CanBeNull(Type)))
             return false;
 
-        DafnyWriter Value = Hoister.TranslateValue(context, x);
+        DafnyWriter Value = hoister.TranslateValue(context, x);
         DafnyWriter Writer = context.Writer;
 
         Writer.WriteText("assert ", counterpart);
@@ -150,7 +124,7 @@ internal sealed partial class TranslationSession
         }
         else if (Type.SpecialType == SpecialType.System_String)
         {
-            Equalities.WriteStringFunction(Writer, (INamedTypeSymbol)Type, OperatorRules.InequalityOperatorName, p => p.Append(Value), p => p.Write("null", counterpart), counterpart, location, x.Syntax.ToString());
+            equalities.WriteStringFunction(Writer, (INamedTypeSymbol)Type, OperatorRules.InequalityOperatorName, p => p.Append(Value), p => p.Write("null", counterpart), counterpart, location, x.Syntax.ToString());
         }
         else
         {
@@ -160,5 +134,44 @@ internal sealed partial class TranslationSession
         }
 
         return true;
+    }
+
+    // assert x != null && x.Length > 0, or assert !string.IsNullOrWhiteSpace(x), with the framework functions of System.String.
+    private void WriteStringGuard(BodyContext context, IOperation x, bool isNullOrEmpty, Counterpart counterpart, Location location)
+    {
+        if (x.Type is not INamedTypeSymbol { SpecialType: SpecialType.System_String } StringType)
+            throw UnsupportedException.Create(UnsupportedCode.UnsupportedArgumentGuard, $"The argument {x.Syntax} of the throw helper is not a string.", location);
+
+        string FunctionName = isNullOrEmpty ? "get_Length" : "IsNullOrWhiteSpace";
+        IMethodSymbol? Function = isNullOrEmpty
+            ? StringType.GetMembers("Length").OfType<IPropertySymbol>().FirstOrDefault()?.GetMethod
+            : StringType.GetMembers(FunctionName).OfType<IMethodSymbol>().FirstOrDefault(p => p.Parameters.Length == 1);
+
+        if (Function is null || !framework.IsFunction(Function, out _))
+            throw UnsupportedException.Create(UnsupportedCode.UnsupportedArgumentGuard, $"The throw helper needs the framework function {FunctionName} of System.String.", location);
+
+        DafnyWriter Value = hoister.TranslateValue(context, x);
+        DafnyWriter Writer = context.Writer;
+        string Name = names.GetName(IdentifierKind.Method, Identifiers.GetSignature(names.GetRootMethod(Function)), Function.Name, location);
+
+        Writer.WriteText("assert ", counterpart);
+
+        if (isNullOrEmpty)
+        {
+            Writer.Write("(", counterpart);
+            equalities.WriteStringFunction(Writer, StringType, OperatorRules.InequalityOperatorName, p => p.Append(Value), p => p.Write("null", counterpart), counterpart, location, x.Syntax.ToString());
+            Writer.WriteText(" && (", counterpart);
+            Writer.Append(Value);
+            Writer.WriteText($".{Name}() > 0))", counterpart);
+        }
+        else
+        {
+            Writer.Write("!", counterpart);
+            parts.WriteStaticPrefix(Writer, StringType, counterpart, location);
+            Writer.Write(Name, counterpart);
+            Writer.Write("(", counterpart);
+            Writer.Append(Value);
+            Writer.Write(")", counterpart);
+        }
     }
 }

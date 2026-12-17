@@ -36,7 +36,7 @@ internal sealed partial class TranslationSession
         Writer.Write("datatype", NameCounterpart);
         Writer.WriteSpace();
         Writer.Write(Name, NameCounterpart);
-        WriteTypeParameters(Writer, type, NameCounterpart);
+        TypeParameters.WriteTypeParameters(Writer, type, NameCounterpart);
         Writer.WriteText(" = ", NameCounterpart);
         Writer.Write(ConstructorName, NameCounterpart);
         Writer.Write("(", NameCounterpart);

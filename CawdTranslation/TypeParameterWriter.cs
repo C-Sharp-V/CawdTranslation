@@ -5,10 +5,14 @@ using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
-/// <content>
-/// Translates the type parameters of declarations, with their bounds (see the Type Parameters section of the specification).
-/// </content>
-internal sealed partial class TranslationSession
+/// <summary>
+/// Writes the declarations of type parameters (see the Type Parameters section of the specification).
+/// </summary>
+/// <param name="framework">The description of the CAWD framework.</param>
+/// <param name="names">The names of the translation.</param>
+/// <param name="invariants">The invariants of the types.</param>
+/// <param name="types">Writes the types.</param>
+internal sealed class TypeParameterWriter(FrameworkDescription framework, DafnyNames names, InvariantConditions invariants, TypeWriter types)
 {
     /// <summary>
     /// Writes the type parameters of a type declaration: those of its containing types, from the outermost, then its own, with their bounds. Nothing is written if there are none.
@@ -42,15 +46,18 @@ internal sealed partial class TranslationSession
         writer.Write(">", OwnList is null ? nameCounterpart : Counterpart.Of(OwnList.GreaterThanToken));
     }
 
-    private static TypeParameterListSyntax? GetTypeParameterList(INamedTypeSymbol type)
-        => type.DeclaringSyntaxReferences.Select(p => p.GetSyntax()).OfType<TypeDeclarationSyntax>().Select(p => p.TypeParameterList).FirstOrDefault(p => p is not null);
-
-    // A type parameter of a containing type has the name of the nested type as the counterpart of all its tokens.
-    private void WriteTypeParameter(DafnyWriter writer, ITypeParameterSymbol typeParameter, Counterpart? addedCounterpart)
+    /// <summary>
+    /// Writes the declaration of a type parameter, with its bound.
+    /// </summary>
+    /// <param name="writer">The writer.</param>
+    /// <param name="typeParameter">The type parameter.</param>
+    /// <param name="addedCounterpart">The counterpart of all the tokens, such as the name of a nested type for a type parameter of its containing type, or <see langword="null"/> to use the constraints.</param>
+    /// <exception cref="UnsupportedException">A constraint is not supported.</exception>
+    public void WriteTypeParameter(DafnyWriter writer, ITypeParameterSymbol typeParameter, Counterpart? addedCounterpart)
     {
         Location ParameterLocation = DeclarationRules.GetLocation(typeParameter);
         SupportRules.CheckAttributes(typeParameter, AttributeTarget.Other);
-        writer.Write(Names.GetTypeParameterName(typeParameter, ParameterLocation), addedCounterpart ?? CounterpartRules.CounterpartOf(typeParameter));
+        writer.Write(names.GetTypeParameterName(typeParameter, ParameterLocation), addedCounterpart ?? CounterpartRules.CounterpartOf(typeParameter));
 
         TypeParameterConstraintClauseSyntax? Clause = GetConstraintClause(typeParameter);
         List<TypeConstraintSyntax> TypeConstraintList = Clause?.Constraints.OfType<TypeConstraintSyntax>().ToList() ?? [];
@@ -79,29 +86,8 @@ internal sealed partial class TranslationSession
         }
     }
 
-    private void WriteTypeBound(DafnyWriter writer, ITypeParameterSymbol typeParameter, ITypeSymbol constraint, NullableAnnotation annotation, Counterpart counterpart, Location location)
-    {
-        if (constraint is not INamedTypeSymbol Named || Named.TypeKind is not (TypeKind.Class or TypeKind.Interface) || annotation == NullableAnnotation.Annotated)
-            throw UnsupportedConstraint(typeParameter, constraint.ToDisplayString(), location);
-
-        if (Invariants.HasInvariants(Named))
-            throw UnsupportedException.Create(UnsupportedCode.InvariantTypeAsBound, $"The constraint {constraint.ToDisplayString()} of the type parameter {typeParameter.Name} is a class with invariants.", location);
-
-        if (HasBases(Named))
-            throw UnsupportedException.Create(UnsupportedCode.ConstraintWithBases, $"The constraint {constraint.ToDisplayString()} of the type parameter {typeParameter.Name} has bases.", location);
-
-        writer.WriteSpace();
-        writer.Write("extends", counterpart);
-        writer.WriteSpace();
-        Types.WriteType(writer, Named.WithNullableAnnotation(NullableAnnotation.NotAnnotated), counterpart, location);
-    }
-
-    // A class used as a constraint must have no base class other than object and no interface, and an interface no base interface,
-    // in the CAWD framework for a type that it declares.
-    private bool HasBases(INamedTypeSymbol type)
-        => Framework.TryGetType(type, out ManifestType? DeclaredType)
-            ? !DeclaredType.Interfaces.IsEmpty || (DeclaredType.BaseClass is string BaseClass && FrameworkDescription.ToDefinitionId(BaseClass) != "T:System.Object")
-            : !type.Interfaces.IsEmpty || (type.BaseType is INamedTypeSymbol BaseType && BaseType.SpecialType != SpecialType.System_Object);
+    private static TypeParameterListSyntax? GetTypeParameterList(INamedTypeSymbol type)
+        => type.DeclaringSyntaxReferences.Select(p => p.GetSyntax()).OfType<TypeDeclarationSyntax>().Select(p => p.TypeParameterList).FirstOrDefault(p => p is not null);
 
     private static TypeParameterConstraintClauseSyntax? GetConstraintClause(ITypeParameterSymbol typeParameter)
     {
@@ -128,6 +114,30 @@ internal sealed partial class TranslationSession
     private static Counterpart CounterpartOf(SyntaxNode? node, ISymbol fallback)
         => node is not null ? Counterpart.Of(node) : CounterpartRules.CounterpartOf(fallback);
 
+    private void WriteTypeBound(DafnyWriter writer, ITypeParameterSymbol typeParameter, ITypeSymbol constraint, NullableAnnotation annotation, Counterpart counterpart, Location location)
+    {
+        if (constraint is not INamedTypeSymbol Named || Named.TypeKind is not (TypeKind.Class or TypeKind.Interface) || annotation == NullableAnnotation.Annotated)
+            throw UnsupportedConstraint(typeParameter, constraint.ToDisplayString(), location);
+
+        if (invariants.HasInvariants(Named))
+            throw UnsupportedException.Create(UnsupportedCode.InvariantTypeAsBound, $"The constraint {constraint.ToDisplayString()} of the type parameter {typeParameter.Name} is a class with invariants.", location);
+
+        if (HasBases(Named))
+            throw UnsupportedException.Create(UnsupportedCode.ConstraintWithBases, $"The constraint {constraint.ToDisplayString()} of the type parameter {typeParameter.Name} has bases.", location);
+
+        writer.WriteSpace();
+        writer.Write("extends", counterpart);
+        writer.WriteSpace();
+        types.WriteType(writer, Named.WithNullableAnnotation(NullableAnnotation.NotAnnotated), counterpart, location);
+    }
+
     private static UnsupportedException UnsupportedConstraint(ITypeParameterSymbol typeParameter, string constraint, Location location)
         => UnsupportedException.Create(UnsupportedCode.UnsupportedConstraint, $"The constraint {constraint} of the type parameter {typeParameter.Name} is not supported.", location);
+
+    // A class used as a constraint must have no base class other than object and no interface, and an interface no base interface,
+    // in the CAWD framework for a type that it declares.
+    private bool HasBases(INamedTypeSymbol type)
+        => framework.TryGetType(type, out ManifestType? DeclaredType)
+            ? !DeclaredType.Interfaces.IsEmpty || (DeclaredType.BaseClass is string BaseClass && FrameworkDescription.ToDefinitionId(BaseClass) != "T:System.Object")
+            : !type.Interfaces.IsEmpty || (type.BaseType is INamedTypeSymbol BaseType && BaseType.SpecialType != SpecialType.System_Object);
 }

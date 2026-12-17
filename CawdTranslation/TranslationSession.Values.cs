@@ -146,29 +146,29 @@ internal sealed partial class TranslationSession
                 WriteCoalesce(writer, Coalesce);
                 break;
             case ITupleOperation Tuple:
-                WriteTupleLiteral(writer, Tuple);
+                Tuples.WriteTupleLiteral(writer, Tuple);
                 break;
             case ITupleBinaryOperation TupleBinary:
-                WriteTupleBinary(writer, TupleBinary);
+                Tuples.WriteTupleBinary(writer, TupleBinary);
                 break;
             case ISwitchExpressionOperation SwitchExpression:
                 WriteSwitchExpression(writer, SwitchExpression);
                 break;
             case IIsTypeOperation IsType:
-                WriteIsType(writer, IsType);
+                Patterns.WriteIsType(writer, IsType);
                 break;
             case IIsPatternOperation IsPattern:
-                WriteIsPattern(writer, IsPattern);
+                Patterns.WriteIsPattern(writer, IsPattern);
                 break;
             case ITypeOfOperation TypeOf:
-                WriteTypeOf(writer, TypeOf);
+                TypeOfs.WriteTypeOf(writer, TypeOf);
                 break;
             case ICoalesceAssignmentOperation:
                 throw UnsupportedException.Create(UnsupportedCode.NullCoalescingAssignment, $"The operator ??= in {operation.Syntax} is not supported.", operation.Syntax.GetLocation());
             case IAssignmentOperation or IIncrementOrDecrementOperation:
                 throw UnsupportedException.Create(UnsupportedCode.AssignmentAsValue, $"The assignment {operation.Syntax} is used as a value.", operation.Syntax.GetLocation());
             case IAwaitOperation Await:
-                WriteAwait(writer, Await);
+                Tasks.WriteAwait(writer, Await);
                 break;
             case IOperation StackAlloc when OperationRules.IsStackAlloc(StackAlloc):
                 WriteStackAlloc(writer, StackAlloc);
@@ -183,7 +183,7 @@ internal sealed partial class TranslationSession
     {
         if (MemberRules.IsTupleElement(field.Field))
         {
-            WriteTupleElement(writer, field);
+            Tuples.WriteTupleElement(writer, field);
             return;
         }
 
@@ -310,7 +310,7 @@ internal sealed partial class TranslationSession
         }
         else if (Conversion.IsNumeric && Source is not null && Destination is not null && TypeRules.IsFloatType(Destination) && (TypeRules.IsNumericSource(Source) || TypeRules.IsFloatType(Source)))
         {
-            WriteToFloat(writer, conversion.Operand, Source, Destination, Counterpart.Of(conversion.Operand.Syntax));
+            FloatingPoint.WriteToFloat(writer, conversion.Operand, Source, Destination, Counterpart.Of(conversion.Operand.Syntax));
         }
         else if (Conversion.IsNumeric && Source is not null && Destination is not null && TypeRules.IsNumericSource(Source) && TypeRules.IsIntegerType(Destination))
         {
@@ -381,7 +381,7 @@ internal sealed partial class TranslationSession
             return;
         }
 
-        if (TryWriteFloatUnary(writer, unary))
+        if (FloatingPoint.TryWriteFloatUnary(writer, unary))
             return;
 
         if (unary.OperatorKind == UnaryOperatorKind.BitwiseNegation)
@@ -423,7 +423,7 @@ internal sealed partial class TranslationSession
             return;
         }
 
-        if (TryWriteFloatBinary(writer, binary))
+        if (FloatingPoint.TryWriteFloatBinary(writer, binary))
             return;
 
         // The comparisons of mpq_t and mpz_t are their operators, with the order of null of MpfrDotNet, and the overload that C# chooses.

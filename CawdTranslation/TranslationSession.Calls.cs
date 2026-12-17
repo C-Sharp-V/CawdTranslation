@@ -71,7 +71,7 @@ internal sealed partial class TranslationSession
         }
 
         SupportRules.CheckTypeParameterReceiver(invocation);
-        CheckTaskCall(invocation);
+        Tasks.CheckTaskCall(invocation);
 
         if (IsUntranslatedRecordMember(invocation.TargetMethod))
             throw UnsupportedException.Create(UnsupportedCode.RecordGeneratedMemberCall, $"The method {invocation.TargetMethod.ToDisplayString()} is generated for a record, or is its GetHashCode method, and is not translated.", CallLocation);
@@ -93,13 +93,13 @@ internal sealed partial class TranslationSession
         List<IArgumentOperation> ReferenceArguments = [.. invocation.Arguments.Where(p => p.Parameter is IParameterSymbol { RefKind: RefKind.Ref or RefKind.Out })];
 
         if (ReferenceArguments.Count > 0)
-            CheckReferenceArguments(ReferenceArguments);
+            ReferenceCalls.CheckReferenceArguments(ReferenceArguments);
 
         DafnyWriter Call = new();
         WriteCall(Call, invocation.Instance, invocation.TargetMethod, invocation.Arguments, invocation.Syntax);
 
         if (ReferenceArguments.Count > 0)
-            WriteReferenceCallResult(writer, invocation, Method, Call, ReferenceArguments);
+            ReferenceCalls.WriteReferenceCallResult(writer, invocation, Method, Call, ReferenceArguments);
         else
             WriteMethodCallResult(writer, invocation, Method, Call);
     }

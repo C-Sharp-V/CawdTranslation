@@ -138,7 +138,7 @@ internal sealed partial class TranslationSession
                 if (i > 0)
                     writer.WriteText(", ", NameCounterpart);
 
-                WriteTypeParameter(writer, TypeParameterList[i], addedCounterpart: NameCounterpart);
+                TypeParameters.WriteTypeParameter(writer, TypeParameterList[i], addedCounterpart: NameCounterpart);
             }
 
             writer.Write(">", NameCounterpart);

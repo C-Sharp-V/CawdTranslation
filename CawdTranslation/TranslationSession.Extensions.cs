@@ -128,7 +128,7 @@ internal sealed partial class TranslationSession
                 if (i > 0)
                     writer.WriteText(", ", nameCounterpart);
 
-                WriteTypeParameter(writer, implementation.TypeParameters[i], addedCounterpart: nameCounterpart);
+                TypeParameters.WriteTypeParameter(writer, implementation.TypeParameters[i], addedCounterpart: nameCounterpart);
             }
 
             writer.Write(">", nameCounterpart);
@@ -159,7 +159,7 @@ internal sealed partial class TranslationSession
         List<IArgumentOperation> ReferenceArguments = [.. invocation.Arguments.Where(p => p.Parameter is IParameterSymbol { RefKind: RefKind.Ref or RefKind.Out })];
 
         if (ReferenceArguments.Count > 0)
-            CheckReferenceArguments(ReferenceArguments);
+            ReferenceCalls.CheckReferenceArguments(ReferenceArguments);
 
         DafnyWriter Call = new();
 
@@ -173,7 +173,7 @@ internal sealed partial class TranslationSession
         }
 
         if (ReferenceArguments.Count > 0)
-            WriteReferenceCallResult(writer, invocation, invocation.TargetMethod.OriginalDefinition, Call, ReferenceArguments);
+            ReferenceCalls.WriteReferenceCallResult(writer, invocation, invocation.TargetMethod.OriginalDefinition, Call, ReferenceArguments);
         else
             WriteMethodCallResult(writer, invocation, invocation.TargetMethod.OriginalDefinition, Call);
     }

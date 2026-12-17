@@ -41,7 +41,7 @@ internal sealed partial class TranslationSession
                 WriteIncrement(context, Increment, semicolon);
                 break;
             case IDeconstructionAssignmentOperation Deconstruction:
-                WriteDeconstruction(context, Deconstruction);
+                Tuples.WriteDeconstruction(context, Deconstruction);
                 break;
             case IInvocationOperation Invocation when MemberRules.IsExternalValueDispose(Invocation):
                 WriteExternalValueDispose(context, Invocation, semicolon);
@@ -51,7 +51,7 @@ internal sealed partial class TranslationSession
                 BodyText.EndStatement(Writer, semicolon);
                 break;
             case IInvocationOperation Invocation when GuardRules.IsArgumentGuard(Invocation.TargetMethod):
-                if (WriteArgumentGuard(context, Invocation))
+                if (Guards.WriteArgumentGuard(context, Invocation))
                     BodyText.EndStatement(Writer, semicolon);
 
                 break;

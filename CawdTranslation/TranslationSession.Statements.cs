@@ -141,7 +141,7 @@ internal sealed partial class TranslationSession
 
         if (TypeRules.IsTaskType(Local.Type))
         {
-            WriteTaskVariable(context, declarator, Local);
+            Tasks.WriteTaskVariable(context, declarator, Local);
             return;
         }
 
@@ -176,7 +176,7 @@ internal sealed partial class TranslationSession
     private void WriteReturn(BodyContext context, IOperation? value, Counterpart keyword, Counterpart semicolon)
     {
         DafnyWriter Writer = context.Writer;
-        DafnyWriter? Value = value is null ? null : TranslateReturnedValue(context, value);
+        DafnyWriter? Value = value is null ? null : Tasks.TranslateReturnedValue(context, value);
         bool HasOutcome = context.IsThrowing && (value is not null || context.ReferenceParameters.Count > 0);
 
         if (context.StructureValue is string StructureValue)
@@ -233,7 +233,7 @@ internal sealed partial class TranslationSession
     // if <<condition>> { <<then>> } else { <<else>> }, where an else if is an else part that contains only an if statement.
     private void WriteIf(BodyContext context, IfStatementSyntax statement)
     {
-        if (IsNeverNullGuard(statement))
+        if (Guards.IsNeverNullGuard(statement))
             return;
 
         DafnyWriter Writer = context.Writer;

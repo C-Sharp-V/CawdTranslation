@@ -123,7 +123,7 @@ internal sealed partial class TranslationSession
             }
 
             if (HasBounds)
-                WriteTypeParameter(writer, method.TypeParameters[i], addedCounterpart: null);
+                TypeParameters.WriteTypeParameter(writer, method.TypeParameters[i], addedCounterpart: null);
             else
                 writer.Write(Names.GetTypeParameterName(method.TypeParameters[i], DeclarationRules.GetLocation(method.TypeParameters[i])), CounterpartRules.CounterpartOf(method.TypeParameters[i]));
         }

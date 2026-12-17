@@ -92,7 +92,7 @@ internal sealed partial class TranslationSession
             Writer.Indent();
 
             if (SinglePattern is not null)
-                WritePatternBindings(Writer, SinglePattern, value, type);
+                Patterns.WritePatternBindings(Writer, SinglePattern, value, type);
 
             if (Guard is not null)
             {
@@ -143,10 +143,10 @@ internal sealed partial class TranslationSession
             switch (switchCase.Clauses[i])
             {
                 case IPatternCaseClauseOperation Clause:
-                    WritePatternCondition(writer, Clause.Pattern, value, type, counterpart);
+                    Patterns.WritePatternCondition(writer, Clause.Pattern, value, type, counterpart);
                     break;
                 case ISingleValueCaseClauseOperation Clause:
-                    WriteConstantCondition(writer, type, value, Clause.Value, counterpart, Clause.Syntax.GetLocation());
+                    Patterns.WriteConstantCondition(writer, type, value, Clause.Value, counterpart, Clause.Syntax.GetLocation());
                     break;
                 default:
                     throw new InvalidOperationException($"The case clause {switchCase.Clauses[i].Syntax} is not supported.");

@@ -69,12 +69,12 @@ internal sealed partial class TranslationSession
     {
         if (arm.Guard is null)
         {
-            WritePatternCondition(writer, arm.Pattern, value, inputType, counterpart);
+            Patterns.WritePatternCondition(writer, arm.Pattern, value, inputType, counterpart);
             return;
         }
 
         writer.Write("(", counterpart);
-        WritePatternCondition(writer, arm.Pattern, value, inputType, counterpart);
+        Patterns.WritePatternCondition(writer, arm.Pattern, value, inputType, counterpart);
         writer.WriteText(" && ", counterpart);
         WriteValue(writer, arm.Guard);
         writer.Write(")", counterpart);
@@ -125,7 +125,7 @@ internal sealed partial class TranslationSession
         string Test = context.CreateTemporary();
         DafnyWriter Condition = new();
 
-        WritePatternCondition(Condition, Arm.Pattern, value, inputType, ArmCounterpart);
+        Patterns.WritePatternCondition(Condition, Arm.Pattern, value, inputType, ArmCounterpart);
         BodyText.WriteTemporary(context, Test, p => p.Write("bool", ArmCounterpart), Condition, ArmCounterpart);
 
         if (OperationRules.HasPatternVariables(Arm.Pattern) || Arm.Guard is not null)
@@ -134,7 +134,7 @@ internal sealed partial class TranslationSession
             Main.WriteLine();
             BodyText.WriteInBlock(Main, ArmCounterpart, () =>
             {
-                WritePatternBindings(Main, Arm.Pattern, value, inputType);
+                Patterns.WritePatternBindings(Main, Arm.Pattern, value, inputType);
 
                 if (Arm.Guard is not null)
                 {

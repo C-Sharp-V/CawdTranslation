@@ -39,6 +39,14 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
         Conversions = new(framework, Names, Invariants, Types, Dependencies);
         Parts = new(framework, Names, Members, Types, Dependencies);
         Equalities = new(framework, Analysis, Parts, this);
+        TypeParameters = new(framework, Names, Invariants, Types);
+        FloatingPoint = new(Types, Recovery, this);
+        Tuples = new(Sources, Names, Types, Hoister, Conversions, Equalities, this);
+        Patterns = new(Names, Members, Analysis, Hoister, Conversions, Equalities, Tuples, this);
+        Guards = new(framework, Sources, Names, Hoister, Parts, Equalities);
+        ReferenceCalls = new(Names, Analysis, Types, Boxed, Hoister);
+        Tasks = new(Sources, Names, Analysis, Types, Hoister, Parts, this);
+        TypeOfs = new(framework, Externals, Types, Recovery, Dependencies);
     }
     #endregion
 
@@ -60,6 +68,14 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
     private readonly ConversionWriter Conversions;
     private readonly CallParts Parts;
     private readonly EqualityWriter Equalities;
+    private readonly TypeParameterWriter TypeParameters;
+    private readonly FloatingPointWriter FloatingPoint;
+    private readonly TupleWriter Tuples;
+    private readonly PatternWriter Patterns;
+    private readonly GuardWriter Guards;
+    private readonly ReferenceArgumentWriter ReferenceCalls;
+    private readonly TaskWriter Tasks;
+    private readonly TypeOfWriter TypeOfs;
     private readonly TranslationState State = new();
 
     #region Properties

@@ -75,7 +75,7 @@ internal sealed partial class TranslationSession
         writer.Write("trait", nameCounterpart);
         writer.WriteSpace();
         writer.Write(traitName, nameCounterpart);
-        WriteTypeParameters(writer, type, nameCounterpart);
+        TypeParameters.WriteTypeParameters(writer, type, nameCounterpart);
         WriteExtends(writer, type, parts, nameCounterpart);
         writer.WriteLine();
         writer.Write("{", nameCounterpart);
@@ -163,7 +163,7 @@ internal sealed partial class TranslationSession
         writer.Write("class", nameCounterpart);
         writer.WriteSpace();
         writer.Write(name, nameCounterpart);
-        WriteTypeParameters(writer, type, nameCounterpart);
+        TypeParameters.WriteTypeParameters(writer, type, nameCounterpart);
         writer.WriteText(" extends ", nameCounterpart);
         writer.Write(traitName, nameCounterpart);
         Types.WriteOwnTypeArguments(writer, type, nameCounterpart);

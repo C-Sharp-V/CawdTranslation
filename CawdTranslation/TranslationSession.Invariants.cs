@@ -146,7 +146,7 @@ internal sealed partial class TranslationSession
 
         writer.WriteText("function {:axiom} ", nameCounterpart);
         writer.Write(ConversionName, nameCounterpart);
-        WriteTypeParameters(writer, type, nameCounterpart);
+        TypeParameters.WriteTypeParameters(writer, type, nameCounterpart);
         writer.WriteText($"({InvariantValueName}: ", nameCounterpart);
         writer.Write(BaseName, nameCounterpart);
         Types.WriteOwnTypeArguments(writer, type, nameCounterpart);
@@ -168,7 +168,7 @@ internal sealed partial class TranslationSession
     {
         writer.WriteText("type ", nameCounterpart);
         writer.Write(name, nameCounterpart);
-        WriteTypeParameters(writer, type, nameCounterpart);
+        TypeParameters.WriteTypeParameters(writer, type, nameCounterpart);
         writer.WriteText($" = {InvariantValueName}: ", nameCounterpart);
         writer.WriteText(baseName, nameCounterpart);
         Types.WriteOwnTypeArguments(writer, type, nameCounterpart);

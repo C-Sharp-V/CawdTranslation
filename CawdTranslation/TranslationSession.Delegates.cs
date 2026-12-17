@@ -37,7 +37,7 @@ internal sealed partial class TranslationSession
                 if (i > 0)
                     Writer.WriteText(", ", NameCounterpart);
 
-                WriteTypeParameter(Writer, TypeParameterList[i], TypeParameterList[i].ContainingSymbol.Equals(type, SymbolEqualityComparer.Default) ? null : NameCounterpart);
+                TypeParameters.WriteTypeParameter(Writer, TypeParameterList[i], TypeParameterList[i].ContainingSymbol.Equals(type, SymbolEqualityComparer.Default) ? null : NameCounterpart);
             }
 
             Writer.Write(">", NameCounterpart);

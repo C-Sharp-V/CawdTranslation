@@ -32,7 +32,7 @@ internal sealed partial class TranslationSession
             return;
         }
 
-        if (Source is not null && Destination is not null && TryWriteFloatCast(writer, conversion, Source, Destination))
+        if (Source is not null && Destination is not null && FloatingPoint.TryWriteFloatCast(writer, conversion, Source, Destination))
             return;
 
         if (Source is null || Destination is null || !TypeRules.IsCastType(Source) || !TypeRules.IsCastType(Destination))

@@ -64,7 +64,7 @@ internal sealed partial class TranslationSession
         Writer.Write("trait", NameCounterpart);
         Writer.WriteSpace();
         Writer.Write(Name, NameCounterpart);
-        WriteTypeParameters(Writer, type, NameCounterpart);
+        TypeParameters.WriteTypeParameters(Writer, type, NameCounterpart);
         WriteExtends(Writer, type, [.. Parts], NameCounterpart);
         Writer.WriteLine();
         Writer.Write("{", NameCounterpart);

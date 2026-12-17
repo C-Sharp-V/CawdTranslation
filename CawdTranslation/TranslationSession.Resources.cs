@@ -120,7 +120,7 @@ internal sealed partial class TranslationSession
 
                 Writer.WriteText($"{Index} := {Index} + 1;", ForeachCounterpart);
                 Writer.WriteLine();
-                WriteDeconstructionTargets(context, OperationRules.GetTargetTuple(Sources.GetOperation<IOperation>(Deconstructed.Variable)), Item, ElementType);
+                Tuples.WriteDeconstructionTargets(context, OperationRules.GetTargetTuple(Sources.GetOperation<IOperation>(Deconstructed.Variable)), Item, ElementType);
             }
 
             BodyText.WriteJumpTargetBody(context, new JumpTarget(JumpTargetKind.Loop, 0, HasHoistedCondition: false), () => WriteStatements(context, GetStatements(statement.Statement)));
