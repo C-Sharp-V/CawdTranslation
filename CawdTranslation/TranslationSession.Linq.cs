@@ -1,7 +1,6 @@
 namespace CSharpV.Cawd.Translation;
 
 using System;
-using System.Globalization;
 using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Operations;
@@ -121,9 +120,6 @@ internal sealed partial class TranslationSession
         return Argument;
     }
 
-    private string CreateBoundVariable()
-        => State.CurrentBody is BodyContext Context ? Context.CreateBoundVariable() : $"i_{(++FunctionBoundCount).ToString(CultureInfo.InvariantCulture)}";
-
     // The sequence of a chain.
     private DafnyWriter TranslateChain(IInvocationOperation chain)
     {
@@ -201,7 +197,7 @@ internal sealed partial class TranslationSession
             case ("Any", true):
             case ("All", true):
                 {
-                    string Bound = CreateBoundVariable();
+                    string Bound = State.CreateBoundVariable();
 
                     ValueText.WriteParts(writer, NameCounterpart, query.TargetMethod.Name == "Any" ? "(exists " : "(forall ", Bound, $" {QuantifierAttribute} | 0 <= {Bound} < |", Source, "| :: ", Argument, "(", Source, $"[{Bound}]))");
                     break;
@@ -215,7 +211,7 @@ internal sealed partial class TranslationSession
                 break;
             case ("Contains", true):
                 {
-                    string Bound = CreateBoundVariable();
+                    string Bound = State.CreateBoundVariable();
 
                     ValueText.WriteParts(writer, NameCounterpart, $"(exists {Bound} {QuantifierAttribute} | 0 <= {Bound} < |", Source, "| :: ");
                     Equalities.WriteEquality(writer, GetLinqElementType(query), p => ValueText.WriteParts(p, NameCounterpart, Source, $"[{Bound}]"), p => p.Append(Argument), NameCounterpart, QueryLocation);
@@ -246,7 +242,7 @@ internal sealed partial class TranslationSession
 
             default:
                 {
-                    string Bound = CreateBoundVariable();
+                    string Bound = State.CreateBoundVariable();
 
                     ValueText.WriteParts(writer, NameCounterpart, "(|", Source, "| == |", Argument, $"| && forall {Bound} {QuantifierAttribute} | 0 <= {Bound} < |", Source, "| :: ");
                     Equalities.WriteEquality(writer, GetLinqElementType(query), p => ValueText.WriteParts(p, NameCounterpart, Source, $"[{Bound}]"), p => ValueText.WriteParts(p, NameCounterpart, Argument, $"[{Bound}]"), NameCounterpart, QueryLocation);

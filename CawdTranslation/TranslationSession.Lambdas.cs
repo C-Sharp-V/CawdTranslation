@@ -57,7 +57,7 @@ internal sealed partial class TranslationSession
         Counterpart GroupCounterpart = Counterpart.Of(reference.Syntax);
         Location GroupLocation = reference.Syntax.GetLocation();
         IMethodSymbol Invoke = (creation.Type as INamedTypeSymbol)?.DelegateInvokeMethod ?? throw new InvalidOperationException($"The type {creation.Type} has no Invoke method.");
-        List<string> NameList = [.. Invoke.Parameters.Select(_ => CreateBoundVariable())];
+        List<string> NameList = [.. Invoke.Parameters.Select(_ => State.CreateBoundVariable())];
 
         writer.WriteText("((", GroupCounterpart);
 

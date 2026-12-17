@@ -13,9 +13,6 @@ internal sealed partial class TranslationSession
     private const string RequiresKeyword = "requires";
     private const string EnsuresKeyword = "ensures";
 
-    // The translated values that replace the local variables of the synthetic method of a condition, such as its return value.
-    private readonly Dictionary<ILocalSymbol, string> LocalSubstitutionTable = new(SymbolEqualityComparer.Default);
-
     /// <summary>
     /// Writes the frame clause of a method, preceded by a <c>requires</c> clause for each precondition of its code member, and followed by an <c>ensures</c>
     /// clause for each postcondition, written <c>ensures result.Normal? ==&gt; (&lt;&lt;postcondition&gt;&gt;)</c> for a method that can throw.
@@ -206,21 +203,21 @@ internal sealed partial class TranslationSession
 
         IMethodSymbol Synthetic = condition.Synthetic;
         BodyContext? PreviousBody = State.CurrentBody;
-        string? PreviousThis = ThisReplacement;
+        string? PreviousThis = State.ThisReplacement;
 
         State.CurrentBody = null;
-        ThisReplacement = thisReplacement;
+        State.ThisReplacement = thisReplacement;
         ConditionMember = Member;
         SetOldValueParameters(condition);
 
         for (int i = 0; i < Synthetic.Parameters.Length && i < parameterList.Count; i++)
-            ParameterSubstitutionTable[Synthetic.Parameters[i]] = parameterList[i];
+            State.ParameterSubstitutionTable[Synthetic.Parameters[i]] = parameterList[i];
 
         for (int i = 0; i < Synthetic.TypeParameters.Length && i < Member.TypeParameters.Length; i++)
             Names.Substitute(Synthetic.TypeParameters[i], Member.TypeParameters[i]);
 
         if (condition.ReturnValue is ILocalSymbol ReturnValue && returnValue is not null)
-            LocalSubstitutionTable[ReturnValue] = returnValue;
+            State.LocalSubstitutionTable[ReturnValue] = returnValue;
 
         try
         {
@@ -229,18 +226,18 @@ internal sealed partial class TranslationSession
         finally
         {
             State.CurrentBody = PreviousBody;
-            ThisReplacement = PreviousThis;
+            State.ThisReplacement = PreviousThis;
             ConditionMember = null;
             OldValueParameterTable.Clear();
 
             foreach (IParameterSymbol Parameter in Synthetic.Parameters)
-                _ = ParameterSubstitutionTable.Remove(Parameter);
+                _ = State.ParameterSubstitutionTable.Remove(Parameter);
 
             foreach (ITypeParameterSymbol TypeParameter in Synthetic.TypeParameters)
                 Names.RemoveSubstitution(TypeParameter);
 
             if (condition.ReturnValue is ILocalSymbol Local)
-                _ = LocalSubstitutionTable.Remove(Local);
+                _ = State.LocalSubstitutionTable.Remove(Local);
         }
     }
 }

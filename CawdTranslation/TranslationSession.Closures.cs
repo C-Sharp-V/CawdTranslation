@@ -307,10 +307,10 @@ internal sealed partial class TranslationSession
 
         BodyContext Context = new(writer, lambda.Symbol, isThrowing: false, []);
         BodyContext? PreviousBody = State.CurrentBody;
-        string? PreviousThis = ThisReplacement;
+        string? PreviousThis = State.ThisReplacement;
 
         State.CurrentBody = Context;
-        ThisReplacement = hasReceiver ? ReceiverName : null;
+        State.ThisReplacement = hasReceiver ? ReceiverName : null;
 
         try
         {
@@ -322,7 +322,7 @@ internal sealed partial class TranslationSession
         finally
         {
             State.CurrentBody = PreviousBody;
-            ThisReplacement = PreviousThis;
+            State.ThisReplacement = PreviousThis;
         }
 
         if (Context.LocalFunctionList.Count > 0)
@@ -384,7 +384,7 @@ internal sealed partial class TranslationSession
 
     // this, or the receiver of the closure whose body is being written.
     private void WriteThisValue(DafnyWriter writer, Counterpart counterpart)
-        => writer.Write(ThisReplacement ?? "this", counterpart);
+        => writer.Write(State.ThisReplacement ?? "this", counterpart);
 
     // class <<#closure>><<typeParameters>> extends <<#Action>><<typeArguments>>, whose Invoke method calls the method of a method group.
     private void WriteMethodGroupClosure(IDelegateCreationOperation creation, IMethodReferenceOperation group, INamedTypeSymbol actionType, string name, List<ITypeParameterSymbol> typeParameterList, DafnyWriter arguments)

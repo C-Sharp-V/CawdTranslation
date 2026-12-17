@@ -12,8 +12,6 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 /// </content>
 internal sealed partial class TranslationSession
 {
-    private int FunctionBoundCount;
-
     private void WriteProperty(DafnyWriter writer, IPropertySymbol property, PropertyDeclarationSyntax syntax)
     {
         CheckProperty(property, syntax);
@@ -160,7 +158,7 @@ internal sealed partial class TranslationSession
     // { <<expression>> }, the body of a function.
     private void WriteFunctionBody(DafnyWriter writer, IOperation expression, Counterpart nameCounterpart)
     {
-        FunctionBoundCount = 0;
+        State.FunctionBoundCount = 0;
         writer.Write("{", nameCounterpart);
         writer.WriteLine();
         writer.Indent();

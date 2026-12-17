@@ -213,7 +213,7 @@ internal sealed partial class TranslationSession
         switch (instance)
         {
             // In the equality function of a record, this is the left parameter.
-            case IInstanceReferenceOperation { Syntax: not BaseExpressionSyntax } when ThisReplacement is string Replacement:
+            case IInstanceReferenceOperation { Syntax: not BaseExpressionSyntax } when State.ThisReplacement is string Replacement:
                 writer.WriteText(Replacement, Counterpart.Of(instance.Syntax));
                 writer.Write(".", counterpart);
                 break;

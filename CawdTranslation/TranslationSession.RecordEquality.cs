@@ -13,9 +13,6 @@ internal sealed partial class TranslationSession
 {
     private const string EqualityContractName = "EqualityContract";
 
-    // The value that replaces this while the expression of the Equals method of a record is written in its equality function.
-    private string? ThisReplacement;
-
     /// <summary>
     /// Gets the operands of the equality of the Equals method declared by a record: the operands of <c>&amp;&amp;</c> that follow the test of the parameter against
     /// <see langword="null"/>, or all of them for a structure. Each operand must read no mutable state.
@@ -83,8 +80,8 @@ internal sealed partial class TranslationSession
         DafnyWriter Right = new();
 
         Right.WriteText(right, counterpart);
-        ParameterSubstitutionTable[method.Parameters[0]] = Right;
-        ThisReplacement = left;
+        State.ParameterSubstitutionTable[method.Parameters[0]] = Right;
+        State.ThisReplacement = left;
 
         try
         {
@@ -101,8 +98,8 @@ internal sealed partial class TranslationSession
         }
         finally
         {
-            ThisReplacement = null;
-            _ = ParameterSubstitutionTable.Remove(method.Parameters[0]);
+            State.ThisReplacement = null;
+            _ = State.ParameterSubstitutionTable.Remove(method.Parameters[0]);
         }
     }
 }

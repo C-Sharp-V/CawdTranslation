@@ -32,10 +32,10 @@ internal sealed partial class TranslationSession
                 writer.WriteText(" && ", AttributeCounterpart);
 
             BodyContext? PreviousBody = State.CurrentBody;
-            string? PreviousThis = ThisReplacement;
+            string? PreviousThis = State.ThisReplacement;
 
             State.CurrentBody = null;
-            ThisReplacement = thisReplacement;
+            State.ThisReplacement = thisReplacement;
 
             try
             {
@@ -44,7 +44,7 @@ internal sealed partial class TranslationSession
             finally
             {
                 State.CurrentBody = PreviousBody;
-                ThisReplacement = PreviousThis;
+                State.ThisReplacement = PreviousThis;
             }
         }
     }

@@ -1,7 +1,6 @@
 namespace CSharpV.Cawd.Translation;
 
 using System;
-using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using Microsoft.CodeAnalysis;
@@ -14,9 +13,6 @@ using Microsoft.CodeAnalysis.Operations;
 /// </content>
 internal sealed partial class TranslationSession
 {
-    // The translated values that replace the value parameter of a normalizing init accessor while its normalization is written.
-    private readonly Dictionary<IParameterSymbol, DafnyWriter> ParameterSubstitutionTable = new(SymbolEqualityComparer.Default);
-
     /// <summary>
     /// Gets the normalization of a member that is an auto-property with a normalizing <see langword="init"/> accessor.
     /// </summary>
@@ -70,7 +66,7 @@ internal sealed partial class TranslationSession
         DafnyWriter Translated = new();
 
         writeValue(Translated);
-        ParameterSubstitutionTable[Value] = Translated;
+        State.ParameterSubstitutionTable[Value] = Translated;
 
         try
         {
@@ -78,7 +74,7 @@ internal sealed partial class TranslationSession
         }
         finally
         {
-            _ = ParameterSubstitutionTable.Remove(Value);
+            _ = State.ParameterSubstitutionTable.Remove(Value);
         }
     }
 

@@ -21,7 +21,7 @@ internal sealed partial class TranslationSession
     // A sequence parameter used as a source is the sequence itself. Any other use is written by WriteValue, which rejects it.
     private void WriteSequenceParameter(DafnyWriter writer, IParameterReferenceOperation reference)
     {
-        if (ParameterSubstitutionTable.TryGetValue(reference.Parameter, out DafnyWriter? Substitute))
+        if (State.ParameterSubstitutionTable.TryGetValue(reference.Parameter, out DafnyWriter? Substitute))
             writer.Append(Substitute);
         else
             writer.Write(Names.GetParameterName(reference.Parameter), Counterpart.Of(reference.Syntax));

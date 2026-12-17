@@ -36,7 +36,7 @@ internal sealed partial class TranslationSession
 
         switch (operation)
         {
-            case ILocalReferenceOperation Local when LocalSubstitutionTable.TryGetValue(Local.Local, out string? Substitute):
+            case ILocalReferenceOperation Local when State.LocalSubstitutionTable.TryGetValue(Local.Local, out string? Substitute):
                 writer.WriteText(Substitute, ValueCounterpart);
                 break;
             case ILocalReferenceOperation Local when TypeRules.IsTaskType(Local.Local.Type):
@@ -51,13 +51,13 @@ internal sealed partial class TranslationSession
             // A sequence parameter is written as a source by TryWriteSequence, and has no other use.
             case IParameterReferenceOperation Parameter when Analysis.IsSequenceParameter(Parameter.Parameter):
                 throw CreateSequenceParameterUse(Parameter);
-            case IParameterReferenceOperation Parameter when ParameterSubstitutionTable.TryGetValue(Parameter.Parameter, out DafnyWriter? Substitute):
+            case IParameterReferenceOperation Parameter when State.ParameterSubstitutionTable.TryGetValue(Parameter.Parameter, out DafnyWriter? Substitute):
                 writer.Append(Substitute);
                 break;
             case IParameterReferenceOperation Parameter:
                 writer.Write(Names.GetParameterName(Parameter.Parameter), ValueCounterpart);
                 break;
-            case IInstanceReferenceOperation when ThisReplacement is string Replacement:
+            case IInstanceReferenceOperation when State.ThisReplacement is string Replacement:
                 writer.WriteText(Replacement, ValueCounterpart);
                 break;
             case IInstanceReferenceOperation when State.CurrentBody?.StructureValue is string StructureValue:
@@ -217,7 +217,7 @@ internal sealed partial class TranslationSession
 
         switch (field.Instance)
         {
-            case IInstanceReferenceOperation when ThisReplacement is string Replacement:
+            case IInstanceReferenceOperation when State.ThisReplacement is string Replacement:
                 writer.WriteText(Replacement, Counterpart.Of(field.Instance.Syntax));
                 writer.Write(".", NameCounterpart);
                 break;

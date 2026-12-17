@@ -49,8 +49,8 @@ internal sealed partial class TranslationSession
 
         foreach (KeyValuePair<IParameterSymbol, DafnyWriter> Entry in OldValueParameterTable)
         {
-            SavedTable[Entry.Key] = ParameterSubstitutionTable[Entry.Key];
-            ParameterSubstitutionTable[Entry.Key] = Entry.Value;
+            SavedTable[Entry.Key] = State.ParameterSubstitutionTable[Entry.Key];
+            State.ParameterSubstitutionTable[Entry.Key] = Entry.Value;
         }
 
         try
@@ -60,7 +60,7 @@ internal sealed partial class TranslationSession
         finally
         {
             foreach (KeyValuePair<IParameterSymbol, DafnyWriter> Entry in SavedTable)
-                ParameterSubstitutionTable[Entry.Key] = Entry.Value;
+                State.ParameterSubstitutionTable[Entry.Key] = Entry.Value;
         }
     }
 
