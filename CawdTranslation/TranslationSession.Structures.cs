@@ -81,12 +81,12 @@ internal sealed partial class TranslationSession
 
         List<InstanceField> StaticFields = DeclarationRules.GetStaticFields(type);
 
-        CheckConstFields(type);
+        StaticState.CheckConstFields(type);
 
         if (StaticFields.Count > 0)
-            WriteStaticState(Writer, type, StaticFields, NameCounterpart, TypeLocation);
+            StaticState.WriteStaticState(Writer, type, StaticFields, NameCounterpart, TypeLocation);
 
-        WriteStaticInitializer(Writer, type, StaticFields, NameCounterpart, TypeLocation);
+        StaticState.WriteStaticInitializer(Writer, type, StaticFields, NameCounterpart, TypeLocation);
         Closures.WriteClosures(Writer);
         FileList.Add(Writer.ToFile($"{Name}.dfy"));
     }
@@ -109,7 +109,7 @@ internal sealed partial class TranslationSession
     // A constructor is a static method that declares a local variable for each field, runs its body, then builds the value of the structure from the variables.
     private void WriteStructureConstructor(DafnyWriter writer, INamedTypeSymbol type, IMethodSymbol constructor, string name, string constructorName, List<InstanceField> fieldList)
     {
-        ConstructorLink Link = GetLink(constructor);
+        ConstructorLink Link = ConstructorChains.GetLink(constructor);
         Counterpart NameCounterpart = CounterpartRules.GetConstructorCounterpart(Link);
         Location NameLocation = DeclarationRules.GetLocation(constructor);
         ConstructorDeclarationSyntax? Syntax = Link.Syntax;
@@ -137,7 +137,7 @@ internal sealed partial class TranslationSession
         Contracts.WriteEnsuresClauses(writer, constructor, isThrowing: false, thisReplacement: ContractConditions.ResultKeyword);
 
         // A constructor of a structure cannot throw.
-        WriteBody(writer, constructor, Syntax?.Body, Syntax?.Body?.Statements ?? [], Syntax?.ExpressionBody, NameCounterpart, isThrowing: false, prologue: p => WriteStructureLocals(p, type, constructorName, Link, fieldList));
+        MethodParts.WriteBody(writer, constructor, Syntax?.Body, Syntax?.Body?.Statements ?? [], Syntax?.ExpressionBody, NameCounterpart, isThrowing: false, prologue: p => WriteStructureLocals(p, type, constructorName, Link, fieldList));
     }
 
     // var <<#field>>: <<type>> := <<initial>>; for each field, or the call of the constructor of a this initializer, followed by the assignments of a primary
@@ -243,8 +243,8 @@ internal sealed partial class TranslationSession
         if (link.Primary is null)
             return AssignmentList;
 
-        foreach (PhaseOneAssignment Assignment in GetPhaseOneAssignments(link, out _))
-            AssignmentList.Add((Assignment.Field, p => WriteAssignedValue(p, Assignment), Counterpart.Of(Assignment.Statement)));
+        foreach (PhaseOneAssignment Assignment in Chains.GetPhaseOneAssignments(link, out _))
+            AssignmentList.Add((Assignment.Field, p => Constructors.WriteAssignedValue(p, Assignment), Counterpart.Of(Assignment.Statement)));
 
         foreach (InstanceField Field in fieldList)
             if (Field.Member is IParameterSymbol Captured)

@@ -4,28 +4,45 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
-/// <content>
-/// Translates the members of extension blocks, each as its implementation method, a static method of the static class whose first parameter is the receiver
-/// of an instance member, and their uses as calls of these methods (see the Extension Blocks section of the specification).
-/// </content>
-internal sealed partial class TranslationSession
+/// <summary>
+/// Translates the members of extension blocks to static members (see the Extension Members section of the specification).
+/// </summary>
+/// <param name="sources">The compilations of the translation.</param>
+/// <param name="names">The names of the translation.</param>
+/// <param name="analysis">The analysis of methods and expressions.</param>
+/// <param name="recovery">Collects the unsupported features.</param>
+/// <param name="typeParameters">Writes type parameters.</param>
+/// <param name="contracts">Translates contracts to clauses.</param>
+/// <param name="parameterLists">Translates parameters.</param>
+/// <param name="methodParts">Translates the parts of methods: type parameters, return values and bodies, with the methods of the local functions that they declare.</param>
+/// <param name="functions">Translates the parts of the functions of pure getters and pure methods.</param>
+/// <param name="properties">Translates properties to functions and methods.</param>
+internal sealed class ExtensionWriter(SourceCompilations sources, DafnyNames names, MethodAnalysis analysis, ErrorRecovery recovery, TypeParameterWriter typeParameters, ContractWriter contracts, ParameterWriter parameterLists, MethodPartWriter methodParts, FunctionWriter functions, PropertyWriter properties)
 {
-    // The members of an extension block, in the order of declaration. The guard polyfills are not translated.
-    private void WriteExtensionBlock(DafnyWriter writer, ExtensionBlockDeclarationSyntax block, ref bool isFirst)
+    /// <summary>
+    /// Writes the members of an extension block, in the order of declaration.
+    /// </summary>
+    /// <param name="writer">The writer.</param>
+    /// <param name="block">The extension block.</param>
+    /// <param name="isFirst">Whether no member was written yet.</param>
+    /// <remarks>
+    /// The members of an extension block, in the order of declaration. The guard polyfills are not translated.
+    /// </remarks>
+    public void WriteExtensionBlock(DafnyWriter writer, ExtensionBlockDeclarationSyntax block, ref bool isFirst)
     {
-        SemanticModel Model = Sources.GetSemanticModel(block.SyntaxTree);
+        SemanticModel Model = sources.GetSemanticModel(block.SyntaxTree);
 
         foreach (MemberDeclarationSyntax Member in block.Members)
         {
             if (Member is MethodDeclarationSyntax Method && Model.GetDeclaredSymbol(Method) is IMethodSymbol MethodSymbol && !GuardRules.IsGuardPolyfill(MethodSymbol))
             {
                 BodyText.WriteSeparator(writer, ref isFirst);
-                _ = Recovery.Recover(() => WriteExtensionMethod(writer, MethodSymbol, Method));
+                _ = recovery.Recover(() => WriteExtensionMethod(writer, MethodSymbol, Method));
             }
             else if (Member is PropertyDeclarationSyntax Property && Model.GetDeclaredSymbol(Property) is IPropertySymbol PropertySymbol)
             {
                 BodyText.WriteSeparator(writer, ref isFirst);
-                _ = Recovery.Recover(() => WriteExtensionProperty(writer, PropertySymbol, Property));
+                _ = recovery.Recover(() => WriteExtensionProperty(writer, PropertySymbol, Property));
             }
         }
     }
@@ -38,21 +55,21 @@ internal sealed partial class TranslationSession
 
         Counterpart NameCounterpart = Counterpart.Of(syntax.Identifier);
         IMethodSymbol Implementation = DeclarationRules.GetExtensionImplementation(method);
-        bool IsThrowing = Analysis.CanThrow(method);
+        bool IsThrowing = analysis.CanThrow(method);
 
-        Names.WithExtensionImplementation(Implementation, () =>
+        names.WithExtensionImplementation(Implementation, () =>
         {
             // A pure method is a static function, whose expression is its body.
-            if (Analysis.IsPureMethod(method))
+            if (analysis.IsPureMethod(method))
             {
                 WriteExtensionHeader(writer, method, Implementation, "function", NameCounterpart, isThrowing: false);
-                WriteFunctionTail(writer, method, Analysis.IsStateFreePureMethod(method), NameCounterpart);
-                WritePureMethodBody(writer, method, NameCounterpart);
+                functions.WriteFunctionTail(writer, method, analysis.IsStateFreePureMethod(method), NameCounterpart);
+                functions.WritePureMethodBody(writer, method, NameCounterpart);
                 return;
             }
 
             WriteExtensionHeader(writer, method, Implementation, "method", NameCounterpart, IsThrowing);
-            WriteBody(writer, method, syntax.Body, syntax.Body?.Statements ?? [], syntax.ExpressionBody, NameCounterpart, IsThrowing);
+            methodParts.WriteBody(writer, method, syntax.Body, syntax.Body?.Statements ?? [], syntax.ExpressionBody, NameCounterpart, IsThrowing);
         });
     }
 
@@ -70,33 +87,33 @@ internal sealed partial class TranslationSession
             IMethodSymbol Implementation = DeclarationRules.GetExtensionImplementation(Getter);
 
             IsFirst = false;
-            Names.WithExtensionImplementation(Implementation, () =>
+            names.WithExtensionImplementation(Implementation, () =>
             {
-                if (Analysis.IsPureEligible(Getter))
+                if (analysis.IsPureEligible(Getter))
                 {
                     WriteExtensionHeader(writer, Getter, Implementation, "function", NameCounterpart, isThrowing: false);
-                    WriteFunctionTail(writer, Getter, Analysis.IsStateFreeGetter(Getter), NameCounterpart);
-                    WritePureGetterBody(writer, property, Getter, NameCounterpart);
+                    functions.WriteFunctionTail(writer, Getter, analysis.IsStateFreeGetter(Getter), NameCounterpart);
+                    functions.WritePureGetterBody(writer, property, Getter, NameCounterpart);
                     return;
                 }
 
-                bool IsThrowing = Analysis.CanThrow(Getter);
+                bool IsThrowing = analysis.CanThrow(Getter);
 
                 WriteExtensionHeader(writer, Getter, Implementation, "method", NameCounterpart, IsThrowing);
-                WriteAccessorBody(writer, Getter, syntax, SyntaxKind.GetAccessorDeclaration, NameCounterpart, IsThrowing);
+                properties.WriteAccessorBody(writer, Getter, syntax, SyntaxKind.GetAccessorDeclaration, NameCounterpart, IsThrowing);
             });
         }
 
         if (property.SetMethod is IMethodSymbol Setter)
         {
             IMethodSymbol Implementation = DeclarationRules.GetExtensionImplementation(Setter);
-            bool IsThrowing = Analysis.CanThrow(Setter);
+            bool IsThrowing = analysis.CanThrow(Setter);
 
             BodyText.WriteSeparator(writer, ref IsFirst);
-            Names.WithExtensionImplementation(Implementation, () =>
+            names.WithExtensionImplementation(Implementation, () =>
             {
                 WriteExtensionHeader(writer, Setter, Implementation, "method", NameCounterpart, IsThrowing);
-                WriteAccessorBody(writer, Setter, syntax, SyntaxKind.SetAccessorDeclaration, NameCounterpart, IsThrowing);
+                properties.WriteAccessorBody(writer, Setter, syntax, SyntaxKind.SetAccessorDeclaration, NameCounterpart, IsThrowing);
             });
         }
     }
@@ -110,7 +127,7 @@ internal sealed partial class TranslationSession
         writer.WriteSpace();
         writer.Write(kind, nameCounterpart);
         writer.WriteSpace();
-        writer.Write(Names.GetName(IdentifierKind.Method, Identifiers.GetSignature(implementation), member.Name, NameLocation), nameCounterpart);
+        writer.Write(names.GetName(IdentifierKind.Method, Identifiers.GetSignature(implementation), member.Name, NameLocation), nameCounterpart);
 
         if (!implementation.TypeParameters.IsEmpty)
         {
@@ -121,26 +138,26 @@ internal sealed partial class TranslationSession
                 if (i > 0)
                     writer.WriteText(", ", nameCounterpart);
 
-                TypeParameters.WriteTypeParameter(writer, implementation.TypeParameters[i], addedCounterpart: nameCounterpart);
+                typeParameters.WriteTypeParameter(writer, implementation.TypeParameters[i], addedCounterpart: nameCounterpart);
             }
 
             writer.Write(">", nameCounterpart);
         }
 
-        ParameterLists.WriteParameters(writer, implementation, syntax: null);
+        parameterLists.WriteParameters(writer, implementation, syntax: null);
 
         // A function is a pure getter, whose reads clause the caller writes before its ensures clauses.
         if (kind == "function")
         {
             writer.WriteText(": ", nameCounterpart);
-            WriteFunctionResultType(writer, implementation.ReturnType, nameCounterpart, NameLocation, member, nameCounterpart);
+            functions.WriteFunctionResultType(writer, implementation.ReturnType, nameCounterpart, NameLocation, member, nameCounterpart);
             writer.WriteLine();
-            Contracts.WriteRequiresClauses(writer, member);
+            contracts.WriteRequiresClauses(writer, member);
             return;
         }
 
-        WriteReturns(writer, TypeRules.GetResultType(implementation), DeclarationRules.GetReferenceParameters(implementation), nameCounterpart, NameLocation, isThrowing);
+        methodParts.WriteReturns(writer, TypeRules.GetResultType(implementation), DeclarationRules.GetReferenceParameters(implementation), nameCounterpart, NameLocation, isThrowing);
         writer.WriteLine();
-        Contracts.WriteFrameWithContracts(writer, member, nameCounterpart, isThrowing);
+        contracts.WriteFrameWithContracts(writer, member, nameCounterpart, isThrowing);
     }
 }

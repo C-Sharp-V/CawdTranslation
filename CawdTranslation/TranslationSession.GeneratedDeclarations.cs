@@ -190,7 +190,7 @@ internal sealed partial class TranslationSession
             }
             else if (!IsConstructor)
             {
-                WriteReturns(writer, TypeRules.GetResultType(p), DeclarationRules.GetReferenceParameters(p), Counterpart.Approximate, Location.None, IsThrowing);
+                MethodParts.WriteReturns(writer, TypeRules.GetResultType(p), DeclarationRules.GetReferenceParameters(p), Counterpart.Approximate, Location.None, IsThrowing);
             }
         });
 

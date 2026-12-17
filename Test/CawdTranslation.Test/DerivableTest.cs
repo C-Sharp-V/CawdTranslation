@@ -19,7 +19,7 @@ internal class DerivableTest
     {
         Dictionary<string, string> NameTable = new(StringComparer.Ordinal) { ["x"] = "a", ["T"] = "int" };
 
-        Assert.That(TranslationSession.ReplaceNames(clause, NameTable), Is.EqualTo(expected));
+        Assert.That(RedeclarationWriter.ReplaceNames(clause, NameTable), Is.EqualTo(expected));
     }
 
     [Test]
@@ -29,8 +29,8 @@ internal class DerivableTest
         Dictionary<string, string> NullTable = Sample.CreateNull<Dictionary<string, string>>();
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(() => TranslationSession.ReplaceNames(NullClause, new Dictionary<string, string>(StringComparer.Ordinal)), Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("clause"));
-        Assert.That(() => TranslationSession.ReplaceNames("x", NullTable), Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("nameTable"));
+        Assert.That(() => RedeclarationWriter.ReplaceNames(NullClause, new Dictionary<string, string>(StringComparer.Ordinal)), Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("clause"));
+        Assert.That(() => RedeclarationWriter.ReplaceNames("x", NullTable), Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("nameTable"));
     }
 
     [Test]

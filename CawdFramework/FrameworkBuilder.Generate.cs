@@ -209,12 +209,12 @@ internal sealed partial class FrameworkBuilder
             Writer.Write("{", Counterpart.Approximate);
             Writer.WriteLine();
             Writer.Indent();
-            Session.WriteInheritedFrameworkMembers(Writer, Symbol, new HashSet<ISymbol>(SymbolEqualityComparer.Default), Counterpart.Approximate, ref IsFirst);
+            Session.Redeclarations.WriteInheritedFrameworkMembers(Writer, Symbol, new HashSet<ISymbol>(SymbolEqualityComparer.Default), Counterpart.Approximate, ref IsFirst);
 
             foreach (IMethodSymbol Constructor in Symbol.InstanceConstructors.Where(p => !framework.GetMemberClauses(p).IsEmpty))
             {
                 Writer.WriteLine();
-                Session.WriteBaseConstructorRedeclaration(Writer, Constructor, Counterpart.Approximate);
+                Session.Redeclarations.WriteBaseConstructorRedeclaration(Writer, Constructor, Counterpart.Approximate);
             }
 
             Writer.Unindent();

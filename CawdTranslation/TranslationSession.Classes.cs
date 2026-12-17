@@ -48,12 +48,12 @@ internal sealed partial class TranslationSession
 
         List<InstanceField> StaticFields = DeclarationRules.GetStaticFields(type);
 
-        CheckConstFields(type);
+        StaticState.CheckConstFields(type);
 
         if (StaticFields.Count > 0)
-            WriteStaticState(Writer, type, StaticFields, NameCounterpart, TypeLocation);
+            StaticState.WriteStaticState(Writer, type, StaticFields, NameCounterpart, TypeLocation);
 
-        WriteStaticInitializer(Writer, type, StaticFields, NameCounterpart, TypeLocation);
+        StaticState.WriteStaticInitializer(Writer, type, StaticFields, NameCounterpart, TypeLocation);
         Closures.WriteClosures(Writer);
         FileList.Add(Writer.ToFile($"{Name}.dfy"));
     }
@@ -86,14 +86,14 @@ internal sealed partial class TranslationSession
 
         foreach (InstanceField Field in DeclarationRules.GetInstanceFields(type))
         {
-            _ = Recovery.Recover(() => WriteField(writer, Field));
+            _ = Recovery.Recover(() => FieldDeclarations.WriteField(writer, Field));
             IsFirst = false;
         }
 
         foreach (IMethodSymbol Constructor in type.InstanceConstructors.Where(p => !DeclarationRules.IsGeneratedCopyConstructor(p) && !Excluded.IsExcludedMember(p)))
         {
             BodyText.WriteSeparator(writer, ref IsFirst);
-            _ = Recovery.Recover(() => WriteConstructorBodyMethod(writer, Constructor));
+            _ = Recovery.Recover(() => Constructors.WriteConstructorBodyMethod(writer, Constructor));
         }
 
         WritePositionalProperties(writer, type, ref IsFirst);
@@ -132,7 +132,7 @@ internal sealed partial class TranslationSession
                 }
 
                 BodyText.WriteSeparator(writer, ref isFirst);
-                _ = Recovery.Recover(() => WriteMethod(writer, MethodSymbol, Method));
+                _ = Recovery.Recover(() => Methods.WriteMethod(writer, MethodSymbol, Method));
             }
             else if (Member is PropertyDeclarationSyntax Property)
             {
@@ -148,11 +148,11 @@ internal sealed partial class TranslationSession
                 }
 
                 BodyText.WriteSeparator(writer, ref isFirst);
-                _ = Recovery.Recover(() => WriteProperty(writer, PropertySymbol, Property));
+                _ = Recovery.Recover(() => Properties.WriteProperty(writer, PropertySymbol, Property));
             }
             else if (Member is ExtensionBlockDeclarationSyntax Block && !(Model.GetDeclaredSymbol(Block) is ISymbol BlockSymbol && Recovery.IsUnsupportedSymbol(BlockSymbol)))
             {
-                WriteExtensionBlock(writer, Block, ref isFirst);
+                ExtensionBlocks.WriteExtensionBlock(writer, Block, ref isFirst);
             }
         }
     }
@@ -177,21 +177,21 @@ internal sealed partial class TranslationSession
         foreach (IMethodSymbol Constructor in type.InstanceConstructors.Where(p => !DeclarationRules.IsGeneratedCopyConstructor(p) && !Excluded.IsExcludedMember(p) && !InitializerConstructors.NeedsInitializerConstructor(type, p)))
         {
             BodyText.WriteSeparator(writer, ref IsFirst);
-            _ = Recovery.Recover(() => WriteConstructor(writer, Constructor));
+            _ = Recovery.Recover(() => Constructors.WriteConstructor(writer, Constructor));
         }
 
         foreach ((IMethodSymbol Constructor, List<ISymbol> Members) in InitializerConstructors.GetInitializerConstructors(type))
         {
             BodyText.WriteSeparator(writer, ref IsFirst);
-            _ = Recovery.Recover(() => WriteConstructor(writer, Constructor, Members));
+            _ = Recovery.Recover(() => Constructors.WriteConstructor(writer, Constructor, Members));
         }
 
         if (type.IsRecord)
             WriteWithConstructor(writer, type, nameCounterpart, ref IsFirst);
 
-        WriteOverridingGetters(writer, type, ref IsFirst);
+        Properties.WriteOverridingGetters(writer, type, ref IsFirst);
         WriteGeneratedRedeclarations(writer, type, ref IsFirst);
-        WriteFrameworkRedeclarations(writer, type, nameCounterpart, ref IsFirst);
+        Redeclarations.WriteFrameworkRedeclarations(writer, type, nameCounterpart, ref IsFirst);
         writer.Unindent();
         writer.Write("}", nameCounterpart);
         writer.WriteLine();

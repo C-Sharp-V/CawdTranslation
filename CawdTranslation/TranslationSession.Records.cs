@@ -39,8 +39,8 @@ internal sealed partial class TranslationSession
                 bool IsOwnRoot = Names.GetRootMethod(Getter).Equals(Getter.OriginalDefinition, SymbolEqualityComparer.Default);
 
                 BodyText.WriteSeparator(writer, ref isFirst);
-                WriteFunctionHeader(writer, Name, Property.Type, Parameter.Identifier, Parameter.Type, Getter, isStateFree: IsOwnRoot);
-                WriteBackingFieldBody(writer, Property, NameCounterpart);
+                Functions.WriteFunctionHeader(writer, Name, Property.Type, Parameter.Identifier, Parameter.Type, Getter, isStateFree: IsOwnRoot);
+                Functions.WriteBackingFieldBody(writer, Property, NameCounterpart);
             }
         }
     }

@@ -48,7 +48,7 @@ internal sealed partial class FrameworkBuilder
             DafnyWriter TypeArguments = new();
             bool IsFirst = true;
 
-            Session.WriteInheritedFrameworkMembers(Redeclarations, Symbol, new HashSet<ISymbol>(SymbolEqualityComparer.Default), Counterpart.Approximate, ref IsFirst);
+            Session.Redeclarations.WriteInheritedFrameworkMembers(Redeclarations, Symbol, new HashSet<ISymbol>(SymbolEqualityComparer.Default), Counterpart.Approximate, ref IsFirst);
             Session.Types.WriteOwnTypeArguments(TypeArguments, Symbol, Counterpart.Approximate);
 
             List<string> TypeParameterNames = GetListNames(TypeArguments.Text, 0, isTypeParameterList: true, out _);
@@ -101,7 +101,7 @@ internal sealed partial class FrameworkBuilder
                 for (int i = 0; i < ModelNames.Count; i++)
                     NameTable[ModelNames[i]] = RedeclarationNames[i];
 
-                memberList.Add(new ManifestMemberClauses(GetId(Member), [.. ClauseList.Select(p => TranslationSession.ReplaceNames(p, NameTable))]));
+                memberList.Add(new ManifestMemberClauses(GetId(Member), [.. ClauseList.Select(p => RedeclarationWriter.ReplaceNames(p, NameTable))]));
             }
         }
     }
@@ -143,7 +143,7 @@ internal sealed partial class FrameworkBuilder
                 for (int i = 0; i < ModelNames.Count; i++)
                     NameTable[ModelNames[i]] = ParameterNames[i];
 
-                memberList.Add(new ManifestMemberClauses(GetId(Constructor), [.. ClauseList.Select(p => TranslationSession.ReplaceNames(p, NameTable))]));
+                memberList.Add(new ManifestMemberClauses(GetId(Constructor), [.. ClauseList.Select(p => RedeclarationWriter.ReplaceNames(p, NameTable))]));
             }
         }
     }

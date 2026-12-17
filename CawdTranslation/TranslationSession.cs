@@ -77,6 +77,17 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
         Closures = new(Sources, Names, Members, Analysis, Types, Boxed, Hoister, Parts, Recovery, State, TypeParameters, Assignments, Statements, this);
         Lambdas = new(Sources, Names, Analysis, Types, Parts, State, ParameterLists, ArgumentLists, Closures, this);
         Expressions = new(Names, Analysis, Invariants, Boxed, Hoister, Defaults, Conversions, Equalities, Recovery, State, FloatingPoint, Tuples, Patterns, Tasks, TypeOfs, Blocks, Operators, Nullables, SwitchExpressions, Arrays, Spans, InterpolatedStrings, Fields, Contracts, ArgumentLists, MethodCalls, Collections, Invocations, WithExpressions, ConditionalAccesses, Lambdas, this);
+        MethodParts = new(Sources, Names, Analysis, Types, State, TypeParameters, Captures, Contracts, ParameterLists, Statements, Progress);
+        Functions = new(Names, Conditions, Analysis, Types, State, Contracts, this);
+        Dispatchers = new(Names, ParameterLists, MethodParts, Functions);
+        FieldDeclarations = new(Names, Types);
+        StaticState = new(Names, Analysis, Types, Hoister, Defaults, Fields, ExternalValues, MethodParts, Functions, FieldDeclarations);
+        Properties = new(Names, Conditions, Analysis, Normalizations, AnnotationSignatures, MethodParts, Functions, Dispatchers, StaticState);
+        Methods = new(Names, Analysis, Contracts, AnnotationSignatures, ParameterLists, MethodParts, Functions, Dispatchers);
+        ExtensionBlocks = new(Sources, Names, Analysis, Recovery, TypeParameters, Contracts, ParameterLists, MethodParts, Functions, Properties);
+        Chains = new(framework, Sources, Defaults);
+        Redeclarations = new(framework, Sources, Excluded, Names, Catalog, Types, Recovery, ParameterLists, MethodParts, Chains);
+        Constructors = new(Sources, Names, Types, Hoister, Defaults, Recovery, InvariantClauses, Contracts, Normalizations, ParameterLists, InitializerConstructors, Statements, MethodParts, Chains, Redeclarations);
     }
     #endregion
 
@@ -136,6 +147,16 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
     private readonly ClosureWriter Closures;
     private readonly LambdaWriter Lambdas;
     private readonly ExpressionWriter Expressions;
+    private readonly MethodPartWriter MethodParts;
+    private readonly FunctionWriter Functions;
+    private readonly DispatcherWriter Dispatchers;
+    private readonly FieldDeclarationWriter FieldDeclarations;
+    private readonly StaticStateWriter StaticState;
+    private readonly PropertyWriter Properties;
+    private readonly MethodWriter Methods;
+    private readonly ExtensionWriter ExtensionBlocks;
+    private readonly ConstructorChains Chains;
+    private readonly ConstructorWriter Constructors;
     private readonly TranslationState State = new();
 
     #region Properties
@@ -158,6 +179,11 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
     /// Gets the analysis of the methods and of their expressions.
     /// </summary>
     public MethodAnalysis Analysis { get; }
+
+    /// <summary>
+    /// Gets the writer of the redeclarations of framework members.
+    /// </summary>
+    public RedeclarationWriter Redeclarations { get; }
 
     /// <summary>
     /// Gets the writer of types.
