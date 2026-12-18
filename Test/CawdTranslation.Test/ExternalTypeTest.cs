@@ -55,6 +55,8 @@ internal class ExternalTypeTest
 
             public record Info(int A);
 
+            public record Tagged(int A) { public int F; }
+
             public class Contract
             {
                 public Contract(int size) { Size = size; }
@@ -361,6 +363,7 @@ internal class ExternalTypeTest
     [TestCase("Target t = new Target(1); return 0;", "unknown0123456789", "1.0.0.0", "CAWD1002: The type Fake0123456789.Target has no source, and is not declared in the CAWD framework.")]
     [TestCase("Target t = new Target(1); return t.Field;", "fake0123456789", "1.0.0.0", "CAWD1002: The field Fake0123456789.Target.Field has no source, and is not declared in the CAWD framework.")]
     [TestCase("Target t = new Target(1); t.Untranslatable(t); return 0;", "fake0123456789", "1.0.0.0", "CAWD1002: The member Fake0123456789.Target.Untranslatable(object) has no source, and is not declared in the CAWD framework.")]
+    [TestCase("Tagged t = new Tagged(1); Tagged u = t with { F = 2 }; return u.A;", "fake0123456789", "1.0.0.0", "CAWD5017: The member F of the with expression t with { F = 2 } is not a property of Fake0123456789.Tagged with a declared accessor.")]
     public void TestUnsupported(string body, string assemblyName, string version, string expected)
         => Assert.That(Translate(body, assemblyName, version).UnsupportedFeature.Message, Is.EqualTo(expected));
 

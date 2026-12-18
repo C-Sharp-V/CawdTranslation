@@ -131,6 +131,8 @@ internal class CollectionTest
     [TestCase("ImmutableArray<int> c = im with { };", UnsupportedCode.UnsupportedExpression, "The with expression im with { } applies to System.Collections.Immutable.ImmutableArray<int>, which has no source.")]
     [TestCase("IList<int> il = [1];", UnsupportedCode.UnsupportedCollectionExpression, "The collection [1] is not of an array type, a class with an Add method, or a framework collection that is a readonly structure.")]
     [TestCase("Box b = [1];", UnsupportedCode.UnsupportedCollectionExpression, "The collection [1] is of the class My.Box, which doesn't have a parameterless constructor and an Add method.")]
+    [TestCase("Wide w = [1];", UnsupportedCode.UnsupportedCollectionExpression, "The collection [1] is of the class My.Wide, which doesn't have a parameterless constructor and an Add method.")]
+    [TestCase("SortedSet<int> ss = [1];", UnsupportedCode.SymbolWithoutSource, "The constructor System.Collections.Generic.SortedSet<int>.SortedSet() has no source, and is not declared in the CAWD framework.")]
     [TestCase("List<long> l = [.. a];", UnsupportedCode.SpreadElement, "The elements of the spread element .. a are converted to the element type of the collection.")]
     [TestCase("long[] l = [.. a];", UnsupportedCode.SpreadElement, "The elements of the spread element .. a are converted to the element type of the collection.")]
     [TestCase("List<int> l = [.. (IEnumerable<int>)a];", UnsupportedCode.SpreadElement, "The source (IEnumerable<int>)a of a spread element is not an array, a framework collection or a LINQ chain.")]
@@ -216,6 +218,12 @@ internal class CollectionTest
                 {
                     public Box(int size) { }
                     public void Add(int item) { }
+                    public IEnumerator<int> GetEnumerator() => throw new System.NotSupportedException();
+                    System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+                }
+                public class Wide : IEnumerable<int>
+                {
+                    public void Add(long item) { }
                     public IEnumerator<int> GetEnumerator() => throw new System.NotSupportedException();
                     System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
                 }

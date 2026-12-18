@@ -157,6 +157,15 @@ internal class TranslationTest
             public static void Change(ref int x) => x = 1;
         }
         """, new[] { "<int32, t_" }, TestName = "A base property, a call with two type arguments and a ref parameter passed by reference.")]
+    [TestCase("""
+        using System.Collections.Generic;
+
+        public static class Sets
+        {
+            /// <nothrow/>
+            public static int Count() { HashSet<int> h = new HashSet<int> { 1 }; return h.Count; }
+        }
+        """, new[] { "var _ := h_1." }, TestName = "A collection initializer whose Add method returns a value.")]
     public void TestTranslation(string source, string[] fragments)
     {
         TranslationResult Result = Translate(source);

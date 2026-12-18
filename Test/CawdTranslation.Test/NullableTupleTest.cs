@@ -132,6 +132,41 @@ internal class NullableTupleTest
             "var {s2}: int32 := h_1;")));
     }
 
+    // A guard is added to the condition of its arm, a value that is not a local or a parameter is stored in a temporary, and an arm that throws in a
+    // method that doesn't throw is not reachable.
+    [Test]
+    public void TestSwitchExpressionGuards()
+    {
+        const string Body = "int s1 = a switch { > 5 when a > 9 => 1, _ => 2 }; int s2 = (a + 1) switch { > 5 when a > 9 => 1, 0 => throw new System.ArgumentException(), _ => 2 };";
+
+        Assert.That(TranslateRun(Body), Is.EqualTo(Lines(
+            "var {s1}: int32 := (if (({a} > 5) && ({a} > 9)) then 1 else 2);",
+            "var h_1: int32 := ({a} + 1);",
+            "var h_2: int32;",
+            "var h_3: bool := (h_1 > 5);",
+            "if h_3",
+            "{",
+            "    h_3 := ({a} > 9);",
+            "}",
+            "if h_3",
+            "{",
+            "    h_2 := 1;",
+            "}",
+            "else",
+            "{",
+            "    var h_4: bool := (h_1 == 0);",
+            "    if h_4",
+            "    {",
+            "        assert false;",
+            "    }",
+            "    else",
+            "    {",
+            "        h_2 := 2;",
+            "    }",
+            "}",
+            "var {s2}: int32 := h_2;")));
+    }
+
     [TestCase("bool? r = flag & flag;", UnsupportedCode.LiftedBooleanLogic, "The operator of flag & flag on bool? is not supported.")]
     [TestCase("(int, int) t = (1, 2); t.Item1 = 3;", UnsupportedCode.TupleElementAssignment, "The tuple element t.Item1 is assigned.")]
     [TestCase("var (d1, d2) = new Pair();", UnsupportedCode.UnsupportedDeconstruction, "The deconstruction of (d1, d2) calls a Deconstruct method.")]

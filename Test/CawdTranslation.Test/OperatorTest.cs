@@ -73,6 +73,8 @@ internal class OperatorTest
     [TestCase("string", "s + a", UnsupportedCode.UnsupportedOperator, "The operator of s + a has an operand that is not a string.")]
     [TestCase("bool", "o == null", UnsupportedCode.NullComparison, "The value o is compared with null, but its type cannot be null.")]
     [TestCase("bool", "o == (n = o)", UnsupportedCode.AssignmentAsValue, "The assignment n = o is used as a value.")]
+    [TestCase("int?", "m as int?", UnsupportedCode.AsOperator, "The as operator in m as int? is not between classes or interfaces.")]
+    [TestCase("Color", "k | k", UnsupportedCode.BitwiseOperator, "The operator of k | k is applied to the enum My.Color, which doesn't have the Flags attribute.")]
     public void TestUnsupportedOperators(string type, string expression, UnsupportedCode code, string detail)
         => Assert.That(Translate(Source(type, expression)).UnsupportedFeature.Message, Is.EqualTo($"{Unsupported.GetIdentifier(code)}: {detail}"));
 
