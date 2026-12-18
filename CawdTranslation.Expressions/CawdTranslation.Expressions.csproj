@@ -1,0 +1,20 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+    <Import Project="..\CawdTranslation.Library.props" />
+
+    <PropertyGroup>
+        <AssemblyName>CSharpV.Cawd.Translation.Expressions</AssemblyName>
+        <RootNamespace>CSharpV.Cawd.Translation.Expressions</RootNamespace>
+        <Title>C#V Translation for Contract Analysis With Dafny, Expressions</Title>
+        <Description>The part of the C#V translation library for the translation of expressions.</Description>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\CawdTranslation.Analysis\CawdTranslation.Analysis.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="CSharpV.Cawd.Translation.Statements" />
+    </ItemGroup>
+
+</Project>

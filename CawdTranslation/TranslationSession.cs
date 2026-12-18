@@ -3,22 +3,225 @@ namespace CSharpV.Cawd.Translation;
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
-using System.Linq;
+using CSharpV.Cawd.Translation.Analysis;
+using CSharpV.Cawd.Translation.Core;
+using CSharpV.Cawd.Translation.Expressions;
+using CSharpV.Cawd.Translation.Statements;
 using Microsoft.CodeAnalysis;
 
 /// <summary>
 /// Performs one translation: translates the listed symbols and their dependencies, names their identifiers, and collects the Dafny files.
 /// </summary>
-/// <param name="options">The options of the translation.</param>
-/// <param name="framework">The description of the CAWD framework.</param>
-/// <param name="compilations">The compilations whose code can be translated.</param>
-internal sealed partial class TranslationSession(TranslatorOptions options, FrameworkDescription framework, ImmutableArray<Compilation> compilations) : IDisposable
+internal sealed partial class TranslationSession : IDeclarationGenerator, IDisposable, IValueWriter
 {
-    private readonly NameTable Names = new();
+    #region Init
+    /// <summary>
+    /// Initializes a new instance of the <see cref="TranslationSession"/> class.
+    /// </summary>
+    /// <param name="options">The options of the translation.</param>
+    /// <param name="framework">The description of the CAWD framework.</param>
+    /// <param name="compilations">The compilations whose code can be translated.</param>
+    /// <param name="isBuildingFramework">Whether the session generates the declarations of the framework for the framework builder, in which case a .NET assembly is never an external assembly.</param>
+    public TranslationSession(TranslatorOptions options, FrameworkDescription framework, ImmutableArray<Compilation> compilations, bool isBuildingFramework = false)
+    {
+        Framework = framework;
+        Sources = new(compilations);
+        Progress = new(options.Heartbeat);
+        Dependencies = new(Sources, Progress);
+        Names = new(framework);
+        Externals = new(framework, Sources, isBuildingFramework);
+        Catalog = new(framework, Sources, Externals);
+        Conditions = new(Sources, Recovery);
+        Members = new(framework, Sources, Externals, Excluded, this);
+        Analysis = new(framework, Sources, Externals, Excluded, Names, Catalog, Conditions, Members, State);
+        Invariants = new(Sources, Analysis);
+        Types = new(options, framework, Sources, Names, Analysis, Invariants, Dependencies);
+        Boxed = new(Sources);
+        Hoister = new(Sources, Names, Members, Analysis, Types, Boxed, State, this);
+        Defaults = new(framework, Externals, Names, Types, Dependencies);
+        Conversions = new(framework, Names, Invariants, Types, Dependencies);
+        Parts = new(framework, Names, Members, Types, Dependencies);
+        Equalities = new(framework, Analysis, Parts, this);
+        TypeParameters = new(framework, Names, Invariants, Types);
+        FloatingPoint = new(Types, Recovery, this);
+        Tuples = new(Sources, Names, Types, Hoister, Conversions, Equalities, this);
+        Patterns = new(Names, Members, Analysis, Hoister, Conversions, Equalities, Tuples, this);
+        Guards = new(framework, Sources, Names, Hoister, Parts, Equalities);
+        ReferenceCalls = new(Names, Analysis, Types, Boxed, Hoister);
+        Tasks = new(Sources, Names, Analysis, Types, Hoister, Parts, this);
+        TypeOfs = new(framework, Externals, Types, Recovery, Dependencies);
+        Blocks = new(Sources, Types, Hoister, Conversions, this);
+        Operators = new(Analysis, Types, Hoister, Conversions, Parts, FloatingPoint, this);
+        Nullables = new(Types, Hoister, Defaults, Equalities, Blocks, Operators, this);
+        SwitchExpressions = new(Analysis, Types, Hoister, Recovery, Patterns, Blocks, this);
+        Sequences = new(framework, Sources, Names, Analysis, Types, Hoister, Defaults, Equalities, State, this);
+        Arrays = new(framework, Names, Types, Hoister, Recovery, State, this);
+        Spans = new(Sources, Names, Types, Hoister, Dependencies, Arrays, this);
+        InterpolatedStrings = new(Equalities, Recovery, this);
+        FrozenCollections = new(Hoister, Parts, Sequences);
+        Captures = new(Sources, Analysis);
+        Fields = new(Sources, Names, Types, Hoister, Dependencies, State, Tuples, this);
+        InvariantClauses = new(Names, Invariants, Types, Recovery, State, TypeParameters, Captures, this);
+        Contracts = new(Names, Conditions, Analysis, Parts, Recovery, Dependencies, State, Fields, InvariantClauses, this);
+        Normalizations = new(Sources, Analysis, State, this);
+        AnnotationSignatures = new(framework, Members, Analysis, Conversions, Contracts);
+        ParameterLists = new(Names, Analysis, Types, Sequences);
+        ArgumentLists = new(Members, Analysis, Types, Hoister, Conversions, Recovery, State, Sequences, this);
+        ExternalValues = new(framework, Sources, Members, Analysis, Types, Hoister);
+        MethodCalls = new(Names, Members, Analysis, Types, Hoister, Parts, ReferenceCalls, Nullables, Arrays, Captures, Fields, AnnotationSignatures, ArgumentLists, this);
+        Targets = new(Names, Members, Analysis, Boxed, Hoister, Parts, Arrays, Fields, AnnotationSignatures, ArgumentLists, this);
+        Collections = new(framework, Names, Members, Analysis, Types, Hoister, Conversions, Parts, Recovery, Dependencies, Sequences, Arrays, Spans, ArgumentLists, this);
+        InitializerConstructors = new(Sources, Defaults);
+        ObjectInitializers = new(Sources, Names, Members, Analysis, Types, Hoister, Defaults, Parts, Dependencies, Normalizations, ArgumentLists, MethodCalls, Targets, Collections, InitializerConstructors, this);
+        Invocations = new(framework, Sources, Externals, Names, Members, Analysis, Types, Hoister, Defaults, Parts, Equalities, Dependencies, ReferenceCalls, Tasks, Operators, Nullables, FrozenCollections, ArgumentLists, ExternalValues, MethodCalls, Collections, ObjectInitializers, this);
+        WithExpressions = new(Sources, Externals, Names, Conditions, Members, Types, Hoister, Dependencies, Arrays, Contracts, Normalizations, Targets, this);
+        ConditionalAccesses = new(Types, Hoister, this);
+        Assignments = new(Sources, Conditions, Analysis, Types, Hoister, Conversions, Equalities, Tuples, Guards, Operators, Fields, Contracts, Targets, ConditionalAccesses);
+        Statements = new(Sources, Names, Members, Analysis, Invariants, Types, Boxed, Hoister, Conversions, Parts, Recovery, Dependencies, State, Tuples, Patterns, Guards, Tasks, Blocks, Sequences, Arrays, Assignments);
+        Closures = new(Sources, Names, Members, Analysis, Types, Boxed, Hoister, Parts, Recovery, State, TypeParameters, Assignments, Statements, this);
+        Lambdas = new(Sources, Names, Analysis, Types, Parts, State, ParameterLists, ArgumentLists, Closures, this);
+        Expressions = new(Names, Analysis, Invariants, Boxed, Hoister, Defaults, Conversions, Equalities, Recovery, State, FloatingPoint, Tuples, Patterns, Tasks, TypeOfs, Blocks, Operators, Nullables, SwitchExpressions, Arrays, Spans, InterpolatedStrings, Fields, Contracts, ArgumentLists, MethodCalls, Collections, Invocations, WithExpressions, ConditionalAccesses, Lambdas, this);
+        MethodParts = new(Sources, Names, Analysis, Types, State, TypeParameters, Captures, Contracts, ParameterLists, Statements, Progress);
+        Functions = new(Names, Conditions, Analysis, Types, State, Contracts, this);
+        Dispatchers = new(Names, ParameterLists, MethodParts, Functions);
+        FieldDeclarations = new(Names, Types);
+        StaticState = new(Names, Analysis, Types, Hoister, Defaults, Fields, ExternalValues, MethodParts, Functions, FieldDeclarations);
+        Properties = new(Names, Conditions, Analysis, Normalizations, AnnotationSignatures, MethodParts, Functions, Dispatchers, StaticState);
+        Methods = new(Names, Analysis, Contracts, AnnotationSignatures, ParameterLists, MethodParts, Functions, Dispatchers);
+        ExtensionBlocks = new(Sources, Names, Analysis, Recovery, TypeParameters, Contracts, ParameterLists, MethodParts, Functions, Properties);
+        Chains = new(framework, Sources, Defaults);
+        Redeclarations = new(framework, Sources, Excluded, Names, Catalog, Types, Recovery, ParameterLists, MethodParts, Chains);
+        Constructors = new(Sources, Names, Types, Hoister, Defaults, Recovery, InvariantClauses, Contracts, Normalizations, ParameterLists, InitializerConstructors, Statements, MethodParts, Chains, Redeclarations);
+        GeneratedDeclarations = new(framework, Externals, Excluded, Names, Catalog, Analysis, Types, Recovery, Dependencies, Contracts, MethodParts);
+        ExternalDeclarations = new(framework, Externals, Names, Members, Types, FileList, GeneratedDeclarations);
+        FrameworkTypes = new(framework, Names, GeneratedDeclarations);
+        BaseTypes = new(framework, Sources, Members, Types);
+        Records = new(Names, Analysis, Invariants, Types, Equalities, State, Functions, this);
+        TypeMembers = new(Sources, Excluded, Members, Invariants, Recovery, Progress, Properties, Methods, ExtensionBlocks, GeneratedDeclarations);
+        Enums = new(Names, Types, FileList);
+        Interfaces = new(Names, Invariants, Recovery, TypeParameters, FileList, BaseTypes, TypeMembers);
+        Classes = new(framework, Externals, Excluded, Names, Types, Recovery, TypeParameters, InvariantClauses, InitializerConstructors, Closures, FieldDeclarations, StaticState, Properties, Redeclarations, Constructors, FileList, BaseTypes, Records, TypeMembers);
+        Structures = new(Sources, Names, Invariants, Types, Hoister, Defaults, Parts, Recovery, TypeParameters, InvariantClauses, Contracts, ParameterLists, ArgumentLists, Closures, MethodParts, StaticState, Chains, Constructors, FileList, BaseTypes, Records, TypeMembers);
+        Delegates = new(Names, TypeParameters, Closures, FileList);
+        GeneratedTypes = new(Externals, Names, Members, FileList, GeneratedDeclarations, ExternalDeclarations, Enums);
+    }
+    #endregion
+
     private readonly List<DafnyFile> FileList = [];
     private readonly HashSet<INamedTypeSymbol> HandledSet = new(SymbolEqualityComparer.Default);
-    private readonly Queue<INamedTypeSymbol> DependencyQueue = new();
-    private readonly Dictionary<SyntaxTree, SemanticModel> ModelTable = [];
+    private readonly FrameworkDescription Framework;
+    private readonly SourceCompilations Sources;
+    private readonly ExcludedCode Excluded = new();
+    private readonly ErrorRecovery Recovery = new();
+    private readonly TranslationProgress Progress;
+    private readonly DependencyTracker Dependencies;
+    private readonly ContractConditions Conditions;
+    private readonly MemberResolver Members;
+    private readonly InvariantConditions Invariants;
+    private readonly BoxedVariables Boxed;
+    private readonly ValueHoister Hoister;
+    private readonly DefaultValues Defaults;
+    private readonly ConversionWriter Conversions;
+    private readonly CallParts Parts;
+    private readonly EqualityWriter Equalities;
+    private readonly TypeParameterWriter TypeParameters;
+    private readonly FloatingPointWriter FloatingPoint;
+    private readonly TupleWriter Tuples;
+    private readonly PatternWriter Patterns;
+    private readonly GuardWriter Guards;
+    private readonly ReferenceArgumentWriter ReferenceCalls;
+    private readonly TaskWriter Tasks;
+    private readonly TypeOfWriter TypeOfs;
+    private readonly HoistedBlockWriter Blocks;
+    private readonly OperatorWriter Operators;
+    private readonly NullableWriter Nullables;
+    private readonly SwitchExpressionWriter SwitchExpressions;
+    private readonly SequenceWriter Sequences;
+    private readonly ArrayWriter Arrays;
+    private readonly SpanWriter Spans;
+    private readonly InterpolatedStringWriter InterpolatedStrings;
+    private readonly FrozenCollectionWriter FrozenCollections;
+    private readonly LocalFunctionCaptures Captures;
+    private readonly FieldWriter Fields;
+    private readonly InvariantWriter InvariantClauses;
+    private readonly ContractWriter Contracts;
+    private readonly NormalizationWriter Normalizations;
+    private readonly AnnotationSignatures AnnotationSignatures;
+    private readonly ParameterWriter ParameterLists;
+    private readonly ArgumentWriter ArgumentLists;
+    private readonly ExternalValueWriter ExternalValues;
+    private readonly MethodCallWriter MethodCalls;
+    private readonly TargetWriter Targets;
+    private readonly CollectionWriter Collections;
+    private readonly InitializerConstructors InitializerConstructors;
+    private readonly InitializerWriter ObjectInitializers;
+    private readonly InvocationWriter Invocations;
+    private readonly WithWriter WithExpressions;
+    private readonly ConditionalAccessWriter ConditionalAccesses;
+    private readonly AssignmentWriter Assignments;
+    private readonly StatementWriter Statements;
+    private readonly ClosureWriter Closures;
+    private readonly LambdaWriter Lambdas;
+    private readonly ExpressionWriter Expressions;
+    private readonly MethodPartWriter MethodParts;
+    private readonly FunctionWriter Functions;
+    private readonly DispatcherWriter Dispatchers;
+    private readonly FieldDeclarationWriter FieldDeclarations;
+    private readonly StaticStateWriter StaticState;
+    private readonly PropertyWriter Properties;
+    private readonly MethodWriter Methods;
+    private readonly ExtensionWriter ExtensionBlocks;
+    private readonly ConstructorChains Chains;
+    private readonly ConstructorWriter Constructors;
+    private readonly GeneratedDeclarationWriter GeneratedDeclarations;
+    private readonly ExternalTypeWriter ExternalDeclarations;
+    private readonly BaseWriter BaseTypes;
+    private readonly RecordWriter Records;
+    private readonly TypeMemberWriter TypeMembers;
+    private readonly EnumWriter Enums;
+    private readonly InterfaceWriter Interfaces;
+    private readonly ClassWriter Classes;
+    private readonly StructureWriter Structures;
+    private readonly DelegateWriter Delegates;
+    private readonly GeneratedTypeWriter GeneratedTypes;
+    private readonly TranslationState State = new();
+
+    #region Properties
+    /// <summary>
+    /// Gets the names of the identifiers of the translation.
+    /// </summary>
+    public DafnyNames Names { get; }
+
+    /// <summary>
+    /// Gets the external types.
+    /// </summary>
+    public ExternalTypes Externals { get; }
+
+    /// <summary>
+    /// Gets the contracts of the methods declared in the framework.
+    /// </summary>
+    public CatalogContracts Catalog { get; }
+
+    /// <summary>
+    /// Gets the analysis of the methods and of their expressions.
+    /// </summary>
+    public MethodAnalysis Analysis { get; }
+
+    /// <summary>
+    /// Gets the generator of the declarations of the framework.
+    /// </summary>
+    public FrameworkTypeGenerator FrameworkTypes { get; }
+
+    /// <summary>
+    /// Gets the writer of the redeclarations of framework members.
+    /// </summary>
+    public RedeclarationWriter Redeclarations { get; }
+
+    /// <summary>
+    /// Gets the writer of types.
+    /// </summary>
+    public TypeWriter Types { get; }
+    #endregion
 
     /// <summary>
     /// Translates symbols and their dependencies.
@@ -27,136 +230,52 @@ internal sealed partial class TranslationSession(TranslatorOptions options, Fram
     /// <returns>The result of the translation, with the unsupported features encountered if there are any.</returns>
     public TranslationResult Run(ReadOnlySpan<ISymbol> symbols)
     {
-        StartProgress(symbols);
+        Progress.Start(symbols);
 
         foreach (ISymbol Symbol in symbols)
         {
-            _ = RecoverSymbol(Symbol, () => TranslateListed(Symbol));
+            _ = Recovery.RecoverSymbol(Symbol, () => TranslateListed(Symbol));
             TranslateDependencies();
 
             // A listed type that is not translated, such as an embedded type, is complete as well.
             if (Symbol is INamedTypeSymbol Listed)
-                CompleteTypeProgress(Listed.OriginalDefinition);
+                Progress.CompleteType(Listed.OriginalDefinition);
         }
 
-        EndProgress();
+        Progress.End();
 
-        ImmutableArray<Unsupported> Features = GetUnsupportedFeatures();
+        ImmutableArray<Unsupported> Features = Recovery.GetUnsupportedFeatures();
         TranslationStatus Status = Features.IsEmpty ? TranslationStatus.Success : TranslationStatus.Unsupported;
 
-        return new TranslationResult { Status = Status, UnsupportedFeatures = Features, DafnyFiles = [.. FileList], IdentifiersHashTable = Names.ToImmutable(), TrustedAssemblies = TrustedAssemblies, UnverifiedSymbols = UnverifiedSymbols };
+        return new TranslationResult { Status = Status, UnsupportedFeatures = Features, DafnyFiles = [.. FileList], IdentifiersHashTable = Names.ToImmutable(), TrustedAssemblies = Externals.TrustedAssemblies, UnverifiedSymbols = Excluded.UnverifiedSymbols };
     }
 
     /// <inheritdoc/>
     public void Dispose()
         => Names.Dispose();
 
-    /// <summary>
-    /// Records a type as a dependency of the symbol being translated. It is translated after that symbol, unless it is already translated, or declared in the framework.
-    /// </summary>
-    /// <param name="type">The type.</param>
-    public void RequireType(INamedTypeSymbol type)
-    {
-        // A type referenced by a condition of a contract is a type of the compilation where the condition is bound, replaced by the type of the original one.
-        INamedTypeSymbol Type = ToOriginalType(type);
-
-        if (IsEmbedded(Type))
-            return;
-
-        if (DeferredDependencyList is List<INamedTypeSymbol> DeferredList)
-        {
-            DeferredList.Add(Type.OriginalDefinition);
-        }
-        else
-        {
-            CountType(Type.OriginalDefinition);
-            DependencyQueue.Enqueue(Type.OriginalDefinition);
-        }
-    }
-
-    /// <summary>
-    /// Gets the name of an identifier, and records it in the table of identifiers.
-    /// </summary>
-    /// <param name="kind">The kind of name.</param>
-    /// <param name="fullIdentifier">The fully prefixed form of the identifier.</param>
-    /// <param name="source">The C# identifier.</param>
-    /// <param name="location">The location of the identifier, reported if its name collides with that of another identifier.</param>
-    /// <returns>The name.</returns>
-    /// <exception cref="UnsupportedException">The name collides with that of another identifier.</exception>
-    public string GetName(IdentifierKind kind, string fullIdentifier, string source, Location location)
-        => Names.TryAdd(kind, fullIdentifier, source, location, out string Name, out Unsupported Feature) ? Name : throw new UnsupportedException(Feature);
-
-    /// <summary>
-    /// Gets the name of a type.
-    /// </summary>
-    /// <param name="type">The type.</param>
-    /// <param name="kind">The kind of name, such as <see cref="IdentifierKind.Trait"/> for the trait of a class.</param>
-    /// <param name="location">The location of the reference to the type.</param>
-    /// <returns>The name.</returns>
-    /// <exception cref="UnsupportedException">The name collides with that of another identifier.</exception>
-    public string GetTypeName(INamedTypeSymbol type, IdentifierKind kind, Location location)
-        => GetName(kind, Identifiers.GetTypeId(type), type.Name, location);
-
-    /// <summary>
-    /// Gets the semantic model of a syntax tree of one of the compilations.
-    /// </summary>
-    /// <param name="tree">The syntax tree.</param>
-    /// <returns>The semantic model.</returns>
-    public SemanticModel GetSemanticModel(SyntaxTree tree)
-    {
-        if (!ModelTable.TryGetValue(tree, out SemanticModel? Model))
-        {
-            Model = compilations.First(p => p.ContainsSyntaxTree(tree)).GetSemanticModel(tree);
-            ModelTable.Add(tree, Model);
-        }
-
-        return Model;
-    }
-
-    /// <summary>
-    /// Gets the location of a symbol in the source, or <see cref="Location.None"/> if it has no source.
-    /// </summary>
-    /// <param name="symbol">The symbol.</param>
-    /// <returns>The location.</returns>
-    public static Location GetLocation(ISymbol symbol)
-        => symbol.Locations.FirstOrDefault(p => p.IsInSource) ?? Location.None;
-
-    /// <summary>
-    /// Gets whether a type is embedded: a type with the <c>Microsoft.CodeAnalysis.EmbeddedAttribute</c> attribute, that class itself, or a type nested in an embedded type.
-    /// </summary>
-    /// <param name="type">The type.</param>
-    /// <returns><see langword="true"/> if the type is embedded; otherwise, <see langword="false"/>.</returns>
-    public static bool IsEmbedded(INamedTypeSymbol type)
-    {
-        for (INamedTypeSymbol? Current = type; Current is not null; Current = Current.ContainingType)
-            if (AttributeRules.GetFullName(Current) == AttributeRules.EmbeddedAttributeName || Current.GetAttributes().Any(p => p.AttributeClass is INamedTypeSymbol Class && AttributeRules.GetFullName(Class) == AttributeRules.EmbeddedAttributeName))
-                return true;
-
-        return false;
-    }
-
     private void TranslateListed(ISymbol symbol)
     {
-        if (symbol is INamedTypeSymbol Embedded && IsEmbedded(Embedded))
+        if (symbol is INamedTypeSymbol Embedded && DeclarationRules.IsEmbedded(Embedded))
             return;
 
         if (symbol is INamedTypeSymbol Listed)
-            CollectUnverifiedSymbols(Listed);
+            Excluded.CollectUnverifiedSymbols(Listed);
 
         // A generated or unverified type is declared only if translated code uses it, as a dependency.
-        if (symbol is INamedTypeSymbol Excluded && IsExcludedType(Excluded))
+        if (symbol is INamedTypeSymbol ListedType && Excluded.IsExcludedType(ListedType))
             return;
 
-        Translate(symbol is INamedTypeSymbol Type ? Type.OriginalDefinition : throw UnsupportedKind(symbol));
+        Translate(symbol is INamedTypeSymbol Type ? Type.OriginalDefinition : throw SupportRules.UnsupportedKind(symbol));
     }
 
     private void TranslateDependencies()
     {
-        while (DependencyQueue.Count > 0)
+        while (Dependencies.TryTakeNext(out INamedTypeSymbol? Dependency))
         {
-            INamedTypeSymbol Dependency = DependencyQueue.Dequeue();
+            INamedTypeSymbol Type = Dependency;
 
-            _ = RecoverSymbol(Dependency, () => Translate(Dependency));
+            _ = Recovery.RecoverSymbol(Type, () => Translate(Type));
         }
     }
 
@@ -165,7 +284,7 @@ internal sealed partial class TranslationSession(TranslatorOptions options, Fram
         if (!HandledSet.Add(type))
             return;
 
-        StartTypeProgress(type);
+        Progress.StartType(type);
 
         try
         {
@@ -173,24 +292,24 @@ internal sealed partial class TranslationSession(TranslatorOptions options, Fram
         }
         finally
         {
-            CompleteTypeProgress(type);
+            Progress.CompleteType(type);
         }
     }
 
     private void TranslateHandled(INamedTypeSymbol type)
     {
         // A type with the source of another compilation of the list, seen through a compilation reference, is translated as the type of that compilation.
-        if (!type.DeclaringSyntaxReferences.IsEmpty && !IsOwnSource(type) && TryResolveInCompilations(type, out INamedTypeSymbol? Own))
+        if (!type.DeclaringSyntaxReferences.IsEmpty && !Sources.IsOwnSource(type) && Sources.TryResolve(type, out INamedTypeSymbol? Own))
         {
             Translate(Own);
             return;
         }
 
-        CollectUnverifiedSymbols(type);
+        Excluded.CollectUnverifiedSymbols(type);
 
-        if (IsExcludedType(type))
+        if (Excluded.IsExcludedType(type))
         {
-            TranslateGeneratedType(type);
+            GeneratedTypes.TranslateGeneratedType(type);
             return;
         }
 
@@ -202,28 +321,28 @@ internal sealed partial class TranslationSession(TranslatorOptions options, Fram
 
         if (type.TypeKind == TypeKind.Enum)
         {
-            TranslateEnum(type);
+            Enums.TranslateEnum(type);
         }
         else if (type.TypeKind == TypeKind.Interface)
         {
-            TranslateInterface(type);
+            Interfaces.TranslateInterface(type);
         }
         else if (type.TypeKind == TypeKind.Class)
         {
-            TranslateClass(type);
+            Classes.TranslateClass(type);
         }
         else if (type.TypeKind == TypeKind.Struct)
         {
             CheckStructure(type);
-            TranslateStructure(type);
+            Structures.TranslateStructure(type);
         }
         else if (type.TypeKind == TypeKind.Delegate)
         {
-            TranslateDelegate(type);
+            Delegates.TranslateDelegate(type);
         }
         else
         {
-            throw UnsupportedKind(type);
+            throw SupportRules.UnsupportedKind(type);
         }
     }
 
@@ -231,113 +350,34 @@ internal sealed partial class TranslationSession(TranslatorOptions options, Fram
     // section).
     private void TranslateWithoutSource(INamedTypeSymbol type)
     {
-        if (TryResolveInCompilations(type, out INamedTypeSymbol? Source))
+        if (Sources.TryResolve(type, out INamedTypeSymbol? Source))
         {
             Translate(Source);
             return;
         }
 
-        if (framework.TryGetType(type, out _))
+        if (Framework.TryGetType(type, out _))
             return;
 
-        if (!IsExternalType(type))
-            throw CreateUnresolvedTypeException(type, Location.None);
+        if (!Externals.IsExternalType(type))
+            throw Externals.CreateUnresolvedTypeException(type, Location.None);
 
-        TranslateExternalType(type);
+        ExternalDeclarations.TranslateExternalType(type);
     }
-
-    private bool TryResolveInCompilations(INamedTypeSymbol type, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out INamedTypeSymbol? source)
-    {
-        AssemblyIdentity Identity = type.ContainingAssembly.Identity;
-        source = null;
-
-        foreach (Compilation Item in compilations)
-        {
-            AssemblyIdentity ItemIdentity = Item.Assembly.Identity;
-
-            if (!string.Equals(ItemIdentity.Name, Identity.Name, StringComparison.OrdinalIgnoreCase))
-                continue;
-
-            if (ItemIdentity.Version != Identity.Version)
-                throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The type {type.ToDisplayString()} belongs to version {Identity.Version} of the assembly {Identity.Name}, but the compilation of that assembly has version {ItemIdentity.Version}.", Location.None, type);
-
-            source = DocumentationCommentId.GetFirstSymbolForDeclarationId(Identifiers.GetTypeId(type), Item) as INamedTypeSymbol
-                     ?? throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The type {type.ToDisplayString()} is not found in the compilation of the assembly {Identity.Name}.", Location.None, type);
-            return true;
-        }
-
-        return false;
-    }
-
-    /// <summary>
-    /// Gets the symbol of the source of a type of another compilation of the list, constructed with the same type arguments, or the type itself if it has a
-    /// source or belongs to no compilation of the list.
-    /// </summary>
-    /// <param name="type">The type.</param>
-    /// <returns>The type with a source, or the type itself.</returns>
-    /// <exception cref="UnsupportedException">The type belongs to another version of the assembly of a compilation, or is not found in it.</exception>
-    private INamedTypeSymbol ToSourceType(INamedTypeSymbol type)
-        => IsOwnSource(type) || !TryResolveInCompilations(type.OriginalDefinition, out INamedTypeSymbol? Source) ? type :
-           type.IsGenericType && !type.IsUnboundGenericType && !type.Equals(type.OriginalDefinition, SymbolEqualityComparer.Default) ? Source.Construct([.. type.TypeArguments]) :
-           Source;
-
-    /// <summary>
-    /// Gets the symbol of the source of a member of a type of another compilation of the list, the member with the same documentation comment ID, in the type
-    /// constructed with the same type arguments, or the member itself if it has a source or its type belongs to no compilation of the list.
-    /// </summary>
-    /// <typeparam name="T">The kind of member.</typeparam>
-    /// <param name="member">The member.</param>
-    /// <returns>The member with a source, or the member itself.</returns>
-    /// <exception cref="UnsupportedException">The member is not found in the compilation of its assembly.</exception>
-    private T ToSourceSymbol<T>(T member)
-        where T : class, ISymbol
-    {
-        if (IsOwnSource(member) || member.ContainingType is not INamedTypeSymbol Containing)
-            return member;
-
-        INamedTypeSymbol SourceType = ToSourceType(Containing);
-
-        if (SourceType.Equals(Containing, SymbolEqualityComparer.Default))
-            return member;
-
-        string MemberId = Identifiers.GetMemberId(member.OriginalDefinition);
-        T Source = SourceType.GetMembers(member.Name).OfType<T>().FirstOrDefault(p => Identifiers.GetMemberId(p.OriginalDefinition) == MemberId)
-                   ?? throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The member {member.ToDisplayString()} is not found in the compilation of the assembly {Containing.ContainingAssembly.Identity.Name}.", Location.None, member);
-
-        return Source is IMethodSymbol { IsGenericMethod: true } Method && member is IMethodSymbol { IsGenericMethod: true } Constructed && !Constructed.Equals(Constructed.OriginalDefinition, SymbolEqualityComparer.Default)
-            ? (T)(ISymbol)Method.Construct([.. Constructed.TypeArguments])
-            : Source;
-    }
-
-    /// <summary>
-    /// Gets whether a symbol has a source that the translation uses as is: the source of a compilation of the list, or of a copy where conditions are bound. A
-    /// symbol of another compilation of the list seen through a compilation reference has a source too, but can be a copy that Roslyn makes for the referencing
-    /// compilation, whose members are not the symbols of the semantic model of the source: it is replaced by the symbol of that compilation. A symbol with a
-    /// source whose assembly is not the assembly of a compilation of the list is used as is.
-    /// </summary>
-    /// <param name="symbol">The symbol.</param>
-    /// <returns><see langword="true"/> if the symbol is used as is; otherwise, <see langword="false"/>.</returns>
-    private bool IsOwnSource(ISymbol symbol)
-        => !symbol.DeclaringSyntaxReferences.IsEmpty &&
-           (symbol.ContainingAssembly is not IAssemblySymbol Assembly ||
-            compilations.Any(p => SymbolEqualityComparer.Default.Equals(p.Assembly, Assembly)) ||
-            ConditionCompilationTable.ContainsKey(Assembly) ||
-            !compilations.Any(p => string.Equals(p.Assembly.Identity.Name, Assembly.Identity.Name, StringComparison.OrdinalIgnoreCase)));
 
     private static void CheckStructure(INamedTypeSymbol type)
     {
-        CheckUnion(type, GetLocation(type));
+        SupportRules.CheckUnion(type, DeclarationRules.GetLocation(type));
 
         if (type.TypeKind == TypeKind.Struct && !type.IsReadOnly)
-            throw UnsupportedException.Create(UnsupportedCode.MutableStructure, $"The structure {type.ToDisplayString()} is not readonly.", GetLocation(type));
+            throw UnsupportedException.Create(UnsupportedCode.MutableStructure, $"The structure {type.ToDisplayString()} is not readonly.", DeclarationRules.GetLocation(type));
     }
 
-    private static void CheckUnion(INamedTypeSymbol type, Location location)
-    {
-        if (type.IsUnion)
-            throw UnsupportedException.Create(UnsupportedCode.UnionType, $"The union {type.ToDisplayString()} is not supported.", location);
-    }
+    /// <inheritdoc/>
+    public Unsupported? GetGenerationFailure(IMethodSymbol method)
+        => GeneratedDeclarations.GetDeclarationFailure(method);
 
-    private static UnsupportedException UnsupportedKind(ISymbol symbol)
-        => UnsupportedException.Create(UnsupportedCode.UnsupportedSymbolKind, $"The symbol {symbol.ToDisplayString()} is not a class, a record, an interface, an enum, a readonly structure or a delegate type.", GetLocation(symbol));
+    /// <inheritdoc/>
+    public void WriteValue(DafnyWriter writer, IOperation operation)
+        => Expressions.WriteExpressionValue(writer, operation);
 }

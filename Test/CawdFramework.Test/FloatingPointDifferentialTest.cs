@@ -6,6 +6,8 @@ using System.Globalization;
 using System.Linq;
 using System.Text;
 using CSharpV.Cawd.Translation;
+using CSharpV.Cawd.Translation.Analysis;
+using CSharpV.Cawd.Translation.Core;
 using NUnit.Framework;
 
 // These tests compare the definitions of the floating-point model with .NET: for each operation whose result the model determines, such as a special value,
@@ -257,7 +259,7 @@ internal class FloatingPointDifferentialTest
         => Builder.GetName(IdentifierKind.Method, signature);
 
     private static string Literal(double value, string size = "64")
-        => TranslationSession.FormatFloat(value, size);
+        => ValueText.FormatFloat(value, size);
 
     private static string Integer(long value)
         => value.ToString(CultureInfo.InvariantCulture);

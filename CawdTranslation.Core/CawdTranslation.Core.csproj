@@ -1,0 +1,18 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+    <Import Project="..\CawdTranslation.Library.props" />
+
+    <PropertyGroup>
+        <AssemblyName>CSharpV.Cawd.Translation.Core</AssemblyName>
+        <RootNamespace>CSharpV.Cawd.Translation.Core</RootNamespace>
+        <Title>C#V Translation for Contract Analysis With Dafny, Core</Title>
+        <Description>The part of the C#V translation library for names, text and the description of the framework.</Description>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="CSharpV.Cawd.Translation.Analysis" />
+        <InternalsVisibleTo Include="CSharpV.Cawd.Translation.Expressions" />
+        <InternalsVisibleTo Include="CSharpV.Cawd.Translation.Statements" />
+    </ItemGroup>
+
+</Project>

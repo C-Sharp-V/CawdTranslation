@@ -1,0 +1,28 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+    <Import Project="..\CawdTranslation.Library.props" />
+
+    <PropertyGroup>
+        <AssemblyName>CSharpV.Cawd.Translation.Analysis</AssemblyName>
+        <RootNamespace>CSharpV.Cawd.Translation.Analysis</RootNamespace>
+        <Title>C#V Translation for Contract Analysis With Dafny, Analysis</Title>
+        <Description>The part of the C#V translation library for the analysis of C# code.</Description>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="C-Sharp-V.ContractCatalog-Debug" Version="4.0.1" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" />
+        <PackageReference Include="C-Sharp-V.ContractCatalog" Version="4.0.1" Condition="'$(Configuration)|$(Platform)'!='Debug|x64'" />
+        <PackageReference Include="C-Sharp-V.DataModel-Debug" Version="7.0.0" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" />
+        <PackageReference Include="C-Sharp-V.DataModel" Version="7.0.0" Condition="'$(Configuration)|$(Platform)'!='Debug|x64'" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\CawdTranslation.Core\CawdTranslation.Core.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="CSharpV.Cawd.Translation.Expressions" />
+        <InternalsVisibleTo Include="CSharpV.Cawd.Translation.Statements" />
+    </ItemGroup>
+
+</Project>

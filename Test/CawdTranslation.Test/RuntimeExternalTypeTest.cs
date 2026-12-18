@@ -2,6 +2,7 @@ namespace CSharpV.Cawd.Translation.Test;
 
 using System;
 using System.Linq;
+using CSharpV.Cawd.Translation.Core;
 using Microsoft.CodeAnalysis;
 using NUnit.Framework;
 
@@ -67,7 +68,7 @@ internal class RuntimeExternalTypeTest
     public void TestBuildingFramework()
     {
         Compilation Compilation = Sample.CreateNetCompilation(CreateSource(EnumBody));
-        using TranslationSession Session = new(new TranslatorOptions(), TestFramework.CreateDescription(), [Compilation]) { IsBuildingFramework = true };
+        using TranslationSession Session = new(new TranslatorOptions(), TestFramework.CreateDescription(), [Compilation], isBuildingFramework: true);
         TranslationResult Result = Session.Run([GetUser(Compilation)]);
 
         Assert.That(Result.UnsupportedFeature.Message, Is.EqualTo(EnumUnsupported), "A .NET type is never an external type when the framework is built.");

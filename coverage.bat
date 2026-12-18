@@ -1,6 +1,6 @@
 @echo off
 rem Measures the coverage of the translation library, then its mutation score with Stryker.
-rem   coverage.bat        runs the fast tests only, those of the project given to Stryker.
+rem   coverage.bat        runs the fast tests only, those of the projects given to Stryker.
 rem   coverage.bat all    runs the tests of the solution, including those that run Dafny, and merges their coverage.
 
 setlocal
@@ -10,12 +10,11 @@ if "%SCOPE%"=="" set SCOPE=fast
 if /I not "%SCOPE%"=="fast" if /I not "%SCOPE%"=="all" goto error_usage
 
 set PROJECTNAME=CawdTranslation
-set TESTPROJECTNAME=%PROJECTNAME%.Test
+rem Each test project is given to Stryker with the assembly it tests, named in its configuration file.
+set TESTPROJECTNAMES=%PROJECTNAME%.Core.Test %PROJECTNAME%.Analysis.Test %PROJECTNAME%.Expressions.Test %PROJECTNAME%.Statements.Test %PROJECTNAME%.Test
 set PLATFORM=x64
 set CONFIGURATION=Debug
 set FRAMEWORK=net10.0
-set RESULTFILENAME=Coverage-%PROJECTNAME%.xml
-set RESULTFILEPATH="%~dp0Test\%TESTPROJECTNAME%\bin\%PLATFORM%\%CONFIGURATION%\%FRAMEWORK%\%RESULTFILENAME%"
 set RESULTDIRECTORY=.\TestResults\Coverage
 
 set REPORTGENERATOR_VERSION=5.4.1
@@ -27,40 +26,48 @@ dotnet tool install -g dotnet-stryker --version 4.16.0
 
 if not exist %REPORTGENERATOR_EXE% goto error_package_not_found
 
-if exist ".\Test\%TESTPROJECTNAME%\publish" rd /S /Q ".\Test\%TESTPROJECTNAME%\publish"
+for %%T in (%TESTPROJECTNAMES%) do (
+    if exist ".\Test\%%T\publish" rd /S /Q ".\Test\%%T\publish"
+    dotnet build ./Test/%%T /p:Platform=%PLATFORM% -c %CONFIGURATION% -f %FRAMEWORK%
+    if exist .\Test\%%T\*.log del .\Test\%%T\*.log
+)
 
-dotnet build ./Test/%TESTPROJECTNAME% /p:Platform=%PLATFORM% -c %CONFIGURATION% -f %FRAMEWORK%
-
-if exist .\Test\%TESTPROJECTNAME%\*.log del .\Test\%TESTPROJECTNAME%\*.log
-if exist %RESULTFILEPATH% del %RESULTFILEPATH%
+if exist %RESULTDIRECTORY% rd /S /Q %RESULTDIRECTORY%
+set REPORTS="%RESULTDIRECTORY%\*.cobertura.xml"
 
 if /I "%SCOPE%"=="all" goto test_all
 
-dotnet test --project ./Test/%TESTPROJECTNAME% -c %CONFIGURATION% -p:Platform=%PLATFORM% --output Detailed --coverage --coverage-output-format cobertura --coverage-output %RESULTFILEPATH%
-if errorlevel 1 goto error_tests_failed
-set REPORTS=%RESULTFILEPATH%
+for %%T in (%TESTPROJECTNAMES%) do (
+    dotnet test --project ./Test/%%T -c %CONFIGURATION% -p:Platform=%PLATFORM% --output Detailed --results-directory %RESULTDIRECTORY% --coverage --coverage-output-format cobertura
+    if errorlevel 1 goto error_tests_failed
+)
 goto report
 
 :test_all
 rem The limit on the number of tests that run in parallel applies to each project, so the projects run one after another. Each one writes its own report.
-if exist %RESULTDIRECTORY% rd /S /Q %RESULTDIRECTORY%
 dotnet test -c %CONFIGURATION% --output Detailed --max-parallel-test-modules 1 --results-directory %RESULTDIRECTORY% --coverage --coverage-output-format cobertura
 if errorlevel 1 goto error_tests_failed
-set REPORTS="%RESULTDIRECTORY%\*.cobertura.xml"
 
 :report
 
-%REPORTGENERATOR_EXE% -reports:%REPORTS% -targetdir:.\CoverageReports -reporttypes:Html;TextSummary "-assemblyfilters:+CSharpV.Cawd.Translation" "-filefilters:-*.g.cs"
+%REPORTGENERATOR_EXE% -reports:%REPORTS% -targetdir:.\CoverageReports -reporttypes:Html;TextSummary "-assemblyfilters:+CSharpV.Cawd.Translation;+CSharpV.Cawd.Translation.*" "-filefilters:-*.g.cs"
 
-dotnet stryker --test-project ".\Test\%TESTPROJECTNAME%\%TESTPROJECTNAME%.csproj" --config-file ".\Test\%TESTPROJECTNAME%\stryker-config.json" --configuration:%CONFIGURATION% --reporter progress --reporter html --reporter json --output ".\Test\%TESTPROJECTNAME%"
-if exist .\Test\%TESTPROJECTNAME%\.gitignore del .\Test\%TESTPROJECTNAME%\.gitignore
+rem Stryker runs in the folder of each test project: in the folder of the solution, it would run the tests of all projects, including those that run Dafny.
+for %%T in (%TESTPROJECTNAMES%) do (
+    pushd ".\Test\%%T"
+    rem A run that fails leaves the report of an earlier run, which the summary below would show as current.
+    if exist reports rd /S /Q reports
+    dotnet stryker --config-file stryker-config.json --configuration:%CONFIGURATION% --reporter progress --reporter html --reporter json --output .
+    popd
+    if exist .\Test\%%T\.gitignore del .\Test\%%T\.gitignore
+)
 
 echo.
 echo Coverage:
 if exist .\CoverageReports\Summary.txt findstr /C:"coverage: " .\CoverageReports\Summary.txt
 echo Mutation Score:
 rem The score is printed once all runs are over, since the output of the runs is too long to find them. Errors and ignored mutants are not part of the score.
-powershell -NoProfile -Command "foreach ($Name in @('\')) { $Path = '.\Test\%TESTPROJECTNAME%' + $Name + 'reports\mutation-report.json'; if (-not (Test-Path $Path)) { Write-Host ('  %PROJECTNAME%: no mutation report'); continue }; $Count = @{}; foreach ($File in (Get-Content -Raw $Path | ConvertFrom-Json).files.PSObject.Properties) { foreach ($Mutant in $File.Value.mutants) { $Count[$Mutant.status] = 1 + $Count[$Mutant.status] } }; $Detected = [int]$Count['Killed'] + [int]$Count['Timeout']; $Total = $Detected + [int]$Count['Survived'] + [int]$Count['NoCoverage']; $Score = if ($Total -gt 0) { (100 * $Detected / $Total).ToString('F2') + '%%' } else { 'n/a' }; Write-Host ('  {0}: {1} ({2} killed, {3} timeout, {4} survived, {5} no coverage)' -f $Score, '%PROJECTNAME%', [int]$Count['Killed'], [int]$Count['Timeout'], [int]$Count['Survived'], [int]$Count['NoCoverage']) }"
+powershell -NoProfile -Command "foreach ($Name in '%TESTPROJECTNAMES%'.Split(' ')) { $Path = '.\Test\' + $Name + '\reports\mutation-report.json'; if (-not (Test-Path $Path)) { Write-Host ('  ' + $Name + ': no mutation report'); continue }; $Count = @{}; foreach ($File in (Get-Content -Raw $Path | ConvertFrom-Json).files.PSObject.Properties) { foreach ($Mutant in $File.Value.mutants) { $Count[$Mutant.status] = 1 + $Count[$Mutant.status] } }; $Detected = [int]$Count['Killed'] + [int]$Count['Timeout']; $Total = $Detected + [int]$Count['Survived'] + [int]$Count['NoCoverage']; $Score = if ($Total -gt 0) { (100 * $Detected / $Total).ToString('F2') + '%%' } else { 'n/a' }; Write-Host ('  {0}: {1} ({2} killed, {3} timeout, {4} survived, {5} no coverage)' -f $Score, $Name, [int]$Count['Killed'], [int]$Count['Timeout'], [int]$Count['Survived'], [int]$Count['NoCoverage']) }"
 
 goto end
 

@@ -2,6 +2,7 @@ namespace CSharpV.Cawd.Translation.Test;
 
 using System;
 using System.Linq;
+using CSharpV.Cawd.Translation.Core;
 using Microsoft.CodeAnalysis;
 using NUnit.Framework;
 
@@ -400,7 +401,7 @@ internal class ExternalTypeTest
         IMethodSymbol Method = Type.GetMembers(methodName).OfType<IMethodSymbol>().Single();
         using TranslationSession Session = new(new TranslatorOptions(), TestFramework.CreateDescription(), [Application]);
 
-        Assert.That(Session.FrameworkMethodCanThrow(Method), Is.EqualTo(expected));
+        Assert.That(Session.Catalog.FrameworkMethodCanThrow(Method), Is.EqualTo(expected));
     }
 
     [Test]

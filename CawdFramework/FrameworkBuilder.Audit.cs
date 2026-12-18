@@ -6,6 +6,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text;
 using CSharpV.Cawd.Translation;
+using CSharpV.Cawd.Translation.Core;
 using Microsoft.CodeAnalysis;
 
 /// <content>
@@ -39,7 +40,7 @@ internal sealed partial class FrameworkBuilder
 
         // The session doesn't build the framework, so that the .NET assemblies can be external, as when the translation library translates code.
         using TranslationSession Session = new(new TranslatorOptions(), framework, []);
-        List<INamedTypeSymbol> AuditedList = [.. GetPublicTypes(references).Where(p => framework.IsRuntimeAssembly(p.ContainingAssembly.Identity.Name) && p.TypeKind != TypeKind.Delegate && Session.IsOfExternalAssembly(p)).OrderBy(GetId, StringComparer.Ordinal)];
+        List<INamedTypeSymbol> AuditedList = [.. GetPublicTypes(references).Where(p => framework.IsRuntimeAssembly(p.ContainingAssembly.Identity.Name) && p.TypeKind != TypeKind.Delegate && Session.Externals.IsOfExternalAssembly(p)).OrderBy(GetId, StringComparer.Ordinal)];
         List<INamedTypeSymbol> ReviewedList = [.. AuditedList.Where(p => !AcceptedSet.Contains(GetId(p)))];
         HashSet<string> FlaggableAcceptedSet = [.. AuditedList.Where(IsFlaggable).Select(GetId).Where(AcceptedSet.Contains)];
         List<string> NotFlaggedList = [.. AcceptedSet.Where(p => !FlaggableAcceptedSet.Contains(p)).Order(StringComparer.Ordinal)];

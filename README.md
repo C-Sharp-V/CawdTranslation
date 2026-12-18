@@ -14,8 +14,13 @@ Dafny verifies what C# cannot: preconditions and postconditions, invariants, and
 | Project | Content |
 | ------- | ------- |
 | `CawdTranslation` | The translation library, `CSharpV.Cawd.Translation`, packaged as `C-Sharp-V.CawdTranslation`. It translates Roslyn compilations to Dafny files, and embeds the CAWD framework. |
+| `CawdTranslation.Core`, `CawdTranslation.Analysis`, `CawdTranslation.Expressions`, `CawdTranslation.Statements` | The internal assemblies of the translation library, in the same package. |
 | `CawdFramework` | The framework builder, `CSharpV.Cawd.Framework`, a .NET 10 tool that builds the CAWD framework. It is not packaged. |
-| `Test/CawdTranslation.Test` | The tests of the translation library that don't run Dafny. |
+| `Test/CawdTranslation.Core.Test` | The tests of the `Core` assembly of the translation library. |
+| `Test/CawdTranslation.Analysis.Test` | The tests of the `Analysis` assembly of the translation library. |
+| `Test/CawdTranslation.Expressions.Test` | The tests of the `Expressions` assembly of the translation library. |
+| `Test/CawdTranslation.Statements.Test` | The tests of the `Statements` assembly of the translation library. |
+| `Test/CawdTranslation.Test` | The tests of the translation library that translate whole programs, and don't run Dafny. |
 | `Test/CawdTranslation.Dafny.Test` | The tests that verify the translated code with Dafny, without the framework. |
 | `Test/CawdFramework.Test` | The tests of the framework builder, and the end-to-end tests. |
 | `Test/CawdTranslation.CSharpV.Test` | The tests of the C#V extensions, such as the `implies` operator, with the Roslyn assemblies of the C#V compiler in place of the stock ones. |

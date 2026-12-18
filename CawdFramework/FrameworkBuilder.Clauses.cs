@@ -6,6 +6,7 @@ using System.Collections.Immutable;
 using System.Linq;
 using System.Text.RegularExpressions;
 using CSharpV.Cawd.Translation;
+using CSharpV.Cawd.Translation.Core;
 using Microsoft.CodeAnalysis;
 
 /// <content>
@@ -38,18 +39,18 @@ internal sealed partial class FrameworkBuilder
     /// redeclaration.</exception>
     private ImmutableArray<ManifestMemberClauses> GetMemberClauses(FrameworkDescription framework, List<(ManifestType Declared, INamedTypeSymbol Symbol)> typeList)
     {
-        using TranslationSession Session = new(new TranslatorOptions(), framework, []) { IsBuildingFramework = true };
+        using TranslationSession Session = new(new TranslatorOptions(), framework, [], isBuildingFramework: true);
         List<ManifestMemberClauses> MemberList = [];
 
         foreach (INamedTypeSymbol Symbol in typeList.Where(p => p.Declared.IsModeled && p.Declared.IsDerivable).Select(p => p.Symbol))
         {
-            string TraitName = Session.GetFrameworkTypeNames(Symbol)[0];
+            string TraitName = Session.Names.GetFrameworkTypeNames(Symbol)[0];
             DafnyWriter Redeclarations = new();
             DafnyWriter TypeArguments = new();
             bool IsFirst = true;
 
-            Session.WriteInheritedFrameworkMembers(Redeclarations, Symbol, new HashSet<ISymbol>(SymbolEqualityComparer.Default), Counterpart.Approximate, ref IsFirst);
-            Session.WriteOwnTypeArguments(TypeArguments, Symbol, Counterpart.Approximate);
+            Session.Redeclarations.WriteInheritedFrameworkMembers(Redeclarations, Symbol, new HashSet<ISymbol>(SymbolEqualityComparer.Default), Counterpart.Approximate, ref IsFirst);
+            Session.Types.WriteOwnTypeArguments(TypeArguments, Symbol, Counterpart.Approximate);
 
             List<string> TypeParameterNames = GetListNames(TypeArguments.Text, 0, isTypeParameterList: true, out _);
 
@@ -74,14 +75,14 @@ internal sealed partial class FrameworkBuilder
                 continue;
 
             List<string> ModelTypeParameterNames = GetListNames(Text, Trait.Index + Trait.Length, isTypeParameterList: true, out _);
-            IEnumerable<IMethodSymbol> Members = session.GetFrameworkMembers(type)
+            IEnumerable<IMethodSymbol> Members = session.FrameworkTypes.GetFrameworkMembers(type)
                                                         .Concat(type.GetMembers().OfType<IMethodSymbol>().Where(p => framework.IsFunction(p, out _)))
                                                         .Where(p => !p.IsStatic && p.MethodKind != MethodKind.Constructor)
                                                         .Distinct<IMethodSymbol>(SymbolEqualityComparer.Default);
 
             foreach (IMethodSymbol Member in Members)
             {
-                string Name = session.GetFrameworkMemberName(Member);
+                string Name = session.Names.GetFrameworkMemberName(Member);
 
                 if (!TryGetDeclarationClauses(TraitBody, Name, out List<string> ModelNames, out List<string> ClauseList) || ClauseList.Count == 0)
                     continue;
@@ -101,7 +102,7 @@ internal sealed partial class FrameworkBuilder
                 for (int i = 0; i < ModelNames.Count; i++)
                     NameTable[ModelNames[i]] = RedeclarationNames[i];
 
-                memberList.Add(new ManifestMemberClauses(GetId(Member), [.. ClauseList.Select(p => TranslationSession.ReplaceNames(p, NameTable))]));
+                memberList.Add(new ManifestMemberClauses(GetId(Member), [.. ClauseList.Select(p => RedeclarationWriter.ReplaceNames(p, NameTable))]));
             }
         }
     }
@@ -111,7 +112,7 @@ internal sealed partial class FrameworkBuilder
     private static void AddConstructorClauses(List<ManifestMemberClauses> memberList, TranslationSession session, INamedTypeSymbol type, DafnyModel model, List<string> typeParameterNames)
     {
         string Text = CommentRegex.Replace(model.Content, " ");
-        string ClassName = session.GetFrameworkTypeNames(type)[1];
+        string ClassName = session.Names.GetFrameworkTypeNames(type)[1];
 
         foreach (Match Class in TypeDeclarationRegex.Matches(Text).Where(p => p.Groups["Name"].Value == ClassName))
         {
@@ -120,14 +121,14 @@ internal sealed partial class FrameworkBuilder
 
             List<string> ModelTypeParameterNames = GetListNames(Text, Class.Index + Class.Length, isTypeParameterList: true, out _);
 
-            foreach (IMethodSymbol Constructor in session.GetFrameworkMembers(type).Where(p => p.MethodKind == MethodKind.Constructor))
+            foreach (IMethodSymbol Constructor in session.FrameworkTypes.GetFrameworkMembers(type).Where(p => p.MethodKind == MethodKind.Constructor))
             {
-                string Name = session.GetFrameworkMemberName(Constructor);
+                string Name = session.Names.GetFrameworkMemberName(Constructor);
 
                 if (!TryGetDeclarationClauses(ClassBody, Name, out List<string> ModelNames, out List<string> ClauseList) || ClauseList.Count == 0)
                     continue;
 
-                List<string> ParameterNames = [.. Constructor.Parameters.Select(session.GetParameterName)];
+                List<string> ParameterNames = [.. Constructor.Parameters.Select(session.Names.GetParameterName)];
 
                 if (ModelNames.Count != ParameterNames.Count || ModelTypeParameterNames.Count != typeParameterNames.Count)
                     throw new BuilderException(BuilderExitCode.InvalidInput, $"The declaration of '{Name}' in '{model.Path}' doesn't have the parameters of the constructor that the translation library redeclares");
@@ -143,7 +144,7 @@ internal sealed partial class FrameworkBuilder
                 for (int i = 0; i < ModelNames.Count; i++)
                     NameTable[ModelNames[i]] = ParameterNames[i];
 
-                memberList.Add(new ManifestMemberClauses(GetId(Constructor), [.. ClauseList.Select(p => TranslationSession.ReplaceNames(p, NameTable))]));
+                memberList.Add(new ManifestMemberClauses(GetId(Constructor), [.. ClauseList.Select(p => RedeclarationWriter.ReplaceNames(p, NameTable))]));
             }
         }
     }

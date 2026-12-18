@@ -16,9 +16,9 @@ This is a proof of concept. Not all C# code can be translated, and in fact initi
 
 ## Architecture
 
-The translation library is a .NET library targeting .NET Standard 2.0 (since one of its clients is a Roslyn analyzer).
+The translation library is a .NET library targeting .NET 10.
 
-The library supports Roslyn version 5.3, and converts to Dafny version 4.11.
+The library supports Roslyn version 5.12, and converts to Dafny version 4.11.
 
 The library provides the following classes:
 + `TranslatorFactory`: this class is used to create instances of `Translator`.
@@ -26,6 +26,15 @@ The library provides the following classes:
 + `TranslatorOptions`: this class holds the options of a translation.
 
 All classes are grouped in the `CSharpV.Cawd.Translation` namespace.
+
+The library is made of five assemblies, released together in one package. Each assembly refers only to those above it in this list:
++ `CSharpV.Cawd.Translation.Core`: names, Dafny text, the framework manifest and unsupported features.
++ `CSharpV.Cawd.Translation.Analysis`: questions about C# code, whose answers are not Dafny text.
++ `CSharpV.Cawd.Translation.Expressions`: the translation of types and expressions.
++ `CSharpV.Cawd.Translation.Statements`: the translation of statements, assignments and lambdas.
++ `CSharpV.Cawd.Translation`, the main assembly: the translation of type declarations and their members, and the entry points of the library, `TranslatorFactory` and `Translator`.
+
+A client uses the main assembly. The public types that the other assemblies need, such as `TranslatorOptions` and `Unsupported`, are declared in `CSharpV.Cawd.Translation.Core`, in the `CSharpV.Cawd.Translation` namespace, and the main assembly forwards them. The other assemblies have no public type, and the namespace of an internal type is the name of its assembly.
 
 ### CAWD Framework
 

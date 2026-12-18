@@ -2,6 +2,7 @@ namespace CSharpV.Cawd.Translation;
 
 using System;
 using System.IO;
+using CSharpV.Cawd.Translation.Core;
 using Microsoft.CodeAnalysis;
 
 /// <summary>

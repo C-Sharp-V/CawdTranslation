@@ -4,8 +4,8 @@
         <FrameworkManifestPath>$(MSBuildThisFileDirectory)..\CawdTranslation\Resources\CawdFramework.json</FrameworkManifestPath>
     </PropertyGroup>
 
-    <!-- Tests that use the embedded framework fail when it was built with another version of the contract catalog than the one the translation library references. -->
-    <Target Name="CheckFrameworkCatalogVersion" AfterTargets="ResolvePackageAssets" Condition="Exists('$(FrameworkManifestPath)')">
+    <!-- Tests that use the embedded framework fail when it was built with another version of the contract catalog than the one the translation library references. A project whose tests don't use it sets IsFrameworkUsed to false. -->
+    <Target Name="CheckFrameworkCatalogVersion" AfterTargets="ResolvePackageAssets" Condition="Exists('$(FrameworkManifestPath)') And '$(IsFrameworkUsed)' != 'false'">
         <ItemGroup>
             <_CatalogPackage Include="@(RuntimeCopyLocalItems)" Condition="'%(NuGetPackageId)' == 'C-Sharp-V.ContractCatalog' Or '%(NuGetPackageId)' == 'C-Sharp-V.ContractCatalog-Debug'" />
         </ItemGroup>

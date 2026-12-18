@@ -5,7 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Encodings.Web;
 using System.Text.Json;
-using CSharpV.Cawd.Translation;
+using CSharpV.Cawd.Translation.Core;
 
 /// <summary>
 /// Writes the framework manifest in UTF-8 without byte order mark, indented with 2 spaces, with Windows line endings (see the Framework Manifest and Output Files

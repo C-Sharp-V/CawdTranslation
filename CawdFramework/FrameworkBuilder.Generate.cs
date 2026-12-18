@@ -6,6 +6,9 @@ using System.Collections.Immutable;
 using System.Linq;
 using System.Text.RegularExpressions;
 using CSharpV.Cawd.Translation;
+using CSharpV.Cawd.Translation.Analysis;
+using CSharpV.Cawd.Translation.Core;
+using CSharpV.Cawd.Translation.Expressions;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
@@ -44,7 +47,7 @@ internal sealed partial class FrameworkBuilder
     /// <returns>The generated files, with their path in the temporary directory.</returns>
     private List<(string Path, string Content)> GenerateDeclarations(FrameworkDescription framework, List<(ManifestType Declared, INamedTypeSymbol Symbol)> typeList, List<string> excludedList)
     {
-        using TranslationSession Session = new(new TranslatorOptions(), framework, []) { IsBuildingFramework = true };
+        using TranslationSession Session = new(new TranslatorOptions(), framework, [], isBuildingFramework: true);
         List<(string Path, string Content)> FileList = [];
         List<INamedTypeSymbol> ModeledList = [.. typeList.Where(p => p.Declared.IsModeled).Select(p => p.Symbol)];
 
@@ -52,18 +55,18 @@ internal sealed partial class FrameworkBuilder
         {
             if (Declared.IsModeled)
             {
-                ImmutableArray<string> TypeNames = Session.GetFrameworkTypeNames(Symbol);
-                ImmutableArray<IMethodSymbol> Members = Session.GetFrameworkMembers(Symbol);
+                ImmutableArray<string> TypeNames = Session.Names.GetFrameworkTypeNames(Symbol);
+                ImmutableArray<IMethodSymbol> Members = Session.FrameworkTypes.GetFrameworkMembers(Symbol);
 
-                CheckModelNames(Session, framework, Symbol, TypeNames, [.. ModeledList.Where(p => Session.GetFrameworkTypeNames(p).Intersect(TypeNames, StringComparer.Ordinal).Any())]);
+                CheckModelNames(Session, framework, Symbol, TypeNames, [.. ModeledList.Where(p => Session.Names.GetFrameworkTypeNames(p).Intersect(TypeNames, StringComparer.Ordinal).Any())]);
 
                 ImmutableHashSet<string> ModelNameSet = GetModelNames(TypeNames);
 
-                excludedList.AddRange(Members.Where(p => !ModelNameSet.Contains(Session.GetFrameworkMemberName(p))).Select(GetId));
+                excludedList.AddRange(Members.Where(p => !ModelNameSet.Contains(Session.Names.GetFrameworkMemberName(p))).Select(GetId));
                 continue;
             }
 
-            string Content = Session.GenerateFrameworkType(Symbol, out string FileName, out ImmutableArray<ExcludedMember> ExcludedMembers);
+            string Content = Session.FrameworkTypes.GenerateFrameworkType(Symbol, out string FileName, out ImmutableArray<ExcludedMember> ExcludedMembers);
 
             foreach (ExcludedMember Member in ExcludedMembers)
             {
@@ -97,21 +100,21 @@ internal sealed partial class FrameworkBuilder
     // ReadOnlySpan<T> or Span<T>.
     private static HashSet<string> GetAllowedNames(TranslationSession session, FrameworkDescription framework, INamedTypeSymbol type)
     {
-        ImmutableArray<IMethodSymbol> Members = session.GetFrameworkMembers(type);
+        ImmutableArray<IMethodSymbol> Members = session.FrameworkTypes.GetFrameworkMembers(type);
         IEnumerable<IMethodSymbol> Functions = type.GetMembers().OfType<IMethodSymbol>().Where(p => framework.IsFunction(p, out _));
-        IEnumerable<IMethodSymbol> Inherited = TranslationSession.GetNetBases(type)
+        IEnumerable<IMethodSymbol> Inherited = TypeRules.GetNetBases(type)
                                                                  .Where(p => framework.IsFollowed(type, p) && framework.TryGetType(p, out _))
-                                                                 .SelectMany(p => session.GetFrameworkMembers(p).Concat(p.GetMembers().OfType<IMethodSymbol>().Where(q => framework.IsFunction(q, out _))))
+                                                                 .SelectMany(p => session.FrameworkTypes.GetFrameworkMembers(p).Concat(p.GetMembers().OfType<IMethodSymbol>().Where(q => framework.IsFunction(q, out _))))
                                                                  .Where(p => !p.IsStatic && p.MethodKind != MethodKind.Constructor);
         HashSet<string> AllowedSet = new(StringComparer.Ordinal) { ElementsName, FromElementsName };
 
-        AllowedSet.UnionWith(Members.Concat(Functions).Concat(Inherited).Select(session.GetFrameworkMemberName));
+        AllowedSet.UnionWith(Members.Concat(Functions).Concat(Inherited).Select(session.Names.GetFrameworkMemberName));
 
-        if (GetId(type) == TranslationSession.ReadOnlySpanId)
-            AllowedSet.UnionWith(TranslationSession.SpanModelNames);
+        if (GetId(type) == TypeRules.ReadOnlySpanId)
+            AllowedSet.UnionWith(SpanWriter.SpanModelNames);
 
-        if (GetId(type) == TranslationSession.WritableSpanId)
-            AllowedSet.UnionWith(TranslationSession.WritableSpanModelNames);
+        if (GetId(type) == TypeRules.WritableSpanId)
+            AllowedSet.UnionWith(SpanWriter.WritableSpanModelNames);
 
         return AllowedSet;
     }
@@ -172,7 +175,7 @@ internal sealed partial class FrameworkBuilder
     // the functions without body.
     private ImmutableArray<ManifestFunction> GetFunctionBodies(FrameworkDescription framework, ImmutableArray<ManifestFunction> functions, CSharpCompilation references)
     {
-        using TranslationSession Session = new(new TranslatorOptions(), framework, []) { IsBuildingFramework = true };
+        using TranslationSession Session = new(new TranslatorOptions(), framework, [], isBuildingFramework: true);
 
         return [.. functions.Select(p => p with { HasBody = HasModelBody(Session, p, references) })];
     }
@@ -182,8 +185,8 @@ internal sealed partial class FrameworkBuilder
         if (DocumentationCommentId.GetFirstSymbolForDeclarationId(function.Id, references) is not IMethodSymbol Method)
             return false;
 
-        string Name = session.GetFrameworkMemberName(Method);
-        IEnumerable<string> Bodies = inputs.Models.SelectMany(p => GetTypeBodies(p.Content, session.GetFrameworkTypeNames(Method.ContainingType)));
+        string Name = session.Names.GetFrameworkMemberName(Method);
+        IEnumerable<string> Bodies = inputs.Models.SelectMany(p => GetTypeBodies(p.Content, session.Names.GetFrameworkTypeNames(Method.ContainingType)));
 
         return Bodies.Any(p => FunctionDeclarationRegex.Matches(p).Any(q => q.Groups["Name"].Value == Name && TryGetBody(p, q.Index + q.Length, out _)));
     }
@@ -192,7 +195,7 @@ internal sealed partial class FrameworkBuilder
     // that derives from it, or an empty string if there is none.
     private static string CreateDerivableProbe(FrameworkDescription framework, List<(ManifestType Declared, INamedTypeSymbol Symbol)> typeList)
     {
-        using TranslationSession Session = new(new TranslatorOptions(), framework, []) { IsBuildingFramework = true };
+        using TranslationSession Session = new(new TranslatorOptions(), framework, [], isBuildingFramework: true);
         DafnyWriter Writer = new();
         int Number = 0;
 
@@ -202,19 +205,19 @@ internal sealed partial class FrameworkBuilder
 
             Number++;
             Writer.WriteText($"class Probe{Number}", Counterpart.Approximate);
-            Session.WriteOwnTypeArguments(Writer, Symbol, Counterpart.Approximate);
-            Writer.WriteText($" extends {Session.GetFrameworkTypeNames(Symbol)[0]}", Counterpart.Approximate);
-            Session.WriteOwnTypeArguments(Writer, Symbol, Counterpart.Approximate);
+            Session.Types.WriteOwnTypeArguments(Writer, Symbol, Counterpart.Approximate);
+            Writer.WriteText($" extends {Session.Names.GetFrameworkTypeNames(Symbol)[0]}", Counterpart.Approximate);
+            Session.Types.WriteOwnTypeArguments(Writer, Symbol, Counterpart.Approximate);
             Writer.WriteLine();
             Writer.Write("{", Counterpart.Approximate);
             Writer.WriteLine();
             Writer.Indent();
-            Session.WriteInheritedFrameworkMembers(Writer, Symbol, new HashSet<ISymbol>(SymbolEqualityComparer.Default), Counterpart.Approximate, ref IsFirst);
+            Session.Redeclarations.WriteInheritedFrameworkMembers(Writer, Symbol, new HashSet<ISymbol>(SymbolEqualityComparer.Default), Counterpart.Approximate, ref IsFirst);
 
             foreach (IMethodSymbol Constructor in Symbol.InstanceConstructors.Where(p => !framework.GetMemberClauses(p).IsEmpty))
             {
                 Writer.WriteLine();
-                Session.WriteBaseConstructorRedeclaration(Writer, Constructor, Counterpart.Approximate);
+                Session.Redeclarations.WriteBaseConstructorRedeclaration(Writer, Constructor, Counterpart.Approximate);
             }
 
             Writer.Unindent();

@@ -1,0 +1,311 @@
+namespace CSharpV.Cawd.Translation;
+
+using System;
+using System.Collections.Generic;
+using System.Collections.Immutable;
+using System.Linq;
+using CSharpV.Cawd.Translation.Analysis;
+using CSharpV.Cawd.Translation.Core;
+using CSharpV.Cawd.Translation.Expressions;
+using CSharpV.Cawd.Translation.Statements;
+using Microsoft.CodeAnalysis;
+
+/// <summary>
+/// Generates the declarations, without body, of the types and members whose code is not translated: those of the framework, of external assemblies and of code generators (see the Generated Declarations section of the framework specification).
+/// </summary>
+/// <param name="framework">The description of the CAWD framework.</param>
+/// <param name="externals">The external types.</param>
+/// <param name="excluded">The excluded code.</param>
+/// <param name="names">The names of the translation.</param>
+/// <param name="catalog">The contracts of the catalog.</param>
+/// <param name="analysis">The analysis of methods and expressions.</param>
+/// <param name="types">Writes the types.</param>
+/// <param name="recovery">Collects the unsupported features.</param>
+/// <param name="dependencies">Records the types that the translated code depends on.</param>
+/// <param name="contracts">Translates contracts to clauses.</param>
+/// <param name="methodParts">Translates the parts of methods.</param>
+internal sealed class GeneratedDeclarationWriter(FrameworkDescription framework, ExternalTypes externals, ExcludedCode excluded, DafnyNames names, CatalogContracts catalog, MethodAnalysis analysis, TypeWriter types, ErrorRecovery recovery, DependencyTracker dependencies, ContractWriter contracts, MethodPartWriter methodParts)
+{
+    private const string FrameClauseLine = "modifies (iset o: object {:nowarn} | true)";
+
+    // The feature that prevents the generation of each member, or null for a member whose declaration can be generated.
+    private readonly Dictionary<IMethodSymbol, Unsupported?> GeneratedMemberTable = new(SymbolEqualityComparer.Default);
+
+    /// <summary>
+    /// Gets the feature that prevents the generation of the declaration of a member. The declaration is generated once, with its dependencies deferred: they are required only if the declaration can be generated, and each of them must be resolved.
+    /// </summary>
+    /// <param name="method">The member.</param>
+    /// <returns>The unsupported feature, or <see langword="null"/> if the declaration can be generated.</returns>
+    public Unsupported? GetDeclarationFailure(IMethodSymbol method)
+    {
+        IMethodSymbol Method = method.OriginalDefinition;
+
+        if (GeneratedMemberTable.TryGetValue(Method, out Unsupported? Cached))
+            return Cached;
+
+        List<INamedTypeSymbol> DependencyList = [];
+        Unsupported? Failure = null;
+
+        try
+        {
+            dependencies.RunDeferred(DependencyList, () => recovery.RunTentatively(() => WriteGeneratedMethod(new DafnyWriter(), Method, GetImplementedSignature(Method), isRedeclaration: false)));
+
+            if (DependencyList.FirstOrDefault(p => !externals.IsResolvedType(p)) is INamedTypeSymbol Unresolved)
+                throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The type {Unresolved.ToDisplayString()} has no source, and is not declared in the CAWD framework.", Location.None);
+        }
+        catch (UnsupportedException args)
+        {
+            Failure = args.Feature;
+        }
+
+        if (Failure is null)
+            foreach (INamedTypeSymbol Dependency in DependencyList)
+                dependencies.RequireType(Dependency);
+
+        GeneratedMemberTable[Method] = Failure;
+        return Failure;
+    }
+
+    /// <summary>
+    /// Writes the trait of a class, or of an interface, with the declarations of its members: <c>trait &lt;&lt;#name&gt;&gt;&lt;&lt;typeParameters&gt;&gt;
+    /// extends object, &lt;&lt;bases&gt;&gt; { &lt;&lt;methods&gt;&gt; }</c>.
+    /// </summary>
+    /// <param name="writer">The writer.</param>
+    /// <param name="type">The type.</param>
+    /// <param name="name">The name of the trait.</param>
+    /// <param name="bases">The base class and the interfaces that the trait extends.</param>
+    /// <param name="isDeclared">Whether a member of the type is declared.</param>
+    public void WriteGeneratedTrait(DafnyWriter writer, INamedTypeSymbol type, string name, IEnumerable<INamedTypeSymbol> bases, Func<IMethodSymbol, bool> isDeclared)
+    {
+        writer.WriteText($"trait {name}", Counterpart.Approximate);
+        WriteGeneratedTypeParameters(writer, [.. TypeRules.GetAllTypeParameters(type)]);
+        writer.WriteText(" extends object", Counterpart.Approximate);
+
+        foreach (INamedTypeSymbol Base in bases)
+        {
+            writer.WriteText(", ", Counterpart.Approximate);
+            types.WriteTraitType(writer, Base.WithNullableAnnotation(NullableAnnotation.NotAnnotated), Counterpart.Approximate, Location.None);
+        }
+
+        writer.WriteLine();
+        writer.Write("{", Counterpart.Approximate);
+        writer.WriteLine();
+        writer.Indent();
+
+        foreach (IMethodSymbol Method in GetSortedMembers(type).Where(p => p.MethodKind != MethodKind.Constructor && isDeclared(p)))
+            WriteGeneratedMethod(writer, Method, GetImplementedSignature(Method), isRedeclaration: false);
+
+        writer.Unindent();
+        writer.Write("}", Counterpart.Approximate);
+        writer.WriteLine();
+    }
+
+    /// <summary>
+    /// Writes the class of a class that is neither abstract nor static, with its constructors, and the redeclaration, with the <c>{:axiom}</c> attribute, of each
+    /// instance method without body of its trait and of the inherited traits, once per name.
+    /// </summary>
+    /// <param name="writer">The writer.</param>
+    /// <param name="type">The class.</param>
+    /// <param name="name">The name of the class.</param>
+    /// <param name="traitName">The name of its trait.</param>
+    /// <param name="inheritedTypes">The base classes and the interfaces whose traits the trait extends, directly or indirectly.</param>
+    /// <param name="isDeclared">Whether a member of the type is declared.</param>
+    /// <param name="isInheritedWithoutBody">Whether a member of an inherited type is declared without body.</param>
+    public void WriteGeneratedClass(DafnyWriter writer, INamedTypeSymbol type, string name, string traitName, IEnumerable<INamedTypeSymbol> inheritedTypes, Func<IMethodSymbol, bool> isDeclared, Func<IMethodSymbol, bool> isInheritedWithoutBody)
+    {
+        writer.WriteText($"class {name}", Counterpart.Approximate);
+        WriteGeneratedTypeParameters(writer, [.. TypeRules.GetAllTypeParameters(type)]);
+        writer.WriteText($" extends {traitName}", Counterpart.Approximate);
+        types.WriteOwnTypeArguments(writer, type, Counterpart.Approximate);
+        writer.WriteLine();
+        writer.Write("{", Counterpart.Approximate);
+        writer.WriteLine();
+        writer.Indent();
+
+        foreach (IMethodSymbol Constructor in GetSortedMembers(type).Where(p => p.MethodKind == MethodKind.Constructor && isDeclared(p)))
+            WriteGeneratedMethod(writer, Constructor, Constructor, isRedeclaration: false);
+
+        HashSet<string> RedeclaredSet = new(StringComparer.Ordinal);
+        IEnumerable<IMethodSymbol> OwnMethods = GetSortedMembers(type).Where(p => !p.IsStatic && p.MethodKind != MethodKind.Constructor && isDeclared(p));
+        IEnumerable<IMethodSymbol> InheritedMethods = inheritedTypes.SelectMany(GetSortedMembers).Where(p => !p.IsStatic && p.MethodKind != MethodKind.Constructor && isInheritedWithoutBody(p));
+
+        foreach (IMethodSymbol Method in OwnMethods.Concat(InheritedMethods))
+            if (RedeclaredSet.Add(names.GetName(IdentifierKind.Method, Identifiers.GetSignature(names.GetRootMethod(Method.OriginalDefinition)), Method.Name, Location.None)))
+                WriteGeneratedMethod(writer, Method.OriginalDefinition, Method, isRedeclaration: true);
+
+        writer.Unindent();
+        writer.Write("}", Counterpart.Approximate);
+        writer.WriteLine();
+    }
+
+    /// <summary>
+    /// Writes the generated declaration of a method, a constructor or an accessor, without body and without contract clause: the frame clause only, and the
+    /// <c>{:axiom}</c> attribute on a Dafny constructor and on the redeclaration of an inherited method in a class.
+    /// </summary>
+    /// <param name="writer">The writer.</param>
+    /// <param name="method">The member, which gives the names.</param>
+    /// <param name="signature">The same member, as a member of the type that inherits it, which gives the types.</param>
+    /// <param name="isRedeclaration">Whether the declaration is the redeclaration of an inherited method in a class.</param>
+    /// <exception cref="UnsupportedException">The member is an operator, a conversion or an explicit interface implementation, or a type of its signature is
+    /// not supported.</exception>
+    public void WriteGeneratedMethod(DafnyWriter writer, IMethodSymbol method, IMethodSymbol signature, bool isRedeclaration)
+    {
+        if (method.MethodKind is MethodKind.UserDefinedOperator or MethodKind.Conversion)
+            throw UnsupportedException.Create(UnsupportedCode.UserDefinedOperator, $"The user-defined operator {method.ToDisplayString()} is not supported.", Location.None);
+
+        if (method.MethodKind == MethodKind.ExplicitInterfaceImplementation)
+            throw UnsupportedException.Create(UnsupportedCode.ExplicitInterfaceImplementation, $"The explicit interface implementation {method.ToDisplayString()} is not supported.", Location.None);
+
+        // A getter of an external type is assumed to have no effect, and is declared as a function.
+        if (analysis.IsExternalGetterAccessor(method))
+        {
+            WriteExternalGetterFunction(writer, method, signature, isRedeclaration);
+            return;
+        }
+
+        INamedTypeSymbol Type = method.ContainingType;
+        bool IsConstructor = method.MethodKind == MethodKind.Constructor;
+        bool IsStructureConstructor = IsConstructor && Type.TypeKind == TypeKind.Struct;
+        bool IsThrowing = !IsConstructor && (excluded.IsExcludedMember(method) ? analysis.CanThrow(method) : catalog.FrameworkMethodCanThrow(method));
+
+        if (IsConstructor && !IsStructureConstructor)
+        {
+            writer.WriteText($"constructor {{:axiom}} {names.GetName(IdentifierKind.Constructor, Identifiers.GetMemberId(method), Type.Name, Location.None)}", Counterpart.Approximate);
+        }
+        else
+        {
+            string Name = IsStructureConstructor
+                ? names.GetName(IdentifierKind.Constructor, Identifiers.GetMemberId(method), Type.Name, Location.None)
+                : names.GetName(IdentifierKind.Method, Identifiers.GetSignature(names.GetRootMethod(method)), method.Name, Location.None);
+
+            writer.WriteText(method.IsStatic || IsStructureConstructor ? "static method " : "method ", Counterpart.Approximate);
+
+            // A static method without body that has the clauses of trusted contracts is an axiom.
+            bool IsAxiom = isRedeclaration || (method.IsStatic && excluded.IsTrustedUnverifiedMember(method));
+
+            writer.WriteText(IsAxiom ? $"{{:axiom}} {Name}" : Name, Counterpart.Approximate);
+        }
+
+        WriteGeneratedTypeParameters(writer, method.TypeParameters, IsConstructor ? null : analysis.GetNullableForms(method, Location.None));
+        types.WithNullableFormContext(signature, p =>
+        {
+            WriteGeneratedParameters(writer, method, p);
+
+            if (IsStructureConstructor)
+            {
+                writer.WriteText($" returns ({ContractConditions.ResultKeyword}: ", Counterpart.Approximate);
+                writer.Write(names.GetTypeName(Type, IdentifierKind.Datatype, Location.None), Counterpart.Approximate);
+                types.WriteOwnTypeArguments(writer, Type, Counterpart.Approximate);
+                writer.Write(")", Counterpart.Approximate);
+            }
+            else if (!IsConstructor)
+            {
+                methodParts.WriteReturns(writer, TypeRules.GetResultType(p), DeclarationRules.GetReferenceParameters(p), Counterpart.Approximate, Location.None, IsThrowing);
+            }
+        });
+
+        writer.WriteLine();
+
+        // The contracts of an unverified member are trusted: its preconditions are checked at each call, and its postconditions assumed.
+        if (excluded.IsTrustedUnverifiedMember(method))
+        {
+            contracts.WriteFrameWithContracts(writer, method, Counterpart.Approximate, IsThrowing);
+            return;
+        }
+
+        writer.Indent();
+        writer.WriteText(FrameClauseLine, Counterpart.Approximate);
+        writer.WriteLine();
+        writer.Unindent();
+    }
+
+    /// <summary>
+    /// Gets the methods of a type, in the ordinal order of their documentation comment IDs, so that the output is deterministic.
+    /// </summary>
+    /// <param name="type">The type.</param>
+    /// <returns>The methods.</returns>
+    public static IEnumerable<IMethodSymbol> GetSortedMembers(INamedTypeSymbol type)
+        => type.GetMembers().OfType<IMethodSymbol>().OrderBy(p => p.OriginalDefinition.GetDocumentationCommentId() ?? p.Name, StringComparer.Ordinal);
+
+    /// <summary>
+    /// Gets the declaration whose types a generated declaration takes: the method of a followed base that the method overrides or implements, constructed with the type arguments of that base. A method that follows no method, or several, keeps its own types.
+    /// </summary>
+    /// <param name="method">The method.</param>
+    /// <returns>The declaration.</returns>
+    /// <remarks>
+    /// The declaration whose types a generated declaration takes: the method of a followed base that it overrides or implements, constructed with the type
+    /// arguments of that base, since Dafny requires the same types, for example string? for StringComparer.GetHashCode(string), which implements
+    /// IEqualityComparer&lt;string?&gt;.GetHashCode. A method that follows no method, or several, keeps its own types.
+    /// </remarks>
+    public IMethodSymbol GetImplementedSignature(IMethodSymbol method)
+        => Identifiers.GetFollowedMethods(method, framework).ToList() is [IMethodSymbol Implemented] ? Implemented : method;
+
+    /// <summary>
+    /// Writes type parameters in angle brackets, without bounds, followed by the nullable forms of a method, if any, or nothing.
+    /// </summary>
+    /// <param name="writer">The writer.</param>
+    /// <param name="typeParameters">The type parameters.</param>
+    /// <param name="nullableForms">The nullable forms, if any.</param>
+    /// <remarks>
+    /// &lt;&lt;#T1&gt;&gt;, ..., &lt;&lt;#TN&gt;&gt; in angle brackets, without bounds, followed by the nullable forms of a method, if any, or nothing.
+    /// </remarks>
+    public void WriteGeneratedTypeParameters(DafnyWriter writer, ImmutableArray<ITypeParameterSymbol> typeParameters, List<NullableForm>? nullableForms = null)
+    {
+        if (typeParameters.IsEmpty && (nullableForms is null || nullableForms.Count == 0))
+            return;
+
+        IEnumerable<string> ParameterNames = typeParameters.Select(p => names.GetTypeParameterName(p, Location.None)).Concat((nullableForms ?? []).Select(p => p.Name));
+
+        writer.WriteText($"<{string.Join(", ", ParameterNames)}>", Counterpart.Approximate);
+    }
+
+    // function <<#name>>(): <<type>> in a trait, function {:axiom} for a redeclaration in a class and in a datatype, and static function {:axiom} for a static
+    // property, followed by reads * unless the getter reads no mutable state.
+    private void WriteExternalGetterFunction(DafnyWriter writer, IMethodSymbol method, IMethodSymbol signature, bool isRedeclaration)
+    {
+        string Name = names.GetName(IdentifierKind.Method, Identifiers.GetSignature(names.GetRootMethod(method)), method.Name, Location.None);
+        bool IsAxiom = isRedeclaration || method.IsStatic || method.ContainingType.TypeKind == TypeKind.Struct;
+
+        writer.WriteText(method.IsStatic ? "static function " : "function ", Counterpart.Approximate);
+        writer.WriteText(IsAxiom ? $"{{:axiom}} {Name}(): " : $"{Name}(): ", Counterpart.Approximate);
+        types.WriteType(writer, signature.ReturnType, Counterpart.Approximate, Location.None);
+        writer.WriteLine();
+
+        if (MethodAnalysis.IsStateFreeAccessor(method))
+            return;
+
+        writer.Indent();
+        writer.WriteText("reads *", Counterpart.Approximate);
+        writer.WriteLine();
+        writer.Unindent();
+    }
+
+    // The parameters, named after those of the member, with the types of its signature in the inheriting type. An out parameter is left out, and a ref
+    // parameter has the name of its incoming value.
+    private void WriteGeneratedParameters(DafnyWriter writer, IMethodSymbol method, IMethodSymbol signature)
+    {
+        bool IsFirst = true;
+
+        writer.Write("(", Counterpart.Approximate);
+
+        for (int i = 0; i < method.Parameters.Length; i++)
+        {
+            IParameterSymbol Parameter = method.Parameters[i];
+
+            if (Parameter.IsParams && !TypeRules.IsSupportedParamsType(Parameter.Type))
+                throw UnsupportedException.Create(UnsupportedCode.UnsupportedParameterModifier, $"The modifier of the parameter {Parameter.Name} is not supported.", Location.None);
+
+            if (Parameter.RefKind == RefKind.Out)
+                continue;
+
+            if (!IsFirst)
+                writer.WriteText(", ", Counterpart.Approximate);
+
+            IsFirst = false;
+            writer.WriteText($"{(Parameter.RefKind == RefKind.Ref ? names.GetIncomingName(Parameter) : names.GetParameterName(Parameter))}: ", Counterpart.Approximate);
+            types.WriteType(writer, signature.Parameters[i].Type, Counterpart.Approximate, Location.None);
+        }
+
+        writer.Write(")", Counterpart.Approximate);
+    }
+}
