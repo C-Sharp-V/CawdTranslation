@@ -1,10 +1,13 @@
 namespace CSharpV.Cawd.Translation.Analysis.Test;
 
+using System;
 using System.Linq;
 using CSharpV.Cawd.Translation.Analysis;
 using CSharpV.Cawd.Translation.Core;
 using CSharpV.Cawd.Translation.Test;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using NUnit.Framework;
 
 [TestFixture]
@@ -43,5 +46,74 @@ internal class DeclarationRulesTest
             Assert.That(DeclarationRules.GetCapturedParameters(Counter).Select(p => p.Parameter.Name), Is.EqualTo(["start"]));
         else
             Assert.That(() => DeclarationRules.GetCapturedParameters(Counter), Throws.TypeOf<UnsupportedException>().With.Message.EqualTo(expected));
+    }
+
+    [TestCase("init => field = value.Trim();", true, TestName = "An expression body that assigns the field.")]
+    [TestCase("init { field = value.Trim(); }", true, TestName = "A block that assigns the field.")]
+    [TestCase("init;", false, TestName = "An accessor without body.")]
+    [TestCase("init { }", false, TestName = "An empty block.")]
+    [TestCase("init { field = value; field = value; }", false, TestName = "A block with two statements.")]
+    [TestCase("init { return; }", false, TestName = "A block whose statement is not an expression.")]
+    [TestCase("init => field += value;", false, TestName = "A compound assignment.")]
+    [TestCase("init => Other = value;", false, TestName = "An assignment of another member.")]
+    public void TestNormalizingInit(string accessor, bool expected)
+    {
+        CompilationUnitSyntax Unit = SyntaxFactory.ParseCompilationUnit($"public class C {{ public string Other = string.Empty; public string P {{ get; {accessor} }} }}");
+        AccessorDeclarationSyntax Init = Unit.DescendantNodes().OfType<AccessorDeclarationSyntax>().Single(p => p.Keyword.IsKind(SyntaxKind.InitKeyword));
+
+        Assert.That(DeclarationRules.IsNormalizingInit(Init), Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void TestInstanceAndStaticFields()
+    {
+        const string Source = """
+            namespace My
+            {
+                public class Holder
+                {
+                    public int A;
+                    public static int B;
+                    public const int C = 1;
+                    public int P { get; set; }
+                    public static int Q { get; }
+                    public int R => 0;
+                }
+            }
+            """;
+
+        Compilation Compilation = Sample.CreateCompilation(source: Source);
+        INamedTypeSymbol Holder = Compilation.GetTypeByMetadataName("My.Holder") ?? throw new AssertionException("The type My.Holder is not found.");
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(DeclarationRules.GetInstanceFields(Holder).Select(p => p.Member.Name), Is.EqualTo(["A", "P"]));
+        Assert.That(DeclarationRules.GetStaticFields(Holder).Select(p => p.Member.Name), Is.EqualTo(["B", "Q"]));
+    }
+
+    [Test]
+    public void TestTypeParametersOfLocalFunctionInLambda()
+    {
+        const string Source = """
+            public class Holder
+            {
+                public int Run<T>()
+                {
+                    System.Func<int> f = () =>
+                    {
+                        int Local<U>() => 0;
+                        return Local<int>();
+                    };
+
+                    return f();
+                }
+            }
+            """;
+
+        Compilation Compilation = Sample.CreateCompilation(source: Source);
+        SyntaxTree Tree = Compilation.SyntaxTrees.Single();
+        LocalFunctionStatementSyntax Declaration = Tree.GetRoot().DescendantNodes().OfType<LocalFunctionStatementSyntax>().Single();
+        IMethodSymbol Local = Compilation.GetSemanticModel(Tree).GetDeclaredSymbol(Declaration) ?? throw new AssertionException("The local function has no symbol.");
+
+        Assert.That(DeclarationRules.GetLocalFunctionTypeParameters(Local).Select(p => p.Name), Is.EqualTo(["T", "U"]));
     }
 }
