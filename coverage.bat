@@ -62,7 +62,7 @@ if errorlevel 1 goto error_tests_failed
 
 :report
 
-%REPORTGENERATOR_EXE% -reports:%REPORTS% -targetdir:.\CoverageReports -reporttypes:Html;TextSummary "-assemblyfilters:+CSharpV.Cawd.Translation;+CSharpV.Cawd.Translation.*" "-filefilters:-*.g.cs"
+%REPORTGENERATOR_EXE% -reports:%REPORTS% -targetdir:.\CoverageReports -reporttypes:Html;TextSummary "-assemblyfilters:+CSharpV.Cawd.Translation;+CSharpV.Cawd.Translation.*;+CSharpV.Cawd.Framework" "-filefilters:-*.g.cs"
 
 rem Stryker runs in the folder of each test project: in the folder of the solution, it would run the tests of all projects, including those that run Dafny.
 for %%T in (%TESTPROJECTNAMES%) do (
