@@ -19,6 +19,14 @@ internal class ContractConditionsTest
     [TestCase("/// <precondition condition=\"other.Check() &gt; 0\" cref=\"System.ArgumentException\"/>\nprotected void Bad(Account other) { }\nprotected int Check() => 1;", "CAWD6001: The condition other.Check() > 0 of the precondition tag of My.Account.Bad(My.Account) is not valid.", TestName = "A protected method of another instance.")]
     [TestCase("/// <postcondition condition=\"(from result in Items select result).Any()\"/>\npublic void Bad() { }", "CAWD6001: The condition (from result in Items select result).Any() of the postcondition tag of My.Account.Bad() is not valid.", TestName = "A range variable named result.")]
     [TestCase("/// <precondition condition=\"o is System.Collections.Generic.List&lt;Hidden&gt;\" cref=\"System.ArgumentException\"/>\npublic void Bad(object o) { }\nprivate class Hidden { }", "CAWD6001: The condition o is System.Collections.Generic.List<Hidden> of the precondition tag of My.Account.Bad(object) is not valid.", TestName = "A type argument less accessible than the member.")]
+    [TestCase("/// <precondition condition=\"--Count &gt; 0\" cref=\"System.ArgumentException\"/>\npublic void Bad() { }", "CAWD6001: The condition --Count > 0 of the precondition tag of My.Account.Bad() is not valid.", TestName = "A decrement.")]
+    [TestCase("/// <precondition condition=\"Count-- &gt; 0\" cref=\"System.ArgumentException\"/>\npublic void Bad() { }", "CAWD6001: The condition Count-- > 0 of the precondition tag of My.Account.Bad() is not valid.", TestName = "A postfix decrement.")]
+    [TestCase("/// <precondition x:condition=\"Count &gt; 0\" cref=\"System.ArgumentException\"/>\npublic void Bad() { }", "CAWD6001: The precondition tag of My.Account.Bad() has the attribute x:condition, which is not valid.", TestName = "An attribute with a prefix.")]
+    [TestCase("/// <precondition condition=\"value &gt; 0\" accessor=\"get\" cref=\"System.ArgumentException\"/>\npublic int Bad { set { } }", "CAWD6001: The accessor attribute of the precondition tag of My.Account.Bad.set is not valid.", TestName = "A get accessor attribute on a property without get accessor.")]
+    [TestCase("/// <precondition condition=\"Count &gt; 0\" accessor=\"set\" cref=\"System.ArgumentException\"/>\npublic int Bad => 0;", "CAWD6001: The accessor attribute of the precondition tag of My.Account.Bad.get is not valid.", TestName = "A set accessor attribute on a property without set accessor.")]
+    [TestCase("/// <precondition condition=\"Make&lt;Hidden&gt;() &gt; 0\" cref=\"System.ArgumentException\"/>\npublic void Bad() { }\npublic static int Make<T>() => 0;\nprivate class Hidden { }", "CAWD6001: The condition Make<Hidden>() > 0 of the precondition tag of My.Account.Bad() is not valid.", TestName = "A type argument of a method less accessible than the member.")]
+    [TestCase("private int Hidden;\n/// <precondition condition=\"value &gt; Hidden\" accessor=\"set\" cref=\"System.ArgumentException\"/>\npublic int Bad { get; set; }", "CAWD6001: The condition value > Hidden of the precondition tag of My.Account.Bad.set is not valid.", TestName = "A private field in the precondition of a public set accessor.")]
+    [TestCase("internal class Inner\n{\nprivate int X;\n/// <precondition condition=\"X &gt; 0\" cref=\"System.ArgumentException\"/>\nprotected void Bad() { }\n}", "CAWD6001: The condition X > 0 of the precondition tag of My.Account.Inner.Bad() is not valid.", TestName = "A private field in the precondition of a protected method of an internal type.")]
     public void TestInvalidCondition(string members, string expected)
     {
         ContractConditions Conditions = CreateConditions(members, out ErrorRecovery Recovery, out IMethodSymbol Method);
@@ -40,6 +48,10 @@ internal class ContractConditionsTest
     [TestCase("/// <postcondition condition=\"Items.All(x =&gt; x is int v &amp;&amp; v &gt;= 0)\"/>\npublic void Good() { }", TestName = "A lambda parameter and a pattern variable in a postcondition.")]
     [TestCase("/// <precondition condition=\"x is T\" cref=\"System.ArgumentException\"/>\npublic void Good<T>(object x) { }", TestName = "A type parameter.")]
     [TestCase("/// <precondition condition=\"o is System.Collections.Generic.List&lt;int&gt;\" cref=\"System.ArgumentException\"/>\npublic void Good(object o) { }", TestName = "A generic type whose type arguments are accessible.")]
+    [TestCase("/// <x:precondition condition=\"false\" cref=\"System.ArgumentException\"/>\n/// <precondition condition=\"Count &gt; 0\" cref=\"System.ArgumentException\"/>\npublic void Good() { }", TestName = "A tag with a prefix, which is ignored.")]
+    [TestCase("private int Hidden;\n/// <precondition condition=\"value &gt; Hidden\" accessor=\"set\" cref=\"System.ArgumentException\"/>\npublic int Good { get; private set; }", TestName = "A private field in the precondition of a private set accessor.")]
+    [TestCase("internal class Inner\n{\nprotected int X;\n/// <precondition condition=\"X &gt; 0\" cref=\"System.ArgumentException\"/>\nprotected void Good() { }\n}", TestName = "A protected field in the precondition of a protected method of an internal type.")]
+    [TestCase("internal class Inner\n{\nprotected internal int X;\n/// <precondition condition=\"X &gt; 0\" cref=\"System.ArgumentException\"/>\nprotected void Good() { }\n}", TestName = "A protected internal field in the precondition of a protected method of an internal type.")]
     public void TestValidCondition(string members)
     {
         ContractConditions Conditions = CreateConditions(members, out ErrorRecovery Recovery, out IMethodSymbol Method);
@@ -81,9 +93,15 @@ internal class ContractConditionsTest
             """;
 
         Compilation Compilation = Sample.CreateCompilation(source: Source, isLinqReferenced: true);
-        INamedTypeSymbol Account = Compilation.GetTypeByMetadataName("My.Account") ?? throw new AssertionException("The type My.Account is not found.");
+        ISymbol Member = Compilation.GetSymbolsWithName(p => p is "Good" or "Bad", SymbolFilter.Member).Single();
 
-        method = Account.GetMembers().OfType<IMethodSymbol>().Single(p => p.Name is "Good" or "Bad");
+        // The accessor of a property is the set accessor if there is one, as the cases with an accessor attribute expect.
+        method = Member switch
+        {
+            IPropertySymbol Property => Property.SetMethod ?? Property.GetMethod ?? throw new AssertionException("The property has no accessor."),
+            IMethodSymbol Method => Method,
+            _ => throw new AssertionException("The member is not a method or a property."),
+        };
         recovery = new();
 
         return new ContractConditions(new SourceCompilations([Compilation]), recovery);
