@@ -122,6 +122,19 @@ internal class FrameworkDescriptionTest
         Assert.That(UnknownVersion, Is.Null);
     }
 
+    // An array type has no documentation identifier.
+    [Test]
+    public void TestArrayType()
+    {
+        IArrayTypeSymbol Array = Compilation.CreateArrayTypeSymbol(Compilation.GetSpecialType(SpecialType.System_Int32));
+
+        bool IsArrayDeclared = Framework.TryGetType(Array, out ManifestType? DeclaredArray);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(IsArrayDeclared, Is.False);
+        Assert.That(DeclaredArray, Is.Null);
+    }
+
     private INamedTypeSymbol GetType(string metadataName)
         => Compilation.GetTypeByMetadataName(metadataName) ?? throw new AssertionException($"The type {metadataName} is not found.");
 

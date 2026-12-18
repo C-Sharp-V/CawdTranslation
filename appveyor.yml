@@ -107,6 +107,8 @@ before_test:
 # A project with no test in the group exits with code 8, which is not an error here.
 # The projects run one after another, with at most two tests in parallel (see appveyor.runsettings): Dafny uses several
 # cores, and a proof can exceed its time limit on a busy machine.
+# Each project writes its own coverage report, and ReportGenerator merges them into the file that is sent to Codecov:
+# with a single --coverage-output path, each project would overwrite the report of the previous one.
 test_script:
   - ps: |
       if ($env:APPVEYOR_REPO_BRANCH -ne 'master') { return }
@@ -119,8 +121,13 @@ test_script:
         throw "Unknown test group '$env:TEST_GROUP'."
       }
       Write-Host "************************************************************** Starting Tests ($env:TEST_GROUP).."
-      dotnet test -c $env:CONFIGURATION --output Detailed --max-parallel-test-modules 1 --settings "$env:APPVEYOR_BUILD_FOLDER\Test\appveyor.runsettings" --results-directory . --coverage --coverage-output-format cobertura --coverage-output "Coverage-$env:APPVEYOR_PROJECT_NAME.xml" --filter $filter --ignore-exit-code 8
+      $results = "$env:APPVEYOR_BUILD_FOLDER\TestResults\Coverage"
+      dotnet test -c $env:CONFIGURATION --output Detailed --max-parallel-test-modules 1 --settings "$env:APPVEYOR_BUILD_FOLDER\Test\appveyor.runsettings" --results-directory $results --coverage --coverage-output-format cobertura --filter $filter --ignore-exit-code 8
       if ($LastExitCode -ne 0) { throw "The tests failed with exit code $LastExitCode." }
+      $reportGenerator = (Get-ChildItem -Path "packages\ReportGenerator.$env:report_generator_version\tools\net*\ReportGenerator.exe" | Select-Object -Last 1).FullName
+      & $reportGenerator "-reports:$results\*.cobertura.xml" "-targetdir:$env:APPVEYOR_BUILD_FOLDER\TestResults\Merged" -reporttypes:Cobertura "-assemblyfilters:+CSharpV.Cawd.Translation;+CSharpV.Cawd.Translation.*;+CSharpV.Cawd.Framework" "-filefilters:-*.g.cs"
+      if ($LastExitCode -ne 0) { throw "ReportGenerator failed with exit code $LastExitCode." }
+      Copy-Item "TestResults\Merged\Cobertura.xml" "Coverage-$env:APPVEYOR_PROJECT_NAME.xml"
 
 after_test:
   - if '%APPVEYOR_REPO_BRANCH%' == 'master' call after-test.bat

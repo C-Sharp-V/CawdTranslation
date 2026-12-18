@@ -125,6 +125,29 @@ internal sealed class FieldWriter(SourceCompilations sources, DafnyNames names, 
     }
 
     /// <summary>
+    /// Writes the use of a captured parameter of a primary constructor: the field that keeps its value, <c>&lt;&lt;#name&gt;&gt;</c>, or the field of the value that
+    /// replaces <c>this</c>.
+    /// </summary>
+    /// <param name="writer">The writer.</param>
+    /// <param name="parameter">The reference to the parameter.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="writer"/> or <paramref name="parameter"/> is <see langword="null"/>.</exception>
+    public void WriteCapturedParameterRead(DafnyWriter writer, IParameterReferenceOperation parameter)
+    {
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(parameter);
+
+        Counterpart NameCounterpart = Counterpart.Of(parameter.Syntax);
+
+        if (state.ThisReplacement is string Replacement)
+        {
+            writer.WriteText(Replacement, NameCounterpart);
+            writer.Write(".", NameCounterpart);
+        }
+
+        writer.Write(names.GetFieldName(parameter.Parameter), NameCounterpart);
+    }
+
+    /// <summary>
     /// Gets whether a reference is a field or an auto-property of <c>this</c> in a constructor of a structure, which is the local variable of its field.
     /// </summary>
     /// <param name="reference">The reference.</param>

@@ -9,7 +9,7 @@ using NUnit.Framework;
 [TestFixture]
 internal class ExternalTypeTest
 {
-    // The contract catalog knows version 1.0.0.0 of this assembly.
+    // The contract catalog knows versions 1.0.0.0 and 2.0.0.0 of this assembly, and the types below are those of its version 1.0.0.0.
     private const string FakeAssemblyName = "fake0123456789";
     private const string FakeVersion = "1.0.0.0";
 
@@ -54,6 +54,8 @@ internal class ExternalTypeTest
             }
 
             public record Info(int A);
+
+            public record Tagged(int A) { public int F; }
 
             public class Contract
             {
@@ -340,12 +342,13 @@ internal class ExternalTypeTest
         Assert.That(Result.UnsupportedFeature.Message, Is.EqualTo("CAWD1002: The extension member Fake0123456789.TargetExtensions.extension(Fake0123456789.Mode).Untranslatable(object) of the external type Fake0123456789.TargetExtensions has an implementation method that is not declared."));
     }
 
-    [Test]
-    public void TestNewerVersion()
+    [TestCase("1.5.0.0", "1.0.0.0")]
+    [TestCase("2.5.0.0", "2.0.0.0")]
+    public void TestNewerVersion(string version, string expectedContractVersion)
     {
-        TranslationResult Result = Translate("Target t = new Target(1); return 0;", version: "2.5.0.0");
+        TranslationResult Result = Translate("Target t = new Target(1); return 0;", version: version);
 
-        Assert.That(Result.TrustedAssemblies.Select(p => (p.Name, p.Version, p.ContractVersion)), Is.EqualTo([(FakeAssemblyName, new Version(2, 5, 0, 0), new Version(FakeVersion))]), "The contract version is the highest version that is not greater than the version of the assembly.");
+        Assert.That(Result.TrustedAssemblies.Select(p => (p.Name, p.Version, p.ContractVersion)), Is.EqualTo([(FakeAssemblyName, new Version(version), new Version(expectedContractVersion))]), "The contract version is the highest version that is not greater than the version of the assembly.");
     }
 
     [Test]
@@ -360,6 +363,7 @@ internal class ExternalTypeTest
     [TestCase("Target t = new Target(1); return 0;", "unknown0123456789", "1.0.0.0", "CAWD1002: The type Fake0123456789.Target has no source, and is not declared in the CAWD framework.")]
     [TestCase("Target t = new Target(1); return t.Field;", "fake0123456789", "1.0.0.0", "CAWD1002: The field Fake0123456789.Target.Field has no source, and is not declared in the CAWD framework.")]
     [TestCase("Target t = new Target(1); t.Untranslatable(t); return 0;", "fake0123456789", "1.0.0.0", "CAWD1002: The member Fake0123456789.Target.Untranslatable(object) has no source, and is not declared in the CAWD framework.")]
+    [TestCase("Tagged t = new Tagged(1); Tagged u = t with { F = 2 }; return u.A;", "fake0123456789", "1.0.0.0", "CAWD5017: The member F of the with expression t with { F = 2 } is not a property of Fake0123456789.Tagged with a declared accessor.")]
     public void TestUnsupported(string body, string assemblyName, string version, string expected)
         => Assert.That(Translate(body, assemblyName, version).UnsupportedFeature.Message, Is.EqualTo(expected));
 

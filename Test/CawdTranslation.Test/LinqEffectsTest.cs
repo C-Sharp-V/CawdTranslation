@@ -73,6 +73,297 @@ internal class LinqEffectsTest
             "}")));
     }
 
+    [TestCase("int c = a.Where(x => Big(x)).Count();")]
+    [TestCase("int c = a.Count(x => Big(x));")]
+    public void TestStatefulCount(string body)
+    {
+        string Big = Names.Get(IdentifierKind.Method, "Big(System.Int32)");
+        string A = Names.Get(IdentifierKind.Parameter, $"{RunId}/a");
+        string X1 = Names.Get(IdentifierKind.Parameter, $"{RunId}/1/x");
+        string C = Names.Get(IdentifierKind.Variable, $"{RunId}/c");
+
+        Assert.That(TranslateRun(body), Is.EqualTo(Lines(
+            $"var h_1: seq<int32> := {A}[..];",
+            "var h_2: int := 0;",
+            "var h_3: int := 0;",
+            "while h_3 < |h_1|",
+            "    invariant 0 <= h_3 <= |h_1|",
+            "    invariant 0 <= h_2 <= h_3",
+            "{",
+            "    var h_4: int32 := h_1[h_3];",
+            "    h_3 := h_3 + 1;",
+            $"    var {X1}: int32 := h_4;",
+            $"    var h_5: bool := {Big}({X1});",
+            "    if h_5",
+            "    {",
+            "        h_2 := h_2 + 1;",
+            "    }",
+            "}",
+            $"var {C}: int32 := (h_2 as int32);")));
+    }
+
+    [Test]
+    public void TestStatefulAll()
+    {
+        string Big = Names.Get(IdentifierKind.Method, "Big(System.Int32)");
+        string A = Names.Get(IdentifierKind.Parameter, $"{RunId}/a");
+        string K = Names.Get(IdentifierKind.Parameter, $"{RunId}/k");
+        string X1 = Names.Get(IdentifierKind.Parameter, $"{RunId}/1/x");
+        string X2 = Names.Get(IdentifierKind.Parameter, $"{RunId}/2/x");
+        string B = Names.Get(IdentifierKind.Variable, $"{RunId}/b");
+
+        Assert.That(TranslateRun("bool b = a.Where(x => Big(x)).All(x => x > k);"), Is.EqualTo(Lines(
+            $"var h_1: seq<int32> := {A}[..];",
+            "var h_2: bool := true;",
+            "var h_3: int := 0;",
+            "while h_3 < |h_1|",
+            "    invariant 0 <= h_3 <= |h_1|",
+            "{",
+            "    var h_4: int32 := h_1[h_3];",
+            "    h_3 := h_3 + 1;",
+            $"    var {X1}: int32 := h_4;",
+            $"    var h_5: bool := {Big}({X1});",
+            "    if h_5",
+            "    {",
+            $"        var {X2}: int32 := h_4;",
+            $"        if !(({X2} > {K}))",
+            "        {",
+            "            h_2 := false;",
+            "            break;",
+            "        }",
+            "    }",
+            "}",
+            $"var {B}: bool := h_2;")));
+    }
+
+    [Test]
+    public void TestStatefulContains()
+    {
+        string Big = Names.Get(IdentifierKind.Method, "Big(System.Int32)");
+        string A = Names.Get(IdentifierKind.Parameter, $"{RunId}/a");
+        string K = Names.Get(IdentifierKind.Parameter, $"{RunId}/k");
+        string X1 = Names.Get(IdentifierKind.Parameter, $"{RunId}/1/x");
+        string B = Names.Get(IdentifierKind.Variable, $"{RunId}/b");
+
+        Assert.That(TranslateRun("bool b = a.Where(x => Big(x)).Contains(k);"), Is.EqualTo(Lines(
+            $"var h_1: seq<int32> := {A}[..];",
+            $"var h_2: int32 := {K};",
+            "var h_3: bool := false;",
+            "var h_4: int := 0;",
+            "while h_4 < |h_1|",
+            "    invariant 0 <= h_4 <= |h_1|",
+            "{",
+            "    var h_5: int32 := h_1[h_4];",
+            "    h_4 := h_4 + 1;",
+            $"    var {X1}: int32 := h_5;",
+            $"    var h_6: bool := {Big}({X1});",
+            "    if h_6",
+            "    {",
+            "        if (h_5 == h_2)",
+            "        {",
+            "            h_3 := true;",
+            "            break;",
+            "        }",
+            "    }",
+            "}",
+            $"var {B}: bool := h_3;")));
+    }
+
+    [Test]
+    public void TestStatefulFirstOrDefault()
+    {
+        string Big = Names.Get(IdentifierKind.Method, "Big(System.Int32)");
+        string A = Names.Get(IdentifierKind.Parameter, $"{RunId}/a");
+        string X1 = Names.Get(IdentifierKind.Parameter, $"{RunId}/1/x");
+        string F = Names.Get(IdentifierKind.Variable, $"{RunId}/f");
+
+        Assert.That(TranslateRun("int f = a.Where(x => Big(x)).FirstOrDefault();"), Is.EqualTo(Lines(
+            $"var h_1: seq<int32> := {A}[..];",
+            "var h_2: int32 := 0;",
+            "var h_3: int := 0;",
+            "while h_3 < |h_1|",
+            "    invariant 0 <= h_3 <= |h_1|",
+            "{",
+            "    var h_4: int32 := h_1[h_3];",
+            "    h_3 := h_3 + 1;",
+            $"    var {X1}: int32 := h_4;",
+            $"    var h_5: bool := {Big}({X1});",
+            "    if h_5",
+            "    {",
+            "        h_2 := h_4;",
+            "        break;",
+            "    }",
+            "}",
+            $"var {F}: int32 := h_2;")));
+    }
+
+    [Test]
+    public void TestStatefulChain()
+    {
+        string Big = Names.Get(IdentifierKind.Method, "Big(System.Int32)");
+        string A = Names.Get(IdentifierKind.Parameter, $"{RunId}/a");
+        string X1 = Names.Get(IdentifierKind.Parameter, $"{RunId}/1/x");
+        string X2 = Names.Get(IdentifierKind.Parameter, $"{RunId}/2/x");
+        string B = Names.Get(IdentifierKind.Variable, $"{RunId}/b");
+
+        Assert.That(TranslateRun("bool b = a.Where(x => Big(x)).Select(x => x + 1).Any();"), Is.EqualTo(Lines(
+            $"var h_1: seq<int32> := {A}[..];",
+            "var h_2: bool := false;",
+            "var h_3: int := 0;",
+            "while h_3 < |h_1|",
+            "    invariant 0 <= h_3 <= |h_1|",
+            "{",
+            "    var h_4: int32 := h_1[h_3];",
+            "    h_3 := h_3 + 1;",
+            $"    var {X1}: int32 := h_4;",
+            $"    var h_5: bool := {Big}({X1});",
+            "    if h_5",
+            "    {",
+            $"        var {X2}: int32 := h_4;",
+            $"        var h_6: int32 := ({X2} + 1);",
+            "        h_2 := true;",
+            "        break;",
+            "    }",
+            "}",
+            $"var {B}: bool := h_2;")));
+    }
+
+    [Test]
+    public void TestStatefulSpreadChain()
+    {
+        string Big = Names.Get(IdentifierKind.Method, "Big(System.Int32)");
+        string List = Names.Get(IdentifierKind.Parameter, $"{RunId}/list");
+        string X1 = Names.Get(IdentifierKind.Parameter, $"{RunId}/1/x");
+        string X2 = Names.Get(IdentifierKind.Parameter, $"{RunId}/2/x");
+        string R = Names.Get(IdentifierKind.Variable, $"{RunId}/r");
+
+        Assert.That(TranslateRun("int[] r = [.. list.Where(x => Big(x)).Select(x => x + 1)];"), Is.EqualTo(Lines(
+            $"var h_1: seq<int32> := {List}.Elements();",
+            "var h_2: seq<int32> := [];",
+            "var h_3: int := 0;",
+            "while h_3 < |h_1|",
+            "    invariant 0 <= h_3 <= |h_1|",
+            "    invariant |h_2| <= h_3",
+            "{",
+            "    var h_4: int32 := h_1[h_3];",
+            "    h_3 := h_3 + 1;",
+            $"    var {X1}: int32 := h_4;",
+            $"    var h_5: bool := {Big}({X1});",
+            "    if h_5",
+            "    {",
+            $"        var {X2}: int32 := h_4;",
+            $"        var h_6: int32 := ({X2} + 1);",
+            "        h_2 := h_2 + [h_6];",
+            "    }",
+            "}",
+            "var h_7: seq<int32> := h_2;",
+            $"var {R}: array<int32> := new int32[|h_7|](i requires 0 <= i < |h_7| => h_7[i]);")));
+    }
+
+    // A Func value is stored in a temporary before the loop, and applied to each element.
+    [Test]
+    public void TestStatefulQueryWithFuncValue()
+    {
+        string Big = Names.Get(IdentifierKind.Method, "Big(System.Int32)");
+        string A = Names.Get(IdentifierKind.Parameter, $"{RunId}/a");
+        string K = Names.Get(IdentifierKind.Parameter, $"{RunId}/k");
+        string X1 = Names.Get(IdentifierKind.Parameter, $"{RunId}/1/x");
+        string X2 = Names.Get(IdentifierKind.Parameter, $"{RunId}/2/x");
+        string B = Names.Get(IdentifierKind.Variable, $"{RunId}/b");
+        string F = Names.Get(IdentifierKind.Variable, $"{RunId}/f");
+
+        Assert.That(TranslateRun("System.Func<int, bool> f = x => x > k; bool b = a.Where(x => Big(x)).Any(f);"), Is.EqualTo(Lines(
+            $"var {F}: int32 -> bool := (({X1}: int32) => ({X1} > {K}));",
+            $"var h_1: seq<int32> := {A}[..];",
+            $"var h_2: int32 -> bool := {F};",
+            "var h_3: bool := false;",
+            "var h_4: int := 0;",
+            "while h_4 < |h_1|",
+            "    invariant 0 <= h_4 <= |h_1|",
+            "{",
+            "    var h_5: int32 := h_1[h_4];",
+            "    h_4 := h_4 + 1;",
+            $"    var {X2}: int32 := h_5;",
+            $"    var h_6: bool := {Big}({X2});",
+            "    if h_6",
+            "    {",
+            "        if h_2(h_5)",
+            "        {",
+            "            h_3 := true;",
+            "            break;",
+            "        }",
+            "    }",
+            "}",
+            $"var {B}: bool := h_3;")));
+    }
+
+    // A method group is converted to a lambda stored before the loop.
+    [Test]
+    public void TestStatefulQueryWithMethodGroup()
+    {
+        string Shape = Names.Get(IdentifierKind.Trait, "T:My.Shape");
+        string Big = Names.Get(IdentifierKind.Method, "Big(System.Int32)");
+        string IsPositive = Names.Get(IdentifierKind.Method, "IsPositive(System.Int32)");
+        string A = Names.Get(IdentifierKind.Parameter, $"{RunId}/a");
+        string X1 = Names.Get(IdentifierKind.Parameter, $"{RunId}/1/x");
+        string B = Names.Get(IdentifierKind.Variable, $"{RunId}/b");
+
+        Assert.That(TranslateRun("bool b = a.Where(x => Big(x)).Any(IsPositive);"), Is.EqualTo(Lines(
+            $"var h_1: seq<int32> := {A}[..];",
+            $"var h_2: int32 -> bool := ((i_1: int32) => {Shape}.{IsPositive}(i_1));",
+            "var h_3: bool := false;",
+            "var h_4: int := 0;",
+            "while h_4 < |h_1|",
+            "    invariant 0 <= h_4 <= |h_1|",
+            "{",
+            "    var h_5: int32 := h_1[h_4];",
+            "    h_4 := h_4 + 1;",
+            $"    var {X1}: int32 := h_5;",
+            $"    var h_6: bool := {Big}({X1});",
+            "    if h_6",
+            "    {",
+            "        if h_2(h_5)",
+            "        {",
+            "            h_3 := true;",
+            "            break;",
+            "        }",
+            "    }",
+            "}",
+            $"var {B}: bool := h_3;")));
+    }
+
+    // A Func value given to Aggregate is applied to the accumulator and the element.
+    [Test]
+    public void TestStatefulAggregateWithFuncValue()
+    {
+        string Big = Names.Get(IdentifierKind.Method, "Big(System.Int32)");
+        string A = Names.Get(IdentifierKind.Parameter, $"{RunId}/a");
+        string X1 = Names.Get(IdentifierKind.Parameter, $"{RunId}/1/x");
+        string X2 = Names.Get(IdentifierKind.Parameter, $"{RunId}/2/x");
+        string Y1 = Names.Get(IdentifierKind.Parameter, $"{RunId}/1/y");
+        string G = Names.Get(IdentifierKind.Variable, $"{RunId}/g");
+        string S = Names.Get(IdentifierKind.Variable, $"{RunId}/s");
+
+        Assert.That(TranslateRun("System.Func<int, int, int> g = (x, y) => x + y; int s = a.Where(x => Big(x)).Aggregate(0, g);"), Is.EqualTo(Lines(
+            $"var {G}: (int32, int32) -> int32 := (({X1}: int32, {Y1}: int32) => ({X1} + {Y1}));",
+            $"var h_1: seq<int32> := {A}[..];",
+            "var h_2: int32 := 0;",
+            "var h_3: int := 0;",
+            "while h_3 < |h_1|",
+            "    invariant 0 <= h_3 <= |h_1|",
+            "{",
+            "    var h_4: int32 := h_1[h_3];",
+            "    h_3 := h_3 + 1;",
+            $"    var {X2}: int32 := h_4;",
+            $"    var h_5: bool := {Big}({X2});",
+            "    if h_5",
+            "    {",
+            $"        h_2 := ({G})(h_2, h_4);",
+            "    }",
+            "}",
+            $"var {S}: int32 := h_2;")));
+    }
+
     [Test]
     public void TestStatefulAggregates()
     {
@@ -152,6 +443,10 @@ internal class LinqEffectsTest
     [TestCase("while (a.Any(x => Big(x))) { break; }", UnsupportedCode.UnsupportedLinqCall, "The LINQ call a.Any(x => Big(x)), with a lambda that reads mutable state or has effects, is in the condition of a loop.")]
     [TestCase("bool b = a.Any(x => { int y = x; return Big(y); });", UnsupportedCode.LambdaWithState, "The body of the lambda x => { int y = x; return Big(y); } is not an expression or a block with only a return statement.")]
     [TestCase("System.Func<int, bool> f = y => a.Any(x => Big(x));", UnsupportedCode.LambdaWithState, "The lambda y => a.Any(x => Big(x)) contains a.Any(x => Big(x)), which reads mutable state, has an effect, or is not supported in a lambda.")]
+    [TestCase("System.Collections.Generic.IEnumerable<int> e = a; bool b = e.Where(x => Big(x)).Any();", UnsupportedCode.ArrayConversion, "The array a is converted to System.Collections.Generic.IEnumerable<int>.")]
+    [TestCase("do { } while (a.Where(x => Big(x)).Any());", UnsupportedCode.UnsupportedLinqCall, "The LINQ call a.Where(x => Big(x)).Any(), with a lambda that reads mutable state or has effects, is in the condition of a loop.")]
+    [TestCase("for (; a.Where(x => Big(x)).Any();) { }", UnsupportedCode.UnsupportedLinqCall, "The LINQ call a.Where(x => Big(x)).Any(), with a lambda that reads mutable state or has effects, is in the condition of a loop.")]
+    [TestCase("int s = a.Where(x => Big(x)).Aggregate(0, (x, y) => { int z = x + y; return z; });", UnsupportedCode.LambdaWithState, "The body of the lambda (x, y) => { int z = x + y; return z; } is not an expression or a block with only a return statement.")]
     public void TestUnsupported(string body, UnsupportedCode code, string detail)
         => Assert.That(Translate(Source(body)).UnsupportedFeature.Message, Is.EqualTo($"{Unsupported.GetIdentifier(code)}: {detail}"));
 
@@ -184,6 +479,9 @@ internal class LinqEffectsTest
                 {
                     /// <nothrow/>
                     public bool Big(int value) { ; return value > 10; }
+
+                    /// <nothrow/>
+                    public static bool IsPositive(int value) => value > 0;
 
                     /// <nothrow/>
                     public void Run(int[] a, int k, System.Collections.Generic.List<int> list)

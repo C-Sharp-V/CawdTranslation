@@ -162,6 +162,8 @@ internal class AccessTest
     [TestCase("int x = list[^1];", UnsupportedCode.RangeOrIndexFromEnd, "The index or the range of list[^1] is applied to a type other than an array, a string or a span.")]
     [TestCase("System.Index i = ^1;", UnsupportedCode.RangeOrIndexFromEnd, "The index or the range ^1 is a value of type System.Index or System.Range.")]
     [TestCase("System.Range g = 1..2;", UnsupportedCode.RangeOrIndexFromEnd, "The index or the range 1..2 is a value of type System.Index or System.Range.")]
+    [TestCase("Scaled sc = new Scaled(1) with { Twice = 2 };", UnsupportedCode.NestedInitializer, "The member Twice of the with expression new Scaled(1) with { Twice = 2 } is not a field or an auto-property.")]
+    [TestCase("Scaled sc = new Scaled(1) { Twice = 2 };", UnsupportedCode.NestedInitializer, "The member Twice in the initializer of new Scaled(1) { Twice = 2 } is not a field or an auto-property.")]
     public void TestUnsupported(string body, UnsupportedCode code, string detail)
         => Assert.That(Translate(Source(body)).UnsupportedFeature.Message, Is.EqualTo($"{Unsupported.GetIdentifier(code)}: {detail}"));
 
@@ -240,6 +242,10 @@ internal class AccessTest
             {
                 public record Point(int X, int Y) { public int Z { get; init; } }
                 public readonly record struct Size(int W, int H);
+                public readonly record struct Scaled(int W)
+                {
+                    public int Twice { get => W * 2; init { } }
+                }
                 public class Derived : Shape { public int M; }
                 public class Shape
                 {

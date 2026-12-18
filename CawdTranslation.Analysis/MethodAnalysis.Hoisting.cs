@@ -1,5 +1,6 @@
 namespace CSharpV.Cawd.Translation.Analysis;
 
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using CSharpV.Cawd.Translation.Core;
 using Microsoft.CodeAnalysis;
@@ -30,7 +31,7 @@ internal sealed partial class MethodAnalysis(FrameworkDescription framework, Sou
     /// decrement, or a LINQ call with a lambda that reads mutable state or has an effect, which is a loop in a body.
     /// </remarks>
     public IOperation? FindHoistedPart(IOperation operation, bool isEffectChecked)
-        => operation.DescendantsAndSelf().FirstOrDefault(p => IsHoistedCall(p) || p is IThrowOperation or ISwitchExpressionOperation ||
+        => operation.DescendantsAndSelf().FirstOrDefault(p => IsHoistedCall(p) || IsWidenedArrayArgument(p, out _) || p is IThrowOperation or ISwitchExpressionOperation ||
                                                               (p is IIsPatternOperation IsPattern && OperationRules.HasPatternVariables(IsPattern.Pattern)) ||
                                                               (isEffectChecked && IsFunctionExcludedPart(p)));
 
@@ -41,6 +42,34 @@ internal sealed partial class MethodAnalysis(FrameworkDescription framework, Sou
     /// <returns><see langword="true"/> if a part of the expression is hoisted; otherwise, <see langword="false"/>.</returns>
     public bool NeedsHoisting(IOperation operation)
         => FindHoistedPart(operation, isEffectChecked: false) is not null;
+
+    /// <summary>
+    /// Gets whether a value is an array whose elements are not nullable, passed to a parameter of a framework function whose elements are.
+    /// </summary>
+    /// <param name="value">The value.</param>
+    /// <param name="destination">The type of the parameter.</param>
+    /// <returns><see langword="true"/> if the value is such an argument; otherwise, <see langword="false"/>.</returns>
+    /// <remarks>
+    /// An array whose elements are not nullable passed to a parameter of a framework function whose elements are, such as a string[] to the string?[] of
+    /// string.Join: the function cannot store a null in the array, so the conversion is safe, but Dafny arrays are invariant, and the array is copied into a
+    /// temporary, which is hoisted.
+    /// </remarks>
+    public bool IsWidenedArrayArgument(IOperation value, [NotNullWhen(true)] out IArrayTypeSymbol? destination)
+    {
+        destination = null;
+
+        if (value.Parent is not IArgumentOperation { Parameter: { RefKind: RefKind.None, Type: IArrayTypeSymbol ParameterType, ContainingSymbol: IMethodSymbol Method } } ||
+            value.Type is not IArrayTypeSymbol { ElementType: { IsReferenceType: true, NullableAnnotation: not NullableAnnotation.Annotated } SourceElement } ||
+            ParameterType.ElementType is not { NullableAnnotation: NullableAnnotation.Annotated } DestinationElement ||
+            !SourceElement.WithNullableAnnotation(NullableAnnotation.Annotated).Equals(DestinationElement, SymbolEqualityComparer.IncludeNullability) ||
+            !members.IsFrameworkFunction(Method))
+        {
+            return false;
+        }
+
+        destination = ParameterType;
+        return true;
+    }
 
     /// <summary>
     /// Gets whether an operation is a call or a creation that is hoisted, unless it is in a direct position.

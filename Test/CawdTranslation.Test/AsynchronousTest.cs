@@ -31,6 +31,17 @@ internal class AsynchronousTest
         Assert.That(Content, Does.Contain($"method {Constant}() returns (result: int32)\n        {Frame}\n    {{\n        result := 3;\n        return;\n    }}"));
     }
 
+    // A task of a result type returned as a task without result type: the result is evaluated, and not used.
+    [Test]
+    public void TestResultTaskReturnedAsTask()
+    {
+        string Content = Translate(Source("return 0;", "/** <nothrow/> */ public Task ForgetAsync() => NextAsync();")).DafnyFiles[0].Content;
+        string Next = Names.Get(IdentifierKind.Method, "NextAsync");
+        string Forget = Names.Get(IdentifierKind.Method, "ForgetAsync");
+
+        Assert.That(Content, Does.Contain($"method {Forget}()\n        {Frame}\n    {{\n        var _ := {Next}();\n        return;\n    }}"));
+    }
+
     [Test]
     public void TestTaskVariables()
     {

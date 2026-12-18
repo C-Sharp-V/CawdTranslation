@@ -66,7 +66,7 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
         Normalizations = new(Sources, Analysis, State, this);
         AnnotationSignatures = new(framework, Members, Analysis, Conversions, Contracts);
         ParameterLists = new(Names, Analysis, Types, Sequences);
-        ArgumentLists = new(Members, Analysis, Types, Hoister, Conversions, Recovery, State, Sequences, this);
+        ArgumentLists = new(Analysis, Types, Hoister, Conversions, Recovery, State, Sequences, this);
         ExternalValues = new(framework, Sources, Members, Analysis, Types, Hoister);
         MethodCalls = new(Names, Members, Analysis, Types, Hoister, Parts, ReferenceCalls, Nullables, Arrays, Captures, Fields, AnnotationSignatures, ArgumentLists, this);
         Targets = new(Names, Members, Analysis, Boxed, Hoister, Parts, Arrays, Fields, AnnotationSignatures, ArgumentLists, this);
@@ -80,7 +80,7 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
         Statements = new(Sources, Names, Members, Analysis, Invariants, Types, Boxed, Hoister, Conversions, Parts, Recovery, Dependencies, State, Tuples, Patterns, Guards, Tasks, Blocks, Sequences, Arrays, Assignments);
         Closures = new(Sources, Names, Members, Analysis, Types, Boxed, Hoister, Parts, Recovery, State, TypeParameters, Assignments, Statements, this);
         Lambdas = new(Sources, Names, Analysis, Types, Parts, State, ParameterLists, ArgumentLists, Closures, this);
-        Expressions = new(Names, Analysis, Invariants, Boxed, Hoister, Defaults, Conversions, Equalities, Recovery, State, FloatingPoint, Tuples, Patterns, Tasks, TypeOfs, Blocks, Operators, Nullables, SwitchExpressions, Arrays, Spans, InterpolatedStrings, Fields, Contracts, ArgumentLists, MethodCalls, Collections, Invocations, WithExpressions, ConditionalAccesses, Lambdas, this);
+        Expressions = new(Names, Analysis, Invariants, Boxed, Hoister, Defaults, Conversions, Equalities, Recovery, State, FloatingPoint, Tuples, Patterns, Tasks, TypeOfs, Blocks, Operators, Nullables, SwitchExpressions, Arrays, Spans, InterpolatedStrings, Fields, Contracts, MethodCalls, Collections, Invocations, WithExpressions, ConditionalAccesses, Lambdas, this);
         MethodParts = new(Sources, Names, Analysis, Types, State, TypeParameters, Captures, Contracts, ParameterLists, Statements, Progress);
         Functions = new(Names, Conditions, Analysis, Types, State, Contracts, this);
         Dispatchers = new(Names, ParameterLists, MethodParts, Functions);

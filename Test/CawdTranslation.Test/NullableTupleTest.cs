@@ -132,10 +132,66 @@ internal class NullableTupleTest
             "var {s2}: int32 := h_1;")));
     }
 
+    // A guard is added to the condition of its arm, a value that is not a local or a parameter is stored in a temporary, and an arm that throws in a
+    // method that doesn't throw is not reachable.
+    [Test]
+    public void TestSwitchExpressionGuards()
+    {
+        const string Body = "int s1 = a switch { > 5 when a > 9 => 1, _ => 2 }; int s2 = (a + 1) switch { > 5 when a > 9 => 1, 0 => throw new System.ArgumentException(), _ => 2 };";
+
+        Assert.That(TranslateRun(Body), Is.EqualTo(Lines(
+            "var {s1}: int32 := (if (({a} > 5) && ({a} > 9)) then 1 else 2);",
+            "var h_1: int32 := ({a} + 1);",
+            "var h_2: int32;",
+            "var h_3: bool := (h_1 > 5);",
+            "if h_3",
+            "{",
+            "    h_3 := ({a} > 9);",
+            "}",
+            "if h_3",
+            "{",
+            "    h_2 := 1;",
+            "}",
+            "else",
+            "{",
+            "    var h_4: bool := (h_1 == 0);",
+            "    if h_4",
+            "    {",
+            "        assert false;",
+            "    }",
+            "    else",
+            "    {",
+            "        h_2 := 2;",
+            "    }",
+            "}",
+            "var {s2}: int32 := h_2;")));
+    }
+
+    // A nested tuple is stored in a temporary before it is deconstructed, default is zero for a floating-point type, and an element of an array of nullable
+    // values can be the left operand of ??.
+    [Test]
+    public void TestNestedDeconstructionAndDefaults()
+    {
+        const string Body = "var (x1, (x2, x3)) = (1, (a, 3)); double dd = default; int?[] na = new int?[1]; int nv = na[0] ?? 3;";
+
+        Assert.That(TranslateRun(Body), Is.EqualTo(Lines(
+            "var h_1: (int32, (int32, int32)) := (1, ({a}, 3));",
+            "var {x1}: int32 := h_1.0;",
+            "var h_2: (int32, int32) := h_1.1;",
+            "var {x2}: int32 := h_2.0;",
+            "var {x3}: int32 := h_2.1;",
+            "var {dd}: float64 := Literal64(0.0, 0, 0);",
+            "var {na}: array<Nullable<int32>> := new Nullable<int32>[1];",
+            "var {nv}: int32 := (if {na}[0].HasValue? then {na}[0].Value else 3);")));
+    }
+
     [TestCase("bool? r = flag & flag;", UnsupportedCode.LiftedBooleanLogic, "The operator of flag & flag on bool? is not supported.")]
     [TestCase("(int, int) t = (1, 2); t.Item1 = 3;", UnsupportedCode.TupleElementAssignment, "The tuple element t.Item1 is assigned.")]
     [TestCase("var (d1, d2) = new Pair();", UnsupportedCode.UnsupportedDeconstruction, "The deconstruction of (d1, d2) calls a Deconstruct method.")]
     [TestCase("var t = (1, 2, 3, 4, 5, 6, 7, 8);", UnsupportedCode.TupleArity, "The tuple (1, 2, 3, 4, 5, 6, 7, 8) doesn't have between 2 and 7 elements.")]
+    [TestCase("int[] ar = new int[2]; (ar[0], ar[1]) = (1, 2);", UnsupportedCode.UnsupportedAssignmentTarget, "The deconstruction target ar[0] is not supported.")]
+    [TestCase("System.DateTime dt = default;", UnsupportedCode.StructureWithoutDefault, "The type System.DateTime of default has no default value.")]
+    [TestCase("bool e = n.Equals(1);", UnsupportedCode.SymbolWithoutSource, "The member int?.Equals(object?) has no source, and is not declared in the CAWD framework.")]
     public void TestUnsupported(string body, UnsupportedCode code, string detail)
         => Assert.That(Translate(Source(body)).UnsupportedFeature.Message, Is.EqualTo($"{Unsupported.GetIdentifier(code)}: {detail}"));
 
@@ -162,7 +218,7 @@ internal class NullableTupleTest
         foreach (KeyValuePair<string, string> Entry in NameTable)
             Result = Result.Replace(Entry.Key, Entry.Value, StringComparison.Ordinal);
 
-        foreach (string Local in new[] { "x", "y", "b1", "b2", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "o", "t", "u0", "u", "v", "w", "z", "px", "py", "ne", "q1", "q2", "s1", "s2", "q", "t2", "t3", "t4" })
+        foreach (string Local in new[] { "x", "y", "b1", "b2", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "o", "t", "u0", "u", "v", "w", "z", "px", "py", "ne", "q1", "q2", "s1", "s2", "q", "t2", "t3", "t4", "x1", "x2", "x3", "dd", "na", "nv" })
             Result = Result.Replace($"{{{Local}}}", Names.Get(IdentifierKind.Variable, $"{RunId}/{Local}"), StringComparison.Ordinal);
 
         return Result;

@@ -409,7 +409,7 @@ internal sealed class ContractConditions(SourceCompilations sources, ErrorRecove
             ISymbol? Symbol = model.GetSymbolInfo(Node).Symbol;
 
             if (!condition.IsPostcondition && Symbol is IParameterSymbol Parameter && Parameter.ContainingSymbol.Equals(synthetic, SymbolEqualityComparer.Default) &&
-                Parameter.Ordinal < condition.Member.Parameters.Length && condition.Member.Parameters[Parameter.Ordinal].RefKind == RefKind.Out)
+                Parameter.Ordinal >= 0 && Parameter.Ordinal < condition.Member.Parameters.Length && condition.Member.Parameters[Parameter.Ordinal].RefKind == RefKind.Out)
             {
                 return true;
             }

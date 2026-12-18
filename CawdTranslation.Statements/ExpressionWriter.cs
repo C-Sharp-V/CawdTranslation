@@ -36,7 +36,6 @@ using Microsoft.CodeAnalysis.Operations;
 /// <param name="interpolatedStrings">Translates interpolated strings.</param>
 /// <param name="fields">Translates the accesses to fields.</param>
 /// <param name="contracts">Translates contracts to clauses.</param>
-/// <param name="argumentLists">Translates the arguments of calls.</param>
 /// <param name="methodCalls">Translates the calls of methods.</param>
 /// <param name="collections">Translates the creations of collections.</param>
 /// <param name="invocations">Translates invocations and creations.</param>
@@ -44,7 +43,7 @@ using Microsoft.CodeAnalysis.Operations;
 /// <param name="conditionalAccesses">Translates null-conditional operators.</param>
 /// <param name="lambdas">Translates the lambdas and the method groups converted to <c>Func</c> types.</param>
 /// <param name="valueWriter">Writes the values of expressions.</param>
-internal sealed class ExpressionWriter(DafnyNames names, MethodAnalysis analysis, InvariantConditions invariants, BoxedVariables boxed, ValueHoister hoister, DefaultValues defaults, ConversionWriter conversions, EqualityWriter equalities, ErrorRecovery recovery, TranslationState state, FloatingPointWriter floatingPoint, TupleWriter tuples, PatternWriter patterns, TaskWriter tasks, TypeOfWriter typeOfs, HoistedBlockWriter blocks, OperatorWriter operators, NullableWriter nullables, SwitchExpressionWriter switchExpressions, ArrayWriter arrays, SpanWriter spans, InterpolatedStringWriter interpolatedStrings, FieldWriter fields, ContractWriter contracts, ArgumentWriter argumentLists, MethodCallWriter methodCalls, CollectionWriter collections, InvocationWriter invocations, WithWriter withExpressions, ConditionalAccessWriter conditionalAccesses, LambdaWriter lambdas, IValueWriter valueWriter)
+internal sealed class ExpressionWriter(DafnyNames names, MethodAnalysis analysis, InvariantConditions invariants, BoxedVariables boxed, ValueHoister hoister, DefaultValues defaults, ConversionWriter conversions, EqualityWriter equalities, ErrorRecovery recovery, TranslationState state, FloatingPointWriter floatingPoint, TupleWriter tuples, PatternWriter patterns, TaskWriter tasks, TypeOfWriter typeOfs, HoistedBlockWriter blocks, OperatorWriter operators, NullableWriter nullables, SwitchExpressionWriter switchExpressions, ArrayWriter arrays, SpanWriter spans, InterpolatedStringWriter interpolatedStrings, FieldWriter fields, ContractWriter contracts, MethodCallWriter methodCalls, CollectionWriter collections, InvocationWriter invocations, WithWriter withExpressions, ConditionalAccessWriter conditionalAccesses, LambdaWriter lambdas, IValueWriter valueWriter)
 {
     /// <summary>
     /// Writes the value of an expression, in the form expected where it is used.
@@ -114,6 +113,9 @@ internal sealed class ExpressionWriter(DafnyNames names, MethodAnalysis analysis
                 throw SequenceWriter.CreateSequenceParameterUse(Parameter);
             case IParameterReferenceOperation Parameter when state.ParameterSubstitutionTable.TryGetValue(Parameter.Parameter, out DafnyWriter? Substitute):
                 writer.Append(Substitute);
+                break;
+            case IParameterReferenceOperation Parameter when DeclarationRules.IsCapturedParameterUse(Parameter):
+                fields.WriteCapturedParameterRead(writer, Parameter);
                 break;
             case IParameterReferenceOperation Parameter:
                 writer.Write(names.GetParameterName(Parameter.Parameter), ValueCounterpart);
@@ -259,7 +261,7 @@ internal sealed class ExpressionWriter(DafnyNames names, MethodAnalysis analysis
     {
         Location ValueLocation = operation.Syntax.GetLocation();
 
-        if (argumentLists.IsWidenedArrayArgument(operation, out _))
+        if (analysis.IsWidenedArrayArgument(operation, out _))
             return;
 
         if (operation.Type is ITypeSymbol Source && !TypeRules.IsTaskType(Source) && OperationRules.GetTargetType(operation) is ITypeSymbol Destination && Source.Equals(Destination, SymbolEqualityComparer.Default) && conversions.HasDifferentNestedAnnotations(Source, Destination, ValueLocation))

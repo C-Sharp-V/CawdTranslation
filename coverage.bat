@@ -1,6 +1,6 @@
 @echo off
 rem Measures the coverage of the translation library, then its mutation score with Stryker.
-rem   coverage.bat        runs the fast tests only, those of the projects given to Stryker.
+rem   coverage.bat        runs the fast tests only: those of the projects given to Stryker, and those of the C#V and framework projects that don't run Dafny.
 rem   coverage.bat all    runs the tests of the solution, including those that run Dafny, and merges their coverage.
 
 setlocal
@@ -12,6 +12,11 @@ if /I not "%SCOPE%"=="fast" if /I not "%SCOPE%"=="all" goto error_usage
 set PROJECTNAME=CawdTranslation
 rem Each test project is given to Stryker with the assembly it tests, named in its configuration file.
 set TESTPROJECTNAMES=%PROJECTNAME%.Core.Test %PROJECTNAME%.Analysis.Test %PROJECTNAME%.Expressions.Test %PROJECTNAME%.Statements.Test %PROJECTNAME%.Test
+rem The C#V project compiles its programs with the C#V compiler, which replaces the Roslyn assemblies. Most of its tests run Dafny, and are in a category.
+set CSHARPVTESTPROJECTNAME=%PROJECTNAME%.CSharpV.Test
+rem The framework project tests the builder of the framework, and translates programs with the framework it builds. Most of its tests run Dafny, and are in a category.
+set FRAMEWORKTESTPROJECTNAME=CawdFramework.Test
+set "DAFNYFILTER=TestCategory!=Rational&TestCategory!=FloatingPoint&TestCategory!=Builder&TestCategory!=Features"
 set PLATFORM=x64
 set CONFIGURATION=Debug
 set FRAMEWORK=net10.0
@@ -41,6 +46,13 @@ for %%T in (%TESTPROJECTNAMES%) do (
     dotnet test --project ./Test/%%T -c %CONFIGURATION% -p:Platform=%PLATFORM% --output Detailed --results-directory %RESULTDIRECTORY% --coverage --coverage-output-format cobertura
     if errorlevel 1 goto error_tests_failed
 )
+
+rem The tests of the C#V project that don't run Dafny cover the code that only the C#V compiler reaches, such as the old operator, and those of the framework
+rem project the code that only the framework built from the contract catalog reaches.
+dotnet test --project ./Test/%CSHARPVTESTPROJECTNAME% -c %CONFIGURATION% -p:Platform=%PLATFORM% --output Detailed --results-directory %RESULTDIRECTORY% --coverage --coverage-output-format cobertura --filter "%DAFNYFILTER%"
+if errorlevel 1 goto error_tests_failed
+dotnet test --project ./Test/%FRAMEWORKTESTPROJECTNAME% -c %CONFIGURATION% -p:Platform=%PLATFORM% --output Detailed --results-directory %RESULTDIRECTORY% --coverage --coverage-output-format cobertura --filter "%DAFNYFILTER%"
+if errorlevel 1 goto error_tests_failed
 goto report
 
 :test_all
@@ -50,7 +62,7 @@ if errorlevel 1 goto error_tests_failed
 
 :report
 
-%REPORTGENERATOR_EXE% -reports:%REPORTS% -targetdir:.\CoverageReports -reporttypes:Html;TextSummary "-assemblyfilters:+CSharpV.Cawd.Translation;+CSharpV.Cawd.Translation.*" "-filefilters:-*.g.cs"
+%REPORTGENERATOR_EXE% -reports:%REPORTS% -targetdir:.\CoverageReports -reporttypes:Html;TextSummary "-assemblyfilters:+CSharpV.Cawd.Translation;+CSharpV.Cawd.Translation.*;+CSharpV.Cawd.Framework" "-filefilters:-*.g.cs"
 
 rem Stryker runs in the folder of each test project: in the folder of the solution, it would run the tests of all projects, including those that run Dafny.
 for %%T in (%TESTPROJECTNAMES%) do (

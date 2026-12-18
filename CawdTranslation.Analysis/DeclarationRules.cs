@@ -8,6 +8,7 @@ using CSharpV.Cawd.Translation.Core;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Operations;
 
 /// <summary>
 /// Reads the declarations of types and members from their symbols and their syntax.
@@ -138,14 +139,30 @@ internal static class DeclarationRules
             List<IdentifierNameSyntax> UseList = [.. GetDeclarations<TypeDeclarationSyntax>(type).SelectMany(p => p.DescendantNodes()).OfType<IdentifierNameSyntax>().Where(p => IsUseOf(p, Parameter))];
 
             foreach (IdentifierNameSyntax Use in UseList)
-                if ((Use.Parent is AssignmentExpressionSyntax Assignment && Assignment.Left == Use) || Use.Parent is ArgumentSyntax { RefKindKeyword.RawKind: not 0 } or PrefixUnaryExpressionSyntax or PostfixUnaryExpressionSyntax)
+                if (IsWrittenUse(Use, Parameter))
                     throw UnsupportedException.Create(UnsupportedCode.AssignedPrimaryConstructorParameter, $"The parameter {Parameter.Name} of the primary constructor of {type.ToDisplayString()} is assigned.", Use.GetLocation());
 
-            if (UseList.Any(p => !p.Ancestors().Any(q => q is EqualsValueClauseSyntax or PrimaryConstructorBaseTypeSyntax)))
+            if (UseList.Any(p => !IsInitializerUse(p)))
                 CapturedList.Add((Parameter, ParameterList.Parameters[Parameter.Ordinal]));
         }
 
         return CapturedList;
+    }
+
+    /// <summary>
+    /// Gets whether a reference to a parameter is the use of a captured parameter of a primary constructor, which reads the field that keeps its value.
+    /// </summary>
+    /// <param name="reference">The reference.</param>
+    /// <returns><see langword="true"/> if the parameter belongs to a primary constructor and the reference is outside the initializers of fields and properties and
+    /// the arguments of the base class, where the parameter itself is used; otherwise, <see langword="false"/>.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="reference"/> is <see langword="null"/>.</exception>
+    public static bool IsCapturedParameterUse(IParameterReferenceOperation reference)
+    {
+        ArgumentNullException.ThrowIfNull(reference);
+
+        return reference.Parameter.ContainingSymbol is IMethodSymbol { MethodKind: MethodKind.Constructor } Constructor &&
+               Constructor.DeclaringSyntaxReferences.Any(p => p.GetSyntax() is TypeDeclarationSyntax) &&
+               !IsInitializerUse(reference.Syntax);
     }
 
     /// <summary>
@@ -323,6 +340,22 @@ internal static class DeclarationRules
 
         return null;
     }
+
+    // A use of a parameter is written if it is the target of an assignment, including a deconstruction, an increment, a decrement or a ref or out argument.
+    // A use in the initializer of a field or a property, or in the arguments of the base class, which are evaluated by the primary constructor.
+    private static bool IsInitializerUse(SyntaxNode use)
+        => use.Ancestors().Any(p => p is PrimaryConstructorBaseTypeSyntax) ||
+           use.Ancestors().OfType<MemberDeclarationSyntax>().FirstOrDefault() switch
+           {
+               FieldDeclarationSyntax => true,
+               PropertyDeclarationSyntax { Initializer: EqualsValueClauseSyntax Initializer } => Initializer.Span.Contains(use.Span),
+               _ => false,
+           };
+
+    private static bool IsWrittenUse(IdentifierNameSyntax use, IParameterSymbol parameter)
+        => parameter.ContainingAssembly is ISourceAssemblySymbol Source &&
+           Source.Compilation.GetSemanticModel(use.SyntaxTree).GetOperation(use) is IOperation Reference &&
+           OperationRules.IsWrittenReference(Reference);
 
     private static bool IsUseOf(IdentifierNameSyntax name, IParameterSymbol parameter)
         => name.Identifier.ValueText == parameter.Name &&
