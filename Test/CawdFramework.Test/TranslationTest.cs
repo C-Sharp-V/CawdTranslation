@@ -415,6 +415,121 @@ internal class TranslationTest
             }
         }
         """, new[] { "label sw_1:", " != null && (h_1.m_" }, TestName = "A switch section with a recursive pattern that declares a variable.")]
+    [TestCase("""
+        public interface INamer
+        {
+            string? Name(int k);
+        }
+
+        public class Namer : INamer
+        {
+            public string Name(int k)
+            {
+                if (k < 0)
+                    throw new System.InvalidOperationException();
+
+                return "a";
+            }
+        }
+        """, new[] { "result := if h_1.Thrown? then Thrown(h_1.exception) else Normal(h_1.value);" }, TestName = "A dispatcher for a method that can throw, whose result type differs from that of the method it implements.")]
+    [TestCase("""
+        public interface ISetter
+        {
+            void Set([System.Diagnostics.CodeAnalysis.DisallowNull] string? s);
+        }
+
+        public class Setter : ISetter
+        {
+            public int Count { get; private set; }
+
+            /// <nothrow/>
+            public void Set(string s) { Count += s.Length; }
+        }
+        """, new[] { "assume {:axiom} p_", " != null;\n        result := b_" }, TestName = "A dispatcher for a parameter with the DisallowNull attribute.")]
+    [TestCase("""
+        public interface ILabel
+        {
+            string? Text { get; }
+        }
+
+        public class Label : ILabel
+        {
+            public string Text => "a";
+        }
+        """, new[] { "    {\n        b_" }, TestName = "A dispatcher function for a pure getter whose type differs from that of the getter it implements.")]
+    [TestCase("""
+        public class Base
+        {
+            public int Count { get; protected set; }
+
+            public virtual string? Text { get { Count++; return null; } }
+        }
+
+        public class Derived : Base
+        {
+            public override string Text { get { Count++; return "a"; } }
+        }
+        """, new[] { "result := if h_1.Thrown? then Thrown(h_1.exception) else Normal(h_1.value);" }, TestName = "A dispatcher for an overriding getter whose type differs from that of the getter it overrides.")]
+    [TestCase("""
+        public class Items : System.Collections.Generic.HashSet<int>
+        {
+            public Items()
+                : base(System.Collections.Generic.EqualityComparer<int>.Default)
+            {
+            }
+        }
+        """, new[] { "function {:axiom} " }, TestName = "The framework functions without body redeclared in a class derived from a framework class.")]
+    [TestCase("""
+        public class Bag
+        {
+            public int Count { get; private set; }
+
+            /// <nothrow/>
+            public int Next() { Count++; return Count; }
+
+            public virtual int Text => Next();
+        }
+        """, new[] { "method b_" }, TestName = "A virtual property with an expression body that is not a pure getter.")]
+    [TestCase("""
+        public record Empty;
+
+        public static class Records
+        {
+            /// <nothrow/>
+            public static bool Same(Empty a, Empty b) => a == b;
+        }
+        """, new[] { " != null && true)" }, TestName = "The equality of a record without fields.")]
+    [TestCase("""
+        public record Mutable
+        {
+            public int X { get; set; }
+        }
+
+        public static class Records
+        {
+            /// <nothrow/>
+            public static bool Same(Mutable a, Mutable b) => a == b;
+        }
+        """, new[] { "?)\n        reads *\n" }, TestName = "The equality of a record with a mutable property, which reads the heap.")]
+    [TestCase("""
+        public readonly struct Point
+        {
+            public static readonly int Origin = Make();
+
+            public Point(int x) { X = x; }
+
+            public int X { get; }
+
+            /// <nothrow/>
+            public static int Make() { ; return 0; }
+        }
+
+        public static class Points
+        {
+            /// <nothrow/>
+            public static int Of() => Point.Origin;
+        }
+        """, new[] { "\ntrait z_", "\nfunction {:axiom} s_" }, TestName = "The static state of a structure.")]
     public void TestTranslation(string source, string[] fragments)
     {
         TranslationResult Result = Translate(source);
@@ -677,6 +792,17 @@ internal class TranslationTest
             }
         }
         """, "CAWD2019: The operator op_Increment of Sample.Vector is not supported.", TestName = "An increment with a user-defined operator.")]
+    [TestCase("""
+        public interface ILabel
+        {
+            int Size { get; }
+        }
+
+        public class Label : ILabel
+        {
+            int ILabel.Size => 1;
+        }
+        """, "CAWD2001: The explicit interface implementation Sample.Label.Sample.ILabel.Size is not supported.", TestName = "An explicit interface implementation of a property.")]
     public void TestUnsupported(string source, string expected)
         => Assert.That(Translate(source).UnsupportedFeature.Message, Is.EqualTo(expected));
 
