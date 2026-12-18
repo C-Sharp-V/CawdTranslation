@@ -1,6 +1,6 @@
 @echo off
 rem Measures the coverage of the translation library, then its mutation score with Stryker.
-rem   coverage.bat        runs the fast tests only, those of the projects given to Stryker.
+rem   coverage.bat        runs the fast tests only: those of the projects given to Stryker, and those of the C#V project that don't run Dafny.
 rem   coverage.bat all    runs the tests of the solution, including those that run Dafny, and merges their coverage.
 
 setlocal
@@ -12,6 +12,9 @@ if /I not "%SCOPE%"=="fast" if /I not "%SCOPE%"=="all" goto error_usage
 set PROJECTNAME=CawdTranslation
 rem Each test project is given to Stryker with the assembly it tests, named in its configuration file.
 set TESTPROJECTNAMES=%PROJECTNAME%.Core.Test %PROJECTNAME%.Analysis.Test %PROJECTNAME%.Expressions.Test %PROJECTNAME%.Statements.Test %PROJECTNAME%.Test
+rem The C#V project compiles its programs with the C#V compiler, which replaces the Roslyn assemblies. Most of its tests run Dafny, and are in a category.
+set CSHARPVTESTPROJECTNAME=%PROJECTNAME%.CSharpV.Test
+set "DAFNYFILTER=TestCategory!=Rational&TestCategory!=FloatingPoint&TestCategory!=Builder&TestCategory!=Features"
 set PLATFORM=x64
 set CONFIGURATION=Debug
 set FRAMEWORK=net10.0
@@ -41,6 +44,10 @@ for %%T in (%TESTPROJECTNAMES%) do (
     dotnet test --project ./Test/%%T -c %CONFIGURATION% -p:Platform=%PLATFORM% --output Detailed --results-directory %RESULTDIRECTORY% --coverage --coverage-output-format cobertura
     if errorlevel 1 goto error_tests_failed
 )
+
+rem The tests of the C#V project that don't run Dafny cover the code that only the C#V compiler reaches, such as the old operator.
+dotnet test --project ./Test/%CSHARPVTESTPROJECTNAME% -c %CONFIGURATION% -p:Platform=%PLATFORM% --output Detailed --results-directory %RESULTDIRECTORY% --coverage --coverage-output-format cobertura --filter "%DAFNYFILTER%"
+if errorlevel 1 goto error_tests_failed
 goto report
 
 :test_all
