@@ -166,6 +166,112 @@ internal class TranslationTest
             public static int Count() { HashSet<int> h = new HashSet<int> { 1 }; return h.Count; }
         }
         """, new[] { "var _ := h_1." }, TestName = "A collection initializer whose Add method returns a value.")]
+    [TestCase("""
+        public interface IShape { }
+
+        public class Shape : IShape { }
+
+        public static class Casts
+        {
+            /// <nothrow/>
+            public static Shape? Of(IShape? s) => s as Shape;
+        }
+        """, new[] { " != null && ", " else null)" }, TestName = "The as operator on a value that can be null.")]
+    [TestCase("""
+        public class Item { }
+
+        public record Box<T>(T Value) where T : class;
+
+        public static class Equalities
+        {
+            /// <nothrow/>
+            public static bool Same<T>(T a, T b) where T : class => a == b;
+
+            /// <nothrow/>
+            public static bool Same(Box<Item> a, Box<Item> b) => a == b;
+        }
+        """, new[] { "(==)>(", "(==)> extends object" }, TestName = "Equality on a type parameter with the class constraint.")]
+    [TestCase("""
+        public static class Tuples
+        {
+            /// <nothrow/>
+            public static int Second((int, int) p)
+            {
+                var (_, y) = p;
+                (_, int z) = p;
+                return y + z;
+            }
+        }
+        """, new[] { " := h_1.1;", " := h_2.1;" }, TestName = "Discards in deconstructions.")]
+    [TestCase("""
+        public static class Ranges
+        {
+            /// <nothrow/>
+            public static int[] Tail(int[] a) => a.Length > 0 ? a[1..] : a;
+        }
+        """, new[] { "[1..ArrayLength(" }, TestName = "A range without an end on an array.")]
+    [TestCase("""
+        public static class Parser
+        {
+            public static int Parse(string s, out int rest)
+            {
+                if (s.Length == 0)
+                    throw new System.InvalidOperationException();
+
+                rest = 1;
+                return 2;
+            }
+
+            public static int Use(string s)
+            {
+                int v = Parse(s, out int r);
+                return v + r;
+            }
+        }
+        """, new[] { "Outcome<(int32, int32)>", " := h_1.value.0;" }, TestName = "A call that can throw, with an out argument and a result.")]
+    [TestCase("""
+        public readonly struct Sample
+        {
+            public Sample(double d) { D = d; }
+
+            public double D { get; }
+        }
+
+        public static class Samples
+        {
+            /// <nothrow/>
+            public static double Of()
+            {
+                Sample s = default;
+                return s.D;
+            }
+        }
+        """, new[] { "(Literal64(0.0, 0, 0));" }, TestName = "The default value of a structure with a floating-point property.")]
+    [TestCase("""
+        public readonly struct Size
+        {
+            public Size(int w)
+            {
+                W = w;
+                H = W + 1;
+            }
+
+            public int W { get; }
+
+            public int H { get; }
+        }
+        """, new[] { " := (f_" }, TestName = "A structure constructor that reads an auto-property it assigned.")]
+    [TestCase("""
+        public interface IShape { }
+
+        public class Shape : IShape
+        {
+            public int Size { get; init; }
+
+            /// <nothrow/>
+            public static bool Is(IShape? s) => s is Shape q and { Size: 1 };
+        }
+        """, new[] { " is t_", ") && (((p_", " as t_" }, TestName = "A declaration pattern followed by a pattern on the narrowed value.")]
     public void TestTranslation(string source, string[] fragments)
     {
         TranslationResult Result = Translate(source);
@@ -243,6 +349,72 @@ internal class TranslationTest
             public int Code(int x) => x switch { 1 => Next(), _ => 0 };
         }
         """, "CAWD5002: The assignment ++Field is used as a value.", TestName = "A switch expression with a call in an arm.")]
+    [TestCase("""
+        public readonly struct Money
+        {
+            public Money(int v) { V = v; }
+
+            public int V { get; }
+
+            /// <nothrow/>
+            public static Money operator +(Money a, Money b) => new Money(a.V + b.V);
+        }
+
+        public static class Sums
+        {
+            /// <nothrow/>
+            public static Money? Add(Money? a, Money? b) => a + b;
+        }
+        """, "CAWD2019: The operator op_Addition of Sample.Money is not supported.", TestName = "A lifted binary operator of a structure.")]
+    [TestCase("""
+        public readonly struct Money
+        {
+            public Money(int v) { V = v; }
+
+            public int V { get; }
+
+            /// <nothrow/>
+            public static Money operator -(Money a) => new Money(-a.V);
+        }
+
+        public static class Sums
+        {
+            /// <nothrow/>
+            public static Money? Negate(Money? a) => -a;
+        }
+        """, "CAWD2019: The operator op_UnaryNegation of Sample.Money is not supported.", TestName = "A lifted unary operator of a structure.")]
+    [TestCase("""
+        public class Shape
+        {
+            public int Count { get; set; }
+
+            public int Bump
+            {
+                get
+                {
+                    Count++;
+                    return Count;
+                }
+            }
+
+            /// <nothrow/>
+            public static bool Is(Shape s) => s is { Bump: 1 };
+        }
+        """, "CAWD5024: The member Bump of a pattern is not a field or a property whose get accessor is a pure getter or a framework function.", TestName = "A pattern on a property with an effect.")]
+    [TestCase("""
+        public static class Generics
+        {
+            /// <nothrow/>
+            public static T Or<T>(T a, T b) where T : class => a ?? b;
+        }
+        """, "CAWD5029: The left operand a of ?? has a type that is not supported.", TestName = "?? on a type parameter.")]
+    [TestCase("""
+        public static class Generics
+        {
+            /// <nothrow/>
+            public static string? Text<T>(T a) where T : class => a?.ToString();
+        }
+        """, "CAWD5010: The receiver of a?.ToString() has a type that is not supported.", TestName = "?. on a type parameter.")]
     public void TestUnsupported(string source, string expected)
         => Assert.That(Translate(source).UnsupportedFeature.Message, Is.EqualTo(expected));
 
