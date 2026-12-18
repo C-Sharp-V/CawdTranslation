@@ -1327,6 +1327,51 @@ internal class DafnyVerifyTest
         AssertVerifies(Result, string.Empty);
     }
 
+    // A captured parameter of a primary constructor is read from its field in the members of the type, and is the parameter itself in initializers.
+    [Test]
+    public void TestCapturedPrimaryConstructorParameters()
+    {
+        const string Source = """
+            #nullable enable
+            namespace My
+            {
+                public class Limit(int bound)
+                {
+                    public int Bound { get; } = bound;
+
+                    public int Last { get; private set; }
+
+                    /// <nothrow/>
+                    public bool Above(int x) => x > bound && x > Bound;
+
+                    /// <nothrow/>
+                    public void Keep(int x)
+                    {
+                        int b = bound;
+                        System.Func<int, bool> f = y => y > bound;
+
+                        if (x > b && f(x))
+                            Last = x;
+                    }
+                }
+
+                public readonly struct Range(int low)
+                {
+                    /// <nothrow/>
+                    public bool Contains(int x) => x >= low;
+                }
+            }
+            """;
+
+        Compilation Compilation = Sample.CreateCompilation(source: Source);
+        string[] TypeNames = ["My.Limit", "My.Range"];
+        ISymbol[] Symbols = [.. TypeNames.Select(p => Compilation.GetTypeByMetadataName(p) ?? throw new AssertionException($"No type {p}."))];
+        TranslationResult Result = new Translator(new TranslatorOptions(), TestFramework.CreateDescription()).Translate(Compilation, Symbols);
+
+        Assert.That(Result.Status, Is.EqualTo(TranslationStatus.Success), Result.UnsupportedFeature.Message);
+        AssertVerifies(Result, string.Empty);
+    }
+
     [Test]
     public void TestPropertyAccessThroughBase()
     {

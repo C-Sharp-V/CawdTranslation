@@ -114,6 +114,9 @@ internal sealed class ExpressionWriter(DafnyNames names, MethodAnalysis analysis
             case IParameterReferenceOperation Parameter when state.ParameterSubstitutionTable.TryGetValue(Parameter.Parameter, out DafnyWriter? Substitute):
                 writer.Append(Substitute);
                 break;
+            case IParameterReferenceOperation Parameter when DeclarationRules.IsCapturedParameterUse(Parameter):
+                fields.WriteCapturedParameterRead(writer, Parameter);
+                break;
             case IParameterReferenceOperation Parameter:
                 writer.Write(names.GetParameterName(Parameter.Parameter), ValueCounterpart);
                 break;

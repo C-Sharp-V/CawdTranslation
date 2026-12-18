@@ -530,6 +530,21 @@ internal class TranslationTest
             public static int Of() => Point.Origin;
         }
         """, new[] { "\ntrait z_", "\nfunction {:axiom} s_" }, TestName = "The static state of a structure.")]
+    [TestCase("""
+        public class Limit(int bound)
+        {
+            public int Bound { get; } = bound;
+
+            /// <nothrow/>
+            public bool Above(int x) => x > bound;
+        }
+
+        public readonly struct Range(int low)
+        {
+            /// <nothrow/>
+            public bool Contains(int x) { int b = low; return x >= b; }
+        }
+        """, new[] { " > f_", " := f_", " := p_" }, TestName = "Captured parameters of primary constructors, read from their fields.")]
     public void TestTranslation(string source, string[] fragments)
     {
         TranslationResult Result = Translate(source);

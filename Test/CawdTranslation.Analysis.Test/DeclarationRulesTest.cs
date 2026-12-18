@@ -22,6 +22,7 @@ internal class DeclarationRulesTest
     [TestCase("public bool Parse() => int.TryParse(string.Empty, out start);", "CAWD2014: The parameter start of the primary constructor of My.Counter is assigned.", TestName = "An out argument.")]
     [TestCase("public int Get() => start;", null, TestName = "A read.")]
     [TestCase("public int Get() { int y = 0; y = start; return y; }", null, TestName = "A read on the right side of an assignment.")]
+    [TestCase("public int Get() { int y = start; return y; }", null, TestName = "A read in the initializer of a local variable.")]
     [TestCase("public int Negate() => -start;", null, TestName = "A negation.")]
     [TestCase("public int Complement() => ~start;", null, TestName = "A complement.")]
     [TestCase("public int Read() => Read(in start);\nprivate static int Read(in int x) => x;", null, TestName = "An in argument.")]
