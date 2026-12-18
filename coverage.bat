@@ -55,6 +55,8 @@ if errorlevel 1 goto error_tests_failed
 rem Stryker runs in the folder of each test project: in the folder of the solution, it would run the tests of all projects, including those that run Dafny.
 for %%T in (%TESTPROJECTNAMES%) do (
     pushd ".\Test\%%T"
+    rem A run that fails leaves the report of an earlier run, which the summary below would show as current.
+    if exist reports rd /S /Q reports
     dotnet stryker --config-file stryker-config.json --configuration:%CONFIGURATION% --reporter progress --reporter html --reporter json --output .
     popd
     if exist .\Test\%%T\.gitignore del .\Test\%%T\.gitignore
