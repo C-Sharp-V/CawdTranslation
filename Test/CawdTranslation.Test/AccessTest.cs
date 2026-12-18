@@ -163,6 +163,7 @@ internal class AccessTest
     [TestCase("System.Index i = ^1;", UnsupportedCode.RangeOrIndexFromEnd, "The index or the range ^1 is a value of type System.Index or System.Range.")]
     [TestCase("System.Range g = 1..2;", UnsupportedCode.RangeOrIndexFromEnd, "The index or the range 1..2 is a value of type System.Index or System.Range.")]
     [TestCase("Scaled sc = new Scaled(1) with { Twice = 2 };", UnsupportedCode.NestedInitializer, "The member Twice of the with expression new Scaled(1) with { Twice = 2 } is not a field or an auto-property.")]
+    [TestCase("Scaled sc = new Scaled(1) { Twice = 2 };", UnsupportedCode.NestedInitializer, "The member Twice in the initializer of new Scaled(1) { Twice = 2 } is not a field or an auto-property.")]
     public void TestUnsupported(string body, UnsupportedCode code, string detail)
         => Assert.That(Translate(Source(body)).UnsupportedFeature.Message, Is.EqualTo($"{Unsupported.GetIdentifier(code)}: {detail}"));
 
