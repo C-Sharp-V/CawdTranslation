@@ -40,4 +40,28 @@ internal class ThrowingTest
 
         Assert.That(Services.Analysis.BodyCanThrow(Method), Is.False);
     }
+
+    [TestCase("public void Run() { try { } catch { throw; } }", true, TestName = "A throw statement without expression.")]
+    [TestCase("public void Run(string? s) { if (s is null) throw new System.ArgumentNullException(nameof(s)); }", false, TestName = "A throw of a type derived from ArgumentException.")]
+    [TestCase("public void Run() => throw new System.InvalidOperationException();", true, TestName = "A throw expression of another exception.")]
+    public void TestBodyCanThrow(string member, bool expected)
+    {
+        Compilation Compilation = Sample.CreateCompilation(source: $"public class Probe {{ {member} }}");
+        using AnalysisServices Services = new(Compilation);
+        IMethodSymbol Method = Compilation.GetTypeByMetadataName("Probe")?.GetMembers("Run").OfType<IMethodSymbol>().Single() ?? throw new KeyNotFoundException("The method Run is not found.");
+
+        Assert.That(Services.Analysis.BodyCanThrow(Method), Is.EqualTo(expected));
+    }
+
+    [TestCase("/// <nothrow/>\npublic virtual void Run() { }", false, TestName = "An empty nothrow element.")]
+    [TestCase("/// <nothrow></nothrow>\npublic virtual void Run() { }", false, TestName = "A nothrow element with a start and an end tag.")]
+    [TestCase("/// <summary>Runs.</summary>\npublic virtual void Run() { }", true, TestName = "A virtual method without nothrow tag.")]
+    public void TestNoThrowTag(string member, bool expected)
+    {
+        Compilation Compilation = Sample.CreateCompilation(source: $"public class Probe {{\n{member}\n}}");
+        using AnalysisServices Services = new(Compilation);
+        IMethodSymbol Method = Compilation.GetTypeByMetadataName("Probe")?.GetMembers("Run").OfType<IMethodSymbol>().Single() ?? throw new KeyNotFoundException("The method Run is not found.");
+
+        Assert.That(Services.Analysis.CanThrow(Method), Is.EqualTo(expected));
+    }
 }
