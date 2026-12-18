@@ -138,7 +138,7 @@ internal static class DeclarationRules
             List<IdentifierNameSyntax> UseList = [.. GetDeclarations<TypeDeclarationSyntax>(type).SelectMany(p => p.DescendantNodes()).OfType<IdentifierNameSyntax>().Where(p => IsUseOf(p, Parameter))];
 
             foreach (IdentifierNameSyntax Use in UseList)
-                if ((Use.Parent is AssignmentExpressionSyntax Assignment && Assignment.Left == Use) || Use.Parent is ArgumentSyntax { RefKindKeyword.RawKind: not 0 } or PrefixUnaryExpressionSyntax or PostfixUnaryExpressionSyntax)
+                if (IsWrittenUse(Use, Parameter))
                     throw UnsupportedException.Create(UnsupportedCode.AssignedPrimaryConstructorParameter, $"The parameter {Parameter.Name} of the primary constructor of {type.ToDisplayString()} is assigned.", Use.GetLocation());
 
             if (UseList.Any(p => !p.Ancestors().Any(q => q is EqualsValueClauseSyntax or PrimaryConstructorBaseTypeSyntax)))
@@ -323,6 +323,12 @@ internal static class DeclarationRules
 
         return null;
     }
+
+    // A use of a parameter is written if it is the target of an assignment, including a deconstruction, an increment, a decrement or a ref or out argument.
+    private static bool IsWrittenUse(IdentifierNameSyntax use, IParameterSymbol parameter)
+        => parameter.ContainingAssembly is ISourceAssemblySymbol Source &&
+           Source.Compilation.GetSemanticModel(use.SyntaxTree).GetOperation(use) is IOperation Reference &&
+           OperationRules.IsWrittenReference(Reference);
 
     private static bool IsUseOf(IdentifierNameSyntax name, IParameterSymbol parameter)
         => name.Identifier.ValueText == parameter.Name &&
