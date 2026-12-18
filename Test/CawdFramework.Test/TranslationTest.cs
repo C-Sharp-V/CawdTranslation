@@ -272,6 +272,149 @@ internal class TranslationTest
             public static bool Is(IShape? s) => s is Shape q and { Size: 1 };
         }
         """, new[] { " is t_", ") && (((p_", " as t_" }, TestName = "A declaration pattern followed by a pattern on the narrowed value.")]
+    [TestCase("""
+        public class Bag
+        {
+            public int Count { get; private set; }
+
+            /// <nothrow/>
+            public void Add() { Count++; }
+        }
+
+        public static class Generics
+        {
+            /// <nothrow/>
+            public static void Run<T>(T x, Bag b, System.Collections.Generic.List<T> list)
+            {
+                System.Action a = () => { list.Add(x); b.Add(); };
+                a();
+            }
+        }
+        """, new[] { " := new r_", "> extends t_" }, TestName = "An Action lambda in a generic method, whose closure has type parameters.")]
+    [TestCase("""
+        public class Bag
+        {
+            public int Count { get; private set; }
+
+            /// <nothrow/>
+            public void Add(int x, int y) { Count += x + y; }
+        }
+
+        public static class Actions
+        {
+            /// <nothrow/>
+            public static void Run(Bag b)
+            {
+                System.Action<int, int> a = (x, y) => b.Add(x, y);
+                a(1, 2);
+            }
+        }
+        """, new[] { "class r_" }, TestName = "An Action with two parameters.")]
+    [TestCase("""
+        public delegate int Maker();
+
+        public class Bag
+        {
+            public int Count { get; private set; }
+
+            /// <nothrow/>
+            public int Next() { Count++; return Count; }
+
+            /// <nothrow/>
+            public int Run()
+            {
+                Maker m = Next;
+                return m();
+            }
+        }
+        """, new[] { " := new r_", "(this);" }, TestName = "A method group with effects converted to a declared delegate with a result.")]
+    [TestCase("""
+        public class Pure
+        {
+            private readonly int K = 2;
+
+            /// <nothrow/>
+            public static int Add(int x, int y) => x + y;
+
+            /// <nothrow/>
+            public int Scale(int x) => x * K;
+
+            /// <nothrow/>
+            public int Run()
+            {
+                System.Func<int, int, int> f = Add;
+                System.Func<int, int> g = this.Scale;
+                return f(1, 2) + g(3);
+            }
+        }
+        """, new[] { "((i_1: int32, i_2: int32) => t_", " => this.m_" }, TestName = "Method groups of pure methods with two parameters and with a receiver.")]
+    [TestCase("""
+        public readonly struct Point
+        {
+            public Point(int x)
+            {
+                X = x;
+                Y = Twice(this);
+            }
+
+            public int X { get; }
+
+            public int Y { get; }
+
+            /// <nothrow/>
+            public static int Twice(Point p) => p.X * 2;
+        }
+        """, new[] { "(y_" }, TestName = "This in a structure constructor, which is the value built from the locals.")]
+    [TestCase("""
+        public enum Color { Red, Green, Blue }
+
+        public static class Colors
+        {
+            /// <nothrow/>
+            public static Color Next(Color c, int k)
+            {
+                Color d = c;
+                d += k;
+                d -= k;
+                return d;
+            }
+        }
+        """, new[] { " + (p_", " as u_" }, TestName = "Compound assignments of an enum with an integer variable.")]
+    [TestCase("""
+        public class Counter
+        {
+            private readonly System.Threading.Lock Gate = new();
+
+            public int Count { get; private set; }
+
+            /// <nothrow/>
+            public void Run()
+            {
+                lock (Gate)
+                {
+                    Count++;
+                }
+            }
+        }
+        """, new[] { "label l_1:" }, TestName = "A lock statement on a System.Threading.Lock.")]
+    [TestCase("""
+        public class Shape
+        {
+            public int Size { get; init; }
+
+            /// <nothrow/>
+            public static int Run(Shape? o)
+            {
+                switch (o)
+                {
+                    case { Size: 1 } s:
+                        return s.Size;
+                    default:
+                        return 0;
+                }
+            }
+        }
+        """, new[] { "label sw_1:", " != null && (h_1.m_" }, TestName = "A switch section with a recursive pattern that declares a variable.")]
     public void TestTranslation(string source, string[] fragments)
     {
         TranslationResult Result = Translate(source);
@@ -415,6 +558,125 @@ internal class TranslationTest
             public static string? Text<T>(T a) where T : class => a?.ToString();
         }
         """, "CAWD5010: The receiver of a?.ToString() has a type that is not supported.", TestName = "?. on a type parameter.")]
+    [TestCase("""
+        public class Box { public int V; }
+
+        public static class Boxes
+        {
+            /// <nothrow/>
+            public static void Set(Box? b) { b?.V = 1; }
+        }
+        """, "CAWD5010: The null-conditional operator in b?.V = 1 is the target of an assignment.", TestName = "A null-conditional assignment.")]
+    [TestCase("""
+        public static class Streams
+        {
+            /// <nothrow/>
+            public static async System.Threading.Tasks.Task Run(System.Collections.Generic.IAsyncEnumerable<int> e)
+            {
+                await foreach (int x in e) { }
+            }
+        }
+        """, "CAWD6003: An await foreach statement is not supported.", TestName = "An await foreach statement.")]
+    [TestCase("""
+        public static class Spans
+        {
+            /// <nothrow/>
+            public static void Run(System.Span<int> s)
+            {
+                foreach (ref int x in s)
+                    x = 1;
+            }
+        }
+        """, "CAWD2022: A ref iteration variable is not supported.", TestName = "A ref iteration variable.")]
+    [TestCase("""
+        public static class Loops
+        {
+            /// <nothrow/>
+            public static void Run(int[] a)
+            {
+                for (ref int r = ref a[0]; r < 3; r++) { }
+            }
+        }
+        """, "CAWD2022: A ref local is not supported.", TestName = "A ref local in a for statement.")]
+    [TestCase("""
+        public static class Locks
+        {
+            /// <nothrow/>
+            public static void Run<T>(T o) where T : class
+            {
+                lock (o) { }
+            }
+        }
+        """, "CAWD4012: The lock on o of type T is not supported.", TestName = "A lock on a type parameter.")]
+    [TestCase("""
+        public static class Iterators
+        {
+            /// <nothrow/>
+            public static System.Collections.Generic.IEnumerable<int> Run()
+            {
+                yield return 1;
+            }
+        }
+        """, "CAWD4018: The method Sample.Iterators.Run() uses yield.", TestName = "An iterator.")]
+    [TestCase("""
+        public class Shape { }
+
+        public class Square : Shape { }
+
+        public class Bag
+        {
+            public int Count { get; private set; }
+
+            /// <nothrow/>
+            public void Run(System.Collections.Generic.List<Square> a)
+            {
+                Count++;
+                System.Collections.Generic.IReadOnlyList<Shape> r = a;
+            }
+        }
+        """, "CAWD3007: The value a is converted from System.Collections.Generic.List<Sample.Square> to System.Collections.Generic.IReadOnlyList<Sample.Shape>, which relies on variance.", TestName = "A variance conversion in a method.")]
+    [TestCase("""
+        public class Vector
+        {
+            public int X { get; init; }
+
+            /// <nothrow/>
+            public static Vector operator +(Vector a, Vector b) => new Vector { X = a.X + b.X };
+        }
+
+        public class Bag
+        {
+            public int Count { get; private set; }
+
+            /// <nothrow/>
+            public void Run(Vector v, Vector w)
+            {
+                Count++;
+                v += w;
+            }
+        }
+        """, "CAWD2019: The operator op_Addition of Sample.Vector is not supported.", TestName = "A compound assignment with a user-defined operator.")]
+    [TestCase("""
+        public class Vector
+        {
+            public int X { get; init; }
+
+            /// <nothrow/>
+            public static Vector operator ++(Vector a) => new Vector { X = a.X + 1 };
+        }
+
+        public class Bag
+        {
+            public int Count { get; private set; }
+
+            /// <nothrow/>
+            public void Run(Vector v)
+            {
+                Count++;
+                v++;
+            }
+        }
+        """, "CAWD2019: The operator op_Increment of Sample.Vector is not supported.", TestName = "An increment with a user-defined operator.")]
     public void TestUnsupported(string source, string expected)
         => Assert.That(Translate(source).UnsupportedFeature.Message, Is.EqualTo(expected));
 
