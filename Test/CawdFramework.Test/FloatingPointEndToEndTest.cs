@@ -82,6 +82,14 @@ internal class FloatingPointEndToEndTest
             }
 
             public record Point(double X, double Y);
+
+            // 16777217 is not a float: the field starts at the nearest float, 16777216.
+            public class Gauge
+            {
+                public float Level = 16777217;
+
+                public double Limit = 2;
+            }
             """;
 
         AssertVerifies(Source, "Prices");
