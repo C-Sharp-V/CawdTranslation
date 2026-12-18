@@ -35,6 +35,9 @@ internal class ContractConditionsTest
     [TestCase("/// <precondition condition=\"Items.All(x =&gt; x &gt; 0) &amp;&amp; new { A = 1 }.A &gt; 0\" cref=\"System.ArgumentException\"/>\npublic void Good() { }", TestName = "A lambda and an anonymous type.")]
     [TestCase("/// <postcondition condition=\"Make(result: 1) == new { result = 1 }.result\"/>\npublic void Good() { }\npublic static int Make(int result) => result;", TestName = "The name result as an argument name and a member name.")]
     [TestCase("/// <postcondition condition=\"result == Count\"/>\npublic int Good() => Count;", TestName = "The result keyword.")]
+    [TestCase("/// <postcondition condition=\"result.Length &gt;= 0\"/>\npublic string Good() => string.Empty;", TestName = "A member of the result.")]
+    [TestCase("/// <postcondition condition=\"Items.All(x =&gt; x is int v &amp;&amp; v &gt;= 0)\"/>\npublic void Good() { }", TestName = "A lambda parameter and a pattern variable in a postcondition.")]
+    [TestCase("/// <precondition condition=\"x is T\" cref=\"System.ArgumentException\"/>\npublic void Good<T>(object x) { }", TestName = "A type parameter.")]
     public void TestValidCondition(string members)
     {
         ContractConditions Conditions = CreateConditions(members, out ErrorRecovery Recovery, out IMethodSymbol Method);
