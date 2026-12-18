@@ -18,6 +18,7 @@ internal class ContractConditionsTest
     [TestCase("/// <precondition condition=\"other.Hidden &gt; 0\" cref=\"System.ArgumentException\"/>\nprotected void Bad(Account other) { }\nprotected int Hidden;", "CAWD6001: The condition other.Hidden > 0 of the precondition tag of My.Account.Bad(My.Account) is not valid.", TestName = "A protected member of another instance.")]
     [TestCase("/// <precondition condition=\"other.Check() &gt; 0\" cref=\"System.ArgumentException\"/>\nprotected void Bad(Account other) { }\nprotected int Check() => 1;", "CAWD6001: The condition other.Check() > 0 of the precondition tag of My.Account.Bad(My.Account) is not valid.", TestName = "A protected method of another instance.")]
     [TestCase("/// <postcondition condition=\"(from result in Items select result).Any()\"/>\npublic void Bad() { }", "CAWD6001: The condition (from result in Items select result).Any() of the postcondition tag of My.Account.Bad() is not valid.", TestName = "A range variable named result.")]
+    [TestCase("/// <precondition condition=\"o is System.Collections.Generic.List&lt;Hidden&gt;\" cref=\"System.ArgumentException\"/>\npublic void Bad(object o) { }\nprivate class Hidden { }", "CAWD6001: The condition o is System.Collections.Generic.List<Hidden> of the precondition tag of My.Account.Bad(object) is not valid.", TestName = "A type argument less accessible than the member.")]
     public void TestInvalidCondition(string members, string expected)
     {
         ContractConditions Conditions = CreateConditions(members, out ErrorRecovery Recovery, out IMethodSymbol Method);
@@ -38,6 +39,7 @@ internal class ContractConditionsTest
     [TestCase("/// <postcondition condition=\"result.Length &gt;= 0\"/>\npublic string Good() => string.Empty;", TestName = "A member of the result.")]
     [TestCase("/// <postcondition condition=\"Items.All(x =&gt; x is int v &amp;&amp; v &gt;= 0)\"/>\npublic void Good() { }", TestName = "A lambda parameter and a pattern variable in a postcondition.")]
     [TestCase("/// <precondition condition=\"x is T\" cref=\"System.ArgumentException\"/>\npublic void Good<T>(object x) { }", TestName = "A type parameter.")]
+    [TestCase("/// <precondition condition=\"o is System.Collections.Generic.List&lt;int&gt;\" cref=\"System.ArgumentException\"/>\npublic void Good(object o) { }", TestName = "A generic type whose type arguments are accessible.")]
     public void TestValidCondition(string members)
     {
         ContractConditions Conditions = CreateConditions(members, out ErrorRecovery Recovery, out IMethodSymbol Method);
