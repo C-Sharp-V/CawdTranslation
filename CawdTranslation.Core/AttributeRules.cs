@@ -71,7 +71,7 @@ internal static class AttributeRules
     {
         string Container = type.ContainingType is INamedTypeSymbol ContainingType
             ? GetFullName(ContainingType)
-            : type.ContainingNamespace.ToDisplayString();
+            : type.ContainingNamespace is { IsGlobalNamespace: false } Namespace ? Namespace.ToDisplayString() : string.Empty;
 
         return Container.Length > 0 ? $"{Container}.{type.MetadataName}" : type.MetadataName;
     }
