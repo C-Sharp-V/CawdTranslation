@@ -14,6 +14,7 @@ using NUnit.Framework;
 // nearest, ties to even, with the properties R1, R4 and R6 of the rounding that Dafny trusts, the conversions from double and float are exact or truncated,
 // BigInteger converts back and forth exactly, Quotient and Remainder are the floor division, and the comparisons with a double compare its exact value.
 [TestFixture]
+[Category("Rational")]
 internal class ExactRationalPropertyTest
 {
     private const int RandomCount = 400;

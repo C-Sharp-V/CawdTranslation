@@ -10,6 +10,7 @@ using NUnit.Framework;
 
 // These tests translate asynchronous code, as synchronous code, and verify it with Dafny.
 [TestFixture]
+[Category("Features")]
 internal class AsynchronousEndToEndTest
 {
     [Test]

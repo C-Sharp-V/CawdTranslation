@@ -11,6 +11,7 @@ using NUnit.Framework;
 // arithmetic of MpfrDotNet is exact, and what it must not, since MpfrDotNet throws or doesn't guarantee it. A name between double angle brackets is
 // replaced with the name that the translation library gives to a member.
 [TestFixture]
+[Category("Rational")]
 internal class RationalModelTest
 {
     private static readonly Regex PlaceholderRegex = new(@"<<(?<Name>\w+)>>", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));

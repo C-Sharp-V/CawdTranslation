@@ -10,6 +10,7 @@ using NUnit.Framework;
 
 // These tests give the translated code to Dafny, which verifies it, with a prelude that stands for the declarations of the framework that the code uses.
 [TestFixture]
+[Category("Features")]
 internal class DafnyVerifyTest
 {
     [Test]

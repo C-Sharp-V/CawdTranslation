@@ -9,6 +9,7 @@ using NUnit.Framework;
 
 // These tests translate interpolated strings with holes of type char and of integer types, and verify them with Dafny.
 [TestFixture]
+[Category("Features")]
 internal class InterpolationEndToEndTest
 {
     [Test]

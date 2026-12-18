@@ -18,6 +18,8 @@ image: Visual Studio 2026
 # scripts that are called at very beginning, before repo cloning
 init:
   - git config --global core.autocrlf true
+  # A deployment build runs no tests: only the job of the fast tests builds and publishes the packages.
+  - ps: if ($env:APPVEYOR_REPO_BRANCH -eq 'deployment' -and $env:TEST_GROUP -ne 'Fast') { Exit-AppveyorBuild }
 
 environment:
   codecov_uploader_version: 0.8.0
@@ -29,10 +31,27 @@ environment:
   # GitHub token, the same as the release deployments below, used to start the nuget.org publishing workflow.
   GITHUB_DEPLOY_TOKEN:
     secure: njjp0GRbeBE1fyu4pSLWjSUBpLDHcEznQ8Y/Vp42cZTSbm/zhNIVEIUzJStXjnTYWxXzkDkUAbK3TjjzZ1P3MdW9BD2PDj6M9AvugsTCBC4i6dymLxFER5l970AKyPqI
+  # Each job runs one group of tests: the fast tests, or the tests of one category that run Dafny (see test_script).
+  matrix:
+    - TEST_GROUP: Fast
+    - TEST_GROUP: Rational
+    - TEST_GROUP: FloatingPoint
+    - TEST_GROUP: Builder
+    - TEST_GROUP: Features
 
 matrix:
 # set this flag to immediately finish build once one of the jobs fails.
   fast_finish: true
+  # For now, the tests that run Dafny run in Debug only.
+  exclude:
+    - configuration: Release
+      TEST_GROUP: Rational
+    - configuration: Release
+      TEST_GROUP: FloatingPoint
+    - configuration: Release
+      TEST_GROUP: Builder
+    - configuration: Release
+      TEST_GROUP: Features
 
 before_build:
   - nuget restore %APPVEYOR_PROJECT_NAME%.slnx
@@ -50,6 +69,7 @@ build:
 
 after_build:
   - ps: |
+      if ($env:TEST_GROUP -ne 'Fast') { return }                                          # The packages are made once per configuration, by the job of the fast tests.
       $folder = Get-ChildItem -Path packages/dlebansais.Packager.* -Name | Out-String    # Get the installation folder (we don't know the actual version)
       $firstline = ($folder -split '\r\n')[0]                                            # Get rid of carriage-return
       $fullpath = ".\packages\$firstline\tools\net10.0-windows7.0\Packager.exe"          # Build full path
@@ -81,132 +101,25 @@ before_test:
   - |-
     printf ".\packages\CodecovUploader.%codecov_uploader_version%\Tools\Codecov.exe -f ""Coverage-%APPVEYOR_PROJECT_NAME%.xml""\n" > after-test.bat
 
-# The whole test suite runs for more than an hour, the time limit of a job. CI runs a selection instead: one test of
-# each fixture and, in a fixture that has both, one test that runs Dafny and one that doesn't. The filter is too long
-# for a cmd command line, so the tests are run from PowerShell.
+# The whole test suite runs for more than an hour, the time limit of a job, so it is divided between jobs. The tests
+# that run Dafny are in classes with a category (Rational, FloatingPoint, Builder or Features), and each category runs
+# in its own job, in less than 30 minutes. The job of the fast tests runs every test that has none of these categories.
+# A project with no test in the group exits with code 8, which is not an error here.
 # The projects run one after another, with at most two tests in parallel (see appveyor.runsettings): Dafny uses several
 # cores, and a proof can exceed its time limit on a busy machine.
 test_script:
   - ps: |
       if ($env:APPVEYOR_REPO_BRANCH -ne 'master') { return }
-      $selection = @{
-        'CSharpV.Cawd.Translation.Test' = @(
-          'AccessorTest.TestCompoundAssignmentThroughGetterMethod'
-          'AccessTest.TestInterpolatedStrings'
-          'ArrayTest.TestTypeParameterArrayCreation'
-          'AsynchronousTest.TestAsyncMethods'
-          'CallTest.TestGetOnlyPropertyAssignedAfterFirstPhase'
-          'ClassTest.TestStaticConstructorBody'
-          'ClosureTest.TestMethodGroupClosures'
-          'CollectionTest.TestFrameworkStructureDefault'
-          'ContractTest.TestThrowingMethod'
-          'ControlTest.TestEmptySwitch'
-          'DafnyVerifyTest.TestEnumsAndInterfaces'                              # Dafny
-          'DataClassTest.TestDafnyFileDefaultTokenMap'
-          'DeclarationTest.TestAttributeInGlobalNamespace'
-          'DerivableTest.TestReplaceNamesNull'
-          'ExactRationalTest.TestLambda'
-          'ExceptionTest.TestThrowInMethodThatCannotThrow'
-          'ExtensionTest.TestMembers'
-          'ExternalTypeTest.TestConversionToExternalBase'
-          'FirstPhaseGuardTest.TestGuardsInFirstPhase'
-          'FirstPhaseTest.TestOmittedAndParamsArguments'
-          'FloatingPointTest.TestCompoundRemainder'
-          'GeneratedCodeTest.TestDerivedFromGeneratedType'
-          'GenericLocalFunctionTest.TestNullableIterationVariable'
-          'GuardPolyfillTest.TestPolyfillDeclarations'
-          'HeartbeatTest.TestNoSymbols'
-          'InitializerTest.TestHoistedInitValues'
-          'InvariantTest.TestThis'
-          'LambdaTest.TestFieldInitializer'
-          'LinqEffectsTest.TestStatefulSpread'
-          'LinqTest.TestAggregate'
-          'MemberTest.TestInParameterOfConstructor'
-          'NullableAttributeTest.TestConstructor'
-          'NullableTupleTest.TestTupleNames'
-          'NullConditionTest.TestPostcondition'
-          'OperatorFunctionTest.TestTuplesOfDifferentTypes'
-          'OperatorTest.TestTypeParameterWithoutClassConstraint'
-          'PatternTest.TestLocalAndBindingsOfAnd'
-          'PropertyTest.TestInitProperty'
-          'PureMethodTest.TestStaticFunctions'
-          'RecordEqualityTest.TestStructure'
-          'RecordTest.TestRedeclaredPositionalProperty'
-          'RecoveryTest.TestArrayElements'
-          'ReferencedCompilationTest.TestWith'
-          'ResourceTest.TestLock'
-          'RuntimeExternalTypeTest.TestNetStandard'
-          'SequenceParameterTest.TestSequenceParameters'
-          'SpanTest.TestDefault'
-          'StatementTest.TestFieldOfTypeParameterAssigned'
-          'StaticMemberTest.TestNoStaticInitializer'
-          'StructureConstructorTest.TestExpressionBody'
-          'TranslatorFactoryTest.TestPackageVersionWithMetadata'
-          'TranslatorTest.TestFactoryWithEmbeddedFramework'
-          'TypeOfTest.TestTypeNotDeclared'
-          'TypeTranslationTest.TestArrays'
-          'UnverifiedCodeTest.TestDerivedFromUnverifiedType'
-        )
-        'CSharpV.Cawd.Translation.Core.Test' = @(
-          'DafnyWriterTest.TestOnlyApproximateCounterparts'
-          'ExactRationalTextDifferentialTest.TestGeneratedTexts'
-          'FrameworkDescriptionTest.TestCatalogVersion'
-          'FrameworkManifestReaderTest.TestRootNotObject'
-          'NameTableTest.TestUndefinedKind'
-          'TranslatorOptionsTest.TestUndefinedNativeIntegerSize'
-          'UnsupportedTest.TestEmpty'
-        )
-        'CSharpV.Cawd.Translation.Analysis.Test' = @(
-          'IdentifiersTest.TestSignatures'
-        )
-        'CSharpV.Cawd.Translation.Expressions.Test' = @(
-          'BodyTextTest.TestTemporary'
-          'InitializerConstructorsTest.TestOrderMembers'
-        )
-        'CSharpV.Cawd.Translation.Statements.Test' = @(
-          'GuardWriterTest.TestComparisonGuard'
-        )
-        'CSharpV.Cawd.Translation.CSharpV.Test' = @(
-          'ImpliesTest.TestCompilerIsCSharpV'
-          'ImpliesTest.TestPrecondition'                                        # Dafny
-          'OldValueTest.TestCompilerIsCSharpV'
-          'OldValueTest.TestParameters'                                         # Dafny
-        )
-        'CSharpV.Cawd.Framework.Test' = @(
-          'AsynchronousEndToEndTest.TestFrameworkAsyncMethods'                  # Dafny
-          'AuditReportTest.TestEmptyReport'
-          'ClosureEndToEndTest.TestGenericClosure'                              # Dafny
-          'EndToEndTest.TestDataModelForNet'                                    # Dafny
-          'EndToEndTest.TestElementReadWithoutFunction'
-          'ExactRationalDifferentialTest.TestDoubleRationalComparisons'         # Dafny
-          'ExactRationalEndToEndTest.TestBankMoney'                             # Dafny
-          'ExactRationalPropertyTest.TestRationalConversions'
-          'FirstPhaseGuardEndToEndTest.TestGuardWithoutPrecondition'            # Dafny
-          'FloatingPointDifferentialTest.TestComparisons'                       # Dafny
-          'FloatingPointEndToEndTest.TestArithmetic'                            # Dafny
-          'FloatingPointModelTest.TestSignOfNaN'                                # Dafny
-          'FloatingPointPropertyTest.TestNarrowingConversion'
-          'FrameworkBuilderTest.TestDafnyErrors'                                # Dafny
-          'FrameworkBuilderTest.TestUsage'
-          'GeneratedDeclarationTest.TestImplementedDeclarationTypes'
-          'HoistedReadEndToEndTest.TestGuardedReads'                            # Dafny
-          'InterpolationEndToEndTest.TestCharacterAndIntegerHoles'              # Dafny
-          'InvariantThisEndToEndTest.TestCallBeforeInvariant'                   # Dafny
-          'LinqAggregateEndToEndTest.TestAggregatesWithCalls'                   # Dafny
-          'LinqEffectsEndToEndTest.TestThrowingLambda'                          # Dafny
-          'MiscellaneousEndToEndTest.TestCollectionMembers'                     # Dafny
-          'PureMethodEndToEndTest.TestConditionsAndLambdas'                     # Dafny
-          'RationalModelTest.TestProvable'                                      # Dafny
-          'ScanMembersEndToEndTest.TestOtherComparerInRecordEquality'
-          'ScanMembersEndToEndTest.TestWidenedArrayArgument'                    # Dafny
-          'SequenceParameterEndToEndTest.TestSequenceParameters'                # Dafny
-          'SpanEndToEndTest.TestWritableSpans'                                  # Dafny
-          'StringComparisonEndToEndTest.TestCultureNotSpecified'                # Dafny
-        )
+      $categories = @('Rational', 'FloatingPoint', 'Builder', 'Features')
+      if ($env:TEST_GROUP -eq 'Fast') {
+        $filter = ($categories | ForEach-Object { "TestCategory!=$_" }) -join '&'
+      } elseif ($categories -contains $env:TEST_GROUP) {
+        $filter = "TestCategory=$env:TEST_GROUP"
+      } else {
+        throw "Unknown test group '$env:TEST_GROUP'."
       }
-      $filter = ($selection.GetEnumerator() | ForEach-Object { $namespace = $_.Key; $_.Value | ForEach-Object { "FullyQualifiedName=$namespace.$_" } }) -join '|'
-      Write-Host "************************************************************** Starting Tests.."
-      dotnet test -c $env:CONFIGURATION --output Detailed --max-parallel-test-modules 1 --settings "$env:APPVEYOR_BUILD_FOLDER\Test\appveyor.runsettings" --results-directory . --coverage --coverage-output-format cobertura --coverage-output "Coverage-$env:APPVEYOR_PROJECT_NAME.xml" --filter $filter
+      Write-Host "************************************************************** Starting Tests ($env:TEST_GROUP).."
+      dotnet test -c $env:CONFIGURATION --output Detailed --max-parallel-test-modules 1 --settings "$env:APPVEYOR_BUILD_FOLDER\Test\appveyor.runsettings" --results-directory . --coverage --coverage-output-format cobertura --coverage-output "Coverage-$env:APPVEYOR_PROJECT_NAME.xml" --filter $filter --ignore-exit-code 8
       if ($LastExitCode -ne 0) { throw "The tests failed with exit code $LastExitCode." }
 
 after_test:
@@ -231,6 +144,7 @@ deploy:
     on:
       branch: deployment
       configuration: Release
+      TEST_GROUP: Fast
   - provider: GitHub
     release: $(VERSION_TAG)
     description: 'Automatic deployment'
@@ -243,6 +157,7 @@ deploy:
     on:
       branch: deployment
       configuration: Debug
+      TEST_GROUP: Fast
   - provider: NuGet
     server: https://nuget.pkg.github.com/C-Sharp-V/index.json
     symbol_server: https://nuget.pkg.github.com/C-Sharp-V/index.json
@@ -253,6 +168,7 @@ deploy:
     on:
       branch: deployment
       configuration: Debug
+      TEST_GROUP: Fast
   - provider: NuGet
     server: https://nuget.pkg.github.com/C-Sharp-V/index.json
     artifact: $(APPVEYOR_PROJECT_NAME)-Package-Release
@@ -263,13 +179,14 @@ deploy:
     on:
       branch: deployment
       configuration: Release
+      TEST_GROUP: Fast
 
 # nuget.org only accepts Trusted Publishing from GitHub Actions: the Windows Release job of a deployment build starts
 # the publish-nuget.yml workflow, which waits until this whole build has succeeded, then pushes the packages attached
 # to the GitHub release.
 on_success:
   - ps: |
-      if ($env:APPVEYOR_REPO_BRANCH -eq 'deployment' -and $env:CONFIGURATION -eq 'Release') {
+      if ($env:APPVEYOR_REPO_BRANCH -eq 'deployment' -and $env:CONFIGURATION -eq 'Release' -and $env:TEST_GROUP -eq 'Fast') {
         $body = @{
           event_type = 'appveyor-deployment'
           client_payload = @{

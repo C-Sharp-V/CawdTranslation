@@ -10,6 +10,7 @@ using NUnit.Framework;
 // These tests check that a read hoisted because its statement contains a hoisted call is evaluated only under the condition of the operator that contains it,
 // and verify the result with Dafny, which reports a null receiver or an index out of range otherwise.
 [TestFixture]
+[Category("Features")]
 internal class HoistedReadEndToEndTest
 {
     [Test]

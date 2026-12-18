@@ -14,6 +14,7 @@ using NUnit.Framework;
 // the same C# expression has this result. Each assertion is a Debug.Assert in its own method, so that Dafny proves it alone (see FloatingPointDifferentialTest).
 // A rounded conversion is checked here only where the model determines it, and against the rounding of the model by ExactRationalPropertyTest.
 [TestFixture]
+[Category("Rational")]
 internal class ExactRationalDifferentialTest
 {
     private const string TowardNegativeInfinity = "Rounding.TowardNegativeInfinity";

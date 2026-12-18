@@ -9,6 +9,7 @@ using NUnit.Framework;
 
 // These tests translate code that uses ReadOnlySpan<T>, and verify it with Dafny.
 [TestFixture]
+[Category("Features")]
 internal class SpanEndToEndTest
 {
     [Test]

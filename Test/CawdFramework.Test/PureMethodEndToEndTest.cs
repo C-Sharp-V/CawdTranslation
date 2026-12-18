@@ -10,6 +10,7 @@ using NUnit.Framework;
 // These tests check that pure methods are translated to functions that conditions and lambdas can call, and verify the result with Dafny, which proves the
 // preconditions at each call, and the termination of recursive methods whose first parameter is a decreasing counter.
 [TestFixture]
+[Category("Features")]
 internal class PureMethodEndToEndTest
 {
     [Test]

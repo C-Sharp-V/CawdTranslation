@@ -10,6 +10,7 @@ using NUnit.Framework;
 
 // These tests translate lambdas and method groups converted to action types into closures, and verify them with Dafny.
 [TestFixture]
+[Category("Features")]
 internal class ClosureEndToEndTest
 {
     [Test]
