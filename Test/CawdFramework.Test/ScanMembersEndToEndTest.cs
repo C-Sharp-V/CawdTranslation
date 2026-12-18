@@ -296,6 +296,11 @@ internal class ScanMembersEndToEndTest
                 public static string ToQualifiedName(params ReadOnlySpan<string> parts)
                     => string.Join('.', parts.ToArray());
 
+                // A parameter of type string[] passed to the same parameter makes the method a Dafny method, since the copy of the array is hoisted.
+                /// <nothrow/>
+                public static string Join(string[] parts)
+                    => string.Join('.', parts);
+
                 /// <nothrow/>
                 /// <postcondition condition="result"/>
                 public static bool Joined()

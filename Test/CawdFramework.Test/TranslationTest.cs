@@ -39,6 +39,13 @@ internal class TranslationTest
         }
         """, new[] { "?[h_1.Length](i requires 0 <= i < h_1.Length reads h_1 => h_1[i]);" }, TestName = "An array whose elements are not nullable passed to a parameter whose elements are.")]
     [TestCase("""
+        public static class Joins
+        {
+            /// <nothrow/>
+            public static string Join(string[] parts) => string.Join('.', parts);
+        }
+        """, new[] { "static method ", "?[h_1.Length](i requires 0 <= i < h_1.Length reads h_1 => h_1[i]);" }, TestName = "A parameter whose elements are not nullable passed to a parameter whose elements are.")]
+    [TestCase("""
         using System.Collections.Generic;
 
         public static class Pairs

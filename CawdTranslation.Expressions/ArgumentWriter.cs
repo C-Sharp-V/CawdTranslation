@@ -3,7 +3,6 @@ namespace CSharpV.Cawd.Translation.Expressions;
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
-using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using CSharpV.Cawd.Translation.Analysis;
 using CSharpV.Cawd.Translation.Core;
@@ -14,7 +13,6 @@ using Microsoft.CodeAnalysis.Operations;
 /// <summary>
 /// Translates the receivers, the type arguments and the arguments of calls (see the Calls section of the specification).
 /// </summary>
-/// <param name="members">Resolves the members.</param>
 /// <param name="analysis">The analysis of methods and expressions.</param>
 /// <param name="types">Writes the types.</param>
 /// <param name="hoister">Hoists the parts of expressions.</param>
@@ -23,7 +21,7 @@ using Microsoft.CodeAnalysis.Operations;
 /// <param name="state">The state of the translation of a body.</param>
 /// <param name="sequences">Translates sequences and LINQ calls.</param>
 /// <param name="valueWriter">Writes the values of expressions.</param>
-internal sealed class ArgumentWriter(MemberResolver members, MethodAnalysis analysis, TypeWriter types, ValueHoister hoister, ConversionWriter conversions, ErrorRecovery recovery, TranslationState state, SequenceWriter sequences, IValueWriter valueWriter)
+internal sealed class ArgumentWriter(MethodAnalysis analysis, TypeWriter types, ValueHoister hoister, ConversionWriter conversions, ErrorRecovery recovery, TranslationState state, SequenceWriter sequences, IValueWriter valueWriter)
 {
     /// <summary>
     /// Writes the receiver of a call, followed by a dot, with the conversion of a receiver of a type parameter type, or nothing for an implicit <c>this</c> and for <see langword="base"/>.
@@ -150,33 +148,6 @@ internal sealed class ArgumentWriter(MemberResolver members, MethodAnalysis anal
     }
 
     /// <summary>
-    /// Gets whether a value is an array whose elements are not nullable, passed to a parameter of a framework function whose elements are.
-    /// </summary>
-    /// <param name="value">The value.</param>
-    /// <param name="destination">The type of the parameter.</param>
-    /// <returns><see langword="true"/> if the value is such an argument; otherwise, <see langword="false"/>.</returns>
-    /// <remarks>
-    /// An array whose elements are not nullable passed to a parameter of a framework function whose elements are, such as a string[] to the string?[] of
-    /// string.Join: the function cannot store a null in the array, so the conversion is safe, but Dafny arrays are invariant, and the array is copied.
-    /// </remarks>
-    public bool IsWidenedArrayArgument(IOperation value, [NotNullWhen(true)] out IArrayTypeSymbol? destination)
-    {
-        destination = null;
-
-        if (value.Parent is not IArgumentOperation { Parameter: { RefKind: RefKind.None, Type: IArrayTypeSymbol ParameterType, ContainingSymbol: IMethodSymbol Method } } ||
-            value.Type is not IArrayTypeSymbol { ElementType: { IsReferenceType: true, NullableAnnotation: not NullableAnnotation.Annotated } SourceElement } ||
-            ParameterType.ElementType is not { NullableAnnotation: NullableAnnotation.Annotated } DestinationElement ||
-            !SourceElement.WithNullableAnnotation(NullableAnnotation.Annotated).Equals(DestinationElement, SymbolEqualityComparer.IncludeNullability) ||
-            !members.IsFrameworkFunction(Method))
-        {
-            return false;
-        }
-
-        destination = ParameterType;
-        return true;
-    }
-
-    /// <summary>
     /// Writes the type arguments of a call of a method that has no type parameters, such as an accessor: the type arguments of its nullable forms in angle brackets, or nothing.
     /// </summary>
     /// <param name="writer">The writer.</param>
@@ -227,7 +198,7 @@ internal sealed class ArgumentWriter(MemberResolver members, MethodAnalysis anal
             writer.Append(Hoisted);
         else if (argument.Parameter is IParameterSymbol Parameter && analysis.IsSequenceParameter(Parameter.OriginalDefinition))
             sequences.WriteSequenceArgument(writer, argument, Parameter);
-        else if (IsWidenedArrayArgument(argument.Value, out IArrayTypeSymbol? Destination))
+        else if (analysis.IsWidenedArrayArgument(argument.Value, out IArrayTypeSymbol? Destination))
             WriteWidenedArrayArgument(writer, argument, Destination);
         else
             valueWriter.WriteValue(writer, argument.Value);
