@@ -818,6 +818,55 @@ internal class TranslationTest
             int ILabel.Size => 1;
         }
         """, "CAWD2001: The explicit interface implementation Sample.Label.Sample.ILabel.Size is not supported.", TestName = "An explicit interface implementation of a property.")]
+    [TestCase("""
+        using System;
+        using System.Collections.Frozen;
+        using System.Collections.Generic;
+
+        public static class Sets
+        {
+            public static FrozenSet<string> Freeze(List<string> list) => list.ToFrozenSet((IEqualityComparer<string>)StringComparer.Ordinal);
+        }
+        """, "CAWD5030: The comparer of list.ToFrozenSet((IEqualityComparer<string>)StringComparer.Ordinal) is not omitted, null or a property of StringComparer.", TestName = "A comparer converted explicitly.")]
+    [TestCase("""
+        using System;
+        using System.Collections.Frozen;
+        using System.Collections.Generic;
+
+        public static class Sets
+        {
+            public static FrozenSet<string> Freeze(List<string> list, IEqualityComparer<string> comparer) => list.ToFrozenSet(comparer);
+        }
+        """, "CAWD5030: The comparer of list.ToFrozenSet(comparer) is not omitted, null or a property of StringComparer.", TestName = "A comparer given as a parameter.")]
+    [TestCase("""
+        using System;
+        using System.Collections.Frozen;
+        using System.Collections.Generic;
+
+        public static class Comparers
+        {
+            public static IEqualityComparer<string> Value => StringComparer.Ordinal;
+        }
+
+        public static class Sets
+        {
+            public static FrozenSet<string> Freeze(List<string> list) => list.ToFrozenSet(Comparers.Value);
+        }
+        """, "CAWD5030: The comparer of list.ToFrozenSet(Comparers.Value) is not omitted, null or a property of StringComparer.", TestName = "A comparer that is a static property of another class.")]
+    [TestCase("""
+        using System.Collections.Frozen;
+        using System.Collections.Generic;
+
+        public static class StringComparer
+        {
+            public static IEqualityComparer<string> Ordinal => System.StringComparer.Ordinal;
+        }
+
+        public static class Sets
+        {
+            public static FrozenSet<string> Freeze(List<string> list) => list.ToFrozenSet(StringComparer.Ordinal);
+        }
+        """, "CAWD5030: The comparer of list.ToFrozenSet(StringComparer.Ordinal) is not omitted, null or a property of StringComparer.", TestName = "A comparer of a class named StringComparer outside System.")]
     public void TestUnsupported(string source, string expected)
         => Assert.That(Translate(source).UnsupportedFeature.Message, Is.EqualTo(expected));
 
