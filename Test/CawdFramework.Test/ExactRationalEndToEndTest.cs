@@ -7,6 +7,7 @@ using NUnit.Framework;
 // These tests translate code that uses mpq_t and mpz_t of MpfrDotNet, and verify it with Dafny. The Money class has the shapes of the bank demo of the Demo
 // solution.
 [TestFixture]
+[Category("Rational")]
 internal class ExactRationalEndToEndTest
 {
     private const string Money = """

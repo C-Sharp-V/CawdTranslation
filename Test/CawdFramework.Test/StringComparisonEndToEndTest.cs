@@ -10,6 +10,7 @@ using NUnit.Framework;
 
 // These tests translate the members of System.String that take a StringComparison, and verify them with Dafny.
 [TestFixture]
+[Category("Features")]
 internal class StringComparisonEndToEndTest
 {
     [Test]

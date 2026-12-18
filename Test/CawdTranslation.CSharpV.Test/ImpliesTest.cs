@@ -7,6 +7,7 @@ using NUnit.Framework;
 
 // These tests compile programs that use the implies operator with the C#V compiler, translate them, and verify them with Dafny.
 [TestFixture]
+[Category("Features")]
 internal class ImpliesTest
 {
     [Test]

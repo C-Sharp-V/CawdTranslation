@@ -13,6 +13,7 @@ using NUnit.Framework;
 // These tests compare the definitions of the floating-point model with .NET: for each operation whose result the model determines, such as a special value,
 // a comparison or a conversion, Dafny must prove that the model gives the result of .NET. Each assertion is verified in its own method.
 [TestFixture]
+[Category("FloatingPoint")]
 internal class FloatingPointDifferentialTest
 {
     // The operands of the binary operations: the special values, zero, and finite values whose results are exact or overflow.

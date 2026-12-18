@@ -8,6 +8,7 @@ using CSharpV.Cawd.Translation.Core;
 using NUnit.Framework;
 
 [TestFixture]
+[Category("Builder")]
 internal class FrameworkBuilderTest
 {
     private const string Source = """

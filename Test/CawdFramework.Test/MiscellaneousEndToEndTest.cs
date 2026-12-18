@@ -9,6 +9,7 @@ using NUnit.Framework;
 
 // These tests translate miscellaneous members of String, Char, List<T> and ImmutableArray<T>, and verify them with Dafny.
 [TestFixture]
+[Category("Features")]
 internal class MiscellaneousEndToEndTest
 {
     [Test]

@@ -10,6 +10,7 @@ using NUnit.Framework;
 
 // These tests compile programs that use the old operator with the C#V compiler, translate them, and verify them with Dafny.
 [TestFixture]
+[Category("Features")]
 internal class OldValueTest
 {
     private const string OldText = "old(";

@@ -9,6 +9,7 @@ using NUnit.Framework;
 
 // These tests translate the framework members that the scans of DataModelExtensions and AdptCore reported, and verify them with Dafny.
 [TestFixture]
+[Category("Features")]
 internal class ScanMembersEndToEndTest
 {
     [Test]

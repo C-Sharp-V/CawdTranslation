@@ -8,6 +8,7 @@ using NUnit.Framework;
 // These tests verify Dafny code written against the model of float and double in the framework library: what the model must let Dafny prove, and what it
 // must not, since it is false of IEEE 754 arithmetic or not supported.
 [TestFixture]
+[Category("FloatingPoint")]
 internal class FloatingPointModelTest
 {
     private const string Tenth = "Literal64(0.1000000000000000055511151231257827021181583404541015625, 3602879701896397, -55)";

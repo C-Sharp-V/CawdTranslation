@@ -10,6 +10,7 @@ using NUnit.Framework;
 
 // These tests translate programs with the framework embedded in the translation library, the output of the builder, and verify them with Dafny.
 [TestFixture]
+[Category("Builder")]
 internal class EndToEndTest
 {
     [Test]

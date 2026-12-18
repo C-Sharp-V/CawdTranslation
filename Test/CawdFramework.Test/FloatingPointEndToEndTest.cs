@@ -10,6 +10,7 @@ using NUnit.Framework;
 
 // These tests translate code that uses float and double, and verify it with Dafny.
 [TestFixture]
+[Category("FloatingPoint")]
 internal class FloatingPointEndToEndTest
 {
     [Test]
