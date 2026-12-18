@@ -23,6 +23,19 @@ internal class OldValueTranslationTest
         Assert.That(Expression.ContainsDiagnostics, Is.False);
     }
 
+    [TestCase("public class Counter { public int Total; /// <postcondition condition=\"Total == old Total + 1\"/>\npublic void Add() { Total++; } }", true, TestName = "The old value of a field.")]
+    [TestCase("public static class Counters { /// <postcondition condition=\"x == old x + 1\"/>\npublic static void Increment(ref int x) { x++; } }", false, TestName = "The old value of a ref parameter, which is its incoming value.")]
+    public void TestOldValue(string declaration, bool isOldWritten)
+    {
+        string Source = $"namespace Sample;\n\n{declaration}";
+
+        TranslationResult Result = CSharpVProgram.Translate(CSharpVProgram.Compile(Source));
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Result.Status, Is.EqualTo(TranslationStatus.Success), Result.UnsupportedFeature.Message);
+        Assert.That(Result.DafnyFiles[0].Content, isOldWritten ? Does.Contain("old(") : Does.Not.Contain("old("));
+    }
+
     [TestCase("public int Total = 10;", "Total == old Total + start", "old Total")]
     [TestCase("public readonly int Limit = 10;", "Limit == old Limit", "old Limit")]
     [TestCase("public static int Shared;", "Shared == old Shared", "old Shared")]
