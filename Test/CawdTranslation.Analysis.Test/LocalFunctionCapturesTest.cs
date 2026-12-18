@@ -55,6 +55,18 @@ internal sealed class LocalFunctionCapturesTest : IDisposable
     }
 
     [Test]
+    public void TestCaptureInFieldInitializer()
+    {
+        const string FieldSource = "public class Holder { public System.Func<int, int> Twice = x => { int Inner() => x * 2; return Inner(); }; }";
+
+        Compilation FieldCompilation = Sample.CreateCompilation(source: FieldSource);
+        using AnalysisServices FieldServices = new(FieldCompilation);
+        LocalFunctionCaptures FieldCaptures = new(FieldServices.Sources, FieldServices.Analysis);
+
+        Assert.That(FieldCaptures.GetCapturedVariables(GetLocalFunction(FieldCompilation, "Inner")).Select(p => p.Name), Is.EqualTo(["x"]), "The parameter of a lambda in a field initializer.");
+    }
+
+    [Test]
     public void TestAssignedVariable()
     {
         IMethodSymbol Assigned = GetLocalFunction("Assigned");
@@ -73,10 +85,13 @@ internal sealed class LocalFunctionCapturesTest : IDisposable
         => Services.Dispose();
 
     private IMethodSymbol GetLocalFunction(string name)
+        => GetLocalFunction(Compilation, name);
+
+    private static IMethodSymbol GetLocalFunction(Compilation compilation, string name)
     {
-        SyntaxTree Tree = Compilation.SyntaxTrees.Single();
+        SyntaxTree Tree = compilation.SyntaxTrees.Single();
         LocalFunctionStatementSyntax Declaration = Tree.GetRoot().DescendantNodes().OfType<LocalFunctionStatementSyntax>().Single(p => p.Identifier.ValueText == name);
 
-        return Compilation.GetSemanticModel(Tree).GetDeclaredSymbol(Declaration) as IMethodSymbol ?? throw new AssertionException($"The local function {name} has no symbol.");
+        return compilation.GetSemanticModel(Tree).GetDeclaredSymbol(Declaration) as IMethodSymbol ?? throw new AssertionException($"The local function {name} has no symbol.");
     }
 }

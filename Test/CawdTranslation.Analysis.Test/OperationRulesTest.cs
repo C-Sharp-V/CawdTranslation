@@ -4,12 +4,29 @@ using System.Linq;
 using CSharpV.Cawd.Translation.Analysis;
 using CSharpV.Cawd.Translation.Test;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using NUnit.Framework;
 
 [TestFixture]
 internal class OperationRulesTest
 {
+    [TestCase("public class Holder { public long Get(double x) => unchecked((long)x); }", true, TestName = "A conversion in an unchecked expression.")]
+    [TestCase("public class Holder { public long Get(double x) => unchecked(checked((long)x)); }", false, TestName = "A conversion in a checked expression in an unchecked one.")]
+    [TestCase("public class Holder { public System.Func<long> Get(double x) => unchecked(() => (long)x); }", false, TestName = "A conversion in a lambda in an unchecked expression.")]
+    [TestCase("public class Holder { public long Get(double x) => (long)x; }", false, TestName = "A conversion outside a checked or unchecked expression.")]
+    public void TestIsUnchecked(string source, bool expected)
+    {
+        Compilation Compilation = Sample.CreateCompilation(source: source);
+        CastExpressionSyntax Cast = Compilation.SyntaxTrees.Single().GetRoot().DescendantNodes().OfType<CastExpressionSyntax>().Single();
+
+        Assert.That(OperationRules.IsUnchecked(Cast), Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void TestIsUncheckedOutsideMember()
+        => Assert.That(OperationRules.IsUnchecked(SyntaxFactory.ParseExpression("(long)x")), Is.False);
+
     [Test]
     public void TestTargetThatIsNotATuple()
     {
