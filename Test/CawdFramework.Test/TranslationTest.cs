@@ -284,9 +284,9 @@ internal class TranslationTest
         public static class Generics
         {
             /// <nothrow/>
-            public static void Run<T>(T x, Bag b, System.Collections.Generic.List<T> list)
+            public static void Run<T, U>(T x, U y, Bag b, System.Collections.Generic.List<T> list, System.Collections.Generic.List<U> other)
             {
-                System.Action a = () => { list.Add(x); b.Add(); };
+                System.Action a = () => { list.Add(x); other.Add(y); b.Add(); };
                 a();
             }
         }
