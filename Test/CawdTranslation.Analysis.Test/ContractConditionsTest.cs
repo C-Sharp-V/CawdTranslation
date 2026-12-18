@@ -1,0 +1,86 @@
+namespace CSharpV.Cawd.Translation.Analysis.Test;
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using CSharpV.Cawd.Translation.Analysis;
+using CSharpV.Cawd.Translation.Test;
+using Microsoft.CodeAnalysis;
+using NUnit.Framework;
+
+[TestFixture]
+internal class ContractConditionsTest
+{
+    [TestCase("/// <precondition condition=\"int.TryParse(s, out int v)\" cref=\"System.ArgumentException\"/>\npublic void Bad(string s) { }", "CAWD6001: The condition int.TryParse(s, out int v) of the precondition tag of My.Account.Bad(string) is not valid.", TestName = "An out argument.")]
+    [TestCase("/// <precondition condition=\"(Count = 1) &gt; 0\" cref=\"System.ArgumentException\"/>\npublic void Bad() { }", "CAWD6001: The condition (Count = 1) > 0 of the precondition tag of My.Account.Bad() is not valid.", TestName = "An assignment.")]
+    [TestCase("/// <precondition condition=\"(Items ?? throw new System.Exception()).Length &gt; 0\" cref=\"System.ArgumentException\"/>\npublic void Bad() { }", "CAWD6001: The condition (Items ?? throw new System.Exception()).Length > 0 of the precondition tag of My.Account.Bad() is not valid.", TestName = "A throw expression.")]
+    [TestCase("/// <precondition condition=\"Swap(ref Count)\" cref=\"System.ArgumentException\"/>\npublic void Bad() { }\npublic static bool Swap(ref int x) => true;", "CAWD6001: The condition Swap(ref Count) of the precondition tag of My.Account.Bad() is not valid.", TestName = "A ref argument.")]
+    [TestCase("/// <precondition condition=\"other.Hidden &gt; 0\" cref=\"System.ArgumentException\"/>\nprotected void Bad(Account other) { }\nprotected int Hidden;", "CAWD6001: The condition other.Hidden > 0 of the precondition tag of My.Account.Bad(My.Account) is not valid.", TestName = "A protected member of another instance.")]
+    [TestCase("/// <precondition condition=\"other.Check() &gt; 0\" cref=\"System.ArgumentException\"/>\nprotected void Bad(Account other) { }\nprotected int Check() => 1;", "CAWD6001: The condition other.Check() > 0 of the precondition tag of My.Account.Bad(My.Account) is not valid.", TestName = "A protected method of another instance.")]
+    [TestCase("/// <postcondition condition=\"(from result in Items select result).Any()\"/>\npublic void Bad() { }", "CAWD6001: The condition (from result in Items select result).Any() of the postcondition tag of My.Account.Bad() is not valid.", TestName = "A range variable named result.")]
+    public void TestInvalidCondition(string members, string expected)
+    {
+        ContractConditions Conditions = CreateConditions(members, out ErrorRecovery Recovery, out IMethodSymbol Method);
+
+        List<BoundCondition> BoundList = Conditions.GetBoundConditions(Method);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(BoundList, Is.Empty);
+        Assert.That(Recovery.GetUnsupportedFeatures().Select(p => p.Message), Is.EqualTo([expected]));
+    }
+
+    [TestCase("/// <precondition condition=\"Hidden &gt; 0 &amp;&amp; this.Check() &gt; 0\" cref=\"System.ArgumentException\"/>\nprotected void Good() { }\nprotected int Hidden;\nprotected int Check() => 1;", TestName = "Protected members of this.")]
+    [TestCase("/// <precondition condition=\"-x &lt; 0 &amp;&amp; !(x == 0) &amp;&amp; s!.Length &gt; 0 &amp;&amp; Read(in x)\" cref=\"System.ArgumentException\"/>\npublic void Good(int x, string? s) { }\npublic static bool Read(in int x) => true;", TestName = "Operators and an in argument without side effect.")]
+    [TestCase("/// <postcondition condition=\"(from x in Items join y in Items on x equals y into g let z = x select z into q select q).Count() &gt;= 0\"/>\npublic void Good() { }", TestName = "A query with all the clauses that declare a variable.")]
+    [TestCase("/// <precondition condition=\"Items.All(x =&gt; x &gt; 0) &amp;&amp; new { A = 1 }.A &gt; 0\" cref=\"System.ArgumentException\"/>\npublic void Good() { }", TestName = "A lambda and an anonymous type.")]
+    [TestCase("/// <postcondition condition=\"Make(result: 1) == new { result = 1 }.result\"/>\npublic void Good() { }\npublic static int Make(int result) => result;", TestName = "The name result as an argument name and a member name.")]
+    [TestCase("/// <postcondition condition=\"result == Count\"/>\npublic int Good() => Count;", TestName = "The result keyword.")]
+    public void TestValidCondition(string members)
+    {
+        ContractConditions Conditions = CreateConditions(members, out ErrorRecovery Recovery, out IMethodSymbol Method);
+
+        List<BoundCondition> BoundList = Conditions.GetBoundConditions(Method);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(BoundList, Has.Count.EqualTo(1));
+        Assert.That(Recovery.GetUnsupportedFeatures(), Is.Empty);
+    }
+
+    [Test]
+    public void TestCachedConditions()
+    {
+        const string Members = "/// <postcondition condition=\"result == Count\"/>\npublic int Good() => Count;";
+
+        ContractConditions Conditions = CreateConditions(Members, out _, out IMethodSymbol Method);
+        List<BoundCondition> First = Conditions.GetBoundConditions(Method);
+        List<BoundCondition> Second = Conditions.GetBoundConditions(Method);
+
+        Assert.That(Second, Is.SameAs(First));
+    }
+
+    private static ContractConditions CreateConditions(string members, out ErrorRecovery recovery, out IMethodSymbol method)
+    {
+        string Source = $$"""
+            using System.Linq;
+
+            namespace My
+            {
+                public class Account
+                {
+                    public int Count;
+                    public int[] Items = [];
+
+            {{members}}
+                }
+            }
+            """;
+
+        Compilation Compilation = Sample.CreateCompilation(source: Source, isLinqReferenced: true);
+        INamedTypeSymbol Account = Compilation.GetTypeByMetadataName("My.Account") ?? throw new AssertionException("The type My.Account is not found.");
+
+        method = Account.GetMembers().OfType<IMethodSymbol>().Single(p => p.Name is "Good" or "Bad");
+        recovery = new();
+
+        return new ContractConditions(new SourceCompilations([Compilation]), recovery);
+    }
+}
