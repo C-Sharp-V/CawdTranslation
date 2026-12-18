@@ -9,7 +9,7 @@ using NUnit.Framework;
 [TestFixture]
 internal class ExternalTypeTest
 {
-    // The contract catalog knows version 1.0.0.0 of this assembly.
+    // The contract catalog knows versions 1.0.0.0 and 2.0.0.0 of this assembly, and the types below are those of its version 1.0.0.0.
     private const string FakeAssemblyName = "fake0123456789";
     private const string FakeVersion = "1.0.0.0";
 
@@ -340,12 +340,13 @@ internal class ExternalTypeTest
         Assert.That(Result.UnsupportedFeature.Message, Is.EqualTo("CAWD1002: The extension member Fake0123456789.TargetExtensions.extension(Fake0123456789.Mode).Untranslatable(object) of the external type Fake0123456789.TargetExtensions has an implementation method that is not declared."));
     }
 
-    [Test]
-    public void TestNewerVersion()
+    [TestCase("1.5.0.0", "1.0.0.0")]
+    [TestCase("2.5.0.0", "2.0.0.0")]
+    public void TestNewerVersion(string version, string expectedContractVersion)
     {
-        TranslationResult Result = Translate("Target t = new Target(1); return 0;", version: "2.5.0.0");
+        TranslationResult Result = Translate("Target t = new Target(1); return 0;", version: version);
 
-        Assert.That(Result.TrustedAssemblies.Select(p => (p.Name, p.Version, p.ContractVersion)), Is.EqualTo([(FakeAssemblyName, new Version(2, 5, 0, 0), new Version(FakeVersion))]), "The contract version is the highest version that is not greater than the version of the assembly.");
+        Assert.That(Result.TrustedAssemblies.Select(p => (p.Name, p.Version, p.ContractVersion)), Is.EqualTo([(FakeAssemblyName, new Version(version), new Version(expectedContractVersion))]), "The contract version is the highest version that is not greater than the version of the assembly.");
     }
 
     [Test]

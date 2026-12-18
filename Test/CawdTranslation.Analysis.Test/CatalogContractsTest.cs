@@ -26,6 +26,14 @@ internal class CatalogContractsTest
             public interface ITwo { void Second(); void Third(); }
             public interface IOther { void Other(); }
             public class Implementer : ITwo, IOther { public void Second() { } public void Third() { } public void Other() { } }
+            public class MethodBase { public virtual void Run() { } }
+            public class MethodDerived : MethodBase { public override void Run() { } }
+            public class BothBase { public virtual void Run() { } }
+            public interface IBoth { void Run(); }
+            public class Both : BothBase, IBoth { public override void Run() { } }
+            public class HolderBothBase { public virtual int Value { get; set; } }
+            public interface IHolderBoth { int Value { get; set; } }
+            public class HolderBoth : HolderBothBase, IHolderBoth { public override int Value { get; set; } }
             public class Completed { public void Run(string value) { } public int Value { get; set; } }
             public class Completing { public void AddException(string value) { } public void RemoveExceptions(string value) { } public void ReplacePreconditions(string value) { } public int Value { get; set; } }
             public class Holder { public int Value { get; set; } }
@@ -67,6 +75,8 @@ internal class CatalogContractsTest
     [TestCase("Cycle", "First", false, TestName = "A chain that comes back to a member already queried.")]
     [TestCase("Implementer", "Second", false, TestName = "The contract of the interface member that a method implements.")]
     [TestCase("Implementer", "Other", false, TestName = "A method that inherits from an interface member without entry.")]
+    [TestCase("MethodDerived", "Run", false, TestName = "The contract of the method that a method overrides.")]
+    [TestCase("Both", "Run", false, TestName = "A method that overrides a base method and implements an interface method.")]
     public void TestMethodCanThrow(string typeName, string methodName, bool expected)
         => Assert.That(Catalog.FrameworkMethodCanThrow(GetMember<IMethodSymbol>(typeName, methodName)), Is.EqualTo(expected));
 
@@ -79,6 +89,7 @@ internal class CatalogContractsTest
     [TestCase("HolderImplementer", "Value", false, false, TestName = "The contract of the interface property that a property implements.")]
     [TestCase("HolderImplementer", "Other", false, false, TestName = "A property that inherits from an interface property without entry.")]
     [TestCase("HolderDerived", "Value", false, false, TestName = "The contract of the property that a property overrides.")]
+    [TestCase("HolderBoth", "Value", false, false, TestName = "A property that overrides a base property and implements an interface property.")]
     public void TestAccessorCanThrow(string typeName, string propertyName, bool isGetterExpected, bool isSetterExpected)
     {
         IPropertySymbol Property = GetMember<IPropertySymbol>(typeName, propertyName);
