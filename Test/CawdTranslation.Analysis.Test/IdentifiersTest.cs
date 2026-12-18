@@ -36,6 +36,7 @@ internal class IdentifiersTest
             public class Gen<T> { public void Use(T t) { } }
             public class Empty { }
             public class Items : System.Collections.Generic.List<int> { }
+            public class Outer<TO> { public class Inner<TI> { public void Use<TM>(TI[] a, TO o, TM m, dynamic d) { } } }
         }
         """;
 
@@ -141,6 +142,17 @@ internal class IdentifiersTest
         Assert.That(IsAmbiguousSupported, Is.False);
         Assert.That(AmbiguousParameterId, Is.Empty);
         Assert.That(Feature.Code, Is.EqualTo(UnsupportedCode.SeveralRootMethods));
+    }
+
+    [Test]
+    public void TestTypeReferences()
+    {
+        INamedTypeSymbol Inner = GetType("My.Namespace.Outer`1+Inner`1");
+        IMethodSymbol Use = Inner.GetMembers("Use").OfType<IMethodSymbol>().Single();
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Identifiers.GetTypeReference(Inner), Is.EqualTo("My.Namespace.Outer{`0}.Inner{`1}"), "A nested generic type.");
+        Assert.That(Use.Parameters.Select(p => Identifiers.GetTypeReference(p.Type)), Is.EqualTo(["`1[]", "`0", "``0", "dynamic"]), "An array, type parameters of the types and of the method, and dynamic.");
     }
 
     [TestCase("System.Object", "T:System.Object")]
