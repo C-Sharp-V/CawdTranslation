@@ -1,6 +1,7 @@
 namespace CSharpV.Cawd.Translation.Analysis.Test;
 
 using System.Linq;
+using CSharpV.Cawd.Translation.Core;
 using CSharpV.Cawd.Translation.Test;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -34,17 +35,90 @@ internal class StatefulPartTest
     [TestCase("seq.ToList()", "seq.ToList()", TestName = "A materialization to a class.")]
     [TestCase("seq.Concat(seq).Count()", "", TestName = "A chain whose second source is a sequence parameter.")]
     [TestCase("seq.Concat(a).Count()", "seq.Concat(a)", TestName = "A chain whose second source is an array.")]
+    [TestCase("s != s", "", TestName = "A comparison of strings with !=.")]
+    [TestCase("q == null", "", TestName = "A comparison of a nullable value.")]
+    [TestCase("q.HasValue && q.GetValueOrDefault() > 0", "", TestName = "Members of a nullable value type.")]
+    [TestCase("q ?? 0", "", TestName = "A coalesce expression.")]
+    [TestCase("c == d", "", TestName = "A comparison of records with a declared Equals method.")]
+    [TestCase("x == y", "", TestName = "A comparison of classes with an equality operator.")]
+    [TestCase("-x", "-x", TestName = "A user-defined unary operator.")]
+    [TestCase("(int)x", "(int)x", TestName = "A user-defined conversion.")]
+    [TestCase("list[^1]", "list[^1]", TestName = "An index from the end of a list.")]
+    [TestCase("span[^1]", "span[^1]", TestName = "An index from the end of a span, which reads its elements.")]
+    [TestCase("span[1..].Length", "", TestName = "A range of a span.")]
+    [TestCase("(ImmutableArray<int>)[.. seq]", "", TestName = "A spread of a sequence parameter in a structure.")]
+    [TestCase("(ImmutableArray<int>)[.. a]", ".. a", TestName = "A spread of an array in a structure.")]
+    [TestCase("new List<int>()", "new List<int>()", TestName = "The creation of a class.")]
+    [TestCase("seq.ToImmutableArray()", "", TestName = "A materialization to a structure.")]
+    [TestCase("e == f", "e == f", TestName = "A comparison of records with a declared Equals method and a mutable field.")]
+    [TestCase("x == 1", "", TestName = "A comparison with an equality operator whose operands have different types.")]
+    [TestCase("ver == ver", "", TestName = "A comparison of a framework type whose equality operator is not a framework function.")]
+    [TestCase("wspan[1..].Length", "", TestName = "A range of a writable span.")]
+    [TestCase("g == h", "g == h", TestName = "A comparison of records with a field that is not readonly.")]
     public void TestFindStatefulPart(string expression, string expected)
+        => Assert.That(FindStatefulPart(expression), Is.EqualTo(expected));
+
+    [Test]
+    public void TestUnsupportedArrayMember()
+        => Assert.That(() => FindStatefulPart("a.Rank"), Throws.TypeOf<UnsupportedException>().With.Message.EqualTo("CAWD3012: The member get_Rank of an array is not supported."));
+
+    [Test]
+    public void TestStringEqualityFunction()
+    {
+        Compilation Compilation = Sample.CreateCompilation(source: string.Empty);
+        using AnalysisServices Services = new(Compilation);
+        INamedTypeSymbol StringType = Compilation.GetSpecialType(SpecialType.System_String);
+
+        IMethodSymbol? Function = Services.Analysis.GetEqualityFunction(StringType);
+
+        Assert.That(Function?.GetDocumentationCommentId(), Is.EqualTo(TestFramework.StringEqualityId));
+    }
+
+    // The first part of the expression that reads mutable state, or an empty string if there is none.
+    private static string FindStatefulPart(string expression)
     {
         string Source = $$"""
             #nullable enable
+            using System;
             using System.Collections.Generic;
+            using System.Collections.Immutable;
             using System.Linq;
 
             namespace My
             {
                 public record Point(int X, int Y);
                 public record Node(int Value, Node? Next);
+
+                public record Custom(int A)
+                {
+                    public virtual bool Equals(Custom? other) => other is not null && A == other.A;
+                    public override int GetHashCode() => A;
+                }
+
+                public record Mutable(int A)
+                {
+                    public int B;
+                    public virtual bool Equals(Mutable? other) => other is not null && A == other.A;
+                    public override int GetHashCode() => A;
+                }
+
+                public record Loose(int A)
+                {
+                    public int B;
+                }
+
+                public class Money
+                {
+                    public int V;
+                    public static bool operator ==(Money a, Money b) => a.V == b.V;
+                    public static bool operator !=(Money a, Money b) => a.V != b.V;
+                    public static bool operator ==(Money a, int b) => a.V == b;
+                    public static bool operator !=(Money a, int b) => a.V != b;
+                    public static Money operator -(Money a) => a;
+                    public static explicit operator int(Money a) => a.V;
+                    public override bool Equals(object? o) => o is Money m && m.V == V;
+                    public override int GetHashCode() => V;
+                }
 
                 public class Holder
                 {
@@ -54,8 +128,8 @@ internal class StatefulPartTest
                     public int Auto { get; }
                     public int Mutable { get; set; }
                     public static int Make() => 1;
-                public int Next() => Field++;
-                    public object Probe(int p, int[] a, string s, IEnumerable<int> seq, Point u, Point v, Node m, Node n) => {{expression}};
+                    public int Next() => Field++;
+                    public object Probe(int p, int[] a, string s, IEnumerable<int> seq, Point u, Point v, Node m, Node n, int? q, Custom c, Custom d, Money x, Money y, List<int> list, ReadOnlySpan<char> span, Span<char> wspan, Mutable e, Mutable f, Version ver, Loose g, Loose h) => {{expression}};
                 }
             }
             """;
@@ -67,10 +141,10 @@ internal class StatefulPartTest
         ExpressionSyntax Body = Declaration.ExpressionBody?.Expression ?? throw new AssertionException("The method Probe has no expression body.");
         IOperation Operation = Compilation.GetSemanticModel(Declaration.SyntaxTree).GetOperation(Body) ?? throw new AssertionException("The expression has no operation.");
 
-        Assert.That(Compilation.GetDiagnostics().Where(p => p.Severity == DiagnosticSeverity.Error), Is.Empty);
+        Diagnostic[] ErrorList = [.. Compilation.GetDiagnostics().Where(p => p.Severity == DiagnosticSeverity.Error)];
 
-        IOperation? Part = Services.Analysis.FindStatefulPart(Operation, Probe);
-
-        Assert.That(Part?.Syntax.ToString() ?? string.Empty, Is.EqualTo(expected));
+        return ErrorList.Length > 0
+            ? throw new AssertionException($"The program doesn't compile: {ErrorList[0]}")
+            : Services.Analysis.FindStatefulPart(Operation, Probe)?.Syntax.ToString() ?? string.Empty;
     }
 }
