@@ -45,6 +45,27 @@ internal class ProgramTest
         }
         """, new[] { " >= 97)", " > 0)" }, TestName = "Relational patterns on a character and an enum value.")]
     [TestCase("""
+        public enum Color { Red, Green }
+
+        public class Reading
+        {
+            public int? Level { get; init; }
+        }
+
+        public static class Patterns
+        {
+            public static bool IsLetter(char? c) => c is >= 'a';
+
+            public static bool IsColored(Color? c) => c is > Color.Red;
+
+            public static bool IsHalf(double? d) => d is > 0.5;
+
+            public static bool IsHigh(Reading r) => r is { Level: > 10 };
+
+            public static int Grade(int? n) => n switch { > 10 => 2, > 0 => 1, _ => 0 };
+        }
+        """, new[] { ".HasValue? && (p_889e97f19ffe0f8e.Value >= 97))", ".HasValue? && (p_84fd3d7db035fdc1.Value > 0))", ".HasValue? && FloatGreater(p_e607f60ef90fc34f.Value, Literal64(0.5, 1, -1)))", "().HasValue? && (p_a21610ee7038bd22.m_0711d0f45e824f52().Value > 10))", "(if (p_73d2176675555534.HasValue? && (p_73d2176675555534.Value > 10)) then 2 else if (p_73d2176675555534.HasValue? && (p_73d2176675555534.Value > 0)) then 1 else 0)" }, TestName = "Relational patterns on nullable value types.")]
+    [TestCase("""
         public static class Patterns
         {
             public static bool IsLarge(int n) => n is var v and > 1;
