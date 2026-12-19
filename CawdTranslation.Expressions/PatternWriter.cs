@@ -253,8 +253,24 @@ internal sealed class PatternWriter(DafnyNames names, MemberResolver members, Me
     }
 
     // (<<value>> <<operator>> <<constant>>), for an integer type, char or an enum, or the comparison function of the model for float and double.
+    // For a nullable value type of these types, (<<value>>.HasValue? && <<comparison of <<value>>.Value>>).
     private void WriteRelationalCondition(DafnyWriter writer, ITypeSymbol inputType, DafnyWriter value, IRelationalPatternOperation relational, Counterpart counterpart)
     {
+        if (TypeRules.IsNullableValueType(inputType))
+        {
+            DafnyWriter Underlying = new();
+
+            Underlying.Append(value);
+            Underlying.WriteText(".Value", counterpart);
+
+            writer.Write("(", counterpart);
+            writer.Append(value);
+            writer.WriteText(".HasValue? && ", counterpart);
+            WriteRelationalCondition(writer, TypeRules.GetNullableUnderlyingType(inputType), Underlying, relational, counterpart);
+            writer.Write(")", counterpart);
+            return;
+        }
+
         if (TypeRules.IsFloatType(inputType) && OperatorRules.FloatComparisonTable.TryGetValue(relational.OperatorKind, out string? Function))
         {
             ValueText.WriteFloatFunction(writer, relational, Function, p => p.Append(value), p => valueWriter.WriteValue(p, relational.Value));

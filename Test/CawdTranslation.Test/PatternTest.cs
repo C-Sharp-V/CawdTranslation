@@ -29,6 +29,11 @@ internal class PatternTest
     [TestCase("t is \"a\"", "{String}.{Equality}({t}, StringLiteral([97]))")]
     [TestCase("t is null", "{String}.{Equality}({t}, null)")]
     [TestCase("count is > 0", "({count} > 0)")]
+    [TestCase("m is > 3", "({m}.HasValue? && ({m}.Value > 3))")]
+    [TestCase("m is > 0 and <= 10", "(({m}.HasValue? && ({m}.Value > 0)) && ({m}.HasValue? && ({m}.Value <= 10)))")]
+    [TestCase("m is < 0 or > 10", "(({m}.HasValue? && ({m}.Value < 0)) || ({m}.HasValue? && ({m}.Value > 10)))")]
+    [TestCase("m is not > 3", "!(({m}.HasValue? && ({m}.Value > 3)))")]
+    [TestCase("m is not null and >= 3", "(!({m}.NoValue?) && ({m}.HasValue? && ({m}.Value >= 3)))")]
     public void TestPatternConditions(string expression, string expected)
         => Assert.That(TranslateRun($"; return {expression};"), Is.EqualTo(Lines($"result := {Expand(expected)};", "return;")), "The empty statement keeps Run from being a pure method.");
 

@@ -4222,7 +4222,7 @@ A pattern is tested against a value, which is a temporary variable or a translat
 | A discard `_` | `true` | None |
 | `var <<name>>` | `true` | `<<#name>> := <<value>>;` |
 | A constant *c*, including `null` | The translation of `<<value>> == <<c>>`, as specified in the [Binary Operators](#binary-operators) section, or, for a nullable value type, `<<value>>.NoValue?` for `null` and `(<<value>>.HasValue? && (<<value>>.Value == <<c>>))` for another constant | None |
-| A relational pattern `<<operator>> <<c>>`, with `<`, `<=`, `>` or `>=` | The translation of `<<value>> <<operator>> <<c>>` | None |
+| A relational pattern `<<operator>> <<c>>`, with `<`, `<=`, `>` or `>=` | The translation of `<<value>> <<operator>> <<c>>`, or, for a nullable value type, `(<<value>>.HasValue? && <<comparison>>)`, where *comparison* is the translation of `<<value>>.Value <<operator>> <<c>>` | None |
 | A type pattern `<<type>>`, or a declaration pattern `<<type>> <<name>>` | See below | `<<#name>> := <<converted>>;` for a declaration pattern |
 | `not <<pattern>>` | `!(<<condition>>)` | None, since C# allows no variable there |
 | `<<pattern1>> and <<pattern2>>` | `(<<condition1>> && <<condition2>>)` | The bindings of both |
