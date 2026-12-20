@@ -57,9 +57,13 @@ internal sealed partial class StatementWriter
         Counterpart ForeachCounterpart = Counterpart.Of(statement.ForEachKeyword);
         Counterpart CollectionCounterpart = Counterpart.Of(statement.Expression);
         Counterpart InCounterpart = Counterpart.Of(statement.InKeyword);
-        string Suffix = (++context.ForeachCount).ToString(CultureInfo.InvariantCulture);
+        int Number = ++context.ForeachCount;
+        string Suffix = Number.ToString(CultureInfo.InvariantCulture);
         string Sequence = $"q_{Suffix}";
         string Index = $"j_{Suffix}";
+        List<StatementSyntax> BodyList = GetLoopStatements(statement.Statement, isDo: false, out List<InvocationExpressionSyntax> InvariantList);
+
+        context.ForeachNumberTable[statement] = Number;
 
         Writer.Write("{", ForeachCounterpart);
         Writer.WriteLine();
@@ -93,6 +97,7 @@ internal sealed partial class StatementWriter
 
         Writer.WriteText($"while {Index} < {Length}", ForeachCounterpart);
         Writer.WriteLine();
+        WriteInvariantClauses(context, statement, InvariantList, HasIndexBounds(statement, InvariantList) ? $"0 <= {Index} <= {Length}" : null, ForeachCounterpart);
         BodyText.WriteInBlock(Writer, ForeachCounterpart, () =>
         {
             DafnyWriter Element = new();
@@ -125,7 +130,7 @@ internal sealed partial class StatementWriter
                 tuples.WriteDeconstructionTargets(context, OperationRules.GetTargetTuple(sources.GetOperation<IOperation>(Deconstructed.Variable)), Item, ElementType);
             }
 
-            BodyText.WriteJumpTargetBody(context, new JumpTarget(JumpTargetKind.Loop, 0, HasHoistedCondition: false), () => WriteStatements(context, GetStatements(statement.Statement)));
+            BodyText.WriteJumpTargetBody(context, new JumpTarget(JumpTargetKind.Loop, 0, HasHoistedCondition: false), () => WriteStatements(context, BodyList));
         });
         Writer.Unindent();
         Writer.Write("}", ForeachCounterpart);

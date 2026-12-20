@@ -148,10 +148,10 @@ internal sealed partial class MethodAnalysis
                 if (Model.GetOperation(Node) is IInvocationOperation Invocation)
                     SupportRules.CheckTypeParameterReceiver(Invocation);
 
-                if (Node is InvocationExpressionSyntax && Model.GetSymbolInfo(Node).Symbol is IMethodSymbol Called && !MemberRules.IsFunctionInvoke(Called) && !LinqRules.IsLinqMethod(Called) && !MemberRules.IsDebugAssert(Called) && !TaskRules.IsTaskMember(Called) && !GuardRules.IsArgumentGuard(Called) && !MemberRules.IsHasFlag(Called) && !MemberRules.IsEnumIsDefined(Called) && !MemberRules.IsNullableMember(Called) && CanThrow(Called))
+                if (Node is InvocationExpressionSyntax && Model.GetSymbolInfo(Node).Symbol is IMethodSymbol Called && !MemberRules.IsFunctionInvoke(Called) && !LinqRules.IsLinqMethod(Called) && !MemberRules.IsDebugAssert(Called) && !LoopInvariantRules.IsInvariantMethod(Called) && !TaskRules.IsTaskMember(Called) && !GuardRules.IsArgumentGuard(Called) && !MemberRules.IsHasFlag(Called) && !MemberRules.IsEnumIsDefined(Called) && !MemberRules.IsNullableMember(Called) && CanThrow(Called))
                     return true;
 
-                if (Node is IdentifierNameSyntax or MemberAccessExpressionSyntax && Model.GetOperation(Node) is IPropertyReferenceOperation Property && PropertyAccessCanThrow(Property))
+                if (Node is IdentifierNameSyntax or MemberAccessExpressionSyntax && Model.GetOperation(Node) is IPropertyReferenceOperation Property && !LoopInvariantRules.IsIndexProperty(Property.Property) && PropertyAccessCanThrow(Property))
                     return true;
             }
         }

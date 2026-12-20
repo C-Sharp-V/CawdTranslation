@@ -233,14 +233,14 @@ internal sealed partial class StatementWriter(SourceCompilations sources, DafnyN
     }
 
     // { <<body>> <<end>> }, where the end is the incrementors of a for loop and the statements of the hoisted parts of the condition.
-    private void WriteLoopBody(BodyContext context, StatementSyntax body, JumpTarget target, Counterpart open, Counterpart close, Action writeEnd)
+    private void WriteLoopBody(BodyContext context, List<StatementSyntax> statements, JumpTarget target, Counterpart open, Counterpart close, Action writeEnd)
     {
         DafnyWriter Writer = context.Writer;
 
         Writer.Write("{", open);
         Writer.WriteLine();
         Writer.Indent();
-        BodyText.WriteJumpTargetBody(context, target, () => WriteStatements(context, GetStatements(body)));
+        BodyText.WriteJumpTargetBody(context, target, () => WriteStatements(context, statements));
         writeEnd();
         Writer.Unindent();
         Writer.Write("}", close);
@@ -251,13 +251,15 @@ internal sealed partial class StatementWriter(SourceCompilations sources, DafnyN
     private void WriteWhile(BodyContext context, WhileStatementSyntax statement)
     {
         DafnyWriter Writer = context.Writer;
+        List<StatementSyntax> BodyList = GetLoopStatements(statement.Statement, isDo: false, out List<InvocationExpressionSyntax> InvariantList);
         DafnyWriter Condition = TranslateLoopCondition(context, statement.Condition, out int FirstTemporary, out bool IsHoisted);
 
         Writer.Write("while", Counterpart.Of(statement.WhileKeyword));
         Writer.WriteSpace();
         Writer.Append(Condition);
         Writer.WriteLine();
-        WriteLoopBody(context, statement.Statement, new JumpTarget(JumpTargetKind.Loop, 0, IsHoisted), GetOpenCounterpart(statement.Statement), GetCloseCounterpart(statement.Statement), () =>
+        WriteInvariantClauses(context, statement, InvariantList, bounds: null, Counterpart.Of(statement.WhileKeyword));
+        WriteLoopBody(context, BodyList, new JumpTarget(JumpTargetKind.Loop, 0, IsHoisted), GetOpenCounterpart(statement.Statement), GetCloseCounterpart(statement.Statement), () =>
         {
             if (IsHoisted)
                 WriteConditionAgain(context, statement.Condition, FirstTemporary);
@@ -271,6 +273,7 @@ internal sealed partial class StatementWriter(SourceCompilations sources, DafnyN
         Counterpart DoCounterpart = Counterpart.Of(statement.DoKeyword);
         int Number = ++context.DoCount;
         string Suffix = Number.ToString(CultureInfo.InvariantCulture);
+        List<StatementSyntax> BodyList = GetLoopStatements(statement.Statement, isDo: true, out List<InvocationExpressionSyntax> InvariantList);
 
         Writer.WriteText($"label dw_{Suffix}:", DoCounterpart);
         Writer.WriteLine();
@@ -279,7 +282,7 @@ internal sealed partial class StatementWriter(SourceCompilations sources, DafnyN
         Writer.Indent();
         Writer.WriteText($"label dc_{Suffix}:", DoCounterpart);
         Writer.WriteLine();
-        BodyText.WriteJumpTargetBody(context, new JumpTarget(JumpTargetKind.FirstIteration, Number, HasHoistedCondition: false), () => WriteBranch(context, statement.Statement));
+        BodyText.WriteJumpTargetBody(context, new JumpTarget(JumpTargetKind.FirstIteration, Number, HasHoistedCondition: false), () => WriteBlock(context, BodyList, GetOpenCounterpart(statement.Statement), GetCloseCounterpart(statement.Statement)));
 
         DafnyWriter Condition = TranslateLoopCondition(context, statement.Condition, out int FirstTemporary, out bool IsHoisted);
 
@@ -287,7 +290,8 @@ internal sealed partial class StatementWriter(SourceCompilations sources, DafnyN
         Writer.WriteSpace();
         Writer.Append(Condition);
         Writer.WriteLine();
-        WriteLoopBody(context, statement.Statement, new JumpTarget(JumpTargetKind.Loop, 0, IsHoisted), GetOpenCounterpart(statement.Statement), GetCloseCounterpart(statement.Statement), () =>
+        WriteInvariantClauses(context, statement, InvariantList, bounds: null, DoCounterpart);
+        WriteLoopBody(context, BodyList, new JumpTarget(JumpTargetKind.Loop, 0, IsHoisted), GetOpenCounterpart(statement.Statement), GetCloseCounterpart(statement.Statement), () =>
         {
             if (IsHoisted)
                 WriteConditionAgain(context, statement.Condition, FirstTemporary);
@@ -304,6 +308,7 @@ internal sealed partial class StatementWriter(SourceCompilations sources, DafnyN
         Counterpart ForCounterpart = Counterpart.Of(statement.ForKeyword);
         int FirstTemporary = 0;
         bool IsHoisted = false;
+        List<StatementSyntax> BodyList = GetLoopStatements(statement.Statement, isDo: false, out List<InvocationExpressionSyntax> InvariantList);
 
         Writer.Write("{", ForCounterpart);
         Writer.WriteLine();
@@ -331,7 +336,8 @@ internal sealed partial class StatementWriter(SourceCompilations sources, DafnyN
             Writer.Write("true", ForCounterpart);
 
         Writer.WriteLine();
-        WriteLoopBody(context, statement.Statement, new JumpTarget(JumpTargetKind.ForLoop, 0, IsHoisted), ForCounterpart, ForCounterpart, () =>
+        WriteInvariantClauses(context, statement, InvariantList, bounds: null, ForCounterpart);
+        WriteLoopBody(context, BodyList, new JumpTarget(JumpTargetKind.ForLoop, 0, IsHoisted), ForCounterpart, ForCounterpart, () =>
         {
             foreach (ExpressionSyntax Incrementor in statement.Incrementors)
                 assignments.WriteExpressionStatement(context, sources.GetOperation<IOperation>(Incrementor), Counterpart.Of(statement.SecondSemicolonToken));

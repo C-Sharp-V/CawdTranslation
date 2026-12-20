@@ -34,6 +34,7 @@
     <!-- The helpers shared with the fast tests, and the limit on the number of tests that run in parallel. -->
     <ItemGroup>
         <Compile Include="..\CawdFramework.Test\Parallelism.cs" Link="Parallelism.cs" />
+        <Compile Include="..\CawdTranslation.Test\LoopHelper.cs" Link="LoopHelper.cs" />
         <Compile Include="..\CawdTranslation.Test\Names.cs" Link="Names.cs" />
         <Compile Include="..\CawdTranslation.Test\Sample.cs" Link="Sample.cs" />
         <Compile Include="..\CawdTranslation.Test\TestFramework.cs" Link="TestFramework.cs" />
