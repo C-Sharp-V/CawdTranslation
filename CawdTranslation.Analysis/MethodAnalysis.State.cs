@@ -334,9 +334,10 @@ internal sealed partial class MethodAnalysis
                _ => false,
            };
 
-    // The length of an array, the members of a nullable value type, and a property whose get accessor is a state-free pure getter.
+    // The length of an array, the members of a nullable value type, the index of a loop, and a property whose get accessor is a state-free pure getter.
     private bool IsStateFreeProperty(IPropertySymbol property)
         => (MemberRules.IsArrayMember(property) && property.Name == MemberRules.LengthName) ||
+           LoopInvariantRules.IsIndexProperty(property) ||
            MemberRules.IsNullableMember(property) ||
            (property.GetMethod is IMethodSymbol Getter && IsStateFreeGetter(Getter));
 }

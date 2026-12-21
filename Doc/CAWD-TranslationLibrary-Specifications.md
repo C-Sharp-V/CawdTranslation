@@ -196,7 +196,7 @@ The following is informative:
 
 ### Versioning
 
-This is version 1.3 of the specification.
+This is version 1.4 of the specification.
 
 Future versions of the specification must update the version number as follows:
 + If features are added, only the minor version number is incremented.
@@ -2598,7 +2598,7 @@ An expression statement must have one of the forms of the following table, where
 + An element access of a class or a structure declared in the framework, of the form `<<collection>>[<<index>>]`, is a call of the `set` accessor of its indexer, which must be declared in the framework, such as the `set_Item` accessor of `Dictionary<TKey, TValue>`. It is translated as a property access, with *collection* and *index* hoisted as *array* and *index* are for an array element access: the assignment `<<target>> := <<expression>>;` of the translation result becomes `<<collection>>.<<#setName>>(<<index>>, <<expression>>);`, where `<<#setName>>` is the name of the `set` accessor, and each occurrence of *target* that is read is an element access, which must be supported (see the [Element Access](#element-access) section). The call follows the rules of calls, including those of the [Calls of Throwing Methods](#calls-of-throwing-methods) section.
 + A target that is a parameter, or anything else, is not supported. A discard `_`, as given by the semantic model, is supported only in the form `_ = <<value>>;`, which evaluates *value* for its effects, such as the throw expression of `_ = x ?? throw new ArgumentNullException(nameof(x));` (see the [Null-Coalescing Operator](#null-coalescing-operator) section). A variable named `_` is a local variable, not a discard. Dafny allows several `var _` declarations in the same scope.
 
-An expression statement that calls `System.Diagnostics.Debug.Assert` is translated as specified in the [Assertions](#assertions) section, an expression statement that calls a throw helper of an argument exception, as specified in the [Argument Guards](#argument-guards) section, and an expression statement that is a null-conditional call, as specified in the [Null-Conditional Operators](#null-conditional-operators) section.
+An expression statement that calls `System.Diagnostics.Debug.Assert` is translated as specified in the [Assertions](#assertions) section, an invariant call as specified in the [Loop Invariants](#loop-invariants) section, an expression statement that calls a throw helper of an argument exception, as specified in the [Argument Guards](#argument-guards) section, and an expression statement that is a null-conditional call, as specified in the [Null-Conditional Operators](#null-conditional-operators) section.
 
 When *target* has the type `string`, the `+` of the `+=` translation result is translated as the `+` operator on strings (see the [Binary Operators](#binary-operators) section): `<<target>> := <<#string>>.<<#name>>(<<target>>, <<value>>);`. The parentheses around *value* are then not written.
 
@@ -2735,6 +2735,8 @@ while <<condition>>
 
 *condition* is an expression of type `bool`. If it contains calls or creations, they are hoisted as specified in the [Loop Conditions](#loop-conditions) section.
 
+If the loop has invariants, the `while` statement has `invariant` clauses (see the [Loop Invariants](#loop-invariants) section).
+
 The translation has no `decreases` clause. Dafny attempts to guess one, and reports an error if it cannot prove that the loop terminates. This is intended, since the detection of infinite loops is one of the purposes of the toolchain. As a consequence, a loop meant to run forever, such as `while (true)` with a `break`, is reported as an error.
 
 #### For Statement
@@ -2761,6 +2763,8 @@ Translation result:
 *condition*: an expression of type `bool`. If it is empty, it is translated to `true`. If it contains calls or creations, they are hoisted as specified in the [Loop Conditions](#loop-conditions) section.
 
 *incrementors*: each incrementor is translated as specified in the [Expression Statement](#expression-statement) section.
+
+If the loop has invariants, the `while` statement has `invariant` clauses (see the [Loop Invariants](#loop-invariants) section). They are checked after *initializers*, and after each iteration, after *incrementors*.
 
 *body* must not contain a `continue` statement that applies to this loop, since in the translation `continue` would skip the incrementors. A `continue` statement in a nested loop is supported.
 
@@ -2820,6 +2824,8 @@ For a span, the translation result is the form of an array, where *arrayType* is
 Here *elementType* is the element type of the collection and *arrayType* the type of *collection*, translated as specified in the [Types](#types) section. `<<#name>>` is the hash of the iteration variable, with the `v_` prefix, and *type* is its type. If the conversion from the element type to *type* is not an identity conversion, `q_<<k>>[j_<<k>>]` is converted as specified in the [Expressions](#expressions) section. *collection* is evaluated once, before the loop: its calls and creations are hoisted before the declaration of `q_<<k>>`, and translated in place if *collection* is itself a call. The names `q_` and `j_` followed by a decimal number cannot clash with hashed identifiers, and are not stored in `IdentifiersHashTable`.
 
 *body* is a statement, translated as a block if it is not one. It can contain `break` and `continue` statements that apply to the `foreach` statement: `j_<<k>>` is incremented before *body*, so `continue` doesn't skip the increment.
+
+If the loop has invariants, or if an invariant of a loop nested in *body* reads its index, the `while` statement has `invariant` clauses (see the [Loop Invariants](#loop-invariants) section).
 
 The following is informative:
 + Dafny proves that the loop terminates, since `j_<<k>>` increases up to a bound that doesn't change: the length of the sequence, or the length of the array, which never changes.
@@ -2984,9 +2990,133 @@ The `do` statements of a method or a constructor are numbered from 1, in the ord
 
 In the first copy of *body*, a `break` statement that applies to the `do` statement is translated to `break dw_<<k>>;`, and a `continue` statement that applies to it to `break dc_<<k>>;`, which goes to the evaluation of *condition*. In the second copy, they are translated as in a `while` statement. The names `dw_` and `dc_` followed by a decimal number cannot clash with hashed identifiers.
 
+If the loop has invariants, the `while` statement has `invariant` clauses, which Dafny checks after the first copy of *body* and after each iteration of the second copy (see the [Loop Invariants](#loop-invariants) section).
+
 The following is informative. Dafny cannot guess a termination measure for a loop whose condition is `first || <<condition>>`, which would avoid the copy. With the copy, the loop is a `while` statement, and the comments on termination of the [While Statement](#while-statement) section apply. An error in *body* can be reported twice, once for each copy, at the same C# location.
 
 Counterparts (see the [Token Mapping](#token-mapping) section): the labels, the braces and `while` have the `do` keyword as their counterpart. Both copies of *body* have the C# *body* as their counterpart.
+
+#### Loop Invariants
+
+A loop invariant is a call of the `Invariant` method of the helper class `CSharpV.Contracts.Loop`, which the source generator of the `C-Sharp-V.LoopInvariant` package adds to a compilation that uses C# 14 or later:
+
+```text
+Loop.Invariant(<<condition>>);
+```
+
+The generated class is:
+
+```csharp
+namespace CSharpV.Contracts;
+
+[GeneratedCode("C-Sharp-V.LoopInvariant", "<<version>>")]
+internal static class Loop
+{
+    [Conditional("CSHARPV_NEVER_DEFINED")]
+    public static void Invariant(bool condition)
+    {
+    }
+
+    extension<T>(IReadOnlyCollection<T> source)
+    {
+        public int Index => throw new InvalidOperationException("Index is defined only in loop invariants.");
+    }
+
+    extension(string source)
+    {
+        public int Index => throw new InvalidOperationException("Index is defined only in loop invariants.");
+    }
+
+    extension<T>(ReadOnlySpan<T> source)
+    {
+        public int Index => throw new InvalidOperationException("Index is defined only in loop invariants.");
+    }
+}
+```
+
+The class is recognized from the semantic model, by all of the following, and not by its assembly, since each assembly has its own copy:
++ It is a static class, not nested in another type, whose full name is `CSharpV.Contracts.Loop`.
++ It has the attribute `System.CodeDom.Compiler.GeneratedCodeAttribute`, whose first argument is `"C-Sharp-V.LoopInvariant"`. The second argument, the version of the generator, is ignored.
+
+An *invariant call* is a call of its static method `Invariant`, with one parameter of type `bool`, that returns `void`. An *index read* is a read of the extension property `Index`, of type `int`, of one of its extension blocks (see the [Extension Blocks](#extension-blocks) section). A class that doesn't satisfy these rules, such as a class named `Loop` declared by the user without the attribute, is translated as any other class, and so are the calls of its methods.
+
+The generated syntax tree of the class is not translated (see the [Generated Code](#generated-code) section). The invariant calls and the index reads are translated as specified in this section, not as uses of generated members, and the class gives no declaration.
+
+The following is informative:
++ The `Conditional` attribute names a symbol that is never defined: the compiler removes the invariant calls, including the evaluation of their condition, so that an invariant has no cost at runtime and `Index` is never evaluated. The calls remain in the syntax tree and in the semantic model.
++ C# binds an index read only on a value of a type that converts to one of the receivers: arrays, `ReadOnlySpan<T>` and `Span<T>` bind to the `ReadOnlySpan<T>` block, `string` to its own block, and the framework collections to the `IReadOnlyCollection<T>` block. A sequence parameter, of type `IEnumerable<T>`, has no `Index`. If the type of a value has its own member named `Index`, C# binds to that member, which is not an index read.
+
+##### Placement of Invariants
+
+The invariant calls of a loop are expression statements of its body, which must be a block:
++ For a `while`, `for` or `foreach` statement, the invariant calls that are the first statements of the block.
++ For a `do` statement, the invariant calls that are the last statements of the block.
+
+An invariant call that is not one of the invariant calls of a loop is not supported (`MisplacedLoopInvariant`): a call after another statement of the body of a `while`, `for` or `foreach` statement, a call followed by another statement in the body of a `do` statement, a call that is the body of a loop without a block, and a call anywhere else, such as in a block nested in the body or outside a loop.
+
+Each invariant call of a loop gives an `invariant` clause of the `while` statement of the translation of the loop, in the order of the source, and gives no statement in the body. For a `while` statement, the translation result is:
+
+```text
+while <<condition>>
+    invariant <<invariant1>>
+    ...
+    invariant <<invariantN>>
+{
+    <<body>>
+}
+```
+
+where *body* is translated without its invariant calls. The `while` statements that translate `for`, `foreach` and `do` statements get their clauses in the same way (see the [For Statement](#for-statement), [Foreach Statement](#foreach-statement) and [Do Statement](#do-statement) sections). For a `do` statement, the invariant calls give no statement in either copy of *body*. For a `foreach` statement, the clauses of the bounds of its index come first (see the [Loop Index](#loop-index) section).
+
+##### Conditions of Invariants
+
+Each *invariant* is the *condition* of its call, translated as a condition of a contract (see the [Conditions](#conditions) section): nothing can be hoisted from it, and a condition that contains a call, a creation or a pattern variable, other than the calls and the reads that the Conditions section allows, is not supported (`ConditionNeedsHoisting`). Its parameters and local variables are translated as in the body of the method. `result` and `old` have no special meaning: an invariant is code, bound as any other expression of the method.
+
+Every local variable that *condition* uses, other than the parameters of its lambdas, must be in scope at the head of the translated `while` statement: it must be declared outside the loop statement, or in the initializers of a `for` statement. Otherwise, the invariant is not supported (`LoopInvariantOutOfScope`). This excludes:
++ The iteration variable of the `foreach` statement: the invariant is checked between two elements, before the first one and after the last one, when there is no current element.
++ A local variable declared in the body of a `do` statement, before its invariant calls: the invariant is at the head of the translated `while` statement, where the variables of the body are not in scope.
++ A pattern variable declared in the condition of the loop, such as `n` in `while (o is Node n)`: the invariant is checked before the condition is evaluated. The first time, `n` has no value, and the following times, it still holds the value of the previous iteration.
+
+A local variable declared before the loop, including in the body of an enclosing loop, the iteration variable of an enclosing `foreach` statement, and a pattern variable declared in the condition of an enclosing loop are in scope.
+
+The following is informative:
++ Dafny checks that each invariant holds when the loop is reached and after each iteration, and assumes it, with the negation of the condition, after the loop. In the body and after the loop, Dafny knows of the variables and fields that the body modifies only what the invariants state.
++ The invariant is the condition of the call, not the condition combined with the condition of the loop. For `while`, `for` and `foreach`, the call is placed where the condition of the loop is true, but the invariant must also hold when the loop exits: in `for (int i = 0; i < n; i++)`, the invariant is `i <= n`, not `i < n`.
++ For a `do` statement, Dafny checks the invariants after the first copy of *body*, so that an invariant doesn't need to hold before the first iteration.
++ If the condition of the loop contains hoisted calls, their statements are written before the loop and at the end of the body (see the [Loop Conditions](#loop-conditions) section), and the invariants are checked after them: an invariant must hold in the state that these calls leave.
++ Dafny doesn't check the invariants at a `break` statement. A `continue` statement goes to the head of the loop, where Dafny checks them.
+
+##### Loop Index
+
+An index read is written `<<receiver>>.Index`. It is supported only in the *condition* of an invariant call of a loop (`MisplacedLoopIndex` otherwise). *receiver* is not evaluated and not translated: it designates a `foreach` statement. It must be a *name chain*, one of:
++ A name, as given by the semantic model, of a local variable, a parameter, a field or a property, or `this`.
++ A member access `<<chain>>.<<name>>`, where *chain* is a name chain or the name of a type, and *name* is the name of a field or a property.
+
+An invocation, an element access, a null-conditional access, a cast, `base` or any other expression is not a name chain. The *symbols* of a name chain are the symbols of its names, from left to right, without `this` and without the type that qualifies a static member, so that `values` and `this.values` have the same symbols, and so do `Stored` and `Shape.Stored`.
+
+The index read refers to the innermost `foreach` statement, among those that enclose the index read in the same method, constructor, accessor, local function or lambda, whose *collection*, without its conversions, is a name chain with the same symbols as *receiver*, in the same order. A *receiver* that is not a name chain, or that matches no enclosing `foreach` statement, is not supported (`UnsupportedLoopIndexReceiver`).
+
+If *k* is the number of that `foreach` statement (see the [Foreach Statement](#foreach-statement) section), the index read is translated to:
++ `(j_<<k>> as int32)` in an invariant of that `foreach` statement.
++ `((j_<<k>> - 1) as int32)` in an invariant of a loop nested in its body, at any depth.
+
+The `while` statement that translates the `foreach` statement gets the following clause before its other `invariant` clauses, if it has invariant calls, or if an index read in an invariant of a loop nested in its body refers to it:
+
+```text
+    invariant 0 <= j_<<k>> <= <<length>>
+```
+
+Here *length* is the length of the condition of the `while` statement: `|q_<<k>>|` for a collection that is not an array, `ArrayLength(q_<<k>>) as int` for an array, and `q_<<k>>.<<#getLength>>() as int` for a span.
+
+The following is informative:
++ Both translations are the number of elements processed before the current iteration. At the head of the `foreach` statement, this is `j_<<k>>`, the number of completed iterations. In the body, `j_<<k>>` has already been incremented for the current element (see the [Foreach Statement](#foreach-statement) section), and the current element is not counted until its iteration completes.
++ Dafny proves the bounds from the condition of the loop and the increment of `j_<<k>>`. They come first, so that Dafny knows them when it checks the conversions `as int32` of the following clauses, which need the value to fit in an `int32`: the length of an array, of a span, and of the elements of a collection fits in an `int32` (see the [Foreach Statement](#foreach-statement) section). In a nested loop, `j_<<k>>` is at least 1, since it has been incremented, and the body of the nested loop doesn't modify it.
++ For a framework collection, a getter such as `get_Count` of `List<T>` ensures that its result is the length of `Elements()`, which relates the bounds to `Count`. `q_<<k>>` holds the elements as they were when the loop started: a condition that uses `Count` after the loop also needs that the collection didn't change, which Dafny knows only if the body calls no method that can modify it (see the [Frame](#frame) section).
+
+Counterparts (see the [Token Mapping](#token-mapping) section):
++ `invariant` has the invariant call as its counterpart, and the tokens of the translated *condition* follow the usual rules.
++ The tokens of a translated index read have the index read as their counterpart.
++ The clause of the bounds has the `foreach` keyword as its counterpart.
 
 #### Switch Statement
 
@@ -4541,12 +4671,6 @@ var <<array>>: array<<<elementType>>> := new <<elementType>>[<<count>>](_ => <<t
 
 The expression is then replaced by `<<array>>`. Dafny accepts a creation with an initializer function whatever the element type, and knows that all the elements are equal to *value*. This is not implemented in this version: the expression is not supported, since `Repeat` is not one of the LINQ methods of the [LINQ](#linq) section.
 
-### Loop Invariants
-
-The translation of a loop has no `invariant` clause. Dafny verifies a loop body for any state that satisfies the invariants of the loop, and after the loop it knows only these invariants and the negation of the condition. Without invariants, Dafny knows nothing, in the body and after the loop, about the variables and fields that the body modifies, beyond their types. As a consequence, a property that depends on what a loop computed, such as a postcondition on the result of a summation or the absence of overflow in a counter, is usually reported as an error, even when it holds.
-
-C# has no syntax for loop invariants. A future version of the C#V compiler can provide a dedicated node for them, as for old values (see the [C#V Extensions](#cv-extensions) section). The invariant of a `foreach` statement often relates a variable to the number of elements already processed, such as `count <= <<index>>`, but C# gives no name to this number: the node, or another C#V extension, will have to provide one, translated to `j_<<k>>`. A future version of this specification will then translate each invariant of a loop to an `invariant` clause of the translated `while` statement, including the `while` statements that translate `for`, `foreach` and `do` statements, with the same rules as the conditions of contracts (see the [Conditions](#conditions) section). This is not implemented in this version: the work needed in the C#V compiler is planned for a later time.
-
 ### Iterators and Lazy Sequences
 
 Methods that use `yield`, and values of type `IEnumerable<T>` and the other enumeration interfaces, are not supported (see the [Foreach Statement](#foreach-statement) and [LINQ](#linq) sections). In C#, the elements of such a sequence are produced on demand, while the code that consumes them runs, and the sequence can be infinite. Translating an iterator to a method that builds all its elements first would be unsound when the consumer modifies the state that the iterator reads, or stops early on an infinite sequence. The exception is a sequence parameter, whose argument is restricted to sources for which building the elements first gives the same result (see the [Sequence Parameters](#sequence-parameters) section).
@@ -4712,6 +4836,7 @@ This section is informative only. It lists the unsupported features of the table
 + Unsupported `MemberNotNull` members
 + Some old values in constructor postconditions
 + Some `<unverified>` members
++ Misplaced loop invariants and `Index` reads, loop invariants that use variables declared in the loop
 
 ### Type Declarations and Identifiers
 
@@ -4862,7 +4987,7 @@ This section is informative only. It lists the unsupported features of the table
 | Value | Name | Feature | Section |
 | ----- | ---- | ------- | ------- |
 | 6001 | `InvalidContractTag` | A contract tag that is malformed, on a member that doesn't support it, with an `accessor` attribute that is not valid, or whose condition is not valid, or an `<invariant>` tag that the analyzer reports | [Contracts](#contracts), [Invariants](#invariants) |
-| 6002 | `ConditionNeedsHoisting` | A condition of a contract that contains a call, a creation or a pattern variable | [Conditions](#conditions) |
+| 6002 | `ConditionNeedsHoisting` | A condition of a contract or of a loop invariant that contains a call, a creation or a pattern variable | [Conditions](#conditions), [Conditions of Invariants](#conditions-of-invariants) |
 | 6003 | `AsynchronousCode` | A task type in a position other than a return type or a task variable, an expression of a task type that is not a task expression, an `async` method or local function that returns `void`, an `async` lambda, `await foreach`, an asynchronous iterator, or an `await` whose operand is not supported | [Asynchronous Code](#asynchronous-code) |
 | 6004 | `SharedState` | A `volatile` field or a method of `System.Threading.Interlocked` | [Shared State Between Threads](#shared-state-between-threads) |
 | 6005 | `BypassedAccessorPreconditionWithThis` | A precondition that uses `this` on an `init` accessor, or on a `set` accessor bypassed by an assignment of the backing field | [Assignments That Bypass Accessors](#assignments-that-bypass-accessors) |
@@ -4871,3 +4996,7 @@ This section is informative only. It lists the unsupported features of the table
 | 6008 | `UnsupportedNotNullMember` | A member named by `MemberNotNull` or `MemberNotNullWhen` that is not a field or a property whose `get` accessor is a pure getter | [Nullable Analysis Attributes](#nullable-analysis-attributes) |
 | 6009 | `OldValueInConstructor` | An old value in a postcondition of a constructor whose operand reads mutable state or uses `this` | [Contracts of Constructors](#contracts-of-constructors) |
 | 6010 | `UnsupportedUnverifiedMember` | An `<unverified>` tag on a field, a constructor, an operator, a conversion or an event of a type that is not unverified, or on a member of a type that has invariants | [Unverified Code](#unverified-code) |
+| 6011 | `MisplacedLoopInvariant` | A call of `Loop.Invariant` that is not among the first statements of the body of a `while`, `for` or `foreach` statement or the last statements of the body of a `do` statement, or in a body that is not a block | [Placement of Invariants](#placement-of-invariants) |
+| 6012 | `MisplacedLoopIndex` | A read of `Index` outside the condition of an invariant call of a loop | [Loop Index](#loop-index) |
+| 6013 | `UnsupportedLoopIndexReceiver` | A read of `Index` on an expression that is not a name chain, or that matches the collection of no enclosing `foreach` statement | [Loop Index](#loop-index) |
+| 6014 | `LoopInvariantOutOfScope` | A loop invariant that uses a local variable that is not in scope at the head of the loop, such as the iteration variable of the `foreach` statement | [Conditions of Invariants](#conditions-of-invariants) |

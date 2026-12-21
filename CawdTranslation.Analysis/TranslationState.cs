@@ -47,6 +47,11 @@ internal sealed class TranslationState
     public Dictionary<ILocalSymbol, string> LocalSubstitutionTable { get; } = new(SymbolEqualityComparer.Default);
 
     /// <summary>
+    /// Gets the translations of the index reads of the loop invariant being written, by their syntax (see the Loop Invariants section of the specification).
+    /// </summary>
+    public Dictionary<SyntaxNode, string> LoopIndexTable { get; } = [];
+
+    /// <summary>
     /// Creates the name of a new bound variable of a LINQ translation, <c>i_</c> followed by its number in the body or the function being written.
     /// </summary>
     /// <returns>The name.</returns>

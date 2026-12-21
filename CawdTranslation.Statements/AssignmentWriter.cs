@@ -67,6 +67,8 @@ internal sealed class AssignmentWriter(SourceCompilations sources, ContractCondi
                 WriteAssertion(context, Invocation);
                 BodyText.EndStatement(Writer, semicolon);
                 break;
+            case IInvocationOperation Invocation when LoopInvariantRules.IsInvariantMethod(Invocation.TargetMethod):
+                throw UnsupportedException.Create(UnsupportedCode.MisplacedLoopInvariant, $"The loop invariant {Invocation.Syntax} is not among the first statements of the body of a while, for or foreach statement, or the last statements of the body of a do statement.", Invocation.Syntax.GetLocation());
             case IInvocationOperation Invocation when GuardRules.IsArgumentGuard(Invocation.TargetMethod):
                 if (guards.WriteArgumentGuard(context, Invocation))
                     BodyText.EndStatement(Writer, semicolon);

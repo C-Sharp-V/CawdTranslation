@@ -2149,6 +2149,112 @@ internal class DafnyVerifyTest
         AssertVerifies(Result, string.Empty);
     }
 
+    [Test]
+    public void TestLoopInvariants()
+    {
+        const string Source = """
+            #nullable enable
+            namespace My
+            {
+                using CSharpV.Contracts;
+
+                public class Shape
+                {
+                    /// <precondition condition="n &gt;= 0" cref="System.ArgumentOutOfRangeException"/>
+                    /// <postcondition condition="result == n"/>
+                    public int Count(int n)
+                    {
+                        int sum = 0;
+                        for (int i = 0; i < n; i++)
+                        {
+                            Loop.Invariant(0 <= i && i <= n);
+                            Loop.Invariant(sum == i);
+
+                            sum = sum + 1;
+                        }
+
+                        return sum;
+                    }
+
+                    /// <precondition condition="n &gt;= 0 &amp;&amp; n &lt; 1000" cref="System.ArgumentOutOfRangeException"/>
+                    /// <postcondition condition="result == 2 * n"/>
+                    public int Double(int n)
+                    {
+                        int i = 0;
+                        int sum = 0;
+                        while (i < n)
+                        {
+                            Loop.Invariant(0 <= i && i <= n);
+                            Loop.Invariant(sum == 2 * i);
+
+                            sum = sum + 2;
+                            i = i + 1;
+                        }
+
+                        return sum;
+                    }
+
+                    /// <postcondition condition="result &gt;= 1"/>
+                    public int AtLeastOnce(int n)
+                    {
+                        int i = 0;
+                        do
+                        {
+                            i = i + 1;
+
+                            Loop.Invariant(1 <= i);
+                        }
+                        while (i < n);
+
+                        return i;
+                    }
+
+                    /// <postcondition condition="result &gt;= 0 &amp;&amp; result &lt;= values.Length"/>
+                    public int CountPositive(int[] values)
+                    {
+                        int count = 0;
+                        foreach (int x in values)
+                        {
+                            Loop.Invariant(0 <= count && count <= values.Index);
+
+                            if (x > 0)
+                                count = count + 1;
+                        }
+
+                        return count;
+                    }
+
+                    /// <precondition condition="rows.Length &lt;= 1000 &amp;&amp; columns.Length &lt;= 1000" cref="System.ArgumentOutOfRangeException"/>
+                    /// <postcondition condition="0 &lt;= result &amp;&amp; result &lt;= rows.Length * 1000"/>
+                    public int CountCells(int[] rows, int[] columns)
+                    {
+                        int count = 0;
+                        foreach (int row in rows)
+                        {
+                            Loop.Invariant(0 <= count && count <= rows.Index * 1000);
+
+                            foreach (int column in columns)
+                            {
+                                Loop.Invariant(0 <= count && count <= rows.Index * 1000 + columns.Index);
+
+                                count = count + 1;
+                            }
+                        }
+
+                        return count;
+                    }
+                }
+            }
+            """;
+
+        Compilation Compilation = Sample.CreateCompilation(source: Source).AddSyntaxTrees(Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(LoopHelper.Source));
+        ISymbol[] Symbols = [Compilation.GetTypeByMetadataName("My.Shape") ?? throw new AssertionException("No type My.Shape.")];
+        TranslationResult Result = new Translator(new TranslatorOptions(), TestFramework.CreateDescription()).Translate(Compilation, Symbols);
+
+        Assert.That(Result.Status, Is.EqualTo(TranslationStatus.Success), Result.UnsupportedFeature.Message);
+        AssertVerifies(Result, "function {:axiom} ArrayLength<T>(a: array<T>): int32 ensures ArrayLength(a) as int == a.Length");
+    }
+
     private static void AssertVerifies(TranslationResult result, string prelude)
     {
         string Directory = Path.Combine(Path.GetTempPath(), $"cawd-{Guid.NewGuid():N}");

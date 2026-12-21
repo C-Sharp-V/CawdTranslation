@@ -652,4 +652,24 @@ public enum UnsupportedCode
     /// Not supported: an <c>&lt;unverified&gt;</c> tag on a field, a constructor, an operator, a conversion or an event of a type that is not unverified, or on a member of a type that has invariants.
     /// </summary>
     UnsupportedUnverifiedMember = 6010,
+
+    /// <summary>
+    /// Not supported: a call of <c>Loop.Invariant</c> that is not among the first statements of the body of a <see langword="while"/>, <see langword="for"/> or <see langword="foreach"/> statement or the last statements of the body of a <see langword="do"/> statement, or in a body that is not a block.
+    /// </summary>
+    MisplacedLoopInvariant = 6011,
+
+    /// <summary>
+    /// Not supported: a read of <c>Index</c> outside the condition of an invariant call of a loop.
+    /// </summary>
+    MisplacedLoopIndex = 6012,
+
+    /// <summary>
+    /// Not supported: a read of <c>Index</c> on an expression that is not a name chain, or that matches the collection of no enclosing <see langword="foreach"/> statement.
+    /// </summary>
+    UnsupportedLoopIndexReceiver = 6013,
+
+    /// <summary>
+    /// Not supported: a loop invariant that uses a local variable that is not in scope at the head of the loop, such as the iteration variable of the <see langword="foreach"/> statement.
+    /// </summary>
+    LoopInvariantOutOfScope = 6014,
 }
