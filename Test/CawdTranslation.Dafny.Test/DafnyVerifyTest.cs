@@ -2215,7 +2215,7 @@ internal class DafnyVerifyTest
                         int count = 0;
                         foreach (int x in values)
                         {
-                            Loop.Invariant(0 <= count && count <= values.Index);
+                            Loop.Invariant(0 <= count && count <= values.Position);
 
                             if (x > 0)
                                 count = count + 1;
@@ -2231,11 +2231,11 @@ internal class DafnyVerifyTest
                         int count = 0;
                         foreach (int row in rows)
                         {
-                            Loop.Invariant(0 <= count && count <= rows.Index * 1000);
+                            Loop.Invariant(0 <= count && count <= rows.Position * 1000);
 
                             foreach (int column in columns)
                             {
-                                Loop.Invariant(0 <= count && count <= rows.Index * 1000 + columns.Index);
+                                Loop.Invariant(0 <= count && count <= rows.Position * 1000 + columns.Position);
 
                                 count = count + 1;
                             }

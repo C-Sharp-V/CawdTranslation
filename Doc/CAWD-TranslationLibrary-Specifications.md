@@ -196,7 +196,7 @@ The following is informative:
 
 ### Versioning
 
-This is version 1.4 of the specification.
+This is version 2.0 of the specification.
 
 Future versions of the specification must update the version number as follows:
 + If features are added, only the minor version number is incremented.
@@ -2825,7 +2825,7 @@ Here *elementType* is the element type of the collection and *arrayType* the typ
 
 *body* is a statement, translated as a block if it is not one. It can contain `break` and `continue` statements that apply to the `foreach` statement: `j_<<k>>` is incremented before *body*, so `continue` doesn't skip the increment.
 
-If the loop has invariants, or if an invariant of a loop nested in *body* reads its index, the `while` statement has `invariant` clauses (see the [Loop Invariants](#loop-invariants) section).
+If the loop has invariants, or if an invariant of a loop nested in *body* reads its position, the `while` statement has `invariant` clauses (see the [Loop Invariants](#loop-invariants) section).
 
 The following is informative:
 + Dafny proves that the loop terminates, since `j_<<k>>` increases up to a bound that doesn't change: the length of the sequence, or the length of the array, which never changes.
@@ -3019,17 +3019,17 @@ internal static class Loop
 
     extension<T>(IReadOnlyCollection<T> source)
     {
-        public int Index => throw new InvalidOperationException("Index is defined only in loop invariants.");
+        public int Position => throw new InvalidOperationException("Position is defined only in loop invariants.");
     }
 
     extension(string source)
     {
-        public int Index => throw new InvalidOperationException("Index is defined only in loop invariants.");
+        public int Position => throw new InvalidOperationException("Position is defined only in loop invariants.");
     }
 
     extension<T>(ReadOnlySpan<T> source)
     {
-        public int Index => throw new InvalidOperationException("Index is defined only in loop invariants.");
+        public int Position => throw new InvalidOperationException("Position is defined only in loop invariants.");
     }
 }
 ```
@@ -3038,13 +3038,14 @@ The class is recognized from the semantic model, by all of the following, and no
 + It is a static class, not nested in another type, whose full name is `CSharpV.Contracts.Loop`.
 + It has the attribute `System.CodeDom.Compiler.GeneratedCodeAttribute`, whose first argument is `"C-Sharp-V.LoopInvariant"`. The second argument, the version of the generator, is ignored.
 
-An *invariant call* is a call of its static method `Invariant`, with one parameter of type `bool`, that returns `void`. An *index read* is a read of the extension property `Index`, of type `int`, of one of its extension blocks (see the [Extension Blocks](#extension-blocks) section). A class that doesn't satisfy these rules, such as a class named `Loop` declared by the user without the attribute, is translated as any other class, and so are the calls of its methods.
+An *invariant call* is a call of its static method `Invariant`, with one parameter of type `bool`, that returns `void`. A *position read* is a read of the extension property `Position`, of type `int`, of one of its extension blocks (see the [Extension Blocks](#extension-blocks) section). A class that doesn't satisfy these rules, such as a class named `Loop` declared by the user without the attribute, is translated as any other class, and so are the calls of its methods.
 
-The generated syntax tree of the class is not translated (see the [Generated Code](#generated-code) section). The invariant calls and the index reads are translated as specified in this section, not as uses of generated members, and the class gives no declaration.
+The generated syntax tree of the class is not translated (see the [Generated Code](#generated-code) section). The invariant calls and the position reads are translated as specified in this section, not as uses of generated members, and the class gives no declaration.
 
 The following is informative:
-+ The `Conditional` attribute names a symbol that is never defined: the compiler removes the invariant calls, including the evaluation of their condition, so that an invariant has no cost at runtime and `Index` is never evaluated. The calls remain in the syntax tree and in the semantic model.
-+ C# binds an index read only on a value of a type that converts to one of the receivers: arrays, `ReadOnlySpan<T>` and `Span<T>` bind to the `ReadOnlySpan<T>` block, `string` to its own block, and the framework collections to the `IReadOnlyCollection<T>` block. A sequence parameter, of type `IEnumerable<T>`, has no `Index`. If the type of a value has its own member named `Index`, C# binds to that member, which is not an index read.
++ The `Conditional` attribute names a symbol that is never defined: the compiler removes the invariant calls, including the evaluation of their condition, so that an invariant has no cost at runtime and `Position` is never evaluated. The calls remain in the syntax tree and in the semantic model.
++ C# binds a position read only on a value of a type that converts to one of the receivers: arrays, `ReadOnlySpan<T>` and `Span<T>` bind to the `ReadOnlySpan<T>` block, `string` to its own block, and the framework collections to the `IReadOnlyCollection<T>` block. A sequence parameter, of type `IEnumerable<T>`, has no `Position`. If the type of a value has its own member named `Position`, C# binds to that member, which is not a position read.
++ The property is named `Position` rather than `Index`: C# would report a read of `Index` as ambiguous (CS9339) with the extension method `System.Linq.Enumerable.Index` of .NET 9 in a file that imports `System.Linq` in the same scope as `CSharpV.Contracts`.
 
 ##### Placement of Invariants
 
@@ -3066,7 +3067,7 @@ while <<condition>>
 }
 ```
 
-where *body* is translated without its invariant calls. The `while` statements that translate `for`, `foreach` and `do` statements get their clauses in the same way (see the [For Statement](#for-statement), [Foreach Statement](#foreach-statement) and [Do Statement](#do-statement) sections). For a `do` statement, the invariant calls give no statement in either copy of *body*. For a `foreach` statement, the clauses of the bounds of its index come first (see the [Loop Index](#loop-index) section).
+where *body* is translated without its invariant calls. The `while` statements that translate `for`, `foreach` and `do` statements get their clauses in the same way (see the [For Statement](#for-statement), [Foreach Statement](#foreach-statement) and [Do Statement](#do-statement) sections). For a `do` statement, the invariant calls give no statement in either copy of *body*. For a `foreach` statement, the clauses of the bounds of its index come first (see the [Loop Position](#loop-position) section).
 
 ##### Conditions of Invariants
 
@@ -3086,21 +3087,21 @@ The following is informative:
 + If the condition of the loop contains hoisted calls, their statements are written before the loop and at the end of the body (see the [Loop Conditions](#loop-conditions) section), and the invariants are checked after them: an invariant must hold in the state that these calls leave.
 + Dafny doesn't check the invariants at a `break` statement. A `continue` statement goes to the head of the loop, where Dafny checks them.
 
-##### Loop Index
+##### Loop Position
 
-An index read is written `<<receiver>>.Index`. It is supported only in the *condition* of an invariant call of a loop (`MisplacedLoopIndex` otherwise). *receiver* is not evaluated and not translated: it designates a `foreach` statement. It must be a *name chain*, one of:
+A position read is written `<<receiver>>.Position`. It is supported only in the *condition* of an invariant call of a loop (`MisplacedLoopPosition` otherwise). *receiver* is not evaluated and not translated: it designates a `foreach` statement. It must be a *name chain*, one of:
 + A name, as given by the semantic model, of a local variable, a parameter, a field or a property, or `this`.
 + A member access `<<chain>>.<<name>>`, where *chain* is a name chain or the name of a type, and *name* is the name of a field or a property.
 
 An invocation, an element access, a null-conditional access, a cast, `base` or any other expression is not a name chain. The *symbols* of a name chain are the symbols of its names, from left to right, without `this` and without the type that qualifies a static member, so that `values` and `this.values` have the same symbols, and so do `Stored` and `Shape.Stored`.
 
-The index read refers to the innermost `foreach` statement, among those that enclose the index read in the same method, constructor, accessor, local function or lambda, whose *collection*, without its conversions, is a name chain with the same symbols as *receiver*, in the same order. A *receiver* that is not a name chain, or that matches no enclosing `foreach` statement, is not supported (`UnsupportedLoopIndexReceiver`).
+The position read refers to the innermost `foreach` statement, among those that enclose the position read in the same method, constructor, accessor, local function or lambda, whose *collection*, without its conversions, is a name chain with the same symbols as *receiver*, in the same order. A *receiver* that is not a name chain, or that matches no enclosing `foreach` statement, is not supported (`UnsupportedLoopPositionReceiver`).
 
-If *k* is the number of that `foreach` statement (see the [Foreach Statement](#foreach-statement) section), the index read is translated to:
+If *k* is the number of that `foreach` statement (see the [Foreach Statement](#foreach-statement) section), the position read is translated to:
 + `(j_<<k>> as int32)` in an invariant of that `foreach` statement.
 + `((j_<<k>> - 1) as int32)` in an invariant of a loop nested in its body, at any depth.
 
-The `while` statement that translates the `foreach` statement gets the following clause before its other `invariant` clauses, if it has invariant calls, or if an index read in an invariant of a loop nested in its body refers to it:
+The `while` statement that translates the `foreach` statement gets the following clause before its other `invariant` clauses, if it has invariant calls, or if a position read in an invariant of a loop nested in its body refers to it:
 
 ```text
     invariant 0 <= j_<<k>> <= <<length>>
@@ -3115,7 +3116,7 @@ The following is informative:
 
 Counterparts (see the [Token Mapping](#token-mapping) section):
 + `invariant` has the invariant call as its counterpart, and the tokens of the translated *condition* follow the usual rules.
-+ The tokens of a translated index read have the index read as their counterpart.
++ The tokens of a translated position read have the position read as their counterpart.
 + The clause of the bounds has the `foreach` keyword as its counterpart.
 
 #### Switch Statement
@@ -4836,7 +4837,7 @@ This section is informative only. It lists the unsupported features of the table
 + Unsupported `MemberNotNull` members
 + Some old values in constructor postconditions
 + Some `<unverified>` members
-+ Misplaced loop invariants and `Index` reads, loop invariants that use variables declared in the loop
++ Misplaced loop invariants and `Position` reads, loop invariants that use variables declared in the loop
 
 ### Type Declarations and Identifiers
 
@@ -4997,6 +4998,6 @@ This section is informative only. It lists the unsupported features of the table
 | 6009 | `OldValueInConstructor` | An old value in a postcondition of a constructor whose operand reads mutable state or uses `this` | [Contracts of Constructors](#contracts-of-constructors) |
 | 6010 | `UnsupportedUnverifiedMember` | An `<unverified>` tag on a field, a constructor, an operator, a conversion or an event of a type that is not unverified, or on a member of a type that has invariants | [Unverified Code](#unverified-code) |
 | 6011 | `MisplacedLoopInvariant` | A call of `Loop.Invariant` that is not among the first statements of the body of a `while`, `for` or `foreach` statement or the last statements of the body of a `do` statement, or in a body that is not a block | [Placement of Invariants](#placement-of-invariants) |
-| 6012 | `MisplacedLoopIndex` | A read of `Index` outside the condition of an invariant call of a loop | [Loop Index](#loop-index) |
-| 6013 | `UnsupportedLoopIndexReceiver` | A read of `Index` on an expression that is not a name chain, or that matches the collection of no enclosing `foreach` statement | [Loop Index](#loop-index) |
+| 6012 | `MisplacedLoopPosition` | A read of `Position` outside the condition of an invariant call of a loop | [Loop Position](#loop-position) |
+| 6013 | `UnsupportedLoopPositionReceiver` | A read of `Position` on an expression that is not a name chain, or that matches the collection of no enclosing `foreach` statement | [Loop Position](#loop-position) |
 | 6014 | `LoopInvariantOutOfScope` | A loop invariant that uses a local variable that is not in scope at the head of the loop, such as the iteration variable of the `foreach` statement | [Conditions of Invariants](#conditions-of-invariants) |

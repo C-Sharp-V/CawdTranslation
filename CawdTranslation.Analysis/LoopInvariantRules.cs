@@ -9,7 +9,7 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 /// <summary>
-/// Recognizes the invariant calls and the index reads of the helper class of the C-Sharp-V.LoopInvariant package (see the Loop Invariants section of the specification).
+/// Recognizes the invariant calls and the position reads of the helper class of the C-Sharp-V.LoopInvariant package (see the Loop Invariants section of the specification).
 /// </summary>
 internal static class LoopInvariantRules
 {
@@ -29,9 +29,9 @@ internal static class LoopInvariantRules
     public const string InvariantName = "Invariant";
 
     /// <summary>
-    /// The name of the extension property that gives the index of a loop.
+    /// The name of the extension property that gives the position in a loop.
     /// </summary>
-    public const string IndexName = "Index";
+    public const string PositionName = "Position";
 
     private const string GeneratedCodeAttributeName = "System.CodeDom.Compiler.GeneratedCodeAttribute";
 
@@ -54,12 +54,12 @@ internal static class LoopInvariantRules
         => method is { Name: InvariantName, IsStatic: true, ReturnsVoid: true, Parameters: [{ Type.SpecialType: SpecialType.System_Boolean }] } && IsLoopClass(method.ContainingType);
 
     /// <summary>
-    /// Gets whether a property is the <c>Index</c> extension property of the helper class.
+    /// Gets whether a property is the <c>Position</c> extension property of the helper class.
     /// </summary>
     /// <param name="property">The property.</param>
-    /// <returns><see langword="true"/> if the property is the index of a loop; otherwise, <see langword="false"/>.</returns>
-    public static bool IsIndexProperty(IPropertySymbol property)
-        => property is { Name: IndexName, IsStatic: false, Type.SpecialType: SpecialType.System_Int32, ContainingType: { IsExtension: true } Block } && IsLoopClass(Block.ContainingType);
+    /// <returns><see langword="true"/> if the property is the position in a loop; otherwise, <see langword="false"/>.</returns>
+    public static bool IsPositionProperty(IPropertySymbol property)
+        => property is { Name: PositionName, IsStatic: false, Type.SpecialType: SpecialType.System_Int32, ContainingType: { IsExtension: true } Block } && IsLoopClass(Block.ContainingType);
 
     /// <summary>
     /// Gets whether a statement is an invariant call, and its invocation, which has the condition as its only argument.
@@ -84,13 +84,13 @@ internal static class LoopInvariantRules
     }
 
     /// <summary>
-    /// Gets whether a member access is a read of the index of a loop.
+    /// Gets whether a member access is a read of the position in a loop.
     /// </summary>
     /// <param name="model">The semantic model of the member access.</param>
     /// <param name="node">The member access.</param>
-    /// <returns><see langword="true"/> if the node is an index read; otherwise, <see langword="false"/>.</returns>
-    public static bool IsIndexRead(SemanticModel model, MemberAccessExpressionSyntax node)
-        => model.GetSymbolInfo(node).Symbol is IPropertySymbol Property && IsIndexProperty(Property);
+    /// <returns><see langword="true"/> if the node is a position read; otherwise, <see langword="false"/>.</returns>
+    public static bool IsPositionRead(SemanticModel model, MemberAccessExpressionSyntax node)
+        => model.GetSymbolInfo(node).Symbol is IPropertySymbol Property && IsPositionProperty(Property);
 
     /// <summary>
     /// Gets the symbols of a name chain: a name of a local variable, a parameter, a field, a property or a type, <see langword="this"/>, or a member access of a field or a property on a name chain, without <see langword="this"/> and without the type that qualifies a static member.
@@ -127,17 +127,17 @@ internal static class LoopInvariantRules
     }
 
     /// <summary>
-    /// Finds the <see langword="foreach"/> statement that an index read refers to: the innermost one that encloses it in the same body and whose collection is a name chain with the same symbols as the receiver.
+    /// Finds the <see langword="foreach"/> statement that a position read refers to: the innermost one that encloses it in the same body and whose collection is a name chain with the same symbols as the receiver.
     /// </summary>
-    /// <param name="model">The semantic model of the index read.</param>
-    /// <param name="read">The index read.</param>
+    /// <param name="model">The semantic model of the position read.</param>
+    /// <param name="read">The position read.</param>
     /// <returns>The <see langword="foreach"/> statement, or <see langword="null"/> if the receiver is not a name chain or matches no enclosing statement.</returns>
-    public static CommonForEachStatementSyntax? FindIndexedLoop(SemanticModel model, MemberAccessExpressionSyntax read)
+    public static CommonForEachStatementSyntax? FindPositionLoop(SemanticModel model, MemberAccessExpressionSyntax read)
     {
         if (!TryGetChainSymbols(model, read.Expression, out List<ISymbol>? ReceiverSymbols))
             return null;
 
-        // An index read in a lambda or a local function is not in an invariant of the enclosing loops, and no foreach statement encloses the member that
+        // An position read in a lambda or a local function is not in an invariant of the enclosing loops, and no foreach statement encloses the member that
         // contains the read. An invariant condition is in the body of its loop, so an enclosing foreach statement contains it in its body.
         IEnumerable<SyntaxNode> AncestorList = read.Ancestors().TakeWhile(p => p is not (AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax or MemberDeclarationSyntax));
 

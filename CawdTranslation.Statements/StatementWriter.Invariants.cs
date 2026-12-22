@@ -51,15 +51,15 @@ internal sealed partial class StatementWriter
         return [.. StatementList.Skip(Count)];
     }
 
-    // Whether the while statement of a foreach statement gets the bounds of its index: it has invariants, or an index read in its body refers to it.
-    private bool HasIndexBounds(CommonForEachStatementSyntax statement, List<InvocationExpressionSyntax> invariantList)
+    // Whether the while statement of a foreach statement gets the bounds of its index variable: it has invariants, or a position read in its body refers to it.
+    private bool HasPositionBounds(CommonForEachStatementSyntax statement, List<InvocationExpressionSyntax> invariantList)
     {
         if (invariantList.Count > 0)
             return true;
 
         SemanticModel Model = sources.GetSemanticModel(statement.SyntaxTree);
 
-        return statement.Statement.DescendantNodes().OfType<MemberAccessExpressionSyntax>().Any(p => LoopInvariantRules.IsIndexRead(Model, p) && LoopInvariantRules.FindIndexedLoop(Model, p) == statement);
+        return statement.Statement.DescendantNodes().OfType<MemberAccessExpressionSyntax>().Any(p => LoopInvariantRules.IsPositionRead(Model, p) && LoopInvariantRules.FindPositionLoop(Model, p) == statement);
     }
 
     // invariant <<bounds>>, then invariant <<condition>> for each invariant call, in the order of the source.
@@ -89,7 +89,7 @@ internal sealed partial class StatementWriter
         Writer.Unindent();
     }
 
-    // The condition is translated as a condition of a contract, with its index reads translated to the index variables of their foreach statements.
+    // The condition is translated as a condition of a contract, with its position reads translated with the index variables of their foreach statements.
     private DafnyWriter TranslateInvariantCondition(BodyContext context, SemanticModel model, StatementSyntax loop, ExpressionSyntax conditionSyntax)
     {
         IOperation Condition = sources.GetOperation<IOperation>(conditionSyntax);
@@ -101,27 +101,27 @@ internal sealed partial class StatementWriter
 
         try
         {
-            foreach (MemberAccessExpressionSyntax Read in conditionSyntax.DescendantNodesAndSelf().OfType<MemberAccessExpressionSyntax>().Where(p => LoopInvariantRules.IsIndexRead(model, p)))
-                state.LoopIndexTable[Read] = GetIndexText(context, model, loop, Read);
+            foreach (MemberAccessExpressionSyntax Read in conditionSyntax.DescendantNodesAndSelf().OfType<MemberAccessExpressionSyntax>().Where(p => LoopInvariantRules.IsPositionRead(model, p)))
+                state.LoopPositionTable[Read] = GetPositionText(context, model, loop, Read);
 
             return hoister.TranslateValue(context, Condition);
         }
         finally
         {
-            state.LoopIndexTable.Clear();
+            state.LoopPositionTable.Clear();
         }
     }
 
     // (j_k as int32) in an invariant of the foreach statement k, and ((j_k - 1) as int32) in an invariant of a loop nested in its body, where j_k has already
     // been incremented for the current element.
-    private static string GetIndexText(BodyContext context, SemanticModel model, StatementSyntax loop, MemberAccessExpressionSyntax read)
+    private static string GetPositionText(BodyContext context, SemanticModel model, StatementSyntax loop, MemberAccessExpressionSyntax read)
     {
-        if (LoopInvariantRules.FindIndexedLoop(model, read) is not CommonForEachStatementSyntax Indexed || !context.ForeachNumberTable.TryGetValue(Indexed, out int Number))
-            throw UnsupportedException.Create(UnsupportedCode.UnsupportedLoopIndexReceiver, $"The loop index {read} is not read on the collection of an enclosing foreach statement, written as a name or a chain of member accesses.", read.GetLocation());
+        if (LoopInvariantRules.FindPositionLoop(model, read) is not CommonForEachStatementSyntax Enclosing || !context.ForeachNumberTable.TryGetValue(Enclosing, out int Number))
+            throw UnsupportedException.Create(UnsupportedCode.UnsupportedLoopPositionReceiver, $"The loop position {read} is not read on the collection of an enclosing foreach statement, written as a name or a chain of member accesses.", read.GetLocation());
 
         string Index = $"j_{Number.ToString(CultureInfo.InvariantCulture)}";
 
-        return Indexed == loop ? $"({Index} as int32)" : $"(({Index} - 1) as int32)";
+        return Enclosing == loop ? $"({Index} as int32)" : $"(({Index} - 1) as int32)";
     }
 
     // The local variables of the condition must be in scope at the head of the translated while statement: declared outside the loop, or in the initializers
