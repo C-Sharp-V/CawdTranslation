@@ -94,13 +94,15 @@ internal sealed partial class StatementWriter
     {
         IOperation Condition = sources.GetOperation<IOperation>(conditionSyntax);
 
-        if (analysis.FindHoistedPart(Condition, isEffectChecked: false) is IOperation Part)
-            throw UnsupportedException.Create(UnsupportedCode.ConditionNeedsHoisting, $"The condition {conditionSyntax} of the loop invariant {analysis.GetHoistedConditionText(Part)}.", conditionSyntax.GetLocation());
-
-        CheckInvariantScope(Condition, loop, conditionSyntax);
+        state.InPlaceCondition = conditionSyntax;
 
         try
         {
+            if (analysis.FindHoistedPart(Condition, isEffectChecked: false) is IOperation Part)
+                throw UnsupportedException.Create(UnsupportedCode.ConditionNeedsHoisting, $"The condition {conditionSyntax} of the loop invariant {analysis.GetHoistedConditionText(Part)}.", conditionSyntax.GetLocation());
+
+            CheckInvariantScope(Condition, loop, conditionSyntax);
+
             foreach (MemberAccessExpressionSyntax Read in conditionSyntax.DescendantNodesAndSelf().OfType<MemberAccessExpressionSyntax>().Where(p => LoopInvariantRules.IsPositionRead(model, p)))
                 state.LoopPositionTable[Read] = GetPositionText(context, model, loop, Read);
 
@@ -109,6 +111,7 @@ internal sealed partial class StatementWriter
         finally
         {
             state.LoopPositionTable.Clear();
+            state.InPlaceCondition = null;
         }
     }
 

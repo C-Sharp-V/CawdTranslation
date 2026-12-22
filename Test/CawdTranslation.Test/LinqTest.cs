@@ -40,6 +40,17 @@ internal class LinqTest
     }
 
     [Test]
+    public void TestAssertionWithCapturedVariable()
+    {
+        const string Body = "int m = k; m = m + 1; System.Diagnostics.Debug.Assert(a.All(x => x <= m));";
+
+        Assert.That(TranslateRun(Body), Is.EqualTo(Lines(
+            "var {m}: int32 := {k};",
+            "{m} := ({m} + 1);",
+            "assert (forall i_1 {:nowarn} | 0 <= i_1 < {a}.Length :: (({1/x}: int32) => ({1/x} <= {m}))({a}[i_1]));")));
+    }
+
+    [Test]
     public void TestElementQueries()
     {
         const string Body = "int f = a.First(); int f2 = a.First(x => x > 1); int f3 = a.FirstOrDefault(); int f4 = a.FirstOrDefault(x => x > 1);";
@@ -129,6 +140,7 @@ internal class LinqTest
 
     [TestCase("System.Func<int[], bool> h = t => t.Any();", UnsupportedCode.LambdaWithState, "The lambda t => t.Any() contains t.Any(), which reads mutable state, has an effect, or is not supported in a lambda.")]
     [TestCase("System.Func<string, bool> h = t => t.ToArray().Length > 0;", UnsupportedCode.LambdaWithState, "The lambda t => t.ToArray().Length > 0 contains t.ToArray(), which reads mutable state, has an effect, or is not supported in a lambda.")]
+    [TestCase("int m = k; m = m + 1; System.Func<int, bool> f = x => x <= m; System.Diagnostics.Debug.Assert(a.All(f));", UnsupportedCode.LambdaWithState, "The lambda x => x <= m captures the variable m, which is not initialized in its declaration, or is assigned.")]
     [TestCase("_ = a.Where(x => x > 0);", UnsupportedCode.UnsupportedLinqCall, "The LINQ chain a.Where(x => x > 0) is not consumed in the expression where it is written.")]
     [TestCase("int m = a.Max();", UnsupportedCode.UnsupportedLinqCall, "The LINQ method Max is not supported.")]
     [TestCase("double m = a.Select(x => (double)x).Sum();", UnsupportedCode.UnsupportedLinqCall, "The overload of the LINQ method Sum in a.Select(x => (double)x).Sum() is not supported.")]

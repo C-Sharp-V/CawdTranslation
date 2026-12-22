@@ -190,6 +190,14 @@ internal class LoopInvariantTest
         => Assert.That(TranslateRun(body), Does.Contain("invariant ((j_1 as int32) >= 0)\n"));
 
     [Test]
+    public void TestCapturedVariable()
+    {
+        const string Body = "int m = 0; for (int i = 0; i < n; i++) { Loop.Invariant(values.Take(i).All(x => x <= m)); m = m + 1; }";
+
+        Assert.That(TranslateRun(Body), Does.Contain(Lines("    invariant (forall i_1 {:nowarn} | 0 <= i_1 < LinqClamp({i}, {values}.Length) :: (({1/x}: int32) => ({1/x} <= {m}))({values}[i_1]))")));
+    }
+
+    [Test]
     public void TestInvariantCallsDontThrow()
     {
         const string Body = "int i = 0; while (i < n) { Loop.Invariant(i >= 0); i = i + 1; }";
@@ -259,7 +267,9 @@ internal class LoopInvariantTest
         foreach (string Parameter in new[] { "values", "list", "text", "n" })
             Result = Result.Replace($"{{{Parameter}}}", Names.Get(IdentifierKind.Parameter, $"{RunId}/{Parameter}"), StringComparison.Ordinal);
 
-        foreach (string Local in new[] { "i", "s", "c", "v", "w", "x" })
+        Result = Result.Replace("{1/x}", Names.Get(IdentifierKind.Parameter, $"{RunId}/1/x"), StringComparison.Ordinal);
+
+        foreach (string Local in new[] { "i", "s", "c", "v", "w", "x", "m" })
             Result = Result.Replace($"{{{Local}}}", Names.Get(IdentifierKind.Variable, $"{RunId}/{Local}"), StringComparison.Ordinal);
 
         return Result;
@@ -288,6 +298,7 @@ internal class LoopInvariantTest
             namespace My
             {
                 using System.Collections.Generic;
+                using System.Linq;
                 using CSharpV.Contracts;
 
                 public partial class Shape
@@ -317,7 +328,7 @@ internal class LoopInvariantTest
 
     private static TranslationResult Translate(string source, string loopSource)
     {
-        CSharpCompilation Compilation = Sample.CreateCompilation(source: source).AddSyntaxTrees(CSharpSyntaxTree.ParseText(loopSource));
+        CSharpCompilation Compilation = Sample.CreateCompilation(source: source, isLinqReferenced: true).AddSyntaxTrees(CSharpSyntaxTree.ParseText(loopSource));
         INamedTypeSymbol Shape = Compilation.GetTypeByMetadataName("My.Shape") ?? throw new AssertionException("No type My.Shape.");
 
         return new Translator(new TranslatorOptions(), TestFramework.CreateDescription()).Translate(Compilation, [Shape]);

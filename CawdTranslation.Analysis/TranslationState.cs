@@ -52,6 +52,12 @@ internal sealed class TranslationState
     public Dictionary<SyntaxNode, string> LoopPositionTable { get; } = [];
 
     /// <summary>
+    /// Gets or sets the condition of the loop invariant or of the assertion being written, or <see langword="null"/> if there is none. The condition is evaluated
+    /// where it is written, so that a lambda in it can read a local variable that is assigned.
+    /// </summary>
+    public SyntaxNode? InPlaceCondition { get; set; }
+
+    /// <summary>
     /// Creates the name of a new bound variable of a LINQ translation, <c>i_</c> followed by its number in the body or the function being written.
     /// </summary>
     /// <returns>The name.</returns>

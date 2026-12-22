@@ -2290,6 +2290,25 @@ internal class DafnyVerifyTest
                         return max;
                     }
 
+                    /// <precondition condition="values.Length &gt; 0" cref="System.ArgumentException"/>
+                    /// <postcondition condition="IsUpperBound(values, values.Length, result)"/>
+                    public static int MaxCaptured(int[] values)
+                    {
+                        int max = values[0];
+                        for (int i = 1; i < values.Length; i++)
+                        {
+                            Loop.Invariant(1 <= i && i <= values.Length);
+                            Loop.Invariant(values.Take(i).Any(x => x == max));
+                            Loop.Invariant(values.Take(i).All(x => x <= max));
+
+                            if (values[i] > max)
+                                max = values[i];
+                        }
+
+                        System.Diagnostics.Debug.Assert(values.Any(x => x == max));
+                        return max;
+                    }
+
                     /// <postcondition condition="result &gt;= -1 &amp;&amp; result &lt; values.Length"/>
                     /// <postcondition condition="result != -1 || !Occurs(values, values.Length, value)"/>
                     /// <postcondition condition="result == -1 || (values[result] == value &amp;&amp; !Occurs(values, result, value))"/>
