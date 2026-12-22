@@ -4196,11 +4196,11 @@ A query is a call of one of the following methods on a source, translated to an 
 | C# | Translation result |
 | -- | ------------------ |
 | `Any()` | `(\|<<s>>\| > 0)` |
-| `Any(<<p>>)` | `(exists i_<<m>> {:nowarn} \| 0 <= i_<<m>> < \|<<s>>\| :: <<p>>(<<s>>[i_<<m>>]))` |
-| `All(<<p>>)` | `(forall i_<<m>> {:nowarn} \| 0 <= i_<<m>> < \|<<s>>\| :: <<p>>(<<s>>[i_<<m>>]))` |
+| `Any(<<p>>)` | `(exists i_<<m>> {:nowarn} \| <<lo>> <= i_<<m>> < <<hi>> :: <<p>>(<<e>>))` |
+| `All(<<p>>)` | `(forall i_<<m>> {:nowarn} \| <<lo>> <= i_<<m>> < <<hi>> :: <<p>>(<<e>>))` |
 | `Count()` | `(\|<<s>>\| as int32)` |
 | `Count(<<p>>)` | `(\|LinqWhere(<<s>>, <<p>>)\| as int32)` |
-| `Contains(<<x>>)` | `(exists i_<<m>> {:nowarn} \| 0 <= i_<<m>> < \|<<s>>\| :: eq(<<s>>[i_<<m>>], <<x>>))` |
+| `Contains(<<x>>)` | `(exists i_<<m>> {:nowarn} \| <<lo>> <= i_<<m>> < <<hi>> :: eq(<<e>>, <<x>>))` |
 | `First()` | `<<s>>[0]` |
 | `First(<<p>>)` | `LinqWhere(<<s>>, <<p>>)[0]` |
 | `FirstOrDefault()` | `(if \|<<s>>\| > 0 then <<s>>[0] else <<default>>)` |
@@ -4212,6 +4212,16 @@ A query is a call of one of the following methods on a source, translated to an 
 | `Aggregate(<<f>>)` | `LinqReduce(<<s>>, <<f>>)` |
 | `Aggregate(<<seed>>, <<f>>)` | `LinqAggregate(<<s>>, <<seed>>, <<f>>)` |
 | `Aggregate(<<seed>>, <<f>>, <<r>>)` | `(<<r>>)(LinqAggregate(<<s>>, <<seed>>, <<f>>))` |
+
+In the quantifiers of `Any(<<p>>)`, `All(<<p>>)` and `Contains(<<x>>)`, *e* is the element of the source at the index `i_<<m>>`, from *lo* included to *hi* excluded, as given by the *indexed form* of the source:
++ A source of a single-dimensional array type has the element `<<source>>[i_<<m>>]`, from `0` to `<<source>>.Length`, where *source* is the translation of the array, without `[..]`.
++ `Take(<<n>>)` on a source whose indexed form is *e*, *lo* and *hi* has the element *e*, from *lo* to `(<<lo>> + LinqClamp(<<n>>, <<hi>> - <<lo>>))`.
++ `Skip(<<n>>)` on such a source has the element *e*, from `(<<lo>> + LinqClamp(<<n>>, <<hi>> - <<lo>>))` to *hi*.
++ Any other source has the element `<<s>>[i_<<m>>]`, from `0` to `|<<s>>|`, where *s* is its sequence.
+
+When *lo* is `0`, `(<<lo>> + LinqClamp(<<n>>, <<hi>> - <<lo>>))` is written `LinqClamp(<<n>>, <<hi>>)`. For example, `values.Take(count).All(x => x <= bound)` on an array `values` is translated to `(forall i_1 {:nowarn} | 0 <= i_1 < LinqClamp(count, values.Length) :: ((x: int32) => (x <= bound))(values[i_1]))`, with the hashes of the names.
+
+The following is informative. The sequence of an array, `<<source>>[..]`, is a value that Dafny relates to the elements of the array, `<<source>>[k]`, only for the indices *k* where the term `<<source>>[..][k]` occurs, and a slice such as `<<s>>[..<<n>>]` is related to *s* in the same way. The statements of a body read the elements of an array directly, such as in the translation of a `foreach` statement or of an element access. A quantifier over `<<source>>[..]` or over a slice, in a precondition or in a loop invariant, was then used by the verifier only by chance, while a quantifier over the elements of the array, with the trigger `<<source>>[i_<<m>>]`, is used whenever an element is read. The application of a lambda written in place to the element, `((x: T) => ...)(<<source>>[i_<<m>>])`, doesn't prevent it.
 
 *default* is the default value of the element type (see the [Fields](#fields) section), which must have one: for a type that cannot be `null`, the result of `FirstOrDefault` has the type that can be `null`, as given by the semantic model, and *default* is `null`. The overloads that take an `IEqualityComparer<T>` or a default value are not supported, except when the comparer is an optional parameter whose argument is omitted, or `null`, which selects the default comparer, as for `ImmutableArrayExtensions.SequenceEqual`, or `StringComparer.Ordinal` for a sequence of strings, which compares them as their `==` operator does. Such a comparer is not translated, and it is not a read of mutable state in a lambda or in the `Equals` method of a record (see the [Lambda Expression](#lambda-expression) and [Record Equality](#record-equality) sections), such as in `TypeArguments.SequenceEqual(other.TypeArguments, StringComparer.Ordinal)`. Another comparer, such as `StringComparer.OrdinalIgnoreCase`, is not supported.
 
@@ -4225,7 +4235,7 @@ In a `foreach` statement, a chain as *collection* is translated as a collection 
 
 Sources, chains and queries are expressions, translated in place and not hoisted, which can be used in a condition of a contract. *s* and *t* are written several times, which is equivalent to evaluating them once, since their calls and creations are hoisted and a translated lambda has no effect. The calls and creations in the sources and in the arguments are hoisted before the statement, in the order of evaluation of C#, and a source that reads fields or array elements follows the rule for field accesses (see the [Order of Evaluation](#order-of-evaluation) section). A materialization to an array or a class is a creation, which is hoisted as any creation, while a materialization to a structure is an expression.
 
-`i_<<m>>` is a bound variable, where *m* is a decimal number, starting at 1 for each method or constructor and incremented for each bound variable. The names `i_` followed by a decimal number cannot clash with hashed identifiers, and are not stored in `IdentifiersHashTable`. The attribute `{:nowarn}` silences the warning that Dafny reports for a quantifier without trigger, which happens when *s* contains a lambda, since a term that contains a lambda cannot be a trigger.
+`i_<<m>>` is a bound variable, where *m* is a decimal number, starting at 1 for each method or constructor and incremented for each bound variable. The names `i_` followed by a decimal number cannot clash with hashed identifiers, and are not stored in `IdentifiersHashTable`. The attribute `{:nowarn}` silences the warning that Dafny reports for a quantifier without trigger, which happens when *s* or *e* contains a lambda, since a term that contains a lambda cannot be a trigger, and when the argument is a `Func` value rather than a lambda.
 
 The translation relies on the following functions of the framework, whose names are fixed and not hashed:
 + `LinqWhere<T>(s: seq<T>, p: T -> bool): seq<T>`, which returns the elements of *s* for which *p* is true, in order. Its postconditions state that its length is at most that of *s*, and that each of its elements is an element of *s* for which *p* is true.

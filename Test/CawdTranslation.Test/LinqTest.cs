@@ -20,10 +20,23 @@ internal class LinqTest
 
         Assert.That(TranslateRun(Body), Is.EqualTo(Lines(
             "var {b}: bool := (|{a}[..]| > 0);",
-            "var {b2}: bool := (exists i_1 {:nowarn} | 0 <= i_1 < |{a}[..]| :: (({1/x}: int32) => ({1/x} > {k}))({a}[..][i_1]));",
-            "var {b3}: bool := (forall i_2 {:nowarn} | 0 <= i_2 < |{a}[..]| :: (({2/x}: int32) => ({2/x} > 0))({a}[..][i_2]));",
+            "var {b2}: bool := (exists i_1 {:nowarn} | 0 <= i_1 < {a}.Length :: (({1/x}: int32) => ({1/x} > {k}))({a}[i_1]));",
+            "var {b3}: bool := (forall i_2 {:nowarn} | 0 <= i_2 < {a}.Length :: (({2/x}: int32) => ({2/x} > 0))({a}[i_2]));",
             "var {n}: int32 := (|{a}[..]| as int32);",
             "var {n2}: int32 := (|LinqWhere({a}[..], (({3/x}: int32) => ({3/x} > 1)))| as int32);")));
+    }
+
+    [Test]
+    public void TestIndexedForms()
+    {
+        const string Body = "bool t = a.Take(k).All(x => x > 0); bool sk = a.Skip(k).Any(x => x > 0); bool u = a.Skip(1).Take(k).All(x => x > 0); bool v = list.Take(k).Contains(3); bool w = s.Skip(1).All(c => c != 'a');";
+
+        Assert.That(TranslateRun(Body), Is.EqualTo(Lines(
+            "var {t}: bool := (forall i_1 {:nowarn} | 0 <= i_1 < LinqClamp({k}, {a}.Length) :: (({1/x}: int32) => ({1/x} > 0))({a}[i_1]));",
+            "var {sk}: bool := (exists i_2 {:nowarn} | LinqClamp({k}, {a}.Length) <= i_2 < {a}.Length :: (({2/x}: int32) => ({2/x} > 0))({a}[i_2]));",
+            "var {u}: bool := (forall i_3 {:nowarn} | LinqClamp(1, {a}.Length) <= i_3 < (LinqClamp(1, {a}.Length) + LinqClamp({k}, {a}.Length - LinqClamp(1, {a}.Length))) :: (({3/x}: int32) => ({3/x} > 0))({a}[i_3]));",
+            "var {v}: bool := (exists i_4 {:nowarn} | 0 <= i_4 < LinqClamp({k}, |{list}.Elements()|) :: ({list}.Elements()[i_4] == 3));",
+            "var {w}: bool := (forall i_5 {:nowarn} | LinqClamp(1, |{s}.Elements()|) <= i_5 < |{s}.Elements()| :: (({4/c}: char16) => (({4/c} as int32) != 97))({s}.Elements()[i_5]));")));
     }
 
     [Test]
@@ -156,7 +169,7 @@ internal class LinqTest
                 Result = Result.Replace($"{{{Number}/{Parameter}}}", Names.Get(IdentifierKind.Parameter, $"{RunId}/{Number}/{Parameter}"), StringComparison.Ordinal);
         }
 
-        foreach (string Local in new[] { "b", "b2", "b3", "n", "n2", "f", "f2", "f3", "f4", "c", "e", "d", "r", "r2", "r3", "sb", "h", "lb", "fs", "u", "u2", "u3", "m", "g", "g2", "g3" })
+        foreach (string Local in new[] { "b", "b2", "b3", "n", "n2", "f", "f2", "f3", "f4", "c", "e", "d", "r", "r2", "r3", "sb", "h", "lb", "fs", "u", "u2", "u3", "m", "g", "g2", "g3", "t", "sk", "v", "w" })
             Result = Result.Replace($"{{{Local}}}", Names.Get(IdentifierKind.Variable, $"{RunId}/{Local}"), StringComparison.Ordinal);
 
         return Result;
