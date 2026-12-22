@@ -157,8 +157,8 @@ internal sealed class ExpressionWriter(DafnyNames names, MethodAnalysis analysis
             case IObjectCreationOperation Creation:
                 invocations.WriteCreation(writer, Creation);
                 break;
-            case IPropertyReferenceOperation Index when LoopInvariantRules.IsIndexProperty(Index.Property):
-                writer.WriteText(state.LoopIndexTable.TryGetValue(Index.Syntax, out string? IndexText) ? IndexText : throw UnsupportedException.Create(UnsupportedCode.MisplacedLoopIndex, $"The loop index {Index.Syntax} is not in the condition of a loop invariant.", Index.Syntax.GetLocation()), ValueCounterpart);
+            case IPropertyReferenceOperation Position when LoopInvariantRules.IsPositionProperty(Position.Property):
+                writer.WriteText(state.LoopPositionTable.TryGetValue(Position.Syntax, out string? PositionText) ? PositionText : throw UnsupportedException.Create(UnsupportedCode.MisplacedLoopPosition, $"The loop position {Position.Syntax} is not in the condition of a loop invariant.", Position.Syntax.GetLocation()), ValueCounterpart);
                 break;
             case IPropertyReferenceOperation Property:
                 methodCalls.WritePropertyRead(writer, Property);

@@ -97,7 +97,7 @@ internal sealed partial class StatementWriter
 
         Writer.WriteText($"while {Index} < {Length}", ForeachCounterpart);
         Writer.WriteLine();
-        WriteInvariantClauses(context, statement, InvariantList, HasIndexBounds(statement, InvariantList) ? $"0 <= {Index} <= {Length}" : null, ForeachCounterpart);
+        WriteInvariantClauses(context, statement, InvariantList, HasPositionBounds(statement, InvariantList) ? $"0 <= {Index} <= {Length}" : null, ForeachCounterpart);
         BodyText.WriteInBlock(Writer, ForeachCounterpart, () =>
         {
             DafnyWriter Element = new();

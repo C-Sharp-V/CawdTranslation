@@ -9,7 +9,7 @@ internal static class LoopHelper
 
         namespace CSharpV.Contracts;
 
-        [global::System.CodeDom.Compiler.GeneratedCode("C-Sharp-V.LoopInvariant", "1.0.0")]
+        [global::System.CodeDom.Compiler.GeneratedCode("C-Sharp-V.LoopInvariant", "2.0.0")]
         [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
         internal static class Loop
         {
@@ -20,17 +20,17 @@ internal static class LoopHelper
 
             extension<T>(global::System.Collections.Generic.IReadOnlyCollection<T> source)
             {
-                public int Index => throw new global::System.InvalidOperationException("Index is defined only in loop invariants.");
+                public int Position => throw new global::System.InvalidOperationException("Position is defined only in loop invariants.");
             }
 
             extension(string source)
             {
-                public int Index => throw new global::System.InvalidOperationException("Index is defined only in loop invariants.");
+                public int Position => throw new global::System.InvalidOperationException("Position is defined only in loop invariants.");
             }
 
             extension<T>(global::System.ReadOnlySpan<T> source)
             {
-                public int Index => throw new global::System.InvalidOperationException("Index is defined only in loop invariants.");
+                public int Position => throw new global::System.InvalidOperationException("Position is defined only in loop invariants.");
             }
         }
         """;

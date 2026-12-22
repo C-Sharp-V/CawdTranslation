@@ -76,7 +76,7 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
         Invocations = new(framework, Sources, Externals, Names, Members, Analysis, Types, Hoister, Defaults, Parts, Equalities, Dependencies, ReferenceCalls, Tasks, Operators, Nullables, FrozenCollections, ArgumentLists, ExternalValues, MethodCalls, Collections, ObjectInitializers, this);
         WithExpressions = new(Sources, Externals, Names, Conditions, Members, Types, Hoister, Dependencies, Arrays, Contracts, Normalizations, Targets, this);
         ConditionalAccesses = new(Types, Hoister, this);
-        Assignments = new(Sources, Conditions, Analysis, Types, Hoister, Conversions, Equalities, Tuples, Guards, Operators, Fields, Contracts, Targets, ConditionalAccesses);
+        Assignments = new(Sources, Conditions, Analysis, Types, Hoister, Conversions, Equalities, Tuples, Guards, Operators, Fields, Contracts, Targets, ConditionalAccesses, State);
         Statements = new(Sources, Names, Members, Analysis, Invariants, Types, Boxed, Hoister, Conversions, Parts, Recovery, Dependencies, State, Tuples, Patterns, Guards, Tasks, Blocks, Sequences, Arrays, Assignments);
         Closures = new(Sources, Names, Members, Analysis, Types, Boxed, Hoister, Parts, Recovery, State, TypeParameters, Assignments, Statements, this);
         Lambdas = new(Sources, Names, Analysis, Types, Parts, State, ParameterLists, ArgumentLists, Closures, this);

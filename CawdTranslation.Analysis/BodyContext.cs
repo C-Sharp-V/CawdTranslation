@@ -60,7 +60,7 @@ internal sealed class BodyContext(DafnyWriter writer, IMethodSymbol method, bool
     public int ForeachCount { get; set; }
 
     /// <summary>
-    /// Gets the numbers of the <see langword="foreach"/> statements translated so far in the body, by their syntax, which the index reads of loop invariants refer to.
+    /// Gets the numbers of the <see langword="foreach"/> statements translated so far in the body, by their syntax, which the position reads of loop invariants refer to.
     /// </summary>
     public Dictionary<SyntaxNode, int> ForeachNumberTable { get; } = [];
 

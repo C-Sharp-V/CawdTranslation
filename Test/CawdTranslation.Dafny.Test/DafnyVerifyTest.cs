@@ -2215,7 +2215,7 @@ internal class DafnyVerifyTest
                         int count = 0;
                         foreach (int x in values)
                         {
-                            Loop.Invariant(0 <= count && count <= values.Index);
+                            Loop.Invariant(0 <= count && count <= values.Position);
 
                             if (x > 0)
                                 count = count + 1;
@@ -2231,11 +2231,11 @@ internal class DafnyVerifyTest
                         int count = 0;
                         foreach (int row in rows)
                         {
-                            Loop.Invariant(0 <= count && count <= rows.Index * 1000);
+                            Loop.Invariant(0 <= count && count <= rows.Position * 1000);
 
                             foreach (int column in columns)
                             {
-                                Loop.Invariant(0 <= count && count <= rows.Index * 1000 + columns.Index);
+                                Loop.Invariant(0 <= count && count <= rows.Position * 1000 + columns.Position);
 
                                 count = count + 1;
                             }
@@ -2253,6 +2253,188 @@ internal class DafnyVerifyTest
 
         Assert.That(Result.Status, Is.EqualTo(TranslationStatus.Success), Result.UnsupportedFeature.Message);
         AssertVerifies(Result, "function {:axiom} ArrayLength<T>(a: array<T>): int32 ensures ArrayLength(a) as int == a.Length");
+    }
+
+    [Test]
+    public void TestQuantifiedLoopInvariants()
+    {
+        const string Source = """
+            #nullable enable
+            namespace My
+            {
+                using System.Linq;
+                using CSharpV.Contracts;
+
+                public class Shape
+                {
+                    public static bool Occurs(int[] values, int count, int value) => values.Take(count).Any(x => x == value);
+
+                    public static bool IsUpperBound(int[] values, int count, int bound) => values.Take(count).All(x => x <= bound);
+
+                    /// <precondition condition="values.Length &gt; 0" cref="System.ArgumentException"/>
+                    /// <postcondition condition="Occurs(values, values.Length, result)"/>
+                    /// <postcondition condition="IsUpperBound(values, values.Length, result)"/>
+                    public static int Max(int[] values)
+                    {
+                        int max = values[0];
+                        for (int i = 1; i < values.Length; i++)
+                        {
+                            Loop.Invariant(1 <= i && i <= values.Length);
+                            Loop.Invariant(Occurs(values, i, max));
+                            Loop.Invariant(IsUpperBound(values, i, max));
+
+                            if (values[i] > max)
+                                max = values[i];
+                        }
+
+                        return max;
+                    }
+
+                    /// <precondition condition="values.Length &gt; 0" cref="System.ArgumentException"/>
+                    /// <postcondition condition="IsUpperBound(values, values.Length, result)"/>
+                    public static int MaxCaptured(int[] values)
+                    {
+                        int max = values[0];
+                        for (int i = 1; i < values.Length; i++)
+                        {
+                            Loop.Invariant(1 <= i && i <= values.Length);
+                            Loop.Invariant(values.Take(i).Any(x => x == max));
+                            Loop.Invariant(values.Take(i).All(x => x <= max));
+
+                            if (values[i] > max)
+                                max = values[i];
+                        }
+
+                        System.Diagnostics.Debug.Assert(values.Any(x => x == max));
+                        return max;
+                    }
+
+                    /// <postcondition condition="result &gt;= -1 &amp;&amp; result &lt; values.Length"/>
+                    /// <postcondition condition="result != -1 || !Occurs(values, values.Length, value)"/>
+                    /// <postcondition condition="result == -1 || (values[result] == value &amp;&amp; !Occurs(values, result, value))"/>
+                    public static int IndexOf(int[] values, int value)
+                    {
+                        int i = 0;
+                        while (i < values.Length)
+                        {
+                            Loop.Invariant(0 <= i && i <= values.Length);
+                            Loop.Invariant(!Occurs(values, i, value));
+
+                            if (values[i] == value)
+                                return i;
+
+                            i = i + 1;
+                        }
+
+                        return -1;
+                    }
+
+                    /// <precondition condition="values.Length &lt;= 1000 &amp;&amp; values.All(x => 0 &lt;= x &amp;&amp; x &lt;= 1000)" cref="System.ArgumentException"/>
+                    /// <postcondition condition="0 &lt;= result &amp;&amp; result &lt;= 1000 * values.Length"/>
+                    public static int Sum(int[] values)
+                    {
+                        int sum = 0;
+                        foreach (int value in values)
+                        {
+                            Loop.Invariant(0 <= sum && sum <= 1000 * values.Position);
+
+                            sum = sum + value;
+                        }
+
+                        return sum;
+                    }
+
+                    /// <precondition condition="grid.Length &lt;= 1000 &amp;&amp; grid.All(row => row.Length &lt;= 1000)" cref="System.ArgumentException"/>
+                    /// <postcondition condition="0 &lt;= result &amp;&amp; result &lt;= 1000 * grid.Length"/>
+                    public static int CountCells(int[][] grid)
+                    {
+                        int count = 0;
+                        foreach (int[] row in grid)
+                        {
+                            Loop.Invariant(0 <= count && count <= 1000 * grid.Position);
+
+                            foreach (int cell in row)
+                            {
+                                Loop.Invariant(0 <= count && count <= 1000 * grid.Position + row.Position);
+
+                                count = count + 1;
+                            }
+                        }
+
+                        return count;
+                    }
+                }
+            }
+            """;
+
+        Compilation Compilation = Sample.CreateCompilation(source: Source, isLinqReferenced: true).AddSyntaxTrees(Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(LoopHelper.Source));
+        ISymbol[] Symbols = [Compilation.GetTypeByMetadataName("My.Shape") ?? throw new AssertionException("No type My.Shape.")];
+        TranslationResult Result = new Translator(new TranslatorOptions(), TestFramework.CreateDescription()).Translate(Compilation, Symbols);
+
+        Assert.That(Result.Status, Is.EqualTo(TranslationStatus.Success), Result.UnsupportedFeature.Message);
+        AssertVerifies(Result, string.Join("\n", [
+            "function {:axiom} ArrayLength<T>(a: array<T>): int32 ensures ArrayLength(a) as int == a.Length",
+            "function LinqClamp(n: int32, length: int): int { if n < 0 then 0 else if n as int > length then length else n as int }"]));
+    }
+
+    [Test]
+    public void TestArrayContains()
+    {
+        // With System imported, C# 14 binds Contains on an array to MemoryExtensions.
+        const string Source = """
+            #nullable enable
+            namespace My
+            {
+                using System;
+                using System.Linq;
+                using CSharpV.Contracts;
+
+                public class Shape
+                {
+                    /// <precondition condition="values.Length &gt; 0" cref="System.ArgumentException"/>
+                    /// <postcondition condition="values.Contains(result)"/>
+                    /// <postcondition condition="values.All(x => x &lt;= result)"/>
+                    public static int Max(int[] values)
+                    {
+                        int max = values[0];
+                        for (int i = 1; i < values.Length; i++)
+                        {
+                            Loop.Invariant(1 <= i && i <= values.Length);
+                            Loop.Invariant(values.Take(i).Contains(max));
+                            Loop.Invariant(values.Take(i).All(x => x <= max));
+
+                            if (values[i] > max)
+                                max = values[i];
+                        }
+
+                        return max;
+                    }
+
+                    /// <postcondition condition="result == values.Contains(value)"/>
+                    public static bool Find(int[] values, int value)
+                    {
+                        foreach (int item in values)
+                        {
+                            Loop.Invariant(!values.Take(values.Position).Contains(value));
+
+                            if (item == value)
+                                return true;
+                        }
+
+                        return false;
+                    }
+                }
+            }
+            """;
+
+        Compilation Compilation = Sample.CreateCompilation(source: Source, isLinqReferenced: true).AddSyntaxTrees(Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(LoopHelper.Source));
+        ISymbol[] Symbols = [Compilation.GetTypeByMetadataName("My.Shape") ?? throw new AssertionException("No type My.Shape.")];
+        TranslationResult Result = new Translator(new TranslatorOptions(), TestFramework.CreateDescription()).Translate(Compilation, Symbols);
+
+        Assert.That(Result.Status, Is.EqualTo(TranslationStatus.Success), Result.UnsupportedFeature.Message);
+        AssertVerifies(Result, string.Join("\n", [
+            "function {:axiom} ArrayLength<T>(a: array<T>): int32 ensures ArrayLength(a) as int == a.Length",
+            "function LinqClamp(n: int32, length: int): int { if n < 0 then 0 else if n as int > length then length else n as int }"]));
     }
 
     private static void AssertVerifies(TranslationResult result, string prelude)

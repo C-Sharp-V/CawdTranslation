@@ -25,7 +25,8 @@ using Microsoft.CodeAnalysis.Operations;
 /// <param name="contracts">Translates contracts to clauses.</param>
 /// <param name="targets">Translates the targets of assignments, with the reads and the stores of their values.</param>
 /// <param name="conditionalAccesses">Translates the null-conditional operators.</param>
-internal sealed class AssignmentWriter(SourceCompilations sources, ContractConditions conditions, MethodAnalysis analysis, TypeWriter types, ValueHoister hoister, ConversionWriter conversions, EqualityWriter equalities, TupleWriter tuples, GuardWriter guards, OperatorWriter operators, FieldWriter fields, ContractWriter contracts, TargetWriter targets, ConditionalAccessWriter conditionalAccesses)
+/// <param name="state">The state of the translation of a body.</param>
+internal sealed class AssignmentWriter(SourceCompilations sources, ContractConditions conditions, MethodAnalysis analysis, TypeWriter types, ValueHoister hoister, ConversionWriter conversions, EqualityWriter equalities, TupleWriter tuples, GuardWriter guards, OperatorWriter operators, FieldWriter fields, ContractWriter contracts, TargetWriter targets, ConditionalAccessWriter conditionalAccesses, TranslationState state)
 {
     /// <summary>
     /// Writes an expression statement.
@@ -217,11 +218,21 @@ internal sealed class AssignmentWriter(SourceCompilations sources, ContractCondi
     private void WriteAssertion(BodyContext context, IInvocationOperation invocation)
     {
         IOperation Condition = invocation.Arguments.First(p => p.Parameter?.Ordinal == 0).Value;
+        DafnyWriter Value;
 
-        if (analysis.NeedsHoisting(Condition))
-            throw UnsupportedException.Create(UnsupportedCode.AssertionNeedsHoisting, $"The condition {Condition.Syntax} of an assertion contains a call, a creation, a pattern variable or a throw expression.", Condition.Syntax.GetLocation());
+        state.InPlaceCondition = Condition.Syntax;
 
-        DafnyWriter Value = hoister.TranslateValue(context, Condition);
+        try
+        {
+            if (analysis.NeedsHoisting(Condition))
+                throw UnsupportedException.Create(UnsupportedCode.AssertionNeedsHoisting, $"The condition {Condition.Syntax} of an assertion contains a call, a creation, a pattern variable or a throw expression.", Condition.Syntax.GetLocation());
+
+            Value = hoister.TranslateValue(context, Condition);
+        }
+        finally
+        {
+            state.InPlaceCondition = null;
+        }
 
         context.Writer.WriteText("assert ", Counterpart.Of(invocation.Syntax));
         context.Writer.Append(Value);

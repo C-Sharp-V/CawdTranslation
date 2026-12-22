@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Linq;
 using CSharpV.Cawd.Translation.Core;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using NUnit.Framework;
 
 [TestFixture]
@@ -20,10 +21,58 @@ internal class LinqTest
 
         Assert.That(TranslateRun(Body), Is.EqualTo(Lines(
             "var {b}: bool := (|{a}[..]| > 0);",
-            "var {b2}: bool := (exists i_1 {:nowarn} | 0 <= i_1 < |{a}[..]| :: (({1/x}: int32) => ({1/x} > {k}))({a}[..][i_1]));",
-            "var {b3}: bool := (forall i_2 {:nowarn} | 0 <= i_2 < |{a}[..]| :: (({2/x}: int32) => ({2/x} > 0))({a}[..][i_2]));",
+            "var {b2}: bool := (exists i_1 {:nowarn} | 0 <= i_1 < {a}.Length :: (({1/x}: int32) => ({1/x} > {k}))({a}[i_1]));",
+            "var {b3}: bool := (forall i_2 {:nowarn} | 0 <= i_2 < {a}.Length :: (({2/x}: int32) => ({2/x} > 0))({a}[i_2]));",
             "var {n}: int32 := (|{a}[..]| as int32);",
             "var {n2}: int32 := (|LinqWhere({a}[..], (({3/x}: int32) => ({3/x} > 1)))| as int32);")));
+    }
+
+    [Test]
+    public void TestIndexedForms()
+    {
+        const string Body = "bool t = a.Take(k).All(x => x > 0); bool sk = a.Skip(k).Any(x => x > 0); bool u = a.Skip(1).Take(k).All(x => x > 0); bool v = list.Take(k).Contains(3); bool w = s.Skip(1).All(c => c != 'a');";
+
+        Assert.That(TranslateRun(Body), Is.EqualTo(Lines(
+            "var {t}: bool := (forall i_1 {:nowarn} | 0 <= i_1 < LinqClamp({k}, {a}.Length) :: (({1/x}: int32) => ({1/x} > 0))({a}[i_1]));",
+            "var {sk}: bool := (exists i_2 {:nowarn} | LinqClamp({k}, {a}.Length) <= i_2 < {a}.Length :: (({2/x}: int32) => ({2/x} > 0))({a}[i_2]));",
+            "var {u}: bool := (forall i_3 {:nowarn} | LinqClamp(1, {a}.Length) <= i_3 < (LinqClamp(1, {a}.Length) + LinqClamp({k}, {a}.Length - LinqClamp(1, {a}.Length))) :: (({3/x}: int32) => ({3/x} > 0))({a}[i_3]));",
+            "var {v}: bool := (exists i_4 {:nowarn} | 0 <= i_4 < LinqClamp({k}, |{list}.Elements()|) :: ({list}.Elements()[i_4] == 3));",
+            "var {w}: bool := (forall i_5 {:nowarn} | LinqClamp(1, |{s}.Elements()|) <= i_5 < |{s}.Elements()| :: (({4/c}: char16) => (({4/c} as int32) != 97))({s}.Elements()[i_5]));")));
+    }
+
+    [Test]
+    public void TestSpanContains()
+    {
+        const string Body = "bool c = a.Contains(3); bool f = a.Take(k).Contains(2); System.ReadOnlySpan<int> r = a; bool e = r.Contains(k); System.Span<int> w = a; bool d = w.Contains(k); Shape[] xs = [this]; bool q = xs.Contains(this);";
+        const string SpanComparer = "Shape[] xs = [this]; bool q = xs.Contains(this, null);";
+
+        Compilation Compilation = Sample.CreateCompilation(source: Source(Body, isSystemImported: true), isLinqReferenced: true);
+        SyntaxTree Tree = Compilation.SyntaxTrees.First();
+        InvocationExpressionSyntax Call = Tree.GetRoot().DescendantNodes().OfType<InvocationExpressionSyntax>().First();
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Compilation.GetSemanticModel(Tree).GetSymbolInfo(Call).Symbol?.ContainingType.ToDisplayString(), Is.EqualTo("System.MemoryExtensions"));
+        Assert.That(Translate(Source(SpanComparer, isSystemImported: true)).UnsupportedFeature.Message, Is.EqualTo("CAWD5030: The overload of the LINQ method Contains in xs.Contains(this, null) is not supported."));
+        Assert.That(TranslateRun(Body, isSystemImported: true), Is.EqualTo(Lines(
+            "var {c}: bool := (exists i_1 {:nowarn} | 0 <= i_1 < {a}.Length :: ({a}[i_1] == 3));",
+            "var {f}: bool := (exists i_2 {:nowarn} | 0 <= i_2 < LinqClamp({k}, {a}.Length) :: ({a}[i_2] == 2));",
+            "var {r}: {ReadOnlySpan}<int32> := {ReadOnlySpanClass}<int32>.FromArray({a});",
+            "var {e}: bool := (exists i_3 {:nowarn} | 0 <= i_3 < |{r}.Elements()| :: ({r}.Elements()[i_3] == {k}));",
+            "var {w}: {Span}<int32> := {SpanClass}<int32>.FromArray({a});",
+            "var {d}: bool := (exists i_4 {:nowarn} | 0 <= i_4 < |{w}.Elements()| :: ({w}.Elements()[i_4] == {k}));",
+            "var {xs}: array<{Shape}> := new {Shape}[1][this];",
+            "var {q}: bool := (exists i_5 {:nowarn} | 0 <= i_5 < {xs}.Length :: ({xs}[i_5] == this));")));
+    }
+
+    [Test]
+    public void TestAssertionWithCapturedVariable()
+    {
+        const string Body = "int m = k; m = m + 1; System.Diagnostics.Debug.Assert(a.All(x => x <= m));";
+
+        Assert.That(TranslateRun(Body), Is.EqualTo(Lines(
+            "var {m}: int32 := {k};",
+            "{m} := ({m} + 1);",
+            "assert (forall i_1 {:nowarn} | 0 <= i_1 < {a}.Length :: (({1/x}: int32) => ({1/x} <= {m}))({a}[i_1]));")));
     }
 
     [Test]
@@ -116,6 +165,7 @@ internal class LinqTest
 
     [TestCase("System.Func<int[], bool> h = t => t.Any();", UnsupportedCode.LambdaWithState, "The lambda t => t.Any() contains t.Any(), which reads mutable state, has an effect, or is not supported in a lambda.")]
     [TestCase("System.Func<string, bool> h = t => t.ToArray().Length > 0;", UnsupportedCode.LambdaWithState, "The lambda t => t.ToArray().Length > 0 contains t.ToArray(), which reads mutable state, has an effect, or is not supported in a lambda.")]
+    [TestCase("int m = k; m = m + 1; System.Func<int, bool> f = x => x <= m; System.Diagnostics.Debug.Assert(a.All(f));", UnsupportedCode.LambdaWithState, "The lambda x => x <= m captures the variable m, which is not initialized in its declaration, or is assigned.")]
     [TestCase("_ = a.Where(x => x > 0);", UnsupportedCode.UnsupportedLinqCall, "The LINQ chain a.Where(x => x > 0) is not consumed in the expression where it is written.")]
     [TestCase("int m = a.Max();", UnsupportedCode.UnsupportedLinqCall, "The LINQ method Max is not supported.")]
     [TestCase("double m = a.Select(x => (double)x).Sum();", UnsupportedCode.UnsupportedLinqCall, "The overload of the LINQ method Sum in a.Select(x => (double)x).Sum() is not supported.")]
@@ -139,6 +189,11 @@ internal class LinqTest
         Dictionary<string, string> NameTable = new()
         {
             ["{String}"] = Names.Get(IdentifierKind.Trait, TestFramework.StringId),
+            ["{Shape}"] = Names.Get(IdentifierKind.Trait, "T:My.Shape"),
+            ["{ReadOnlySpan}"] = Names.Get(IdentifierKind.InvariantSubset, TestFramework.ReadOnlySpanId),
+            ["{ReadOnlySpanClass}"] = Names.Get(IdentifierKind.Datatype, TestFramework.ReadOnlySpanId),
+            ["{Span}"] = Names.Get(IdentifierKind.InvariantSubset, TestFramework.WritableSpanId),
+            ["{SpanClass}"] = Names.Get(IdentifierKind.Datatype, TestFramework.WritableSpanId),
             ["{a}"] = Names.Get(IdentifierKind.Parameter, $"{RunId}/a"),
             ["{s}"] = Names.Get(IdentifierKind.Parameter, $"{RunId}/s"),
             ["{k}"] = Names.Get(IdentifierKind.Parameter, $"{RunId}/k"),
@@ -156,7 +211,7 @@ internal class LinqTest
                 Result = Result.Replace($"{{{Number}/{Parameter}}}", Names.Get(IdentifierKind.Parameter, $"{RunId}/{Number}/{Parameter}"), StringComparison.Ordinal);
         }
 
-        foreach (string Local in new[] { "b", "b2", "b3", "n", "n2", "f", "f2", "f3", "f4", "c", "e", "d", "r", "r2", "r3", "sb", "h", "lb", "fs", "u", "u2", "u3", "m", "g", "g2", "g3" })
+        foreach (string Local in new[] { "b", "b2", "b3", "n", "n2", "f", "f2", "f3", "f4", "c", "e", "d", "r", "r2", "r3", "sb", "h", "lb", "fs", "u", "u2", "u3", "m", "g", "g2", "g3", "t", "sk", "v", "w", "xs", "q" })
             Result = Result.Replace($"{{{Local}}}", Names.Get(IdentifierKind.Variable, $"{RunId}/{Local}"), StringComparison.Ordinal);
 
         return Result;
@@ -164,8 +219,12 @@ internal class LinqTest
 
     // The statements of the body of Run, without the braces of the body.
     private static string TranslateRun(string body)
+        => TranslateRun(body, isSystemImported: false);
+
+    // With System imported, C# 14 binds Contains on an array to MemoryExtensions, and Reverse to the method of MemoryExtensions that reverses a span.
+    private static string TranslateRun(string body, bool isSystemImported)
     {
-        TranslationResult Result = Translate(Source(body));
+        TranslationResult Result = Translate(Source(body, isSystemImported));
 
         if (Result.Status != TranslationStatus.Success)
             throw new AssertionException(Result.UnsupportedFeature.Message);
@@ -180,8 +239,12 @@ internal class LinqTest
     }
 
     private static string Source(string body)
+        => Source(body, isSystemImported: false);
+
+    private static string Source(string body, bool isSystemImported)
         => $$"""
             #nullable enable
+            {{(isSystemImported ? "using System;" : string.Empty)}}
             using System.Linq;
             namespace My
             {

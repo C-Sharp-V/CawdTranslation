@@ -196,7 +196,7 @@ The following is informative:
 
 ### Versioning
 
-This is version 1.4 of the specification.
+This is version 2.0 of the specification.
 
 Future versions of the specification must update the version number as follows:
 + If features are added, only the minor version number is incremented.
@@ -2825,7 +2825,7 @@ Here *elementType* is the element type of the collection and *arrayType* the typ
 
 *body* is a statement, translated as a block if it is not one. It can contain `break` and `continue` statements that apply to the `foreach` statement: `j_<<k>>` is incremented before *body*, so `continue` doesn't skip the increment.
 
-If the loop has invariants, or if an invariant of a loop nested in *body* reads its index, the `while` statement has `invariant` clauses (see the [Loop Invariants](#loop-invariants) section).
+If the loop has invariants, or if an invariant of a loop nested in *body* reads its position, the `while` statement has `invariant` clauses (see the [Loop Invariants](#loop-invariants) section).
 
 The following is informative:
 + Dafny proves that the loop terminates, since `j_<<k>>` increases up to a bound that doesn't change: the length of the sequence, or the length of the array, which never changes.
@@ -3019,17 +3019,17 @@ internal static class Loop
 
     extension<T>(IReadOnlyCollection<T> source)
     {
-        public int Index => throw new InvalidOperationException("Index is defined only in loop invariants.");
+        public int Position => throw new InvalidOperationException("Position is defined only in loop invariants.");
     }
 
     extension(string source)
     {
-        public int Index => throw new InvalidOperationException("Index is defined only in loop invariants.");
+        public int Position => throw new InvalidOperationException("Position is defined only in loop invariants.");
     }
 
     extension<T>(ReadOnlySpan<T> source)
     {
-        public int Index => throw new InvalidOperationException("Index is defined only in loop invariants.");
+        public int Position => throw new InvalidOperationException("Position is defined only in loop invariants.");
     }
 }
 ```
@@ -3038,13 +3038,14 @@ The class is recognized from the semantic model, by all of the following, and no
 + It is a static class, not nested in another type, whose full name is `CSharpV.Contracts.Loop`.
 + It has the attribute `System.CodeDom.Compiler.GeneratedCodeAttribute`, whose first argument is `"C-Sharp-V.LoopInvariant"`. The second argument, the version of the generator, is ignored.
 
-An *invariant call* is a call of its static method `Invariant`, with one parameter of type `bool`, that returns `void`. An *index read* is a read of the extension property `Index`, of type `int`, of one of its extension blocks (see the [Extension Blocks](#extension-blocks) section). A class that doesn't satisfy these rules, such as a class named `Loop` declared by the user without the attribute, is translated as any other class, and so are the calls of its methods.
+An *invariant call* is a call of its static method `Invariant`, with one parameter of type `bool`, that returns `void`. A *position read* is a read of the extension property `Position`, of type `int`, of one of its extension blocks (see the [Extension Blocks](#extension-blocks) section). A class that doesn't satisfy these rules, such as a class named `Loop` declared by the user without the attribute, is translated as any other class, and so are the calls of its methods.
 
-The generated syntax tree of the class is not translated (see the [Generated Code](#generated-code) section). The invariant calls and the index reads are translated as specified in this section, not as uses of generated members, and the class gives no declaration.
+The generated syntax tree of the class is not translated (see the [Generated Code](#generated-code) section). The invariant calls and the position reads are translated as specified in this section, not as uses of generated members, and the class gives no declaration.
 
 The following is informative:
-+ The `Conditional` attribute names a symbol that is never defined: the compiler removes the invariant calls, including the evaluation of their condition, so that an invariant has no cost at runtime and `Index` is never evaluated. The calls remain in the syntax tree and in the semantic model.
-+ C# binds an index read only on a value of a type that converts to one of the receivers: arrays, `ReadOnlySpan<T>` and `Span<T>` bind to the `ReadOnlySpan<T>` block, `string` to its own block, and the framework collections to the `IReadOnlyCollection<T>` block. A sequence parameter, of type `IEnumerable<T>`, has no `Index`. If the type of a value has its own member named `Index`, C# binds to that member, which is not an index read.
++ The `Conditional` attribute names a symbol that is never defined: the compiler removes the invariant calls, including the evaluation of their condition, so that an invariant has no cost at runtime and `Position` is never evaluated. The calls remain in the syntax tree and in the semantic model.
++ C# binds a position read only on a value of a type that converts to one of the receivers: arrays, `ReadOnlySpan<T>` and `Span<T>` bind to the `ReadOnlySpan<T>` block, `string` to its own block, and the framework collections to the `IReadOnlyCollection<T>` block. A sequence parameter, of type `IEnumerable<T>`, has no `Position`. If the type of a value has its own member named `Position`, C# binds to that member, which is not a position read.
++ The property is named `Position` rather than `Index`: C# would report a read of `Index` as ambiguous (CS9339) with the extension method `System.Linq.Enumerable.Index` of .NET 9 in a file that imports `System.Linq` in the same scope as `CSharpV.Contracts`.
 
 ##### Placement of Invariants
 
@@ -3066,7 +3067,7 @@ while <<condition>>
 }
 ```
 
-where *body* is translated without its invariant calls. The `while` statements that translate `for`, `foreach` and `do` statements get their clauses in the same way (see the [For Statement](#for-statement), [Foreach Statement](#foreach-statement) and [Do Statement](#do-statement) sections). For a `do` statement, the invariant calls give no statement in either copy of *body*. For a `foreach` statement, the clauses of the bounds of its index come first (see the [Loop Index](#loop-index) section).
+where *body* is translated without its invariant calls. The `while` statements that translate `for`, `foreach` and `do` statements get their clauses in the same way (see the [For Statement](#for-statement), [Foreach Statement](#foreach-statement) and [Do Statement](#do-statement) sections). For a `do` statement, the invariant calls give no statement in either copy of *body*. For a `foreach` statement, the clauses of the bounds of its index come first (see the [Loop Position](#loop-position) section).
 
 ##### Conditions of Invariants
 
@@ -3086,21 +3087,21 @@ The following is informative:
 + If the condition of the loop contains hoisted calls, their statements are written before the loop and at the end of the body (see the [Loop Conditions](#loop-conditions) section), and the invariants are checked after them: an invariant must hold in the state that these calls leave.
 + Dafny doesn't check the invariants at a `break` statement. A `continue` statement goes to the head of the loop, where Dafny checks them.
 
-##### Loop Index
+##### Loop Position
 
-An index read is written `<<receiver>>.Index`. It is supported only in the *condition* of an invariant call of a loop (`MisplacedLoopIndex` otherwise). *receiver* is not evaluated and not translated: it designates a `foreach` statement. It must be a *name chain*, one of:
+A position read is written `<<receiver>>.Position`. It is supported only in the *condition* of an invariant call of a loop (`MisplacedLoopPosition` otherwise). *receiver* is not evaluated and not translated: it designates a `foreach` statement. It must be a *name chain*, one of:
 + A name, as given by the semantic model, of a local variable, a parameter, a field or a property, or `this`.
 + A member access `<<chain>>.<<name>>`, where *chain* is a name chain or the name of a type, and *name* is the name of a field or a property.
 
 An invocation, an element access, a null-conditional access, a cast, `base` or any other expression is not a name chain. The *symbols* of a name chain are the symbols of its names, from left to right, without `this` and without the type that qualifies a static member, so that `values` and `this.values` have the same symbols, and so do `Stored` and `Shape.Stored`.
 
-The index read refers to the innermost `foreach` statement, among those that enclose the index read in the same method, constructor, accessor, local function or lambda, whose *collection*, without its conversions, is a name chain with the same symbols as *receiver*, in the same order. A *receiver* that is not a name chain, or that matches no enclosing `foreach` statement, is not supported (`UnsupportedLoopIndexReceiver`).
+The position read refers to the innermost `foreach` statement, among those that enclose the position read in the same method, constructor, accessor, local function or lambda, whose *collection*, without its conversions, is a name chain with the same symbols as *receiver*, in the same order. A *receiver* that is not a name chain, or that matches no enclosing `foreach` statement, is not supported (`UnsupportedLoopPositionReceiver`).
 
-If *k* is the number of that `foreach` statement (see the [Foreach Statement](#foreach-statement) section), the index read is translated to:
+If *k* is the number of that `foreach` statement (see the [Foreach Statement](#foreach-statement) section), the position read is translated to:
 + `(j_<<k>> as int32)` in an invariant of that `foreach` statement.
 + `((j_<<k>> - 1) as int32)` in an invariant of a loop nested in its body, at any depth.
 
-The `while` statement that translates the `foreach` statement gets the following clause before its other `invariant` clauses, if it has invariant calls, or if an index read in an invariant of a loop nested in its body refers to it:
+The `while` statement that translates the `foreach` statement gets the following clause before its other `invariant` clauses, if it has invariant calls, or if a position read in an invariant of a loop nested in its body refers to it:
 
 ```text
     invariant 0 <= j_<<k>> <= <<length>>
@@ -3115,7 +3116,7 @@ The following is informative:
 
 Counterparts (see the [Token Mapping](#token-mapping) section):
 + `invariant` has the invariant call as its counterpart, and the tokens of the translated *condition* follow the usual rules.
-+ The tokens of a translated index read have the index read as their counterpart.
++ The tokens of a translated position read have the position read as their counterpart.
 + The clause of the bounds has the `foreach` keyword as its counterpart.
 
 #### Switch Statement
@@ -3999,7 +4000,7 @@ The lambda must be converted to a `System.Func` type, as given by the semantic m
 
 *body*: an expression, or a block that contains only a `return` statement with a value. This expression is the computed expression. It can contain only:
 + Constants, the parameters of the lambda, and the parameters of the enclosing method or of enclosing lambdas.
-+ Local variables of the enclosing method, if the variable is initialized in its declaration, and is not the target of an assignment, an increment or a decrement anywhere in the method. This includes `foreach` iteration variables, and `catch` variables.
++ Local variables of the enclosing method, if the variable is initialized in its declaration, and is not the target of an assignment, an increment or a decrement anywhere in the method. This includes `foreach` iteration variables, and `catch` variables. In the condition of a loop invariant (see the [Loop Invariants](#loop-invariants) section) or of an assertion (see the [Assertions](#assertions) section), a lambda can also contain any other local variable of the enclosing method that is in scope.
 + Accesses to `readonly` fields, instance or static, including through `this`, since they are translated to `const` fields, which can be read without reading mutable state.
 + The operators of the [Unary Operators](#unary-operators), [Binary Operators](#binary-operators), [Bitwise and Shift Operators](#bitwise-and-shift-operators), [Conditional Operator](#conditional-operator) and [Null-Coalescing Operator](#null-coalescing-operator) sections, and the conversions of the [Expressions](#expressions) and [Cast Expression](#cast-expression) sections, except `==` and `!=` on records and structures whose equality function is not state-free (see the [Record Equality](#record-equality) section).
 + Calls of framework functions that the framework manifest lists as reading no mutable state, such as most members of `System.String`, and `ArrayLength`.
@@ -4024,7 +4025,7 @@ Here each `<<#parameter>>` is the hash of a parameter, with the `p_` prefix (see
 A lambda is an expression, translated in place: it is not hoisted, and it can be used in a condition of a contract.
 
 The following is informative:
-+ C# captures variables, not values: a lambda sees the assignments made to a captured variable after its creation. Dafny captures values. The rule on captured local variables makes both identical, since a captured variable never changes after its declaration, and parameters are never assigned (see the [Parameters](#parameters) section).
++ C# captures variables, not values: a lambda sees the assignments made to a captured variable after its creation. Dafny captures values. The rule on captured local variables makes both identical, since a captured variable never changes after its declaration, and parameters are never assigned (see the [Parameters](#parameters) section). The condition of a loop invariant or of an assertion is evaluated where it is written, and a lambda written in it is used only during that evaluation, by a LINQ query or a call of a pure method: no assignment can happen between the creation of the lambda and its use, so both see the current value of the variable. A lambda stored in a `Func` variable is not written in the condition, and the rule applies to it as anywhere else.
 + A total arrow type requires the lambda to be defined for all the values of its parameters. Dafny reports an error, in the lambda, for an expression that can overflow or that calls a framework function whose precondition may not hold, for some values of the parameters. For example, `x => x + 1` is reported, since `x + 1` overflows if `x` is `int.MaxValue`.
 + A lambda that needs a value read from mutable state, such as a field, can be written with that value first copied to a local variable that is never assigned again.
 
@@ -4168,10 +4169,10 @@ Counterparts (see the [Token Mapping](#token-mapping) section): the parentheses 
 
 #### LINQ
 
-A LINQ call is a call of an extension method of `System.Linq.Enumerable` or of `System.Linq.ImmutableArrayExtensions`, or of the extension method `ToImmutableArray` of `System.Collections.Immutable.ImmutableArray`, as given by the semantic model, in its reduced form `<<source>>.<<name>>(<<arguments>>)`. These classes don't need to be declared in the framework, and the rule on symbols with no source doesn't apply to these calls. LINQ calls are translated to Dafny expressions on sequences, so that nothing is evaluated lazily, and only the methods listed in this section are supported, with the overloads described.
+A LINQ call is a call of an extension method of `System.Linq.Enumerable` or of `System.Linq.ImmutableArrayExtensions`, of the extension method `ToImmutableArray` of `System.Collections.Immutable.ImmutableArray`, or of the generic extension methods `Contains` of `System.MemoryExtensions` that take a `ReadOnlySpan<T>` or a `Span<T>` and a value of type `T`, and an optional comparer whose argument is omitted, which C# selects when `T` doesn't implement `IEquatable<T>`, as given by the semantic model, in its reduced form `<<source>>.<<name>>(<<arguments>>)`. These classes don't need to be declared in the framework, and the rule on symbols with no source doesn't apply to these calls. LINQ calls are translated to Dafny expressions on sequences, so that nothing is evaluated lazily, and only the methods listed in this section are supported, with the overloads described.
 
 A source is one of the following, each with its sequence, an expression of type `seq<<<elementType>>>`:
-+ An expression of a single-dimensional array type, whose sequence is `<<source>>[..]`.
++ An expression of a single-dimensional array type, whose sequence is `<<source>>[..]`. The implicit span conversion of an array, which C# applies to the receiver of a `Contains` method of `System.MemoryExtensions`, is ignored: the source is the array.
 + A sequence parameter, whose sequence is the parameter itself (see the [Sequence Parameters](#sequence-parameters) section).
 + An expression of a framework collection, a type that the framework manifest lists as a collection (see the [Foreach Statement](#foreach-statement) section), whose sequence is `<<source>>.Elements()`.
 + A chain, whose sequence is given below.
@@ -4195,11 +4196,11 @@ A query is a call of one of the following methods on a source, translated to an 
 | C# | Translation result |
 | -- | ------------------ |
 | `Any()` | `(\|<<s>>\| > 0)` |
-| `Any(<<p>>)` | `(exists i_<<m>> {:nowarn} \| 0 <= i_<<m>> < \|<<s>>\| :: <<p>>(<<s>>[i_<<m>>]))` |
-| `All(<<p>>)` | `(forall i_<<m>> {:nowarn} \| 0 <= i_<<m>> < \|<<s>>\| :: <<p>>(<<s>>[i_<<m>>]))` |
+| `Any(<<p>>)` | `(exists i_<<m>> {:nowarn} \| <<lo>> <= i_<<m>> < <<hi>> :: <<p>>(<<e>>))` |
+| `All(<<p>>)` | `(forall i_<<m>> {:nowarn} \| <<lo>> <= i_<<m>> < <<hi>> :: <<p>>(<<e>>))` |
 | `Count()` | `(\|<<s>>\| as int32)` |
 | `Count(<<p>>)` | `(\|LinqWhere(<<s>>, <<p>>)\| as int32)` |
-| `Contains(<<x>>)` | `(exists i_<<m>> {:nowarn} \| 0 <= i_<<m>> < \|<<s>>\| :: eq(<<s>>[i_<<m>>], <<x>>))` |
+| `Contains(<<x>>)` | `(exists i_<<m>> {:nowarn} \| <<lo>> <= i_<<m>> < <<hi>> :: eq(<<e>>, <<x>>))` |
 | `First()` | `<<s>>[0]` |
 | `First(<<p>>)` | `LinqWhere(<<s>>, <<p>>)[0]` |
 | `FirstOrDefault()` | `(if \|<<s>>\| > 0 then <<s>>[0] else <<default>>)` |
@@ -4211,6 +4212,16 @@ A query is a call of one of the following methods on a source, translated to an 
 | `Aggregate(<<f>>)` | `LinqReduce(<<s>>, <<f>>)` |
 | `Aggregate(<<seed>>, <<f>>)` | `LinqAggregate(<<s>>, <<seed>>, <<f>>)` |
 | `Aggregate(<<seed>>, <<f>>, <<r>>)` | `(<<r>>)(LinqAggregate(<<s>>, <<seed>>, <<f>>))` |
+
+In the quantifiers of `Any(<<p>>)`, `All(<<p>>)` and `Contains(<<x>>)`, *e* is the element of the source at the index `i_<<m>>`, from *lo* included to *hi* excluded, as given by the *indexed form* of the source:
++ A source of a single-dimensional array type has the element `<<source>>[i_<<m>>]`, from `0` to `<<source>>.Length`, where *source* is the translation of the array, without `[..]`.
++ `Take(<<n>>)` on a source whose indexed form is *e*, *lo* and *hi* has the element *e*, from *lo* to `(<<lo>> + LinqClamp(<<n>>, <<hi>> - <<lo>>))`.
++ `Skip(<<n>>)` on such a source has the element *e*, from `(<<lo>> + LinqClamp(<<n>>, <<hi>> - <<lo>>))` to *hi*.
++ Any other source has the element `<<s>>[i_<<m>>]`, from `0` to `|<<s>>|`, where *s* is its sequence.
+
+When *lo* is `0`, `(<<lo>> + LinqClamp(<<n>>, <<hi>> - <<lo>>))` is written `LinqClamp(<<n>>, <<hi>>)`. For example, `values.Take(count).All(x => x <= bound)` on an array `values` is translated to `(forall i_1 {:nowarn} | 0 <= i_1 < LinqClamp(count, values.Length) :: ((x: int32) => (x <= bound))(values[i_1]))`, with the hashes of the names.
+
+The following is informative. The sequence of an array, `<<source>>[..]`, is a value that Dafny relates to the elements of the array, `<<source>>[k]`, only for the indices *k* where the term `<<source>>[..][k]` occurs, and a slice such as `<<s>>[..<<n>>]` is related to *s* in the same way. The statements of a body read the elements of an array directly, such as in the translation of a `foreach` statement or of an element access. A quantifier over `<<source>>[..]` or over a slice, in a precondition or in a loop invariant, was then used by the verifier only by chance, while a quantifier over the elements of the array, with the trigger `<<source>>[i_<<m>>]`, is used whenever an element is read. The application of a lambda written in place to the element, `((x: T) => ...)(<<source>>[i_<<m>>])`, doesn't prevent it.
 
 *default* is the default value of the element type (see the [Fields](#fields) section), which must have one: for a type that cannot be `null`, the result of `FirstOrDefault` has the type that can be `null`, as given by the semantic model, and *default* is `null`. The overloads that take an `IEqualityComparer<T>` or a default value are not supported, except when the comparer is an optional parameter whose argument is omitted, or `null`, which selects the default comparer, as for `ImmutableArrayExtensions.SequenceEqual`, or `StringComparer.Ordinal` for a sequence of strings, which compares them as their `==` operator does. Such a comparer is not translated, and it is not a read of mutable state in a lambda or in the `Equals` method of a record (see the [Lambda Expression](#lambda-expression) and [Record Equality](#record-equality) sections), such as in `TypeArguments.SequenceEqual(other.TypeArguments, StringComparer.Ordinal)`. Another comparer, such as `StringComparer.OrdinalIgnoreCase`, is not supported.
 
@@ -4224,7 +4235,7 @@ In a `foreach` statement, a chain as *collection* is translated as a collection 
 
 Sources, chains and queries are expressions, translated in place and not hoisted, which can be used in a condition of a contract. *s* and *t* are written several times, which is equivalent to evaluating them once, since their calls and creations are hoisted and a translated lambda has no effect. The calls and creations in the sources and in the arguments are hoisted before the statement, in the order of evaluation of C#, and a source that reads fields or array elements follows the rule for field accesses (see the [Order of Evaluation](#order-of-evaluation) section). A materialization to an array or a class is a creation, which is hoisted as any creation, while a materialization to a structure is an expression.
 
-`i_<<m>>` is a bound variable, where *m* is a decimal number, starting at 1 for each method or constructor and incremented for each bound variable. The names `i_` followed by a decimal number cannot clash with hashed identifiers, and are not stored in `IdentifiersHashTable`. The attribute `{:nowarn}` silences the warning that Dafny reports for a quantifier without trigger, which happens when *s* contains a lambda, since a term that contains a lambda cannot be a trigger.
+`i_<<m>>` is a bound variable, where *m* is a decimal number, starting at 1 for each method or constructor and incremented for each bound variable. The names `i_` followed by a decimal number cannot clash with hashed identifiers, and are not stored in `IdentifiersHashTable`. The attribute `{:nowarn}` silences the warning that Dafny reports for a quantifier without trigger, which happens when *s* or *e* contains a lambda, since a term that contains a lambda cannot be a trigger, and when the argument is a `Func` value rather than a lambda.
 
 The translation relies on the following functions of the framework, whose names are fixed and not hashed:
 + `LinqWhere<T>(s: seq<T>, p: T -> bool): seq<T>`, which returns the elements of *s* for which *p* is true, in order. Its postconditions state that its length is at most that of *s*, and that each of its elements is an element of *s* for which *p* is true.
@@ -4242,6 +4253,7 @@ The following is informative:
 + `Count()` and `Count(<<p>>)` convert the length to `int32`. Dafny reports an error if it cannot prove that the length is in the range of `int32`, which holds for arrays and framework collections, but not necessarily for a chain built with `Append` or `Concat`, where C# throws `OverflowException`.
 + The functions of `Sum`, `MaxBy` and `Aggregate` are recursive, with a fuel that lets Dafny evaluate them on the elements of a short collection, such as a collection expression. On a longer sequence, or one whose elements are not known, the precondition of `Sum` usually needs an induction, which the translated code cannot state: Dafny then reports that it cannot prove the precondition.
 + In C#, a chain consumed by `foreach` is evaluated as the loop runs, so that a change to the source in the body can be visible in later iterations. The translation evaluates it once, before the loop, as for the elements of a framework collection (see the [Foreach Statement](#foreach-statement) section). For an array source, the translation therefore doesn't see a change to a later element made in the body, which C# would see.
++ With C# 14, `Contains` on an array binds to the `Contains` method of `System.MemoryExtensions`, through the implicit span conversion, when `System` is imported in the same scope as `System.Linq` or in an inner one. The method of `System.MemoryExtensions` requires `T` to implement `IEquatable<T>`, and compares the elements with its `Equals` method, which `EqualityComparer<T>.Default` calls too: both give the same result, and the translation is the same. On a span, which is not an `IEnumerable<T>`, only the method of `System.MemoryExtensions` applies, and the source is a framework collection.
 + Since the lambdas given to LINQ calls that are not stateful are total functions without effects, the number of times C# calls them, and their order, cannot be observed, and translating a chain to a sequence gives the same elements.
 
 Counterparts (see the [Token Mapping](#token-mapping) section): the tokens of the translation of a LINQ call, outside the translated source and arguments, have the name of the method as their counterpart. For a source, `[..]` and `.Elements()` have the source as their counterpart.
@@ -4836,7 +4848,7 @@ This section is informative only. It lists the unsupported features of the table
 + Unsupported `MemberNotNull` members
 + Some old values in constructor postconditions
 + Some `<unverified>` members
-+ Misplaced loop invariants and `Index` reads, loop invariants that use variables declared in the loop
++ Misplaced loop invariants and `Position` reads, loop invariants that use variables declared in the loop
 
 ### Type Declarations and Identifiers
 
@@ -4997,6 +5009,6 @@ This section is informative only. It lists the unsupported features of the table
 | 6009 | `OldValueInConstructor` | An old value in a postcondition of a constructor whose operand reads mutable state or uses `this` | [Contracts of Constructors](#contracts-of-constructors) |
 | 6010 | `UnsupportedUnverifiedMember` | An `<unverified>` tag on a field, a constructor, an operator, a conversion or an event of a type that is not unverified, or on a member of a type that has invariants | [Unverified Code](#unverified-code) |
 | 6011 | `MisplacedLoopInvariant` | A call of `Loop.Invariant` that is not among the first statements of the body of a `while`, `for` or `foreach` statement or the last statements of the body of a `do` statement, or in a body that is not a block | [Placement of Invariants](#placement-of-invariants) |
-| 6012 | `MisplacedLoopIndex` | A read of `Index` outside the condition of an invariant call of a loop | [Loop Index](#loop-index) |
-| 6013 | `UnsupportedLoopIndexReceiver` | A read of `Index` on an expression that is not a name chain, or that matches the collection of no enclosing `foreach` statement | [Loop Index](#loop-index) |
+| 6012 | `MisplacedLoopPosition` | A read of `Position` outside the condition of an invariant call of a loop | [Loop Position](#loop-position) |
+| 6013 | `UnsupportedLoopPositionReceiver` | A read of `Position` on an expression that is not a name chain, or that matches the collection of no enclosing `foreach` statement | [Loop Position](#loop-position) |
 | 6014 | `LoopInvariantOutOfScope` | A loop invariant that uses a local variable that is not in scope at the head of the loop, such as the iteration variable of the `foreach` statement | [Conditions of Invariants](#conditions-of-invariants) |

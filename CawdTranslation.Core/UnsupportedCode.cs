@@ -659,14 +659,14 @@ public enum UnsupportedCode
     MisplacedLoopInvariant = 6011,
 
     /// <summary>
-    /// Not supported: a read of <c>Index</c> outside the condition of an invariant call of a loop.
+    /// Not supported: a read of <c>Position</c> outside the condition of an invariant call of a loop.
     /// </summary>
-    MisplacedLoopIndex = 6012,
+    MisplacedLoopPosition = 6012,
 
     /// <summary>
-    /// Not supported: a read of <c>Index</c> on an expression that is not a name chain, or that matches the collection of no enclosing <see langword="foreach"/> statement.
+    /// Not supported: a read of <c>Position</c> on an expression that is not a name chain, or that matches the collection of no enclosing <see langword="foreach"/> statement.
     /// </summary>
-    UnsupportedLoopIndexReceiver = 6013,
+    UnsupportedLoopPositionReceiver = 6013,
 
     /// <summary>
     /// Not supported: a loop invariant that uses a local variable that is not in scope at the head of the loop, such as the iteration variable of the <see langword="foreach"/> statement.

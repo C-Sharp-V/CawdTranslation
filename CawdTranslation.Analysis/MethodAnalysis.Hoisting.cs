@@ -94,7 +94,7 @@ internal sealed partial class MethodAnalysis(FrameworkDescription framework, Sou
             IWithOperation With => With.Type?.TypeKind != TypeKind.Struct || conditions.HasBypassedPreconditions(With),
             IArrayElementReferenceOperation Element => Element.Indices[0] is IRangeOperation,
             IOperation StackAlloc when OperationRules.IsStackAlloc(StackAlloc) => true,
-            IPropertyReferenceOperation { Property.GetMethod: IMethodSymbol Getter } Property => !LoopInvariantRules.IsIndexProperty(Property.Property) && !TaskRules.IsTaskMember(Property.Property) && !MemberRules.IsArrayMember(Property.Property) && !MemberRules.IsNullableMember(Property.Property) && !Property.Property.IsIndexer && !IsPureGetterRead(Getter) && !IsAssignmentTarget(Property),
+            IPropertyReferenceOperation { Property.GetMethod: IMethodSymbol Getter } Property => !LoopInvariantRules.IsPositionProperty(Property.Property) && !TaskRules.IsTaskMember(Property.Property) && !MemberRules.IsArrayMember(Property.Property) && !MemberRules.IsNullableMember(Property.Property) && !Property.Property.IsIndexer && !IsPureGetterRead(Getter) && !IsAssignmentTarget(Property),
             _ => false,
         };
 

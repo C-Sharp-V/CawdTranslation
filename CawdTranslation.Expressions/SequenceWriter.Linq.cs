@@ -125,7 +125,8 @@ internal sealed partial class SequenceWriter(FrameworkDescription framework, Sou
                 {
                     string Bound = state.CreateBoundVariable();
 
-                    ValueText.WriteParts(writer, NameCounterpart, query.TargetMethod.Name == "Any" ? "(exists " : "(forall ", Bound, $" {QuantifierAttribute} | 0 <= {Bound} < |", Source, "| :: ", Argument, "(", Source, $"[{Bound}]))");
+                    GetIndexedForm(query, LinqRules.GetRequiredLinqArgument(query, 0), out DafnyWriter Element, out DafnyWriter? Lower, out DafnyWriter Upper);
+                    ValueText.WriteParts(writer, NameCounterpart, query.TargetMethod.Name == "Any" ? "(exists " : "(forall ", Bound, $" {QuantifierAttribute} | ", Lower ?? Text("0", NameCounterpart), $" <= {Bound} < ", Upper, " :: ", Argument, "(", Element, $"[{Bound}]))");
                     break;
                 }
 
@@ -139,8 +140,9 @@ internal sealed partial class SequenceWriter(FrameworkDescription framework, Sou
                 {
                     string Bound = state.CreateBoundVariable();
 
-                    ValueText.WriteParts(writer, NameCounterpart, $"(exists {Bound} {QuantifierAttribute} | 0 <= {Bound} < |", Source, "| :: ");
-                    equalities.WriteEquality(writer, GetLinqElementType(query), p => ValueText.WriteParts(p, NameCounterpart, Source, $"[{Bound}]"), p => p.Append(Argument), NameCounterpart, QueryLocation);
+                    GetIndexedForm(query, LinqRules.GetRequiredLinqArgument(query, 0), out DafnyWriter Element, out DafnyWriter? Lower, out DafnyWriter Upper);
+                    ValueText.WriteParts(writer, NameCounterpart, $"(exists {Bound} {QuantifierAttribute} | ", Lower ?? Text("0", NameCounterpart), $" <= {Bound} < ", Upper, " :: ");
+                    equalities.WriteEquality(writer, GetLinqElementType(query), p => ValueText.WriteParts(p, NameCounterpart, Element, $"[{Bound}]"), p => p.Append(Argument), NameCounterpart, QueryLocation);
                     writer.Write(")", NameCounterpart);
                     break;
                 }
@@ -254,6 +256,46 @@ internal sealed partial class SequenceWriter(FrameworkDescription framework, Sou
         }
 
         return Result;
+    }
+
+    // The indexed form of a source, whose element at an index i is <<element>>[i], from lower included, or 0 if it is null, to upper excluded: the elements
+    // of an array, Take and Skip as bounds on the indexed form of their source, and the elements of the sequence of any other source.
+    private void GetIndexedForm(IInvocationOperation invocation, IOperation source, out DafnyWriter element, out DafnyWriter? lower, out DafnyWriter upper)
+    {
+        IOperation Source = OperationRules.StripImplicitConversion(source);
+
+        if (Source is IInvocationOperation { TargetMethod.Name: "Take" or "Skip" } Chain && LinqRules.IsLinqChain(Chain))
+        {
+            LinqRules.CheckLinqCall(Chain);
+            GetIndexedForm(Chain, LinqRules.GetRequiredLinqArgument(Chain, 0), out element, out DafnyWriter? SourceLower, out DafnyWriter SourceUpper);
+
+            Counterpart ChainCounterpart = LinqRules.GetLinqCounterpart(Chain);
+            DafnyWriter Bound = new();
+
+            if (SourceLower is null)
+                ValueText.WriteParts(Bound, ChainCounterpart, "LinqClamp(", TranslateLinqArgument(Chain, 1), ", ", SourceUpper, ")");
+            else
+                ValueText.WriteParts(Bound, ChainCounterpart, "(", SourceLower, " + LinqClamp(", TranslateLinqArgument(Chain, 1), ", ", SourceUpper, " - ", SourceLower, "))");
+
+            (lower, upper) = Chain.TargetMethod.Name == "Take" ? (SourceLower, Bound) : (Bound, SourceUpper);
+            return;
+        }
+
+        element = new();
+        upper = new();
+        lower = null;
+
+        if (OperationRules.GetDeclaredType(Source) is IArrayTypeSymbol { Rank: 1 })
+        {
+            Counterpart ArrayCounterpart = Counterpart.Of(Source.Syntax);
+
+            valueWriter.WriteValue(element, Source);
+            ValueText.WriteParts(upper, ArrayCounterpart, element, ".Length");
+            return;
+        }
+
+        element.Append(TranslateLinqSequence(invocation, source));
+        ValueText.WriteParts(upper, LinqRules.GetLinqCounterpart(invocation), "|", element, "|");
     }
 
     private DafnyWriter TranslateLinqSequence(IInvocationOperation invocation, IOperation source)

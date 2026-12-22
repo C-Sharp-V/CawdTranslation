@@ -39,7 +39,7 @@ internal sealed partial class MethodAnalysis
             case IParameterReferenceOperation or IInstanceReferenceOperation or IDelegateCreationOperation or ITypeOfOperation or ICollectionExpressionElementsPlaceholderOperation:
                 return null;
             case ILocalReferenceOperation Local:
-                return member is not null && IsUnchangedLocal(member, Local.Local) ? null : operation;
+                return member is not null && (IsInPlaceConditionPart(Local) || IsUnchangedLocal(member, Local.Local)) ? null : operation;
             case IFieldReferenceOperation Field when Field.Field.IsReadOnly || Field.Field.IsConst || MemberRules.IsTupleElement(Field.Field):
             case IPropertyReferenceOperation Property when IsStateFreeProperty(Property.Property):
             case IInvocationOperation Invocation when MemberRules.IsFunctionInvoke(Invocation.TargetMethod) || IsStateFreeCall(Invocation.TargetMethod):
@@ -159,6 +159,11 @@ internal sealed partial class MethodAnalysis
     /// <returns><see langword="true"/> if the call is translated to a loop; otherwise, <see langword="false"/>.</returns>
     public bool IsStatefulLinqCall(IInvocationOperation invocation)
         => state.IsHoistingPossible && LinqRules.GetLinqLambdas(invocation).Any(IsStatefulLambda);
+
+    // A part of the condition of the loop invariant or of the assertion being written, which is evaluated where it is written: a lambda in it sees the value
+    // that the variable has there, in C# as in Dafny.
+    private bool IsInPlaceConditionPart(IOperation operation)
+        => state.InPlaceCondition is SyntaxNode Condition && Condition.SyntaxTree == operation.Syntax.SyntaxTree && Condition.Span.Contains(operation.Syntax.Span);
 
     /// <summary>
     /// Gets whether a local variable never changes, so that a local function or a lambda can capture it.
@@ -334,10 +339,10 @@ internal sealed partial class MethodAnalysis
                _ => false,
            };
 
-    // The length of an array, the members of a nullable value type, the index of a loop, and a property whose get accessor is a state-free pure getter.
+    // The length of an array, the members of a nullable value type, the position in a loop, and a property whose get accessor is a state-free pure getter.
     private bool IsStateFreeProperty(IPropertySymbol property)
         => (MemberRules.IsArrayMember(property) && property.Name == MemberRules.LengthName) ||
-           LoopInvariantRules.IsIndexProperty(property) ||
+           LoopInvariantRules.IsPositionProperty(property) ||
            MemberRules.IsNullableMember(property) ||
            (property.GetMethod is IMethodSymbol Getter && IsStateFreeGetter(Getter));
 }

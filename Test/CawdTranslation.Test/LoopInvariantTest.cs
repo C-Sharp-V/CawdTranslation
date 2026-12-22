@@ -70,9 +70,9 @@ internal class LoopInvariantTest
     }
 
     [Test]
-    public void TestForeachIndex()
+    public void TestForeachPosition()
     {
-        const string Body = "int c = 0; foreach (int v in values) { Loop.Invariant(c <= values.Index); } foreach (int w in list) { Loop.Invariant(list.Index >= 0); } foreach (char x in text) { Loop.Invariant(text.Index >= 0); }";
+        const string Body = "int c = 0; foreach (int v in values) { Loop.Invariant(c <= values.Position); } foreach (int w in list) { Loop.Invariant(list.Position >= 0); } foreach (char x in text) { Loop.Invariant(text.Position >= 0); }";
 
         Assert.That(TranslateRun(Body), Is.EqualTo(Lines(
             "var {c}: int32 := 0;",
@@ -112,9 +112,9 @@ internal class LoopInvariantTest
     }
 
     [Test]
-    public void TestNestedIndex()
+    public void TestNestedPosition()
     {
-        const string Body = "int c = 0; foreach (int v in values) { foreach (int w in list) { Loop.Invariant(c == values.Index + list.Index); c = c + 1; } int i = 0; while (i < n) { Loop.Invariant(values.Index >= 0); i = i + 1; } }";
+        const string Body = "int c = 0; foreach (int v in values) { foreach (int w in list) { Loop.Invariant(c == values.Position + list.Position); c = c + 1; } int i = 0; while (i < n) { Loop.Invariant(values.Position >= 0); i = i + 1; } }";
 
         Assert.That(TranslateRun(Body), Is.EqualTo(Lines(
             "var {c}: int32 := 0;",
@@ -149,9 +149,9 @@ internal class LoopInvariantTest
     }
 
     [Test]
-    public void TestIndexOfMemberChain()
+    public void TestPositionOfMemberChain()
     {
-        const string Body = "foreach (int v in this.items) { Loop.Invariant(items.Index >= 0); foreach (int w in items) { Loop.Invariant(this.items.Index >= 0); } }";
+        const string Body = "foreach (int v in this.items) { Loop.Invariant(items.Position >= 0); foreach (int w in items) { Loop.Invariant(this.items.Position >= 0); } }";
 
         Assert.That(TranslateRun(Body), Is.EqualTo(Lines(
             "{",
@@ -179,15 +179,23 @@ internal class LoopInvariantTest
     }
 
     [Test]
-    [TestCase("foreach (int v in Shape.Stored) { Loop.Invariant(Stored.Index >= 0); }")]
-    [TestCase("foreach (int v in My.Shape.Stored) { Loop.Invariant(Shape.Stored.Index >= 0); }")]
-    [TestCase("foreach (int v in Values) { Loop.Invariant(this.Values.Index >= 0); }")]
-    [TestCase("int[] a = values; foreach (int v in a) { Loop.Invariant(a.Index >= 0); }")]
-    [TestCase("System.ReadOnlySpan<int> a = values; foreach (int v in a) { Loop.Invariant(a.Index >= 0); }")]
-    [TestCase("System.Span<int> a = values; foreach (int v in a) { Loop.Invariant(a.Index >= 0); }")]
-    [TestCase("foreach (int v in Self.items) { Loop.Invariant(this.Self.items.Index >= 0); }")]
-    public void TestIndexOfChain(string body)
+    [TestCase("foreach (int v in Shape.Stored) { Loop.Invariant(Stored.Position >= 0); }")]
+    [TestCase("foreach (int v in My.Shape.Stored) { Loop.Invariant(Shape.Stored.Position >= 0); }")]
+    [TestCase("foreach (int v in Values) { Loop.Invariant(this.Values.Position >= 0); }")]
+    [TestCase("int[] a = values; foreach (int v in a) { Loop.Invariant(a.Position >= 0); }")]
+    [TestCase("System.ReadOnlySpan<int> a = values; foreach (int v in a) { Loop.Invariant(a.Position >= 0); }")]
+    [TestCase("System.Span<int> a = values; foreach (int v in a) { Loop.Invariant(a.Position >= 0); }")]
+    [TestCase("foreach (int v in Self.items) { Loop.Invariant(this.Self.items.Position >= 0); }")]
+    public void TestPositionOfChain(string body)
         => Assert.That(TranslateRun(body), Does.Contain("invariant ((j_1 as int32) >= 0)\n"));
+
+    [Test]
+    public void TestCapturedVariable()
+    {
+        const string Body = "int m = 0; for (int i = 0; i < n; i++) { Loop.Invariant(values.Take(i).All(x => x <= m)); m = m + 1; }";
+
+        Assert.That(TranslateRun(Body), Does.Contain(Lines("    invariant (forall i_1 {:nowarn} | 0 <= i_1 < LinqClamp({i}, {values}.Length) :: (({1/x}: int32) => ({1/x} <= {m}))({values}[i_1]))")));
+    }
 
     [Test]
     public void TestInvariantCallsDontThrow()
@@ -224,14 +232,14 @@ internal class LoopInvariantTest
     [TestCase("int i = 0; do { Loop.Invariant(i >= 0); i = i + 1; } while (i < n);", UnsupportedCode.MisplacedLoopInvariant, "The loop invariant Loop.Invariant(i >= 0) is not among the first statements of the body of a while, for or foreach statement, or the last statements of the body of a do statement.")]
     [TestCase("while (n > 0) Loop.Invariant(n > 0);", UnsupportedCode.MisplacedLoopInvariant, "The loop invariant Loop.Invariant(n > 0) is not among the first statements of the body of a while, for or foreach statement, or the last statements of the body of a do statement.")]
     [TestCase("Loop.Invariant(n > 0);", UnsupportedCode.MisplacedLoopInvariant, "The loop invariant Loop.Invariant(n > 0) is not among the first statements of the body of a while, for or foreach statement, or the last statements of the body of a do statement.")]
-    [TestCase("int k = values.Index;", UnsupportedCode.MisplacedLoopIndex, "The loop index values.Index is not in the condition of a loop invariant.")]
-    [TestCase("int K() => values.Index; int k = K();", UnsupportedCode.MisplacedLoopIndex, "The loop index values.Index is not in the condition of a loop invariant.")]
-    [TestCase("System.Diagnostics.Debug.Assert(values.Index >= 0);", UnsupportedCode.MisplacedLoopIndex, "The loop index values.Index is not in the condition of a loop invariant.")]
-    [TestCase("foreach (int v in values) { Loop.Invariant(list.Index >= 0); }", UnsupportedCode.UnsupportedLoopIndexReceiver, "The loop index list.Index is not read on the collection of an enclosing foreach statement, written as a name or a chain of member accesses.")]
-    [TestCase("foreach (int v in Make().items) { Loop.Invariant(items.Index >= 0); }", UnsupportedCode.UnsupportedLoopIndexReceiver, "The loop index items.Index is not read on the collection of an enclosing foreach statement, written as a name or a chain of member accesses.")]
-    [TestCase("foreach (int v in values) { Loop.Invariant((values).Index >= 0); }", UnsupportedCode.UnsupportedLoopIndexReceiver, "The loop index (values).Index is not read on the collection of an enclosing foreach statement, written as a name or a chain of member accesses.")]
-    [TestCase("foreach (int v in values) { System.Func<int, bool> f = x => x >= values.Index; }", UnsupportedCode.MisplacedLoopIndex, "The loop index values.Index is not in the condition of a loop invariant.")]
-    [TestCase("foreach (int v in values) { void F() { int i = 0; while (i < n) { Loop.Invariant(values.Index >= 0); i = i + 1; } } F(); }", UnsupportedCode.UnsupportedLoopIndexReceiver, "The loop index values.Index is not read on the collection of an enclosing foreach statement, written as a name or a chain of member accesses.")]
+    [TestCase("int k = values.Position;", UnsupportedCode.MisplacedLoopPosition, "The loop position values.Position is not in the condition of a loop invariant.")]
+    [TestCase("int K() => values.Position; int k = K();", UnsupportedCode.MisplacedLoopPosition, "The loop position values.Position is not in the condition of a loop invariant.")]
+    [TestCase("System.Diagnostics.Debug.Assert(values.Position >= 0);", UnsupportedCode.MisplacedLoopPosition, "The loop position values.Position is not in the condition of a loop invariant.")]
+    [TestCase("foreach (int v in values) { Loop.Invariant(list.Position >= 0); }", UnsupportedCode.UnsupportedLoopPositionReceiver, "The loop position list.Position is not read on the collection of an enclosing foreach statement, written as a name or a chain of member accesses.")]
+    [TestCase("foreach (int v in Make().items) { Loop.Invariant(items.Position >= 0); }", UnsupportedCode.UnsupportedLoopPositionReceiver, "The loop position items.Position is not read on the collection of an enclosing foreach statement, written as a name or a chain of member accesses.")]
+    [TestCase("foreach (int v in values) { Loop.Invariant((values).Position >= 0); }", UnsupportedCode.UnsupportedLoopPositionReceiver, "The loop position (values).Position is not read on the collection of an enclosing foreach statement, written as a name or a chain of member accesses.")]
+    [TestCase("foreach (int v in values) { System.Func<int, bool> f = x => x >= values.Position; }", UnsupportedCode.MisplacedLoopPosition, "The loop position values.Position is not in the condition of a loop invariant.")]
+    [TestCase("foreach (int v in values) { void F() { int i = 0; while (i < n) { Loop.Invariant(values.Position >= 0); i = i + 1; } } F(); }", UnsupportedCode.UnsupportedLoopPositionReceiver, "The loop position values.Position is not read on the collection of an enclosing foreach statement, written as a name or a chain of member accesses.")]
     [TestCase("foreach (int v in values) { Loop.Invariant(v >= 0); }", UnsupportedCode.LoopInvariantOutOfScope, "The loop invariant v >= 0 uses the variable v, which is declared in the loop.")]
     [TestCase("int i = 0; do { int k = i; i = i + 1; Loop.Invariant(k >= 0); } while (i < n);", UnsupportedCode.LoopInvariantOutOfScope, "The loop invariant k >= 0 uses the variable k, which is declared in the loop.")]
     [TestCase("List<int>? l = list; while (l is List<int> s) { Loop.Invariant(s != null); l = null; }", UnsupportedCode.LoopInvariantOutOfScope, "The loop invariant s != null uses the variable s, which is declared in the loop.")]
@@ -259,7 +267,9 @@ internal class LoopInvariantTest
         foreach (string Parameter in new[] { "values", "list", "text", "n" })
             Result = Result.Replace($"{{{Parameter}}}", Names.Get(IdentifierKind.Parameter, $"{RunId}/{Parameter}"), StringComparison.Ordinal);
 
-        foreach (string Local in new[] { "i", "s", "c", "v", "w", "x" })
+        Result = Result.Replace("{1/x}", Names.Get(IdentifierKind.Parameter, $"{RunId}/1/x"), StringComparison.Ordinal);
+
+        foreach (string Local in new[] { "i", "s", "c", "v", "w", "x", "m" })
             Result = Result.Replace($"{{{Local}}}", Names.Get(IdentifierKind.Variable, $"{RunId}/{Local}"), StringComparison.Ordinal);
 
         return Result;
@@ -288,6 +298,7 @@ internal class LoopInvariantTest
             namespace My
             {
                 using System.Collections.Generic;
+                using System.Linq;
                 using CSharpV.Contracts;
 
                 public partial class Shape
@@ -317,7 +328,7 @@ internal class LoopInvariantTest
 
     private static TranslationResult Translate(string source, string loopSource)
     {
-        CSharpCompilation Compilation = Sample.CreateCompilation(source: source).AddSyntaxTrees(CSharpSyntaxTree.ParseText(loopSource));
+        CSharpCompilation Compilation = Sample.CreateCompilation(source: source, isLinqReferenced: true).AddSyntaxTrees(CSharpSyntaxTree.ParseText(loopSource));
         INamedTypeSymbol Shape = Compilation.GetTypeByMetadataName("My.Shape") ?? throw new AssertionException("No type My.Shape.");
 
         return new Translator(new TranslatorOptions(), TestFramework.CreateDescription()).Translate(Compilation, [Shape]);
