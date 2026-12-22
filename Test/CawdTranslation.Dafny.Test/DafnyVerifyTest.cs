@@ -2377,6 +2377,66 @@ internal class DafnyVerifyTest
             "function LinqClamp(n: int32, length: int): int { if n < 0 then 0 else if n as int > length then length else n as int }"]));
     }
 
+    [Test]
+    public void TestArrayContains()
+    {
+        // With System imported, C# 14 binds Contains on an array to MemoryExtensions.
+        const string Source = """
+            #nullable enable
+            namespace My
+            {
+                using System;
+                using System.Linq;
+                using CSharpV.Contracts;
+
+                public class Shape
+                {
+                    /// <precondition condition="values.Length &gt; 0" cref="System.ArgumentException"/>
+                    /// <postcondition condition="values.Contains(result)"/>
+                    /// <postcondition condition="values.All(x => x &lt;= result)"/>
+                    public static int Max(int[] values)
+                    {
+                        int max = values[0];
+                        for (int i = 1; i < values.Length; i++)
+                        {
+                            Loop.Invariant(1 <= i && i <= values.Length);
+                            Loop.Invariant(values.Take(i).Contains(max));
+                            Loop.Invariant(values.Take(i).All(x => x <= max));
+
+                            if (values[i] > max)
+                                max = values[i];
+                        }
+
+                        return max;
+                    }
+
+                    /// <postcondition condition="result == values.Contains(value)"/>
+                    public static bool Find(int[] values, int value)
+                    {
+                        foreach (int item in values)
+                        {
+                            Loop.Invariant(!values.Take(values.Position).Contains(value));
+
+                            if (item == value)
+                                return true;
+                        }
+
+                        return false;
+                    }
+                }
+            }
+            """;
+
+        Compilation Compilation = Sample.CreateCompilation(source: Source, isLinqReferenced: true).AddSyntaxTrees(Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(LoopHelper.Source));
+        ISymbol[] Symbols = [Compilation.GetTypeByMetadataName("My.Shape") ?? throw new AssertionException("No type My.Shape.")];
+        TranslationResult Result = new Translator(new TranslatorOptions(), TestFramework.CreateDescription()).Translate(Compilation, Symbols);
+
+        Assert.That(Result.Status, Is.EqualTo(TranslationStatus.Success), Result.UnsupportedFeature.Message);
+        AssertVerifies(Result, string.Join("\n", [
+            "function {:axiom} ArrayLength<T>(a: array<T>): int32 ensures ArrayLength(a) as int == a.Length",
+            "function LinqClamp(n: int32, length: int): int { if n < 0 then 0 else if n as int > length then length else n as int }"]));
+    }
+
     private static void AssertVerifies(TranslationResult result, string prelude)
     {
         string Directory = Path.Combine(Path.GetTempPath(), $"cawd-{Guid.NewGuid():N}");

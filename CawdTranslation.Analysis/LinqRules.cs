@@ -28,6 +28,7 @@ internal static class LinqRules
     private const string FrozenSetName = "System.Collections.Frozen.FrozenSet";
     private const string ToImmutableArrayName = "ToImmutableArray";
     private const string EnumerableName = "System.Linq.Enumerable";
+    private const string MemoryExtensionsName = "System.MemoryExtensions";
     private const string ImmutableArrayExtensionsName = "System.Linq.ImmutableArrayExtensions";
     private const string ImmutableArrayName = "System.Collections.Immutable.ImmutableArray";
 
@@ -51,9 +52,29 @@ internal static class LinqRules
     /// </summary>
     /// <param name="method">The method.</param>
     /// <returns><see langword="true"/> if the method is a LINQ extension method; otherwise, <see langword="false"/>.</returns>
+    /// <remarks>
+    /// The extension methods of Enumerable and ImmutableArrayExtensions, ImmutableArray.ToImmutableArray, and the Contains methods of MemoryExtensions that take
+    /// a span and a value, to which C# 14 binds Contains on an array.
+    /// </remarks>
     public static bool IsLinqMethod(IMethodSymbol method)
         => (method.ReducedFrom ?? method) is { IsExtensionMethod: true, ContainingType: INamedTypeSymbol Type } Method &&
-           (AttributeRules.GetFullName(Type) is EnumerableName or ImmutableArrayExtensionsName || (AttributeRules.GetFullName(Type) == ImmutableArrayName && Method.Name == ToImmutableArrayName));
+           (AttributeRules.GetFullName(Type) is EnumerableName or ImmutableArrayExtensionsName || (AttributeRules.GetFullName(Type) == ImmutableArrayName && Method.Name == ToImmutableArrayName) || IsSpanContains(Method));
+
+    /// <summary>
+    /// Gets whether a method is a Contains method of MemoryExtensions that takes a span and a value, and optionally a comparer, translated as the LINQ query Contains.
+    /// </summary>
+    /// <param name="method">The method, not reduced.</param>
+    /// <returns><see langword="true"/> if the method is such a Contains method; otherwise, <see langword="false"/>.</returns>
+    /// <remarks>
+    /// C# binds Contains to the overload with an optional comparer when the element type doesn't implement IEquatable, which is supported only when the comparer
+    /// is omitted.
+    /// </remarks>
+    public static bool IsSpanContains(IMethodSymbol method)
+        => method is { Name: "Contains", IsGenericMethod: true, Parameters: [IParameterSymbol Span, IParameterSymbol Value, .. ImmutableArray<IParameterSymbol> Rest], ContainingType: INamedTypeSymbol Type } &&
+           AttributeRules.GetFullName(Type) == MemoryExtensionsName &&
+           TypeRules.IsSpan(Span.Type) &&
+           Value.Type.Equals(method.TypeArguments[0], SymbolEqualityComparer.Default) &&
+           Rest is [] or [{ Type: INamedTypeSymbol { Name: "IEqualityComparer" } }];
 
     /// <summary>
     /// Gets whether an operation is the call of a LINQ method that gives a sequence.
@@ -224,7 +245,8 @@ internal static class LinqRules
     private static ExpressionSyntax SkipParentheses(ExpressionSyntax expression)
         => expression is ParenthesizedExpressionSyntax Parenthesized ? SkipParentheses(Parenthesized.Expression) : expression;
 
-    // The overloads whose lambda takes the index of the element, that take a comparer other than the default one, or a default value, are not supported.
+    // The overloads whose lambda takes the index of the element, that take a comparer other than the default one, or a default value, are not supported. The
+    // comparer of Contains on a span can only be omitted, as C# does when the element type doesn't implement IEquatable.
     private static bool IsSupportedOverload(IMethodSymbol method, IInvocationOperation invocation)
     {
         ImmutableArray<IParameterSymbol> ParameterList = method.Parameters;
@@ -233,10 +255,11 @@ internal static class LinqRules
         return method.Name switch
         {
             "Select" or "Where" or "All" => HasFunction,
-            "Append" or "Concat" or "Contains" => ParameterList.Length == 2,
+            "Append" or "Concat" => ParameterList.Length == 2,
+            "Contains" => ParameterList.Length == 2 || (ParameterList.Length == 3 && IsSpanContains(method) && GetLinqArgument(invocation, 2) is null),
+            "SequenceEqual" => ParameterList.Length == 2 || (ParameterList.Length == 3 && IsDefaultComparer(GetLinqArgument(invocation, 2))),
             "Skip" or "Take" => ParameterList.Length == 2 && ParameterList[1].Type.SpecialType == SpecialType.System_Int32,
             "Any" or "Count" or "First" or "FirstOrDefault" => ParameterList.Length == 1 || HasFunction,
-            "SequenceEqual" => ParameterList.Length == 2 || (ParameterList.Length == 3 && IsDefaultComparer(GetLinqArgument(invocation, 2))),
             "Sum" => (ParameterList.Length == 1 || HasFunction) && GetLinqIntegerSuffix(invocation.TargetMethod.ReturnType) is not null,
             "MaxBy" => HasFunction && GetLinqIntegerSuffix(invocation.TargetMethod.TypeArguments[1]) is not null,
             "Aggregate" => ParameterList.Length >= 2,

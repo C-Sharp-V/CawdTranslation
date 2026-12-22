@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Linq;
 using CSharpV.Cawd.Translation.Core;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using NUnit.Framework;
 
 [TestFixture]
@@ -37,6 +38,30 @@ internal class LinqTest
             "var {u}: bool := (forall i_3 {:nowarn} | LinqClamp(1, {a}.Length) <= i_3 < (LinqClamp(1, {a}.Length) + LinqClamp({k}, {a}.Length - LinqClamp(1, {a}.Length))) :: (({3/x}: int32) => ({3/x} > 0))({a}[i_3]));",
             "var {v}: bool := (exists i_4 {:nowarn} | 0 <= i_4 < LinqClamp({k}, |{list}.Elements()|) :: ({list}.Elements()[i_4] == 3));",
             "var {w}: bool := (forall i_5 {:nowarn} | LinqClamp(1, |{s}.Elements()|) <= i_5 < |{s}.Elements()| :: (({4/c}: char16) => (({4/c} as int32) != 97))({s}.Elements()[i_5]));")));
+    }
+
+    [Test]
+    public void TestSpanContains()
+    {
+        const string Body = "bool c = a.Contains(3); bool f = a.Take(k).Contains(2); System.ReadOnlySpan<int> r = a; bool e = r.Contains(k); System.Span<int> w = a; bool d = w.Contains(k); Shape[] xs = [this]; bool q = xs.Contains(this);";
+        const string SpanComparer = "Shape[] xs = [this]; bool q = xs.Contains(this, null);";
+
+        Compilation Compilation = Sample.CreateCompilation(source: Source(Body, isSystemImported: true), isLinqReferenced: true);
+        SyntaxTree Tree = Compilation.SyntaxTrees.First();
+        InvocationExpressionSyntax Call = Tree.GetRoot().DescendantNodes().OfType<InvocationExpressionSyntax>().First();
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Compilation.GetSemanticModel(Tree).GetSymbolInfo(Call).Symbol?.ContainingType.ToDisplayString(), Is.EqualTo("System.MemoryExtensions"));
+        Assert.That(Translate(Source(SpanComparer, isSystemImported: true)).UnsupportedFeature.Message, Is.EqualTo("CAWD5030: The overload of the LINQ method Contains in xs.Contains(this, null) is not supported."));
+        Assert.That(TranslateRun(Body, isSystemImported: true), Is.EqualTo(Lines(
+            "var {c}: bool := (exists i_1 {:nowarn} | 0 <= i_1 < {a}.Length :: ({a}[i_1] == 3));",
+            "var {f}: bool := (exists i_2 {:nowarn} | 0 <= i_2 < LinqClamp({k}, {a}.Length) :: ({a}[i_2] == 2));",
+            "var {r}: {ReadOnlySpan}<int32> := {ReadOnlySpanClass}<int32>.FromArray({a});",
+            "var {e}: bool := (exists i_3 {:nowarn} | 0 <= i_3 < |{r}.Elements()| :: ({r}.Elements()[i_3] == {k}));",
+            "var {w}: {Span}<int32> := {SpanClass}<int32>.FromArray({a});",
+            "var {d}: bool := (exists i_4 {:nowarn} | 0 <= i_4 < |{w}.Elements()| :: ({w}.Elements()[i_4] == {k}));",
+            "var {xs}: array<{Shape}> := new {Shape}[1][this];",
+            "var {q}: bool := (exists i_5 {:nowarn} | 0 <= i_5 < {xs}.Length :: ({xs}[i_5] == this));")));
     }
 
     [Test]
@@ -164,6 +189,11 @@ internal class LinqTest
         Dictionary<string, string> NameTable = new()
         {
             ["{String}"] = Names.Get(IdentifierKind.Trait, TestFramework.StringId),
+            ["{Shape}"] = Names.Get(IdentifierKind.Trait, "T:My.Shape"),
+            ["{ReadOnlySpan}"] = Names.Get(IdentifierKind.InvariantSubset, TestFramework.ReadOnlySpanId),
+            ["{ReadOnlySpanClass}"] = Names.Get(IdentifierKind.Datatype, TestFramework.ReadOnlySpanId),
+            ["{Span}"] = Names.Get(IdentifierKind.InvariantSubset, TestFramework.WritableSpanId),
+            ["{SpanClass}"] = Names.Get(IdentifierKind.Datatype, TestFramework.WritableSpanId),
             ["{a}"] = Names.Get(IdentifierKind.Parameter, $"{RunId}/a"),
             ["{s}"] = Names.Get(IdentifierKind.Parameter, $"{RunId}/s"),
             ["{k}"] = Names.Get(IdentifierKind.Parameter, $"{RunId}/k"),
@@ -181,7 +211,7 @@ internal class LinqTest
                 Result = Result.Replace($"{{{Number}/{Parameter}}}", Names.Get(IdentifierKind.Parameter, $"{RunId}/{Number}/{Parameter}"), StringComparison.Ordinal);
         }
 
-        foreach (string Local in new[] { "b", "b2", "b3", "n", "n2", "f", "f2", "f3", "f4", "c", "e", "d", "r", "r2", "r3", "sb", "h", "lb", "fs", "u", "u2", "u3", "m", "g", "g2", "g3", "t", "sk", "v", "w" })
+        foreach (string Local in new[] { "b", "b2", "b3", "n", "n2", "f", "f2", "f3", "f4", "c", "e", "d", "r", "r2", "r3", "sb", "h", "lb", "fs", "u", "u2", "u3", "m", "g", "g2", "g3", "t", "sk", "v", "w", "xs", "q" })
             Result = Result.Replace($"{{{Local}}}", Names.Get(IdentifierKind.Variable, $"{RunId}/{Local}"), StringComparison.Ordinal);
 
         return Result;
@@ -189,8 +219,12 @@ internal class LinqTest
 
     // The statements of the body of Run, without the braces of the body.
     private static string TranslateRun(string body)
+        => TranslateRun(body, isSystemImported: false);
+
+    // With System imported, C# 14 binds Contains on an array to MemoryExtensions, and Reverse to the method of MemoryExtensions that reverses a span.
+    private static string TranslateRun(string body, bool isSystemImported)
     {
-        TranslationResult Result = Translate(Source(body));
+        TranslationResult Result = Translate(Source(body, isSystemImported));
 
         if (Result.Status != TranslationStatus.Success)
             throw new AssertionException(Result.UnsupportedFeature.Message);
@@ -205,8 +239,12 @@ internal class LinqTest
     }
 
     private static string Source(string body)
+        => Source(body, isSystemImported: false);
+
+    private static string Source(string body, bool isSystemImported)
         => $$"""
             #nullable enable
+            {{(isSystemImported ? "using System;" : string.Empty)}}
             using System.Linq;
             namespace My
             {
