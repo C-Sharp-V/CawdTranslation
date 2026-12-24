@@ -12,8 +12,9 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 /// <param name="Attribute">The <c>condition</c> attribute of the tag.</param>
 /// <param name="Text">The unescaped text of the condition.</param>
 /// <param name="Operation">The operation of the bound condition.</param>
+/// <param name="IsMutable">Whether the condition reads the guarded state of its type (see the Invariants Over Mutable State section of the specification).</param>
 [DebuggerDisplay("{Text,nq}")]
-internal record BoundInvariant(INamedTypeSymbol Type, XmlTextAttributeSyntax Attribute, string Text, IOperation Operation)
+internal record BoundInvariant(INamedTypeSymbol Type, XmlTextAttributeSyntax Attribute, string Text, IOperation Operation, bool IsMutable)
 {
     /// <summary>
     /// Gets the counterpart of the <c>condition</c> attribute.

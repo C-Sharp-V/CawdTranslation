@@ -22,8 +22,9 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 /// <param name="methodParts">Translates the parts of methods: type parameters, return values and bodies, with the methods of the local functions that they declare.</param>
 /// <param name="functions">Translates the parts of the functions of pure getters and pure methods.</param>
 /// <param name="dispatchers">Translates the dispatchers of the members whose types differ in nullable annotations from those of the member they override or implement.</param>
+/// <param name="mutableInvariants">Translates the invariants over mutable state.</param>
 /// <param name="staticState">Translates the static fields, the static constructors and the static auto-properties of types.</param>
-internal sealed class PropertyWriter(DafnyNames names, ContractConditions conditions, MethodAnalysis analysis, NormalizationWriter normalizations, AnnotationSignatures annotationSignatures, MethodPartWriter methodParts, FunctionWriter functions, DispatcherWriter dispatchers, StaticStateWriter staticState)
+internal sealed class PropertyWriter(DafnyNames names, ContractConditions conditions, MethodAnalysis analysis, NormalizationWriter normalizations, AnnotationSignatures annotationSignatures, MethodPartWriter methodParts, FunctionWriter functions, DispatcherWriter dispatchers, MutableInvariantWriter mutableInvariants, StaticStateWriter staticState)
 {
     /// <summary>
     /// Writes the accessors of a property.
@@ -51,7 +52,8 @@ internal sealed class PropertyWriter(DafnyNames names, ContractConditions condit
             WriteGetter(writer, property, Getter, syntax);
         }
 
-        if (property.SetMethod is IMethodSymbol { IsInitOnly: false } Setter)
+        // The assignments of a property of the guarded state are checked where they are written, and bypass the accessor.
+        if (property.SetMethod is IMethodSymbol { IsInitOnly: false } Setter && mutableInvariants.FindGuardedType(property) is null)
         {
             BodyText.WriteSeparator(writer, ref IsFirst);
             WriteSetter(writer, property, Setter, syntax, IsAuto);
@@ -149,9 +151,10 @@ internal sealed class PropertyWriter(DafnyNames names, ContractConditions condit
         foreach (AccessorDeclarationSyntax Accessor in Accessors)
             SupportRules.CheckMemberModifiers(Accessor.Modifiers, [], property);
 
-        // An init accessor has no method, and its preconditions are translated only where an assignment bypasses it: they are checked here.
-        if (property.SetMethod is { IsInitOnly: true } Init)
-            foreach (BoundCondition Condition in conditions.GetPreconditions(Init))
+        // An init accessor, or the set accessor of a property of the guarded state, has no method, and its preconditions are translated only where an assignment
+        // bypasses it: they are checked here.
+        if (property.SetMethod is IMethodSymbol Bypassed && (Bypassed.IsInitOnly || mutableInvariants.FindGuardedType(property) is not null))
+            foreach (BoundCondition Condition in conditions.GetPreconditions(Bypassed))
                 ContractWriter.CheckBypassedPrecondition(Condition);
 
         if (Accessors.FirstOrDefault(p => p.IsKind(SyntaxKind.InitAccessorDeclaration) && (p.Body is not null || p.ExpressionBody is not null)) is AccessorDeclarationSyntax InitWithBody)

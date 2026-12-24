@@ -22,6 +22,8 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 /// <param name="recovery">Collects the unsupported features.</param>
 /// <param name="typeParameters">Writes type parameters.</param>
 /// <param name="invariantClauses">Translates the invariants of types.</param>
+/// <param name="mutableInvariants">Translates the invariants over mutable state.</param>
+/// <param name="untranslatedWrites">Finds the assignments of the state read by invariants in code that is not translated.</param>
 /// <param name="initializerConstructors">Finds the initializer constructors.</param>
 /// <param name="closures">Translates closures to classes.</param>
 /// <param name="fieldDeclarations">Translates the declarations of fields.</param>
@@ -33,7 +35,7 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 /// <param name="baseTypes">Translates the base lists of types, and checks their bases.</param>
 /// <param name="records">Translates the members that C# generates for records: the properties of positional parameters, the equality and the copy of <see langword="with"/> expressions.</param>
 /// <param name="typeMembers">Checks and translates the members of types, in the order of their declaration.</param>
-internal sealed class ClassWriter(FrameworkDescription framework, ExternalTypes externals, ExcludedCode excluded, DafnyNames names, TypeWriter types, ErrorRecovery recovery, TypeParameterWriter typeParameters, InvariantWriter invariantClauses, InitializerConstructors initializerConstructors, ClosureWriter closures, FieldDeclarationWriter fieldDeclarations, StaticStateWriter staticState, PropertyWriter properties, RedeclarationWriter redeclarations, ConstructorWriter constructors, List<DafnyFile> fileList, BaseWriter baseTypes, RecordWriter records, TypeMemberWriter typeMembers)
+internal sealed class ClassWriter(FrameworkDescription framework, ExternalTypes externals, ExcludedCode excluded, DafnyNames names, TypeWriter types, ErrorRecovery recovery, TypeParameterWriter typeParameters, InvariantWriter invariantClauses, MutableInvariantWriter mutableInvariants, UntranslatedWrites untranslatedWrites, InitializerConstructors initializerConstructors, ClosureWriter closures, FieldDeclarationWriter fieldDeclarations, StaticStateWriter staticState, PropertyWriter properties, RedeclarationWriter redeclarations, ConstructorWriter constructors, List<DafnyFile> fileList, BaseWriter baseTypes, RecordWriter records, TypeMemberWriter typeMembers)
 {
     /// <summary>
     /// Translates a class.
@@ -73,6 +75,8 @@ internal sealed class ClassWriter(FrameworkDescription framework, ExternalTypes 
         }
 
         invariantClauses.WriteInvariantDeclarations(Writer, type, NameCounterpart);
+        mutableInvariants.WriteAxiom(Writer, type, NameCounterpart);
+        _ = recovery.Recover(() => untranslatedWrites.CheckWrites(type));
 
         List<InstanceField> StaticFields = DeclarationRules.GetStaticFields(type);
 

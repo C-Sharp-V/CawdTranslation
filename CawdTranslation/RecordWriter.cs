@@ -161,7 +161,7 @@ internal sealed class RecordWriter(DafnyNames names, MethodAnalysis analysis, In
         BodyText.WriteFrame(writer, nameCounterpart);
 
         // The constructor of a with expression on a record with invariants cannot prove the invariant: it states the values of the fields instead.
-        if (invariants.HasInvariants(type))
+        if (invariants.HasInvariants(type) || invariants.GetMutableInvariantTypes(type).Count > 0)
         {
             writer.Indent();
 

@@ -69,6 +69,7 @@ internal sealed partial class StatementWriter
         SemanticModel Model = sources.GetSemanticModel(loop.SyntaxTree);
 
         Writer.Indent();
+        context.Checks?.WriteLoopClauses(loopCounterpart);
 
         if (bounds is not null)
         {
@@ -95,6 +96,7 @@ internal sealed partial class StatementWriter
         IOperation Condition = sources.GetOperation<IOperation>(conditionSyntax);
 
         state.InPlaceCondition = conditionSyntax;
+        state.IsAppliedToThis = true;
 
         try
         {
@@ -112,6 +114,7 @@ internal sealed partial class StatementWriter
         {
             state.LoopPositionTable.Clear();
             state.InPlaceCondition = null;
+            state.IsAppliedToThis = false;
         }
     }
 

@@ -18,8 +18,9 @@ using Microsoft.CodeAnalysis.Operations;
 /// <param name="dependencies">Records the types that the translated code depends on.</param>
 /// <param name="state">The state of the translation of a body.</param>
 /// <param name="tuples">Translates tuples.</param>
+/// <param name="mutableInvariants">Translates the invariants over mutable state.</param>
 /// <param name="valueWriter">Writes the values of expressions.</param>
-internal sealed class FieldWriter(SourceCompilations sources, DafnyNames names, TypeWriter types, ValueHoister hoister, DependencyTracker dependencies, TranslationState state, TupleWriter tuples, IValueWriter valueWriter)
+internal sealed class FieldWriter(SourceCompilations sources, DafnyNames names, TypeWriter types, ValueHoister hoister, DependencyTracker dependencies, TranslationState state, TupleWriter tuples, MutableInvariantWriter mutableInvariants, IValueWriter valueWriter)
 {
     private const string CellValueName = "Value";
 
@@ -59,7 +60,23 @@ internal sealed class FieldWriter(SourceCompilations sources, DafnyNames names, 
             return;
         }
 
-        hoister.WriteRead(writer, field, p => WriteFieldReference(p, field));
+        hoister.WriteRead(writer, field, p => WriteFieldValue(p, field));
+    }
+
+    // The reference to the field, after the axiom of its class for the guarded state of a class with invariants over mutable state.
+    private void WriteFieldValue(DafnyWriter writer, IFieldReferenceOperation field)
+    {
+        DafnyWriter Reference = new();
+
+        WriteFieldReference(Reference, field);
+
+        Counterpart FieldCounterpart = Counterpart.Of(field.Syntax);
+        bool HasOpening = mutableInvariants.TryWriteOpening(writer, mutableInvariants.FindReadType(field.Field), MutableInvariantWriter.GetReceiverText(Reference.Text), field.Instance is IInstanceReferenceOperation, FieldCounterpart);
+
+        writer.Append(Reference);
+
+        if (HasOpening)
+            writer.Write(")", FieldCounterpart);
     }
 
     /// <summary>

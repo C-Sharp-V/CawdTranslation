@@ -95,6 +95,7 @@ internal sealed partial class StatementWriter
                         IsSpanCollection ? $"{Sequence}.{arrays.GetIndexedFunctionName((INamedTypeSymbol)CollectionType, ArrayWriter.LengthGetterName, 0, CollectionLocation)}() as int" :
                         $"|{Sequence}|";
 
+        context.Checks?.WriteLoopCheck(ForeachCounterpart);
         Writer.WriteText($"while {Index} < {Length}", ForeachCounterpart);
         Writer.WriteLine();
         WriteInvariantClauses(context, statement, InvariantList, HasPositionBounds(statement, InvariantList) ? $"0 <= {Index} <= {Length}" : null, ForeachCounterpart);
@@ -130,8 +131,11 @@ internal sealed partial class StatementWriter
                 tuples.WriteDeconstructionTargets(context, OperationRules.GetTargetTuple(sources.GetOperation<IOperation>(Deconstructed.Variable)), Item, ElementType);
             }
 
+            context.Checks?.WriteThisFacts(ForeachCounterpart);
             BodyText.WriteJumpTargetBody(context, new JumpTarget(JumpTargetKind.Loop, 0, HasHoistedCondition: false), () => WriteStatements(context, BodyList));
+            context.Checks?.WriteLoopCheck(ForeachCounterpart);
         });
+        context.Checks?.WriteThisFacts(ForeachCounterpart);
         Writer.Unindent();
         Writer.Write("}", ForeachCounterpart);
         Writer.WriteLine();
@@ -334,6 +338,8 @@ internal sealed partial class StatementWriter
             _ = parts.WriteThrowingCall(context, TypeRules.GetResultType(method), call, counterpart);
             return;
         }
+
+        context.Checks?.WriteCallCheck(counterpart);
 
         if (TypeRules.GetResultType(method) is not null)
             context.Writer.WriteText("var _ := ", counterpart);

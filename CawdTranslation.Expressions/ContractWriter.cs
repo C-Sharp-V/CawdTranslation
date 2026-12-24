@@ -21,8 +21,9 @@ using Microsoft.CodeAnalysis.Operations;
 /// <param name="state">The state of the translation of a body.</param>
 /// <param name="fields">Translates the accesses to fields and to boxed variables.</param>
 /// <param name="invariantClauses">Translates the invariants of classes and structures to clauses, and to the subset types and the conversion function that carry them.</param>
+/// <param name="mutableInvariants">Translates the invariants over mutable state.</param>
 /// <param name="valueWriter">Writes the values of expressions.</param>
-internal sealed class ContractWriter(DafnyNames names, ContractConditions conditions, MethodAnalysis analysis, CallParts parts, ErrorRecovery recovery, DependencyTracker dependencies, TranslationState state, FieldWriter fields, InvariantWriter invariantClauses, IValueWriter valueWriter)
+internal sealed class ContractWriter(DafnyNames names, ContractConditions conditions, MethodAnalysis analysis, CallParts parts, ErrorRecovery recovery, DependencyTracker dependencies, TranslationState state, FieldWriter fields, InvariantWriter invariantClauses, MutableInvariantWriter mutableInvariants, IValueWriter valueWriter)
 {
     private const string DisallowNullAttributeName = "DisallowNullAttribute";
     private const string NotNullWhenAttributeName = "NotNullWhenAttribute";
@@ -36,7 +37,7 @@ internal sealed class ContractWriter(DafnyNames names, ContractConditions condit
     private const string NotNullText = " != null";
     private const string NullableAttributeNamespace = "System.Diagnostics.CodeAnalysis";
 
-    // Whether the postconditions being written are those of a function, which has no old state.
+    // Whether the conditions being written are those of a function, which has no old state, and can be called while an instance is unchecked.
     private bool IsWritingFunctionContract;
 
     // The code member whose condition is being written, or null outside a condition.
@@ -65,14 +66,27 @@ internal sealed class ContractWriter(DafnyNames names, ContractConditions condit
     /// </summary>
     /// <param name="writer">The writer.</param>
     /// <param name="member">The code member.</param>
-    public void WriteRequiresClauses(DafnyWriter writer, IMethodSymbol member)
+    /// <param name="isFunction">Whether the clauses are those of a function.</param>
+    public void WriteRequiresClauses(DafnyWriter writer, IMethodSymbol member, bool isFunction = false)
     {
         // The Dafny constructors cannot use this in a requires clause, and their body methods get the invariant after their facts.
         if (member.MethodKind != MethodKind.Constructor)
             invariantClauses.WriteThisInvariantClause(writer, member);
 
-        foreach (BoundCondition Condition in conditions.GetPreconditions(member))
-            _ = recovery.Recover(() => WriteClause(writer, InvariantWriter.RequiresKeyword, Condition, GetParameterWriters(member, Condition, isPostcondition: false, isThrowing: false), returnValue: null, thisReplacement: null, isGuarded: false));
+        if (isFunction)
+            mutableInvariants.WriteFunctionClause(writer, member);
+
+        IsWritingFunctionContract = isFunction;
+
+        try
+        {
+            foreach (BoundCondition Condition in conditions.GetPreconditions(member))
+                _ = recovery.Recover(() => WriteClause(writer, InvariantWriter.RequiresKeyword, Condition, GetParameterWriters(member, Condition, isPostcondition: false, isThrowing: false), returnValue: null, thisReplacement: null, isGuarded: false));
+        }
+        finally
+        {
+            IsWritingFunctionContract = false;
+        }
 
         // Constructors get no clause from nullable analysis attributes.
         if (member.MethodKind != MethodKind.Constructor)
@@ -236,7 +250,16 @@ internal sealed class ContractWriter(DafnyNames names, ContractConditions condit
         if (isGuarded)
             writer.WriteText("result.Normal? ==> (", AttributeCounterpart);
 
-        WriteCondition(writer, condition, parameterList, returnValue, thisReplacement);
+        state.IsInMethodClause = !IsWritingFunctionContract;
+
+        try
+        {
+            WriteCondition(writer, condition, parameterList, returnValue, thisReplacement);
+        }
+        finally
+        {
+            state.IsInMethodClause = false;
+        }
 
         if (isGuarded)
             writer.Write(")", AttributeCounterpart);

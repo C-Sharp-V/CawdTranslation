@@ -92,6 +92,7 @@ internal sealed class InitializerWriter(SourceCompilations sources, DafnyNames n
         Creation.Write(".", TypeCounterpart);
         Creation.Write(names.GetName(IdentifierKind.Constructor, InitializerConstructors.GetConstructorId(constructor.OriginalDefinition, InitMembers), type.Name, CreationLocation), TypeCounterpart);
         argumentLists.WriteArguments(Creation, creation.Arguments, TypeCounterpart, InitValues, InitNames);
+        Context.Checks?.WriteCallCheck(CreationCounterpart);
 
         DafnyWriter Temporary = hoister.WriteValueTemporary(Context, Creation, type, CreationCounterpart, CreationLocation);
 
@@ -136,6 +137,7 @@ internal sealed class InitializerWriter(SourceCompilations sources, DafnyNames n
             parts.WriteStaticPrefix(Creation, type, TypeCounterpart, CreationLocation);
             Creation.Write(names.GetName(IdentifierKind.Constructor, Identifiers.GetMemberId(constructor.OriginalDefinition), type.Name, CreationLocation), TypeCounterpart);
             argumentLists.WriteArguments(Creation, creation.Arguments, TypeCounterpart);
+            Context.Checks?.WriteCallCheck(CreationCounterpart);
         }
 
         DafnyWriter Temporary = hoister.WriteValueTemporary(Context, Creation, type, CreationCounterpart, CreationLocation);
@@ -208,7 +210,8 @@ internal sealed class InitializerWriter(SourceCompilations sources, DafnyNames n
 
             Variable.Append(Prefix);
             Variable.Write(names.GetFieldName(Field.OriginalDefinition), MemberCounterpart);
-            targets.WriteStore(context, Variable, Prefix, property: null, hoister.TranslateValue(context, assignment.Value, isDirect: true), MemberCounterpart, MemberCounterpart);
+            targets.AddFieldTarget(Variable, Field);
+            targets.WriteStore(context, Variable, Prefix, property: null, hoister.TranslateValue(context, assignment.Value, isDirect: targets.IsDirectTarget(Variable)), MemberCounterpart, MemberCounterpart);
         }
         else
         {

@@ -120,6 +120,8 @@ internal sealed class CollectionWriter(FrameworkDescription framework, DafnyName
             return;
         }
 
+        context.Checks?.WriteCallCheck(counterpart);
+
         if (!method.ReturnsVoid)
             context.Writer.WriteText("var _ := ", counterpart);
 
@@ -258,6 +260,7 @@ internal sealed class CollectionWriter(FrameworkDescription framework, DafnyName
         Creation.Write(".", counterpart);
         Creation.Write(names.GetName(IdentifierKind.Constructor, Identifiers.GetMemberId(Constructor.OriginalDefinition), type.Name, CreationLocation), counterpart);
         Creation.WriteText("()", counterpart);
+        Context.Checks?.WriteCallCheck(counterpart);
 
         DafnyWriter Temporary = hoister.WriteValueTemporary(Context, Creation, type.WithNullableAnnotation(NullableAnnotation.NotAnnotated), counterpart, CreationLocation);
 

@@ -58,6 +58,18 @@ internal sealed class TranslationState
     public SyntaxNode? InPlaceCondition { get; set; }
 
     /// <summary>
+    /// Gets or sets a value indicating whether the condition being written is that of a clause of a method or a constructor, evaluated on entry or at exit, where
+    /// the invariants over mutable state hold.
+    /// </summary>
+    public bool IsInMethodClause { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the axioms of the invariants over mutable state are applied to <c>this</c> in the expression being written, such as
+    /// the condition of a loop, rather than with statements before it.
+    /// </summary>
+    public bool IsAppliedToThis { get; set; }
+
+    /// <summary>
     /// Creates the name of a new bound variable of a LINQ translation, <c>i_</c> followed by its number in the body or the function being written.
     /// </summary>
     /// <returns>The name.</returns>

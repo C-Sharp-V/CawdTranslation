@@ -20,8 +20,10 @@ using Microsoft.CodeAnalysis.Operations;
 /// <param name="fields">Translates the accesses to fields.</param>
 /// <param name="annotationSignatures">Finds the methods that have a dispatcher.</param>
 /// <param name="argumentLists">Translates the receivers, the type arguments and the arguments of calls.</param>
+/// <param name="contracts">Translates contracts to clauses.</param>
+/// <param name="mutableInvariants">Translates the invariants over mutable state.</param>
 /// <param name="valueWriter">Writes the values of expressions.</param>
-internal sealed class TargetWriter(DafnyNames names, MemberResolver members, MethodAnalysis analysis, BoxedVariables boxed, ValueHoister hoister, CallParts parts, ArrayWriter arrays, FieldWriter fields, AnnotationSignatures annotationSignatures, ArgumentWriter argumentLists, IValueWriter valueWriter)
+internal sealed class TargetWriter(DafnyNames names, MemberResolver members, MethodAnalysis analysis, BoxedVariables boxed, ValueHoister hoister, CallParts parts, ArrayWriter arrays, FieldWriter fields, AnnotationSignatures annotationSignatures, ArgumentWriter argumentLists, ContractWriter contracts, MutableInvariantWriter mutableInvariants, IValueWriter valueWriter)
 {
     // The prefixes of property targets accessed through base, whose virtual or overriding accessors are called with their implementation method.
     private readonly HashSet<DafnyWriter> BasePrefixSet = [];
@@ -31,6 +33,9 @@ internal sealed class TargetWriter(DafnyNames names, MemberResolver members, Met
 
     // The receivers of extension property targets, given as the first argument of the calls of their accessors.
     private readonly Dictionary<DafnyWriter, DafnyWriter> ExtensionReceiverTable = [];
+
+    // The classes of the field targets that are in the guarded state of a class with invariants over mutable state.
+    private readonly Dictionary<DafnyWriter, INamedTypeSymbol> GuardedTargetTable = [];
 
     /// <summary>
     /// Translates the target of an assignment: a local variable, an out or ref parameter, a field that is not readonly, or a property with a set accessor.
@@ -84,6 +89,7 @@ internal sealed class TargetWriter(DafnyNames names, MemberResolver members, Met
                 Hoisted.Append(Receiver);
                 Hoisted.Write(".", TargetCounterpart);
                 Hoisted.Write(names.GetFieldName(Field.Field.OriginalDefinition), TargetCounterpart);
+                AddFieldTarget(Hoisted, Field.Field);
                 return Hoisted;
             case IPropertyReferenceOperation Property:
                 property = Property.Property;
@@ -98,12 +104,37 @@ internal sealed class TargetWriter(DafnyNames names, MemberResolver members, Met
         DafnyWriter Fragment = new();
 
         if (target is IFieldReferenceOperation Reference)
+        {
             fields.WriteFieldReference(Fragment, Reference);
+            AddFieldTarget(Fragment, Reference.Field);
+        }
         else
+        {
             valueWriter.WriteValue(Fragment, target);
+        }
 
         return Fragment;
     }
+
+    /// <summary>
+    /// Records that a translated target is a field, whose assignments are checked if the class of the field has invariants over mutable state.
+    /// </summary>
+    /// <param name="target">The translated field.</param>
+    /// <param name="field">The field.</param>
+    public void AddFieldTarget(DafnyWriter target, IFieldSymbol field)
+    {
+        if (mutableInvariants.FindGuardedType(field) is INamedTypeSymbol Type)
+            GuardedTargetTable[target] = Type;
+    }
+
+    /// <summary>
+    /// Gets whether the assigned value can be a call in a direct position: the target is a variable, or a field whose assignments are not checked. The call of a
+    /// checked assignment is hoisted, since the invariants apply after the call, but not after the assignment.
+    /// </summary>
+    /// <param name="variable">The translated variable or field, or <see langword="null"/> for a property.</param>
+    /// <returns><see langword="true"/> if the call can be in a direct position; otherwise, <see langword="false"/>.</returns>
+    public bool IsDirectTarget(DafnyWriter? variable)
+        => variable is not null && !GuardedTargetTable.ContainsKey(variable);
 
     /// <summary>
     /// Translates the value of a target, read in the translation of a compound assignment, an increment or a decrement.
@@ -132,20 +163,27 @@ internal sealed class TargetWriter(DafnyNames names, MemberResolver members, Met
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedElementAccess, $"The element of {property.ContainingType.ToDisplayString()} is read, but its get accessor is not a framework function.", location);
 
         DafnyWriter Read = new();
+        string ReceiverText = MutableInvariantWriter.GetReceiverText(prefix.Text);
+        bool HasOpening = !property.IsStatic && mutableInvariants.TryWriteOpening(Read, mutableInvariants.FindReadType(Getter), ReceiverText, isThis: prefix.IsEmpty || ReceiverText == "this", counterpart);
 
         Read.Append(prefix);
         Read.Write(GetAccessorName(Getter, prefix, location), counterpart);
         argumentLists.WriteAccessorTypeArguments(Read, Getter, counterpart, location);
         WriteAccessorArguments(Read, prefix, value: null, counterpart);
 
+        if (HasOpening)
+            Read.Write(")", counterpart);
+
         if (property.IsIndexer || analysis.IsPureGetterRead(Getter))
             return Read;
 
         IMethodSymbol Resolved = members.ResolveMember(Getter, location);
 
-        return analysis.CanThrow(Resolved)
-            ? parts.WriteThrowingCall(context, Getter.ReturnType, Read, counterpart)
-            : hoister.WriteValueTemporary(context, Read, Getter.ReturnType, counterpart, location);
+        if (analysis.CanThrow(Resolved))
+            return parts.WriteThrowingCall(context, Getter.ReturnType, Read, counterpart);
+
+        context.Checks?.WriteCallCheck(counterpart);
+        return hoister.WriteValueTemporary(context, Read, Getter.ReturnType, counterpart, location);
     }
 
     /// <summary>
@@ -168,10 +206,24 @@ internal sealed class TargetWriter(DafnyNames names, MemberResolver members, Met
 
         if (variable is not null)
         {
-            Writer.Append(variable);
-            Writer.WriteText(" := ", operatorCounterpart);
-            Writer.Append(value);
-            BodyText.EndStatement(Writer, semicolon);
+            if (GuardedTargetTable.TryGetValue(variable, out INamedTypeSymbol? GuardedType))
+                WriteGuardedAssignment(context, GuardedType, variable, value, operatorCounterpart, semicolon);
+            else
+                WriteVariableAssignment(Writer, variable, value, operatorCounterpart, semicolon);
+
+            return;
+        }
+
+        // The assignment of an auto-property whose assignments are checked bypasses its accessor, which has no method.
+        if (property is not null && mutableInvariants.FindGuardedType(property) is INamedTypeSymbol PropertyType)
+        {
+            DafnyWriter BackingField = new();
+            ISymbol Member = members.ResolveMember(property.SetMethod ?? throw new InvalidOperationException("The property has no set accessor."), Location.None).AssociatedSymbol ?? property;
+
+            BackingField.Append(prefix);
+            BackingField.Write(names.GetFieldName(Member.OriginalDefinition), operatorCounterpart);
+            contracts.WriteBypassedAsserts(Writer, Member.OriginalDefinition, value);
+            WriteGuardedAssignment(context, PropertyType, BackingField, value, operatorCounterpart, semicolon);
             return;
         }
 
@@ -183,6 +235,7 @@ internal sealed class TargetWriter(DafnyNames names, MemberResolver members, Met
             Call.Append(prefix);
             Call.Write(SpanWriter.SetItemName, operatorCounterpart);
             WriteAccessorArguments(Call, prefix, value, operatorCounterpart);
+            context.Checks?.WriteCallCheck(operatorCounterpart);
             Writer.Append(Call);
             BodyText.EndStatement(Writer, semicolon);
             return;
@@ -201,8 +254,25 @@ internal sealed class TargetWriter(DafnyNames names, MemberResolver members, Met
             return;
         }
 
+        context.Checks?.WriteCallCheck(operatorCounterpart);
         Writer.Append(Call);
         BodyText.EndStatement(Writer, semicolon);
+    }
+
+    private static void WriteVariableAssignment(DafnyWriter writer, DafnyWriter variable, DafnyWriter value, Counterpart operatorCounterpart, Counterpart semicolon)
+    {
+        writer.Append(variable);
+        writer.WriteText(" := ", operatorCounterpart);
+        writer.Append(value);
+        BodyText.EndStatement(writer, semicolon);
+    }
+
+    // The assignment of a field of the guarded state of a class, whose instance is then unchecked.
+    private static void WriteGuardedAssignment(BodyContext context, INamedTypeSymbol type, DafnyWriter field, DafnyWriter value, Counterpart operatorCounterpart, Counterpart semicolon)
+    {
+        IInvariantChecks Checks = context.Checks ?? throw new InvalidOperationException($"The assignment of {field.Text} is not expected in {context.Method.ToDisplayString()}.");
+
+        Checks.WriteAssignment(type, MutableInvariantWriter.GetReceiverText(field.Text), operatorCounterpart, () => WriteVariableAssignment(context.Writer, field, value, operatorCounterpart, semicolon));
     }
 
     // The receiver of a property that is assigned, followed by a dot, hoisted if it is not this, a parameter or a local variable.

@@ -112,7 +112,7 @@ internal sealed class MethodWriter(DafnyNames names, MethodAnalysis analysis, Co
         writer.WriteText(": ", nameCounterpart);
         functions.WriteFunctionResultType(writer, method.ReturnType, Counterpart.Of(syntax.ReturnType), syntax.ReturnType.GetLocation(), method, nameCounterpart);
         writer.WriteLine();
-        contracts.WriteRequiresClauses(writer, method);
+        contracts.WriteRequiresClauses(writer, method, isFunction: true);
         functions.WriteFunctionTail(writer, method, analysis.IsStateFreePureMethod(method), nameCounterpart);
         functions.WritePureMethodBody(writer, method, nameCounterpart);
     }

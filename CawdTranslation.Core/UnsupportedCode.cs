@@ -629,12 +629,12 @@ public enum UnsupportedCode
     BypassedAccessorPreconditionWithThis = 6005,
 
     /// <summary>
-    /// Not supported: an invariant whose condition reads mutable state through another value, such as the number of elements of a list.
+    /// Not supported: an invariant whose condition reads the mutable state of another value, such as the number of elements of a list.
     /// </summary>
     InvariantReadsMutableState = 6006,
 
     /// <summary>
-    /// Not supported: a class with invariants used as a bound of a type parameter.
+    /// Not supported: a class with immutable invariants used as a bound of a type parameter.
     /// </summary>
     InvariantTypeAsBound = 6007,
 
@@ -672,4 +672,9 @@ public enum UnsupportedCode
     /// Not supported: a loop invariant that uses a local variable that is not in scope at the head of the loop, such as the iteration variable of the <see langword="foreach"/> statement.
     /// </summary>
     LoopInvariantOutOfScope = 6014,
+
+    /// <summary>
+    /// Not supported: an assignment, in code that is not translated, of the state read by an invariant over mutable state.
+    /// </summary>
+    UncheckedInvariantWrite = 6015,
 }

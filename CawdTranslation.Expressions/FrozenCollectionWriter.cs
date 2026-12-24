@@ -42,6 +42,7 @@ internal sealed class FrozenCollectionWriter(ValueHoister hoister, CallParts par
         if (Method.Name == LinqRules.ToFrozenSetName)
         {
             ValueText.WriteParts(Call, NameCounterpart, "FrozenSetOf(", Source, ")");
+            Context.Checks?.WriteCallCheck(NameCounterpart);
             writer.Append(Context.DirectOperation == invocation ? Call : hoister.WriteValueTemporary(Context, Call, Type, NameCounterpart, CreationLocation));
             return;
         }
