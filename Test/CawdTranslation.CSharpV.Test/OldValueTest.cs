@@ -63,6 +63,41 @@ internal class OldValueTest
     }
 
     [Test]
+    public void TestMutableInvariant()
+    {
+        const string Source = """
+            namespace Sample;
+
+            /// <invariant condition="Balance &gt;= 0"/>
+            public class Account
+            {
+                /// <nothrow/>
+                public int Balance { get; private set; }
+
+                /// <precondition condition="amount &gt; 0 &amp;&amp; amount &lt;= int.MaxValue - Balance" cref="System.ArgumentException"/>
+                /// <postcondition condition="Balance == old Balance + amount"/>
+                /// <nothrow/>
+                public void Deposit(int amount)
+                {
+                    Balance += amount;
+                }
+
+                /// <precondition condition="amount &gt; 0 &amp;&amp; amount &lt;= Balance" cref="System.ArgumentException"/>
+                /// <postcondition condition="Balance == old Balance - amount"/>
+                /// <nothrow/>
+                public void Withdraw(int amount)
+                {
+                    Balance -= amount;
+                }
+            }
+            """;
+
+        TranslationResult Result = CSharpVProgram.AssertVerifies(Source);
+
+        Assert.That(Result.DafnyFiles[0].Content, Does.Contain(OldText));
+    }
+
+    [Test]
     public void TestRefParameter()
     {
         const string Source = """

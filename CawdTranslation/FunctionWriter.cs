@@ -54,7 +54,7 @@ internal sealed class FunctionWriter(DafnyNames names, ContractConditions condit
         writer.WriteText("(): ", NameCounterpart);
         WriteFunctionResultType(writer, type, typeSyntax is null ? NameCounterpart : Counterpart.Of(typeSyntax), identifier.GetLocation(), getter, NameCounterpart);
         writer.WriteLine();
-        contracts.WriteRequiresClauses(writer, getter);
+        contracts.WriteRequiresClauses(writer, getter, isFunction: true);
         WriteFunctionTail(writer, getter, isStateFree, NameCounterpart);
     }
 

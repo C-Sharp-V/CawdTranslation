@@ -26,8 +26,9 @@ using Microsoft.CodeAnalysis.Operations;
 /// <param name="fields">Translates the accesses to fields.</param>
 /// <param name="annotationSignatures">Finds the methods that have a dispatcher.</param>
 /// <param name="argumentLists">Translates the receivers, the type arguments and the arguments of calls.</param>
+/// <param name="mutableInvariants">Translates the invariants over mutable state.</param>
 /// <param name="valueWriter">Writes the values of expressions.</param>
-internal sealed class MethodCallWriter(DafnyNames names, MemberResolver members, MethodAnalysis analysis, TypeWriter types, ValueHoister hoister, CallParts parts, ReferenceArgumentWriter referenceCalls, NullableWriter nullables, ArrayWriter arrays, LocalFunctionCaptures captures, FieldWriter fields, AnnotationSignatures annotationSignatures, ArgumentWriter argumentLists, IValueWriter valueWriter)
+internal sealed class MethodCallWriter(DafnyNames names, MemberResolver members, MethodAnalysis analysis, TypeWriter types, ValueHoister hoister, CallParts parts, ReferenceArgumentWriter referenceCalls, NullableWriter nullables, ArrayWriter arrays, LocalFunctionCaptures captures, FieldWriter fields, AnnotationSignatures annotationSignatures, ArgumentWriter argumentLists, MutableInvariantWriter mutableInvariants, IValueWriter valueWriter)
 {
     /// <summary>
     /// Writes a call in place: <c>&lt;&lt;receiver&gt;&gt;.&lt;&lt;#name&gt;&gt;&lt;&lt;typeArguments&gt;&gt;(&lt;&lt;arguments&gt;&gt;)</c>, or <c>&lt;&lt;#type&gt;&gt;.&lt;&lt;#name&gt;&gt;</c> for a static method.
@@ -39,7 +40,36 @@ internal sealed class MethodCallWriter(DafnyNames names, MemberResolver members,
     /// <param name="syntax">The call in the source.</param>
     /// <param name="receiver">The translated receiver, which replaces <paramref name="instance"/>, such as the temporary variable of a collection initializer.</param>
     public void WriteCall(DafnyWriter writer, IOperation? instance, IMethodSymbol method, ImmutableArray<IArgumentOperation> arguments, SyntaxNode syntax, DafnyWriter? receiver = null)
+        => WriteCall(writer, instance, method, arguments, syntax, receiver, out _);
+
+    /// <summary>
+    /// Writes the call of a function in place, after the axiom of the class of the receiver if the function reads the state of its invariants over mutable state.
+    /// </summary>
+    /// <param name="writer">The writer.</param>
+    /// <param name="instance">The receiver, or <see langword="null"/> for a static method.</param>
+    /// <param name="method">The called getter or pure method.</param>
+    /// <param name="arguments">The arguments.</param>
+    /// <param name="syntax">The call in the source.</param>
+    public void WriteFunctionCall(DafnyWriter writer, IOperation? instance, IMethodSymbol method, ImmutableArray<IArgumentOperation> arguments, SyntaxNode syntax)
     {
+        Counterpart CallCounterpart = Counterpart.Of(syntax);
+        INamedTypeSymbol? InvariantType = method.IsStatic ? null : mutableInvariants.FindReadType(method);
+        DafnyWriter Call = new();
+
+        WriteCall(Call, instance, method, arguments, syntax, receiver: null, out string ReceiverText);
+
+        bool HasOpening = mutableInvariants.TryWriteOpening(writer, InvariantType, ReceiverText, instance is null or IInstanceReferenceOperation, CallCounterpart);
+
+        writer.Append(Call);
+
+        if (HasOpening)
+            writer.Write(")", CallCounterpart);
+    }
+
+    private void WriteCall(DafnyWriter writer, IOperation? instance, IMethodSymbol method, ImmutableArray<IArgumentOperation> arguments, SyntaxNode syntax, DafnyWriter? receiver, out string receiverText)
+    {
+        receiverText = string.Empty;
+
         if (method.MethodKind == MethodKind.LocalFunction)
         {
             WriteLocalFunctionCall(writer, method, syntax, arguments);
@@ -62,7 +92,12 @@ internal sealed class MethodCallWriter(DafnyNames names, MemberResolver members,
         else
         {
             parts.CheckExternalReceiver(instance?.Type, method, CallLocation);
-            argumentLists.WriteReceiver(writer, instance, method.ContainingType, NameCounterpart, out IsBase);
+
+            DafnyWriter Prefix = new();
+
+            argumentLists.WriteReceiver(Prefix, instance, method.ContainingType, NameCounterpart, out IsBase);
+            writer.Append(Prefix);
+            receiverText = MutableInvariantWriter.GetReceiverText(Prefix.Text);
         }
 
         // A method whose dispatcher has the types of the method it implements is called directly with its own types, unless it can be overridden.
@@ -114,6 +149,7 @@ internal sealed class MethodCallWriter(DafnyNames names, MemberResolver members,
         // The call that creates a task is written in place, and its exception is tested when the task is awaited.
         if (Context.DeferredCall == call)
         {
+            Context.Checks?.WriteCallCheck(CallCounterpart);
             Context.DeferredMethod = method;
             writer.Append(callFragment);
         }
@@ -121,13 +157,10 @@ internal sealed class MethodCallWriter(DafnyNames names, MemberResolver members,
         {
             writer.Append(parts.WriteThrowingCall(Context, ResultType, callFragment, CallCounterpart));
         }
-        else if (Context.DirectOperation == call || ResultType is null)
-        {
-            writer.Append(callFragment);
-        }
         else
         {
-            writer.Append(hoister.WriteValueTemporary(Context, callFragment, ResultType, CallCounterpart, call.Syntax.GetLocation()));
+            Context.Checks?.WriteCallCheck(CallCounterpart);
+            writer.Append(Context.DirectOperation == call || ResultType is null ? callFragment : hoister.WriteValueTemporary(Context, callFragment, ResultType, CallCounterpart, call.Syntax.GetLocation()));
         }
     }
 
@@ -183,7 +216,7 @@ internal sealed class MethodCallWriter(DafnyNames names, MemberResolver members,
 
         if (analysis.IsPureGetterRead(Getter))
         {
-            hoister.WriteRead(writer, property, p => WriteCall(p, property.Instance, Getter, [], property.Syntax));
+            hoister.WriteRead(writer, property, p => WriteFunctionCall(p, property.Instance, Getter, [], property.Syntax));
             return;
         }
 

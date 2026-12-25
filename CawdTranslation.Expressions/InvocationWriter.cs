@@ -110,7 +110,7 @@ internal sealed class InvocationWriter(FrameworkDescription framework, SourceCom
 
         if (members.IsFrameworkFunction(invocation.TargetMethod) || analysis.IsPureMethod(Method))
         {
-            hoister.WriteRead(writer, invocation, p => methodCalls.WriteCall(p, invocation.Instance, invocation.TargetMethod, invocation.Arguments, invocation.Syntax));
+            hoister.WriteRead(writer, invocation, p => methodCalls.WriteFunctionCall(p, invocation.Instance, invocation.TargetMethod, invocation.Arguments, invocation.Syntax));
             return;
         }
 
@@ -202,6 +202,8 @@ internal sealed class InvocationWriter(FrameworkDescription framework, SourceCom
         argumentLists.WriteArguments(Creation, creation.Arguments, TypeCounterpart);
 
         BodyContext Context = hoister.GetCurrentBody(creation);
+
+        Context.Checks?.WriteCallCheck(Counterpart.Of(creation.Syntax));
 
         if (Context.DirectOperation == creation)
             writer.Append(Creation);

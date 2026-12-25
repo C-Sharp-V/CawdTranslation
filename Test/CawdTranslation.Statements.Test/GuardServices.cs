@@ -20,8 +20,9 @@ internal sealed class GuardServices : IValueWriter, IDeclarationGenerator, IDisp
         ExternalTypes Externals = new(Framework, Sources, isBuildingFramework: false);
         DependencyTracker Dependencies = new(Sources, new TranslationProgress(null));
         MemberResolver Members = new(Framework, Sources, Externals, Excluded, this);
-        MethodAnalysis Analysis = new(Framework, Sources, Externals, Excluded, Names, new CatalogContracts(Framework, Sources, Externals), new ContractConditions(Sources, new ErrorRecovery()), Members, State);
-        TypeWriter Types = new(new TranslatorOptions(), Framework, Sources, Names, Analysis, new InvariantConditions(Sources, Analysis), Dependencies);
+        ContractConditions Conditions = new(Sources, new ErrorRecovery());
+        MethodAnalysis Analysis = new(Framework, Sources, Externals, Excluded, Names, new CatalogContracts(Framework, Sources, Externals), Conditions, Members, State);
+        TypeWriter Types = new(new TranslatorOptions(), Framework, Sources, Names, Analysis, new InvariantConditions(Sources, Analysis, Conditions), Dependencies);
         CallParts Parts = new(Framework, Names, Members, Types, Dependencies);
         ValueHoister Hoister = new(Sources, Names, Members, Analysis, Types, new BoxedVariables(Sources), State, this);
 

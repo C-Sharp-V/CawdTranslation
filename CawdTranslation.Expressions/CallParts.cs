@@ -93,6 +93,7 @@ internal sealed class CallParts(FrameworkDescription framework, DafnyNames names
         DafnyWriter Main = context.Writer;
         string Temporary = context.CreateTemporary();
 
+        context.Checks?.WriteCallCheck(counterpart);
         BodyText.WriteTemporary(context, Temporary, p => WriteOutcomeOf(p, returnType, counterpart), call, counterpart);
         Main.WriteText($"if {Temporary}.Thrown?", counterpart);
         Main.WriteLine();

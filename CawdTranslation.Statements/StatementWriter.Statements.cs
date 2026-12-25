@@ -240,11 +240,14 @@ internal sealed partial class StatementWriter(SourceCompilations sources, DafnyN
         Writer.Write("{", open);
         Writer.WriteLine();
         Writer.Indent();
+        context.Checks?.WriteThisFacts(open);
         BodyText.WriteJumpTargetBody(context, target, () => WriteStatements(context, statements));
         writeEnd();
+        context.Checks?.WriteLoopCheck(close);
         Writer.Unindent();
         Writer.Write("}", close);
         Writer.WriteLine();
+        context.Checks?.WriteThisFacts(close);
     }
 
     // while <<condition>> { <<body>> }, without a decreases clause.
@@ -254,6 +257,7 @@ internal sealed partial class StatementWriter(SourceCompilations sources, DafnyN
         List<StatementSyntax> BodyList = GetLoopStatements(statement.Statement, isDo: false, out List<InvocationExpressionSyntax> InvariantList);
         DafnyWriter Condition = TranslateLoopCondition(context, statement.Condition, out int FirstTemporary, out bool IsHoisted);
 
+        context.Checks?.WriteLoopCheck(Counterpart.Of(statement.WhileKeyword));
         Writer.Write("while", Counterpart.Of(statement.WhileKeyword));
         Writer.WriteSpace();
         Writer.Append(Condition);
@@ -286,6 +290,7 @@ internal sealed partial class StatementWriter(SourceCompilations sources, DafnyN
 
         DafnyWriter Condition = TranslateLoopCondition(context, statement.Condition, out int FirstTemporary, out bool IsHoisted);
 
+        context.Checks?.WriteLoopCheck(DoCounterpart);
         Writer.Write("while", DoCounterpart);
         Writer.WriteSpace();
         Writer.Append(Condition);
@@ -327,6 +332,7 @@ internal sealed partial class StatementWriter(SourceCompilations sources, DafnyN
 
         DafnyWriter? Condition = statement.Condition is ExpressionSyntax ConditionSyntax ? TranslateLoopCondition(context, ConditionSyntax, out FirstTemporary, out IsHoisted) : null;
 
+        context.Checks?.WriteLoopCheck(ForCounterpart);
         Writer.Write("while", ForCounterpart);
         Writer.WriteSpace();
 
@@ -403,6 +409,7 @@ internal sealed partial class StatementWriter(SourceCompilations sources, DafnyN
 
         string Text = Target.Kind == JumpTargetKind.FirstIteration ? $"break dc_{Target.Number.ToString(CultureInfo.InvariantCulture)};" : "continue;";
 
+        context.Checks?.WriteLoopCheck(Counterpart.Of(statement));
         context.Writer.WriteText(Text, Counterpart.Of(statement));
         context.Writer.WriteLine();
     }
@@ -413,7 +420,19 @@ internal sealed partial class StatementWriter(SourceCompilations sources, DafnyN
     {
         firstTemporary = context.TemporaryCount;
 
-        DafnyWriter Condition = hoister.TranslateValue(context, sources.GetOperation<IOperation>(condition));
+        // The condition is evaluated at the head of the loop, where no statement can apply the invariants over mutable state.
+        state.IsAppliedToThis = true;
+
+        DafnyWriter Condition;
+
+        try
+        {
+            Condition = hoister.TranslateValue(context, sources.GetOperation<IOperation>(condition));
+        }
+        finally
+        {
+            state.IsAppliedToThis = false;
+        }
 
         isHoisted = context.TemporaryCount != firstTemporary;
         return Condition;

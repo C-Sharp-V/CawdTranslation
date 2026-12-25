@@ -219,9 +219,11 @@ internal sealed partial class SequenceWriter
         string Element = context.CreateTemporary();
         bool WasReassigning = context.IsReassigning;
 
+        context.Checks?.WriteLoopCheck(counterpart);
         Main.WriteText($"while {index} < |{sequence}|", counterpart);
         Main.WriteLine();
         Main.Indent();
+        context.Checks?.WriteLoopClauses(counterpart);
         Main.WriteText($"invariant 0 <= {index} <= |{sequence}|", counterpart);
         Main.WriteLine();
 
@@ -252,7 +254,9 @@ internal sealed partial class SequenceWriter
             Main.WriteLine();
             Main.WriteText($"{index} := {index} + 1;", counterpart);
             Main.WriteLine();
+            context.Checks?.WriteThisFacts(counterpart);
             WriteStages(context, call, isQuery, stageList, 0, functionTable, contained, Element, elementType, result, counterpart);
+            context.Checks?.WriteLoopCheck(counterpart);
         }
         finally
         {
@@ -262,6 +266,7 @@ internal sealed partial class SequenceWriter
         Main.Unindent();
         Main.Write("}", counterpart);
         Main.WriteLine();
+        context.Checks?.WriteThisFacts(counterpart);
     }
 
     // The value of a stateful LINQ call: the result, converted for Count, or the function of Sum or MaxBy applied to the collected elements.

@@ -1,5 +1,6 @@
 namespace CSharpV.Cawd.Translation.Core;
 
+using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Text;
@@ -30,6 +31,11 @@ internal sealed class DafnyWriter
     /// Gets the text written so far.
     /// </summary>
     public string Text => Content.ToString();
+
+    /// <summary>
+    /// Gets or sets the action executed once, after the next line is written, or <see langword="null"/> if there is none.
+    /// </summary>
+    public Action? NextLineAction { get; set; }
 
     /// <summary>
     /// Writes a token, preceded by the indentation if it begins a line.
@@ -105,6 +111,11 @@ internal sealed class DafnyWriter
     {
         _ = Content.Append(LineBreak);
         IsAtLineStart = true;
+
+        Action? Next = NextLineAction;
+
+        NextLineAction = null;
+        Next?.Invoke();
     }
 
     /// <summary>

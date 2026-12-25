@@ -22,8 +22,9 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 /// <param name="externalValues">Translates the values of the exact types.</param>
 /// <param name="methodParts">Translates the parts of methods: type parameters, return values and bodies, with the methods of the local functions that they declare.</param>
 /// <param name="functions">Translates the parts of the functions of pure getters and pure methods.</param>
+/// <param name="mutableInvariants">Translates the invariants over mutable state.</param>
 /// <param name="fieldDeclarations">Translates the declarations of fields and of the backing fields of auto-properties.</param>
-internal sealed class StaticStateWriter(DafnyNames names, MethodAnalysis analysis, TypeWriter types, ValueHoister hoister, DefaultValues defaults, FieldWriter fields, ExternalValueWriter externalValues, MethodPartWriter methodParts, FunctionWriter functions, FieldDeclarationWriter fieldDeclarations)
+internal sealed class StaticStateWriter(DafnyNames names, MethodAnalysis analysis, TypeWriter types, ValueHoister hoister, DefaultValues defaults, FieldWriter fields, ExternalValueWriter externalValues, MethodPartWriter methodParts, FunctionWriter functions, MutableInvariantWriter mutableInvariants, FieldDeclarationWriter fieldDeclarations)
 {
     /// <summary>
     /// Writes the static state of a type: a trait with the static fields, and the function that returns its single instance.
@@ -91,6 +92,7 @@ internal sealed class StaticStateWriter(DafnyNames names, MethodAnalysis analysi
         if (Syntax is null && staticFields.All(p => p.Initializer is null))
             return;
 
+        List<SyntaxNode> InitializerList = [.. staticFields.Select(p => p.Initializer).OfType<SyntaxNode>()];
         Counterpart MethodCounterpart = Syntax is null ? nameCounterpart : Counterpart.Of(Syntax.Identifier);
 
         if (StaticConstructor is not null && Syntax is not null)
@@ -110,7 +112,7 @@ internal sealed class StaticStateWriter(DafnyNames names, MethodAnalysis analysi
         // The body of the static constructor follows the initialization of the static fields. The method cannot throw.
         if (StaticConstructor is not null && Syntax is not null)
         {
-            methodParts.WriteBody(writer, StaticConstructor, Syntax.Body, Syntax.Body?.Statements ?? [], Syntax.ExpressionBody, MethodCounterpart, isThrowing: false, prologue: p => staticFields.ForEach(q => WriteStaticFieldInitialization(p.Writer, q)));
+            methodParts.WriteBody(writer, StaticConstructor, Syntax.Body, Syntax.Body?.Statements ?? [], Syntax.ExpressionBody, MethodCounterpart, isThrowing: false, prologue: p => staticFields.ForEach(q => WriteStaticFieldInitialization(p.Writer, q)), InitializerList);
             return;
         }
 
@@ -120,9 +122,17 @@ internal sealed class StaticStateWriter(DafnyNames names, MethodAnalysis analysi
 
         // The implicit static constructor of the class gives the context of the hoisted parts of the initializers.
         if (type.StaticConstructors.FirstOrDefault() is IMethodSymbol ImplicitConstructor)
-            methodParts.WritePrologue(new BodyContext(writer, ImplicitConstructor, isThrowing: false, []), _ => staticFields.ForEach(p => WriteStaticFieldInitialization(writer, p)));
+        {
+            BodyContext Context = new(writer, ImplicitConstructor, isThrowing: false, []);
+
+            mutableInvariants.StartBody(Context, hasThis: false, InitializerList, MethodCounterpart);
+            methodParts.WritePrologue(Context, _ => staticFields.ForEach(p => WriteStaticFieldInitialization(writer, p)));
+            Context.Checks?.WriteExitCheck();
+        }
         else
+        {
             staticFields.ForEach(p => WriteStaticFieldInitialization(writer, p));
+        }
 
         writer.Unindent();
 

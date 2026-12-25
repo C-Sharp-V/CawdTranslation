@@ -105,7 +105,7 @@ internal sealed class AssignmentWriter(SourceCompilations sources, ContractCondi
         // preconditions of the accessor use it.
         ISymbol? Bypassed = assignment.Target is IPropertyReferenceOperation Local && fields.IsStructureLocal(Local) ? Local.Property.OriginalDefinition : null;
         bool HasAsserts = Bypassed is not null && conditions.GetBypassedPreconditions(Bypassed).Count > 0;
-        DafnyWriter Value = hoister.TranslateValue(context, assignment.Value, isDirect: Variable is not null && !HasAsserts);
+        DafnyWriter Value = hoister.TranslateValue(context, assignment.Value, isDirect: targets.IsDirectTarget(Variable) && !HasAsserts);
 
         if (Bypassed is not null)
             contracts.WriteBypassedAsserts(context.Writer, Bypassed, Value);

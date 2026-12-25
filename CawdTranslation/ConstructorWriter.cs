@@ -22,6 +22,7 @@ using Microsoft.CodeAnalysis.Operations;
 /// <param name="defaults">The default values of types.</param>
 /// <param name="recovery">Collects the unsupported features.</param>
 /// <param name="invariantClauses">Translates the invariants of types.</param>
+/// <param name="mutableInvariants">Translates the invariants over mutable state.</param>
 /// <param name="contracts">Translates contracts to clauses.</param>
 /// <param name="normalizations">Translates normalizing accessors.</param>
 /// <param name="parameterLists">Translates parameters.</param>
@@ -30,7 +31,7 @@ using Microsoft.CodeAnalysis.Operations;
 /// <param name="methodParts">Translates the parts of methods: type parameters, return values and bodies, with the methods of the local functions that they declare.</param>
 /// <param name="chains">Finds the constructors that a constructor calls, and the assignments of their first phase.</param>
 /// <param name="redeclarations">Translates the members that classes inherit from the classes of the framework without body, which they redeclare.</param>
-internal sealed class ConstructorWriter(SourceCompilations sources, DafnyNames names, TypeWriter types, ValueHoister hoister, DefaultValues defaults, ErrorRecovery recovery, InvariantWriter invariantClauses, ContractWriter contracts, NormalizationWriter normalizations, ParameterWriter parameterLists, InitializerConstructors initializerConstructors, StatementWriter statements, MethodPartWriter methodParts, ConstructorChains chains, RedeclarationWriter redeclarations)
+internal sealed class ConstructorWriter(SourceCompilations sources, DafnyNames names, TypeWriter types, ValueHoister hoister, DefaultValues defaults, ErrorRecovery recovery, InvariantWriter invariantClauses, MutableInvariantWriter mutableInvariants, ContractWriter contracts, NormalizationWriter normalizations, ParameterWriter parameterLists, InitializerConstructors initializerConstructors, StatementWriter statements, MethodPartWriter methodParts, ConstructorChains chains, RedeclarationWriter redeclarations)
 {
     /// <summary>
     /// Writes the Dafny constructor of a C# constructor, or the initializer constructor of a C# constructor and members of object initializers, which gets their values.
@@ -73,7 +74,10 @@ internal sealed class ConstructorWriter(SourceCompilations sources, DafnyNames n
         writer.Indent();
 
         // The first phase is written in a body context, so that the creations and calls of its values are hoisted before them. A constructor cannot throw.
-        methodParts.WritePrologue(new BodyContext(writer, constructor, isThrowing: false, []), context =>
+        BodyContext Context = new(writer, constructor, isThrowing: false, []);
+
+        mutableInvariants.StartBody(Context, hasThis: false, GetFirstPhaseNodes(Chain), NameCounterpart);
+        methodParts.WritePrologue(Context, context =>
         {
             WriteDefaults(writer, Chain);
             WriteInitialization(context, Chain, InitSet);
@@ -90,8 +94,10 @@ internal sealed class ConstructorWriter(SourceCompilations sources, DafnyNames n
             }
         });
 
+        Context.Checks?.WriteExitCheck();
         writer.WriteText("new;", NameCounterpart);
         writer.WriteLine();
+        mutableInvariants.WriteCreationAsserts(writer, constructor.ContainingType, "this", NameCounterpart, excludedType: redeclarations.GetBaseConstructor(Chain[^1]) is null ? Chain[^1].Class : null);
         WriteBodyCalls(writer, Chain);
 
         writer.Unindent();
@@ -123,13 +129,20 @@ internal sealed class ConstructorWriter(SourceCompilations sources, DafnyNames n
         writer.WriteLine();
         contracts.WriteRequiresClauses(writer, constructor);
         WritePhaseOneFacts(writer, Link);
+
+        // The body method of the last constructor of a chain is called first, unless a redeclaration of the framework constructor is.
+        bool IsFirstBody = chains.GetChain(constructor).Count == 1 && redeclarations.GetBaseConstructor(Link) is null;
+
+        if (IsFirstBody)
+            WriteGuardedStateFacts(writer, Link);
+
         redeclarations.WriteBaseFacts(writer, Link);
         invariantClauses.WriteThisInvariantClause(writer, constructor);
         BodyText.WriteFrame(writer, NameCounterpart);
         contracts.WriteEnsuresClauses(writer, constructor, isThrowing: false);
 
         _ = chains.GetPhaseOneAssignments(Link, out List<StatementSyntax> RemainingStatements);
-        methodParts.WriteBody(writer, constructor, Link.Syntax?.Body, RemainingStatements, Link.Syntax?.ExpressionBody, NameCounterpart, isThrowing: false);
+        methodParts.WriteBody(writer, constructor, Link.Syntax?.Body, RemainingStatements, Link.Syntax?.ExpressionBody, NameCounterpart, isThrowing: false, isFirstBody: IsFirstBody);
     }
 
     /// <summary>
@@ -176,6 +189,73 @@ internal sealed class ConstructorWriter(SourceCompilations sources, DafnyNames n
         }
 
         writer.Unindent();
+    }
+
+    // The values of the guarded state at the end of the first phase give requires clauses to the body method that is called first, which proves the invariant over
+    // mutable state of its class: the last value of each field, if it is a constant, a parameter or the default value.
+    private void WriteGuardedStateFacts(DafnyWriter writer, ConstructorLink link)
+    {
+        List<PhaseOneAssignment> AssignmentList = chains.GetPhaseOneAssignments(link, out _);
+
+        writer.Indent();
+
+        foreach (InstanceField Field in DeclarationRules.GetInstanceFields(link.Class).Where(p => mutableInvariants.FindGuardedType(p.Member) is not null && !initializerConstructors.IsGivenToInitializerConstructor(p.Member) && SupportsEquality(p.Type) && !IsAssignedByCaller(p.Member, link)))
+        {
+            PhaseOneAssignment? Last = AssignmentList.LastOrDefault(p => SymbolEqualityComparer.Default.Equals(p.Field.Member, Field.Member)) ??
+                                       (Field.Initializer is EqualsValueClauseSyntax Initializer ? new(Field, Initializer.Value, Parameter: null, Field.Identifier, Initializer) : null);
+            Counterpart FieldCounterpart = Counterpart.Of(Field.Identifier);
+            DafnyWriter Value = new();
+
+            if (Last is not null && IsFactValue(Last, link.Constructor))
+                WriteAssignedValue(Value, Last);
+            else if (Last is null && defaults.HasDefault(Field.Type))
+                defaults.WriteDefault(Value, Field.Type, FieldCounterpart);
+            else
+                continue;
+
+            writer.WriteText("requires this.", FieldCounterpart);
+            writer.Write(names.GetFieldName(Field.Member), FieldCounterpart);
+            writer.WriteText(" == ", FieldCounterpart);
+            writer.Append(Value);
+            writer.WriteLine();
+        }
+
+        writer.Unindent();
+    }
+
+    // Whether another constructor, which calls this one, assigns the field in its first phase, which is executed before the body methods.
+    private bool IsAssignedByCaller(ISymbol member, ConstructorLink link)
+        => GuardedState.GetTypeAndDerivedTypes(link.Class)
+                       .SelectMany(p => p.InstanceConstructors)
+                       .Where(p => !p.DeclaringSyntaxReferences.IsEmpty && !SymbolEqualityComparer.Default.Equals(p, link.Constructor))
+                       .Select(chains.GetChain)
+                       .Where(p => SymbolEqualityComparer.Default.Equals(p[^1].Constructor.OriginalDefinition, link.Constructor))
+                       .SelectMany(p => p.Take(p.Count - 1))
+                       .SelectMany(p => chains.GetPhaseOneAssignments(p, out _))
+                       .Any(p => SymbolEqualityComparer.Default.Equals(p.Field.Member, member));
+
+    // The code translated in the first phase: the initializers of the fields, the arguments of the constructor initializers, the values of the phase one
+    // assignments, whose targets are not checked, and the argument guards.
+    private List<SyntaxNode> GetFirstPhaseNodes(List<ConstructorLink> chain)
+    {
+        List<SyntaxNode> NodeList = [];
+
+        foreach (ConstructorLink Link in chain)
+        {
+            List<PhaseOneAssignment> AssignmentList = chains.GetPhaseOneAssignments(Link, out _);
+            HashSet<SyntaxNode> AssignmentSet = [.. AssignmentList.Select(p => p.Statement)];
+
+            if (!Link.CallsThis)
+                NodeList.AddRange(DeclarationRules.GetInstanceFields(Link.Class).Select(p => p.Initializer?.Value).OfType<SyntaxNode>());
+
+            if (Link.InitializerSyntax is SyntaxNode Initializer)
+                NodeList.Add(Initializer);
+
+            NodeList.AddRange(AssignmentList.Select(p => p.Value).OfType<SyntaxNode>());
+            NodeList.AddRange(GetFirstPhaseStatements(Link).Where(p => !AssignmentSet.Contains(p)));
+        }
+
+        return NodeList;
     }
 
     // Each field without default value must be assigned in the first phase, and each readonly field at most once.

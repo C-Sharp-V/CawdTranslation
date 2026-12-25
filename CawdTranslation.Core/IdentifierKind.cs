@@ -114,4 +114,14 @@ internal enum IdentifierKind
     /// The class of a closure, with the <c>r_</c> prefix.
     /// </summary>
     Closure,
+
+    /// <summary>
+    /// The axiom of a class with invariants over mutable state, with the <c>j_</c> prefix.
+    /// </summary>
+    InvariantAxiom,
+
+    /// <summary>
+    /// The ghost variable that holds the unchecked instances of a class with invariants over mutable state, with the <c>q_</c> prefix.
+    /// </summary>
+    UncheckedInstances,
 }

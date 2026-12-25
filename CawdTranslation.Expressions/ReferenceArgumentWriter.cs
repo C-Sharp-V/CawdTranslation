@@ -62,6 +62,8 @@ internal sealed class ReferenceArgumentWriter(DafnyNames names, MethodAnalysis a
         ITypeSymbol? ReturnType = TypeRules.GetResultType(invocation.TargetMethod);
         DafnyWriter Result = new();
 
+        Context.Checks?.WriteCallCheck(CallCounterpart);
+
         if (analysis.CanThrow(method))
         {
             CheckReferenceArgumentsInTry(invocation, referenceArguments);

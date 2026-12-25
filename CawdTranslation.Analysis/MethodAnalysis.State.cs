@@ -27,8 +27,9 @@ internal sealed partial class MethodAnalysis
     /// </summary>
     /// <param name="operation">The expression.</param>
     /// <param name="member">The member whose local variables can be read if they never change, or <see langword="null"/> if no local variable can be read.</param>
+    /// <param name="isAllowed">Gets whether a part that reads mutable state is allowed, in which case only its operands are examined, or <see langword="null"/> if none is.</param>
     /// <returns>The part, or <see langword="null"/> if the expression reads no mutable state.</returns>
-    public IOperation? FindStatefulPart(IOperation operation, ISymbol? member)
+    public IOperation? FindStatefulPart(IOperation operation, ISymbol? member, Func<IOperation, bool>? isAllowed = null)
     {
         if (operation.ConstantValue.HasValue)
             return null;
@@ -54,6 +55,7 @@ internal sealed partial class MethodAnalysis
             case IConversionOperation { Type.Name: nameof(Index), Type.ContainingNamespace.Name: nameof(System), Operand.Type.SpecialType: SpecialType.System_Int32 }:
             case IConditionalOperation or ICoalesceOperation or IArgumentOperation:
             case IObjectCreationOperation Creation when TypeRules.IsExternalValueType(Creation.Type) && (MemberRules.IsExternalValueStringCreation(Creation) || (Creation.Constructor is IMethodSymbol Constructor && IsStateFreeCall(Constructor))):
+            case IMemberReferenceOperation or IInvocationOperation when isAllowed?.Invoke(operation) == true:
                 break;
             default:
                 return operation;
@@ -61,7 +63,7 @@ internal sealed partial class MethodAnalysis
 
         foreach (IOperation Child in operation.ChildOperations.Where(p => !LinqRules.IsIgnoredComparerArgument(p)))
         {
-            if (FindStatefulPart(Child, member) is IOperation Part)
+            if (FindStatefulPart(Child, member, isAllowed) is IOperation Part)
                 return Part;
         }
 

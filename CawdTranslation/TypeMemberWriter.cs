@@ -177,7 +177,7 @@ internal sealed class TypeMemberWriter(SourceCompilations sources, ExcludedCode 
         if (Kind is not null)
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedUnverifiedMember, $"The unverified {Kind} {member.ToDisplayString()} of {type.ToDisplayString()} is not supported in a verified type.", DeclarationRules.GetLocation(member), member);
 
-        if (invariants.HasInvariants(type))
+        if (invariants.HasInvariants(type) || invariants.GetMutableInvariantTypes(type).Count > 0)
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedUnverifiedMember, $"The unverified member {member.ToDisplayString()} of {type.ToDisplayString()} is not supported, since the type has invariants.", DeclarationRules.GetLocation(member), member);
     }
 

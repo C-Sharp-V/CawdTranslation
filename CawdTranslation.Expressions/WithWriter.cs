@@ -24,8 +24,9 @@ using Microsoft.CodeAnalysis.Operations;
 /// <param name="contracts">Translates contracts to clauses.</param>
 /// <param name="normalizations">Translates normalizing accessors.</param>
 /// <param name="targets">Translates the targets of assignments, with the reads and the stores of their values.</param>
+/// <param name="mutableInvariants">Translates the invariants over mutable state.</param>
 /// <param name="valueWriter">Writes the values of expressions.</param>
-internal sealed class WithWriter(SourceCompilations sources, ExternalTypes externals, DafnyNames names, ContractConditions conditions, MemberResolver members, TypeWriter types, ValueHoister hoister, DependencyTracker dependencies, ArrayWriter arrays, ContractWriter contracts, NormalizationWriter normalizations, TargetWriter targets, IValueWriter valueWriter)
+internal sealed class WithWriter(SourceCompilations sources, ExternalTypes externals, DafnyNames names, ContractConditions conditions, MemberResolver members, TypeWriter types, ValueHoister hoister, DependencyTracker dependencies, ArrayWriter arrays, ContractWriter contracts, NormalizationWriter normalizations, TargetWriter targets, MutableInvariantWriter mutableInvariants, IValueWriter valueWriter)
 {
     /// <summary>
     /// Writes a <see langword="with"/> expression: a datatype update for a structure, and a copy whose members are assigned for a record.
@@ -109,7 +110,28 @@ internal sealed class WithWriter(SourceCompilations sources, ExternalTypes exter
         }
 
         Creation.Write(")", WithCounterpart);
-        arrays.WriteCreationResult(writer, with, Creation, Type);
+        WriteRecordCreation(writer, with, Type, Receiver, Creation, WithCounterpart);
+    }
+
+    // The creation, or, for a record with invariants over mutable state, its temporary variable, followed by the asserts of these invariants, which the values
+    // of the receiver can prove.
+    private void WriteRecordCreation(DafnyWriter writer, IWithOperation with, INamedTypeSymbol type, DafnyWriter receiver, DafnyWriter creation, Counterpart counterpart)
+    {
+        BodyContext Context = hoister.GetCurrentBody(with);
+
+        mutableInvariants.WriteFacts(Context, type, receiver.Text, counterpart);
+        Context.Checks?.WriteCallCheck(counterpart);
+
+        if (!mutableInvariants.IsCheckedAtCreation(type))
+        {
+            arrays.WriteCreationResult(writer, with, creation, type);
+            return;
+        }
+
+        DafnyWriter Copy = hoister.WriteValueTemporary(Context, creation, type.WithNullableAnnotation(NullableAnnotation.NotAnnotated), counterpart, with.Syntax.GetLocation());
+
+        mutableInvariants.WriteCreationAsserts(Context.Writer, type, Copy.Text, counterpart);
+        writer.Append(Copy);
     }
 
     // var <<copy>>: <<type>> := <<receiver>>.<<#clone>>(); followed by <<copy>>.<<#init>>(<<value>>); for each member, as C# executes a with expression on
@@ -135,6 +157,7 @@ internal sealed class WithWriter(SourceCompilations sources, ExternalTypes exter
         Copy.Write(".", counterpart);
         Copy.Write(names.GetFrameworkMemberName(Clone), counterpart);
         Copy.WriteText("()", counterpart);
+        Context.Checks?.WriteCallCheck(counterpart);
         Copy = hoister.WriteValueTemporary(Context, Copy, CopyType, counterpart, location);
 
         foreach (ISimpleAssignmentOperation Assignment in assignmentList)

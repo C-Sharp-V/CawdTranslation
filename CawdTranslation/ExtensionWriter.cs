@@ -156,7 +156,7 @@ internal sealed class ExtensionWriter(SourceCompilations sources, DafnyNames nam
             writer.WriteText(": ", nameCounterpart);
             functions.WriteFunctionResultType(writer, implementation.ReturnType, nameCounterpart, NameLocation, member, nameCounterpart);
             writer.WriteLine();
-            contracts.WriteRequiresClauses(writer, member);
+            contracts.WriteRequiresClauses(writer, member, isFunction: true);
             return;
         }
 

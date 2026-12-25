@@ -125,6 +125,11 @@ internal sealed class BodyContext(DafnyWriter writer, IMethodSymbol method, bool
     public Dictionary<ILocalSymbol, IMethodSymbol> TaskVariableTable { get; } = new(SymbolEqualityComparer.Default);
 
     /// <summary>
+    /// Gets or sets the writer of the checks of the invariants over mutable state, or <see langword="null"/> if the body writes and uses none.
+    /// </summary>
+    public IInvariantChecks? Checks { get; set; }
+
+    /// <summary>
     /// Creates the name of a new temporary variable, <c>h_</c> followed by its number.
     /// </summary>
     /// <returns>The name.</returns>

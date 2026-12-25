@@ -30,7 +30,10 @@ internal sealed class InvariantWriter(DafnyNames names, InvariantConditions inva
     /// </summary>
     public const string EnsuresKeyword = "ensures";
 
-    private const string InvariantValueName = "x";
+    /// <summary>
+    /// The name of the instance in the declarations of the invariants of a type.
+    /// </summary>
+    public const string InvariantValueName = "x";
 
     /// <summary>
     /// Writes <c>ensures &lt;&lt;invariant&gt;&gt;</c> for a Dafny constructor of a class with invariants, where <c>x</c> is <c>this</c>.
@@ -95,6 +98,43 @@ internal sealed class InvariantWriter(DafnyNames names, InvariantConditions inva
         writer.Unindent();
     }
 
+    /// <summary>
+    /// Writes the conditions of invariants, separated by <c>&amp;&amp;</c>.
+    /// </summary>
+    /// <param name="writer">The writer.</param>
+    /// <param name="invariantList">The invariants.</param>
+    /// <param name="thisReplacement">The translation of <c>this</c>, or <see langword="null"/> to translate it as in the members of the type.</param>
+    public void WriteConditions(DafnyWriter writer, List<BoundInvariant> invariantList, string? thisReplacement)
+    {
+        for (int i = 0; i < invariantList.Count; i++)
+        {
+            BoundInvariant Invariant = invariantList[i];
+            Counterpart AttributeCounterpart = Invariant.AttributeCounterpart;
+
+            if (i > 0)
+                writer.WriteText(" && ", AttributeCounterpart);
+
+            BodyContext? PreviousBody = state.CurrentBody;
+            string? PreviousThis = state.ThisReplacement;
+            bool WasInMethodClause = state.IsInMethodClause;
+
+            state.CurrentBody = null;
+            state.ThisReplacement = thisReplacement;
+            state.IsInMethodClause = false;
+
+            try
+            {
+                _ = recovery.Recover(() => valueWriter.WriteValue(writer, Invariant.Operation));
+            }
+            finally
+            {
+                state.CurrentBody = PreviousBody;
+                state.ThisReplacement = PreviousThis;
+                state.IsInMethodClause = WasInMethodClause;
+            }
+        }
+    }
+
     // <<keyword>> <<invariant>>, where x is this, or nothing if the type has no invariants.
     private void WriteInvariantClause(DafnyWriter writer, string keyword, INamedTypeSymbol type, Counterpart counterpart)
     {
@@ -146,34 +186,7 @@ internal sealed class InvariantWriter(DafnyNames names, InvariantConditions inva
     }
 
     private void WriteInvariant(DafnyWriter writer, INamedTypeSymbol type, string? thisReplacement)
-    {
-        List<BoundInvariant> InvariantList = invariants.GetInvariants(type);
-
-        for (int i = 0; i < InvariantList.Count; i++)
-        {
-            BoundInvariant Invariant = InvariantList[i];
-            Counterpart AttributeCounterpart = Invariant.AttributeCounterpart;
-
-            if (i > 0)
-                writer.WriteText(" && ", AttributeCounterpart);
-
-            BodyContext? PreviousBody = state.CurrentBody;
-            string? PreviousThis = state.ThisReplacement;
-
-            state.CurrentBody = null;
-            state.ThisReplacement = thisReplacement;
-
-            try
-            {
-                _ = recovery.Recover(() => valueWriter.WriteValue(writer, Invariant.Operation));
-            }
-            finally
-            {
-                state.CurrentBody = PreviousBody;
-                state.ThisReplacement = PreviousThis;
-            }
-        }
-    }
+        => WriteConditions(writer, invariants.GetInvariants(type), thisReplacement);
 
     // Whether a getter or a pure method is called by the invariant of a type. The invariants are bound in a copy of the compilation, whose symbols are compared by
     // their documentation comment ID.

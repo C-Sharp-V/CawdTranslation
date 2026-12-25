@@ -23,8 +23,9 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 /// <param name="contracts">Translates contracts to clauses.</param>
 /// <param name="parameterLists">Translates parameters.</param>
 /// <param name="statements">Translates statements.</param>
+/// <param name="mutableInvariants">Translates the invariants over mutable state.</param>
 /// <param name="progress">Reports the progress of the translation.</param>
-internal sealed class MethodPartWriter(SourceCompilations sources, DafnyNames names, MethodAnalysis analysis, TypeWriter types, TranslationState state, TypeParameterWriter typeParameters, LocalFunctionCaptures captures, ContractWriter contracts, ParameterWriter parameterLists, StatementWriter statements, TranslationProgress progress)
+internal sealed class MethodPartWriter(SourceCompilations sources, DafnyNames names, MethodAnalysis analysis, TypeWriter types, TranslationState state, TypeParameterWriter typeParameters, LocalFunctionCaptures captures, ContractWriter contracts, ParameterWriter parameterLists, StatementWriter statements, MutableInvariantWriter mutableInvariants, TranslationProgress progress)
 {
     /// <summary>
     /// Writes the type parameters of a method, followed by those of its nullable forms.
@@ -151,8 +152,10 @@ internal sealed class MethodPartWriter(SourceCompilations sources, DafnyNames na
     /// <param name="nameCounterpart">The counterpart of the name of the member.</param>
     /// <param name="isThrowing">Whether the method can throw.</param>
     /// <param name="prologue">Writes statements before the body, such as the initialization of the static fields before the body of a static constructor.</param>
+    /// <param name="prologueNodes">The code translated by <paramref name="prologue"/>, if any.</param>
+    /// <param name="isFirstBody">Whether the member is a constructor whose body method is called first, on an instance that no check has covered.</param>
     /// <exception cref="UnsupportedException">A statement is not supported.</exception>
-    public void WriteBody(DafnyWriter writer, IMethodSymbol method, BlockSyntax? body, IEnumerable<StatementSyntax> bodyStatements, ArrowExpressionClauseSyntax? expressionBody, Counterpart nameCounterpart, bool isThrowing, Action<BodyContext>? prologue = null)
+    public void WriteBody(DafnyWriter writer, IMethodSymbol method, BlockSyntax? body, IEnumerable<StatementSyntax> bodyStatements, ArrowExpressionClauseSyntax? expressionBody, Counterpart nameCounterpart, bool isThrowing, Action<BodyContext>? prologue = null, IEnumerable<SyntaxNode>? prologueNodes = null, bool isFirstBody = false)
     {
         List<IParameterSymbol> ReferenceParameters = method.MethodKind == MethodKind.Constructor ? [] : DeclarationRules.GetReferenceParameters(method);
         bool ReturnsVoid = method.MethodKind == MethodKind.Constructor ? method.ReturnsVoid : TypeRules.GetResultType(method) is null;
@@ -166,7 +169,13 @@ internal sealed class MethodPartWriter(SourceCompilations sources, DafnyNames na
         WriteReferenceParameterPrologue(writer, ReferenceParameters, isThrowing);
 
         BodyContext Context = new(writer, method, isThrowing, ReferenceParameters);
+        List<StatementSyntax> StatementList = [.. bodyStatements];
+        List<SyntaxNode> NodeList = [.. prologueNodes ?? [], .. StatementList];
 
+        if (expressionBody is not null)
+            NodeList.Add(expressionBody);
+
+        mutableInvariants.StartBody(Context, HasThis(method), NodeList, nameCounterpart, isFirstBody);
         WritePrologue(Context, prologue);
 
         if (isThrowing && ReturnsVoid && ReferenceParameters.Count == 0)
@@ -175,7 +184,8 @@ internal sealed class MethodPartWriter(SourceCompilations sources, DafnyNames na
             writer.WriteLine();
         }
 
-        statements.WriteBodyStatements(Context, body is null ? null : bodyStatements, expressionBody);
+        statements.WriteBodyStatements(Context, body is null ? null : StatementList, expressionBody);
+        Context.Checks?.WriteExitCheck();
 
         // A constructor of a structure builds the value of the structure from the local variables of its fields.
         if (Context.StructureValue is string StructureValue)
@@ -288,6 +298,10 @@ internal sealed class MethodPartWriter(SourceCompilations sources, DafnyNames na
         contracts.WriteFrameWithContracts(writer, LocalFunction, NameCounterpart, IsThrowing);
         WriteBody(writer, LocalFunction, syntax.Body, syntax.Body?.Statements ?? [], syntax.ExpressionBody, NameCounterpart, IsThrowing);
     }
+
+    // A local function that doesn't use this is a static method.
+    private bool HasThis(IMethodSymbol method)
+        => method.MethodKind == MethodKind.LocalFunction ? !captures.IsStaticLocalFunction(method) : !method.IsStatic;
 
     private static ITypeSymbol GetMemberTypeOfVariable(ISymbol variable)
         => variable is ILocalSymbol Local ? Local.Type : ((IParameterSymbol)variable).Type;

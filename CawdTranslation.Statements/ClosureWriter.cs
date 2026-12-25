@@ -28,8 +28,9 @@ using Microsoft.CodeAnalysis.Text;
 /// <param name="typeParameters">Writes type parameters.</param>
 /// <param name="assignments">Translates expression statements.</param>
 /// <param name="statements">Translates statements.</param>
+/// <param name="mutableInvariants">Translates the invariants over mutable state.</param>
 /// <param name="valueWriter">Writes the values of expressions.</param>
-internal sealed class ClosureWriter(SourceCompilations sources, DafnyNames names, MemberResolver members, MethodAnalysis analysis, TypeWriter types, BoxedVariables boxed, ValueHoister hoister, CallParts parts, ErrorRecovery recovery, TranslationState state, TypeParameterWriter typeParameters, AssignmentWriter assignments, StatementWriter statements, IValueWriter valueWriter)
+internal sealed class ClosureWriter(SourceCompilations sources, DafnyNames names, MemberResolver members, MethodAnalysis analysis, TypeWriter types, BoxedVariables boxed, ValueHoister hoister, CallParts parts, ErrorRecovery recovery, TranslationState state, TypeParameterWriter typeParameters, AssignmentWriter assignments, StatementWriter statements, MutableInvariantWriter mutableInvariants, IValueWriter valueWriter)
 {
     private const string ReceiverName = "Receiver";
     private const string ResultName = "result";
@@ -381,10 +382,14 @@ internal sealed class ClosureWriter(SourceCompilations sources, DafnyNames names
 
         try
         {
+            mutableInvariants.StartBody(Context, hasReceiver, [syntax.Body], counterpart);
+
             if (syntax.Block is BlockSyntax Block)
                 statements.WriteStatements(Context, Block.Statements);
             else
                 WriteLambdaExpressionBody(Context, lambda, counterpart);
+
+            Context.Checks?.WriteExitCheck();
         }
         finally
         {

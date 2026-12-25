@@ -148,6 +148,9 @@ internal static class BodyText
         }
         else
         {
+            if (context.IsThrowing)
+                context.Checks?.WriteExitCheck();
+
             Text = context.IsThrowing ? $"return Thrown({exception});" : "assert false;";
         }
 
@@ -172,6 +175,7 @@ internal static class BodyText
             return;
         }
 
+        context.Checks?.WriteExitCheck();
         context.Writer.Write("return", keyword);
         context.Writer.Write(";", semicolon);
         context.Writer.WriteLine();

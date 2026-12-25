@@ -265,6 +265,7 @@ internal sealed class TaskWriter(SourceCompilations sources, DafnyNames names, M
 
     private static void WriteInterleave(BodyContext context, Counterpart counterpart)
     {
+        context.Checks?.WriteCallCheck(counterpart);
         context.Writer.WriteText(InterleaveStatement, counterpart);
         context.Writer.WriteLine();
     }
