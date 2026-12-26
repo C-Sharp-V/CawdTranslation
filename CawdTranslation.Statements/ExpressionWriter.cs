@@ -477,6 +477,13 @@ internal sealed class ExpressionWriter(DafnyNames names, MethodAnalysis analysis
         {
             spans.WriteSpanConversion(writer, conversion);
         }
+        else if (OperationRules.IsCollectionStructureConversion(conversion) && Source is INamedTypeSymbol { TypeArguments: [ITypeSymbol SourceElement] } Structure && Destination is INamedTypeSymbol { TypeArguments: [ITypeSymbol DestinationElement] })
+        {
+            if (conversions.GetDafnyTypeText(SourceElement, ConversionLocation) != conversions.GetDafnyTypeText(DestinationElement, ConversionLocation))
+                throw UnsupportedException.Create(UnsupportedCode.NullableAnnotationConversion, $"The value {conversion.Operand.Syntax} is converted from {Source.ToDisplayString()} to {Destination.ToDisplayString()}, which differ in the nullable annotations of their type arguments or elements.", ConversionLocation);
+
+            collections.WriteStructureConversion(writer, conversion, Structure, Destination);
+        }
         else
         {
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedExpression, $"The conversion of {conversion.Operand.Syntax} from {Source?.ToDisplayString()} to {Destination?.ToDisplayString()} is not supported.", ConversionLocation);

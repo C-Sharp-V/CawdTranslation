@@ -31,7 +31,7 @@ internal sealed partial class MethodAnalysis(FrameworkDescription framework, Sou
     /// decrement, or a LINQ call with a lambda that reads mutable state or has an effect, which is a loop in a body.
     /// </remarks>
     public IOperation? FindHoistedPart(IOperation operation, bool isEffectChecked)
-        => operation.DescendantsAndSelf().FirstOrDefault(p => IsHoistedCall(p) || IsWidenedArrayArgument(p, out _) || p is IThrowOperation or ISwitchExpressionOperation ||
+        => operation.DescendantsAndSelf().FirstOrDefault(p => IsHoistedCall(p) || IsWidenedArrayArgument(p, out _) || OperationRules.IsCollectionStructureConversion(p) || p is IThrowOperation or ISwitchExpressionOperation ||
                                                               (p is IIsPatternOperation IsPattern && OperationRules.HasPatternVariables(IsPattern.Pattern)) ||
                                                               (isEffectChecked && IsFunctionExcludedPart(p)));
 

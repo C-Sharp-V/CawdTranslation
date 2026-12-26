@@ -41,6 +41,8 @@ internal sealed partial class MethodAnalysis
                 return null;
             case ICoalesceOperation or IBinaryOperation or IIsPatternOperation when IsSequenceParameterReference(operation) || IsSequenceNullTest(operation, out _):
                 return null;
+            case IConversionOperation when OperationRules.IsCollectionStructureConversion(operation):
+                return operation;
             case ILocalReferenceOperation Local:
                 return member is not null && (IsInPlaceConditionPart(Local) || IsUnchangedLocal(member, Local.Local)) ? null : operation;
             case IFieldReferenceOperation Field when Field.Field.IsReadOnly || Field.Field.IsConst || MemberRules.IsTupleElement(Field.Field):

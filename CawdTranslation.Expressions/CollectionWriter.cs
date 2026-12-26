@@ -1,5 +1,6 @@
 namespace CSharpV.Cawd.Translation.Expressions;
 
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -29,6 +30,11 @@ using Microsoft.CodeAnalysis.Operations;
 /// <param name="valueWriter">Writes the values of expressions.</param>
 internal sealed class CollectionWriter(FrameworkDescription framework, DafnyNames names, MemberResolver members, MethodAnalysis analysis, TypeWriter types, ValueHoister hoister, ConversionWriter conversions, CallParts parts, ErrorRecovery recovery, DependencyTracker dependencies, SequenceWriter sequences, ArrayWriter arrays, SpanWriter spans, ArgumentWriter argumentLists, IValueWriter valueWriter)
 {
+    /// <summary>
+    /// The name of the method of the model of an immutable array that converts it to a read-only list.
+    /// </summary>
+    public const string ToReadOnlyListName = "ToReadOnlyList";
+
     private const string FromElementsName = "FromElements";
     private const string AddName = "Add";
 
@@ -200,6 +206,30 @@ internal sealed class CollectionWriter(FrameworkDescription framework, DafnyName
 
         ErrorRecovery.ThrowIfAbandoned(IsAbandoned);
         return arrays.TranslateArrayFromSequence(collection, type, Sequence, counterpart);
+    }
+
+    /// <summary>
+    /// Writes the conversion of an immutable array to <c>IReadOnlyList&lt;T&gt;</c> or <c>IReadOnlyCollection&lt;T&gt;</c>, a call of a framework method that is hoisted:
+    /// <c>&lt;&lt;#structure&gt;&gt;&lt;&lt;typeArguments&gt;&gt;.ToReadOnlyList(&lt;&lt;value&gt;&gt;)</c>.
+    /// </summary>
+    /// <param name="writer">The writer.</param>
+    /// <param name="conversion">The conversion.</param>
+    /// <param name="source">The type of the array.</param>
+    /// <param name="destination">The type of the interface.</param>
+    /// <exception cref="UnsupportedException">The value or a type is not supported.</exception>
+    /// <exception cref="InvalidOperationException">The conversion is outside a body.</exception>
+    public void WriteStructureConversion(DafnyWriter writer, IConversionOperation conversion, INamedTypeSymbol source, ITypeSymbol destination)
+    {
+        BodyContext Context = hoister.GetCurrentBody(conversion);
+        Counterpart ValueCounterpart = Counterpart.Of(conversion.Operand.Syntax);
+        Location ValueLocation = conversion.Operand.Syntax.GetLocation();
+        DafnyWriter Call = new();
+
+        parts.WriteStaticPrefix(Call, source, ValueCounterpart, ValueLocation);
+        Call.WriteText($"{ToReadOnlyListName}(", ValueCounterpart);
+        valueWriter.WriteValue(Call, conversion.Operand);
+        Call.Write(")", ValueCounterpart);
+        writer.Append(hoister.WriteValueTemporary(Context, Call, destination.WithNullableAnnotation(NullableAnnotation.NotAnnotated), ValueCounterpart, ValueLocation));
     }
 
     // <<#structure>><<typeArguments>>.FromElements(<<part1>> + ... + <<partN>>), or FromElements([]) for an empty collection. A structure is a value, so this

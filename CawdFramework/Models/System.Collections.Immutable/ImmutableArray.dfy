@@ -88,6 +88,52 @@ datatype x_8c38be41520c07df<T> = y_8c38be41520c07df | ImmutableArrayOf(Items: se
     {
         ImmutableArrayOf(Elements()[..index] + Elements()[index + 1..])
     }
+
+    // The conversion to IReadOnlyList<T>, which creates an object in C# (see the Collection Structure Conversions section of the translation library
+    // specification). C# throws InvalidOperationException when the conversion of the default value is used, so it is a precondition here. The method doesn't
+    // state that the result is a new object: C# compares two conversions of the same array as different with ==, but as equal with Equals.
+    static method ToReadOnlyList(items: x_8c38be41520c07df<T>) returns (result: i_21d5deb6da6174ae<T>)
+        requires items.ImmutableArrayOf?
+        ensures result.Elements() == items.Elements()
+    {
+        result := new ImmutableArrayBox(items);
+    }
+}
+
+// The object that C# creates for the conversion of an ImmutableArray<T> to IReadOnlyList<T>. Its elements never change.
+class ImmutableArrayBox<T> extends object, i_21d5deb6da6174ae<T>
+{
+    const Items: BoundedSeq<T>
+
+    constructor(items: x_8c38be41520c07df<T>)
+        requires items.ImmutableArrayOf?
+        ensures Elements() == items.Elements()
+    {
+        Items := items.Elements();
+    }
+
+    function Elements(): BoundedSeq<T>
+        reads this
+    {
+        Items
+    }
+
+    // get_Count.
+    function m_da35e7cb300d1e2c(): (result: int32)
+        reads this
+        ensures result as int == |Elements()|
+    {
+        |Elements()| as int32
+    }
+
+    // get_Item(System.Int32).
+    function m_6e1a0409b6d2f3f1(index: int32): (result: T)
+        reads this
+        requires 0 <= index as int < |Elements()|
+        ensures result == Elements()[index]
+    {
+        Elements()[index]
+    }
 }
 
 // System.Collections.Immutable.ImmutableArray<T>.Builder: a collection, created by ImmutableArray.CreateBuilder<T>.

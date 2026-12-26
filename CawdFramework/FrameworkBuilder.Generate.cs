@@ -98,7 +98,7 @@ internal sealed partial class FrameworkBuilder
 
     // The names that a model can declare for a modeled type: a member that the framework declares, a framework function, an instance member of a declared
     // base type, which the class of the type redeclares, a name that the translation library uses for collections, or a fixed name of the model of
-    // ReadOnlySpan<T> or Span<T>.
+    // ImmutableArray<T>, ReadOnlySpan<T> or Span<T>.
     private static HashSet<string> GetAllowedNames(TranslationSession session, FrameworkDescription framework, INamedTypeSymbol type)
     {
         ImmutableArray<IMethodSymbol> Members = session.FrameworkTypes.GetFrameworkMembers(type);
@@ -111,6 +111,9 @@ internal sealed partial class FrameworkBuilder
 
         AllowedSet.UnionWith(Members.Concat(Functions).Concat(Inherited).Select(session.Names.GetFrameworkMemberName));
         AllowedSet.UnionWith(type.GetMembers().OfType<IFieldSymbol>().Where(framework.IsFieldFunction).Select(session.Names.GetFieldName));
+
+        if (GetId(type) == TypeRules.ImmutableArrayId)
+            _ = AllowedSet.Add(CollectionWriter.ToReadOnlyListName);
 
         if (GetId(type) == TypeRules.ReadOnlySpanId)
             AllowedSet.UnionWith(SpanWriter.SpanModelNames);

@@ -35,6 +35,19 @@ internal static class OperationRules
             : operand;
 
     /// <summary>
+    /// Gets whether an operation is the implicit conversion of an immutable array to <c>IReadOnlyList&lt;T&gt;</c> or <c>IReadOnlyCollection&lt;T&gt;</c>, with the
+    /// same type argument, which creates an object. The receiver of the <c>Position</c> of a loop invariant is never evaluated, and is not such a conversion.
+    /// </summary>
+    /// <param name="operation">The operation.</param>
+    /// <returns><see langword="true"/> if the operation is such a conversion; otherwise, <see langword="false"/>.</returns>
+    public static bool IsCollectionStructureConversion(IOperation operation)
+        => operation is IConversionOperation { IsImplicit: true, OperatorMethod: null, Operand.Type: INamedTypeSymbol { TypeArguments: [ITypeSymbol SourceElement] } Source, Type: INamedTypeSymbol { TypeArguments: [ITypeSymbol DestinationElement] } Destination } &&
+           Destination.OriginalDefinition.SpecialType is SpecialType.System_Collections_Generic_IReadOnlyList_T or SpecialType.System_Collections_Generic_IReadOnlyCollection_T &&
+           Source.OriginalDefinition.GetDocumentationCommentId() == TypeRules.ImmutableArrayId &&
+           SourceElement.Equals(DestinationElement, SymbolEqualityComparer.Default) &&
+           !(operation.Parent is IPropertyReferenceOperation Position && LoopInvariantRules.IsPositionProperty(Position.Property));
+
+    /// <summary>
     /// Gets the outermost implicit conversion or delegate creation around an operation, written by the same syntax.
     /// </summary>
     /// <param name="operation">The operation.</param>
