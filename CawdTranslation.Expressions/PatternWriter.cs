@@ -532,6 +532,7 @@ internal sealed class PatternWriter(DafnyNames names, MemberResolver members, Me
                 Value.WriteText($".{MemberRules.GetTupleIndex(Field.Field).ToString(CultureInfo.InvariantCulture)}", MemberCounterpart);
                 break;
             case IFieldReferenceOperation { Field.IsStatic: false } Field:
+                members.CheckDeclaredField(Field.Field, member.Syntax.GetLocation());
                 Value.Append(Inner);
                 Value.Write(".", MemberCounterpart);
                 Value.Write(names.GetFieldName(Field.Field.OriginalDefinition), MemberCounterpart);

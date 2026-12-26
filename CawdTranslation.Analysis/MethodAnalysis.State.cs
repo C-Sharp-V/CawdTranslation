@@ -120,7 +120,7 @@ internal sealed partial class MethodAnalysis
     /// <returns><see langword="true"/> if the getter is state-free; otherwise, <see langword="false"/>.</returns>
     public bool IsStateFreeGetter(IMethodSymbol getter)
     {
-        IMethodSymbol Resolved = members.ResolveMember(getter, Location.None).OriginalDefinition;
+        IMethodSymbol Resolved = members.ResolveUncheckedMember(getter, Location.None).OriginalDefinition;
 
         if (Resolved.DeclaringSyntaxReferences.IsEmpty)
             return IsStateFreeExternalGetter(Resolved) || (framework.IsFunction(Resolved, out bool ReadsNoState) && ReadsNoState);
@@ -241,6 +241,14 @@ internal sealed partial class MethodAnalysis
             _ = StateFreeInProgressSet.Remove(Definition);
         }
     }
+
+    /// <summary>
+    /// Gets whether a method is generated or unverified, and is not translated.
+    /// </summary>
+    /// <param name="method">The method.</param>
+    /// <returns><see langword="true"/> if the method is excluded; otherwise, <see langword="false"/>.</returns>
+    public bool IsExcludedMethod(IMethodSymbol method)
+        => excluded.IsExcludedMember(method);
 
     /// <summary>
     /// Gets the equality function of a type: a string, a record, a readonly record structure, or a framework type whose equality operator is a framework function.

@@ -100,7 +100,7 @@ internal sealed partial class MethodAnalysis
     /// A pure getter, or the getter of an external type, which is declared as a function: its read is a call translated in place.
     /// </remarks>
     public bool IsPureGetterRead(IMethodSymbol getter)
-        => members.ResolveMember(getter, Location.None).OriginalDefinition is IMethodSymbol Resolved && (IsPureGetter(Resolved) || IsExternalGetter(Resolved));
+        => members.ResolveUncheckedMember(getter, Location.None).OriginalDefinition is IMethodSymbol Resolved && (IsPureGetter(Resolved) || IsExternalGetter(Resolved));
 
     /// <summary>
     /// Gets whether a method is an external getter: the <see langword="get"/> accessor of a property of an external type, other than an indexer, that is

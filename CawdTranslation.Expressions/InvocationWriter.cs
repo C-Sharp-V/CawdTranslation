@@ -161,6 +161,10 @@ internal sealed class InvocationWriter(FrameworkDescription framework, SourceCom
                 throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The constructor {Constructor.ToDisplayString()} has no source, and is not declared in the CAWD framework.", CreationLocation, Constructor);
         }
 
+        // The creation of a structure without a constructor is its default value.
+        if (Type.TypeKind != TypeKind.Struct || !Constructor.IsImplicitlyDeclared)
+            members.CheckDeclaredMember(Constructor, CreationLocation);
+
         if (creation.Initializer is IObjectOrCollectionInitializerOperation Initializer)
         {
             objectInitializers.WriteInitializedCreation(writer, creation, Type, Constructor, Initializer);

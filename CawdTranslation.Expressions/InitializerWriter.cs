@@ -13,6 +13,7 @@ using Microsoft.CodeAnalysis.Operations;
 /// Translates the creations with an object or collection initializer (see the Object Initializers and Collection Initializers sections of the specification).
 /// </summary>
 /// <param name="sources">The compilations of the translation.</param>
+/// <param name="excluded">The generated and unverified code.</param>
 /// <param name="names">The names of the translation.</param>
 /// <param name="members">Resolves the members.</param>
 /// <param name="analysis">The analysis of methods and expressions.</param>
@@ -28,7 +29,7 @@ using Microsoft.CodeAnalysis.Operations;
 /// <param name="collections">Translates the creations of collections from collection expressions and LINQ calls.</param>
 /// <param name="initializerConstructors">Finds the initializer constructors of classes, whose parameters include the values of the members of an object initializer.</param>
 /// <param name="valueWriter">Writes the values of expressions.</param>
-internal sealed class InitializerWriter(SourceCompilations sources, DafnyNames names, MemberResolver members, MethodAnalysis analysis, TypeWriter types, ValueHoister hoister, DefaultValues defaults, CallParts parts, DependencyTracker dependencies, NormalizationWriter normalizations, ArgumentWriter argumentLists, MethodCallWriter methodCalls, TargetWriter targets, CollectionWriter collections, InitializerConstructors initializerConstructors, IValueWriter valueWriter)
+internal sealed class InitializerWriter(SourceCompilations sources, ExcludedCode excluded, DafnyNames names, MemberResolver members, MethodAnalysis analysis, TypeWriter types, ValueHoister hoister, DefaultValues defaults, CallParts parts, DependencyTracker dependencies, NormalizationWriter normalizations, ArgumentWriter argumentLists, MethodCallWriter methodCalls, TargetWriter targets, CollectionWriter collections, InitializerConstructors initializerConstructors, IValueWriter valueWriter)
 {
     /// <summary>
     /// Writes the creation of an object into a temporary variable, with an initializer constructor if the initializer assigns <see langword="init"/> or required members, followed by the assignments of the other members, in order.
@@ -124,6 +125,10 @@ internal sealed class InitializerWriter(SourceCompilations sources, DafnyNames n
         foreach (ISimpleAssignmentOperation Assignment in AssignmentList.Where(p => !FieldSet.Contains(GetMember(p).OriginalDefinition)))
             throw UnsupportedException.Create(UnsupportedCode.NestedInitializer, $"The member {GetMember(Assignment).Name} in the initializer of {creation.Syntax} is not a field or an auto-property.", Assignment.Syntax.GetLocation());
 
+        // The fields of a structure that is not translated are not declared.
+        if (excluded.IsExcludedType(type))
+            throw UnsupportedException.Create(UnsupportedCode.NestedInitializer, $"The object initializer of {creation.Syntax} applies to {type.ToDisplayString()}, which is not translated.", CreationLocation);
+
         DafnyWriter Creation = new();
 
         dependencies.RequireType(type);
@@ -206,6 +211,8 @@ internal sealed class InitializerWriter(SourceCompilations sources, DafnyNames n
 
         if (Member is IFieldSymbol Field)
         {
+            members.CheckDeclaredField(Field, assignment.Target.Syntax.GetLocation());
+
             DafnyWriter Variable = new();
 
             Variable.Append(Prefix);

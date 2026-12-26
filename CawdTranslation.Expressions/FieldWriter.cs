@@ -13,6 +13,7 @@ using Microsoft.CodeAnalysis.Operations;
 /// </summary>
 /// <param name="framework">The description of the CAWD framework.</param>
 /// <param name="sources">The compilations of the translation.</param>
+/// <param name="members">Resolves the members.</param>
 /// <param name="names">The names of the translation.</param>
 /// <param name="types">Writes the types.</param>
 /// <param name="hoister">Hoists the parts of expressions.</param>
@@ -22,7 +23,7 @@ using Microsoft.CodeAnalysis.Operations;
 /// <param name="tuples">Translates tuples.</param>
 /// <param name="mutableInvariants">Translates the invariants over mutable state.</param>
 /// <param name="valueWriter">Writes the values of expressions.</param>
-internal sealed class FieldWriter(FrameworkDescription framework, SourceCompilations sources, DafnyNames names, TypeWriter types, ValueHoister hoister, CallParts parts, DependencyTracker dependencies, TranslationState state, TupleWriter tuples, MutableInvariantWriter mutableInvariants, IValueWriter valueWriter)
+internal sealed class FieldWriter(FrameworkDescription framework, SourceCompilations sources, MemberResolver members, DafnyNames names, TypeWriter types, ValueHoister hoister, CallParts parts, DependencyTracker dependencies, TranslationState state, TupleWriter tuples, MutableInvariantWriter mutableInvariants, IValueWriter valueWriter)
 {
     private const string CellValueName = "Value";
 
@@ -44,7 +45,7 @@ internal sealed class FieldWriter(FrameworkDescription framework, SourceCompilat
     /// </summary>
     /// <param name="writer">The writer.</param>
     /// <param name="field">The read of the field.</param>
-    /// <exception cref="UnsupportedException">The field has no source.</exception>
+    /// <exception cref="UnsupportedException">The field has no source, or is a field of a generated or unverified type.</exception>
     /// <remarks>
     /// A read of a field, hoisted when the expression contains a hoisted call. string.Empty is translated as the constant "".
     /// </remarks>
@@ -102,7 +103,7 @@ internal sealed class FieldWriter(FrameworkDescription framework, SourceCompilat
     /// </summary>
     /// <param name="writer">The writer.</param>
     /// <param name="field">The reference.</param>
-    /// <exception cref="UnsupportedException">The field has no source.</exception>
+    /// <exception cref="UnsupportedException">The field has no source, or is a field of a generated or unverified type.</exception>
     /// <remarks>
     /// &lt;&lt;receiver&gt;&gt;.&lt;&lt;#name&gt;&gt;, or &lt;&lt;#name&gt;&gt; for a field of this, and &lt;&lt;#stateFunction&gt;&gt;().&lt;&lt;#name&gt;&gt; for a static field. A receiver of a type parameter type is
     /// converted to the class that declares the field.
@@ -111,6 +112,8 @@ internal sealed class FieldWriter(FrameworkDescription framework, SourceCompilat
     {
         Counterpart NameCounterpart = field.Syntax is MemberAccessExpressionSyntax Access ? Counterpart.Of(Access.Name) : Counterpart.Of(field.Syntax);
         IFieldSymbol Field = sources.ToSourceSymbol(field.Field.OriginalDefinition);
+
+        members.CheckDeclaredField(Field, field.Syntax.GetLocation());
 
         if (Field.IsStatic && !Field.ContainingType.DeclaringSyntaxReferences.IsEmpty)
         {

@@ -583,6 +583,27 @@ internal class ExternalTypeTest
     public void TestNullableTypeParameterUnsupported(string body, string expected, string? nestedTypeName)
         => Assert.That(Translate(body, nestedTypeName: nestedTypeName).UnsupportedFeatures.Select(p => p.Message), Does.Contain(expected));
 
+    // The init accessor of an external type is called after the creation, since the type has no initializer constructor.
+    [Test]
+    public void TestInitMemberOfExternalType()
+    {
+        TranslationResult Result = Translate("Contract c = new Contract(1) { Size = 2 }; return c.Size;");
+
+        Assert.That(Result.UnsupportedFeatures.Select(p => p.Message), Is.Empty);
+
+        string Constructor = Names.Get(IdentifierKind.Constructor, "M:Fake0123456789.Contract.#ctor(System.Int32)");
+        string SetSize = Names.Get(IdentifierKind.Method, "set_Size(System.Int32)");
+        string User = Result.DafnyFiles.Single(p => p.Name == $"{Names.Get(IdentifierKind.Class, "T:App.User")}.dfy").Content;
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(User, Does.Contain($".{Constructor}(1);\n"));
+        Assert.That(User, Does.Contain($".{SetSize}(2);\n"));
+    }
+
+    [Test]
+    public void TestInstanceMemberOfExternalMutableStructure()
+        => Assert.That(Translate("return new Mutable().Get();").UnsupportedFeatures.Select(p => p.Message), Is.EqualTo([$"{Unsupported.GetIdentifier(UnsupportedCode.MutableStructure)}: The structure Fake0123456789.Mutable is not readonly."]));
+
     private static FrameworkDescription CreateImplementerFramework()
     {
         FrameworkManifest Manifest = TestFramework.CreateManifest();

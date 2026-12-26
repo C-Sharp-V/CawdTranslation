@@ -39,7 +39,7 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
         Types = new(options, framework, Sources, Names, Analysis, Invariants, Dependencies);
         Boxed = new(Sources);
         Hoister = new(Sources, Names, Members, Analysis, Types, Boxed, State, this);
-        Defaults = new(framework, Externals, Names, Types, Dependencies);
+        Defaults = new(framework, Externals, Excluded, Names, Types, Dependencies);
         Conversions = new(framework, Names, Invariants, Types, Dependencies);
         Parts = new(framework, Names, Members, Types, Dependencies);
         Equalities = new(framework, Analysis, Parts, this);
@@ -64,7 +64,7 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
         Captures = new(Sources, Analysis);
         InvariantClauses = new(Names, Invariants, Types, Recovery, State, TypeParameters, Captures, this);
         MutableInvariants = new(Sources, Names, Conditions, Analysis, Invariants, Types, State, TypeParameters, InvariantClauses);
-        Fields = new(framework, Sources, Names, Types, Hoister, Parts, Dependencies, State, Tuples, MutableInvariants, this);
+        Fields = new(framework, Sources, Members, Names, Types, Hoister, Parts, Dependencies, State, Tuples, MutableInvariants, this);
         Contracts = new(Names, Conditions, Analysis, Parts, Recovery, Dependencies, State, Fields, InvariantClauses, MutableInvariants, this);
         Normalizations = new(Sources, Analysis, State, this);
         AnnotationSignatures = new(framework, Members, Analysis, Conversions, Contracts);
@@ -74,10 +74,10 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
         MethodCalls = new(Names, Members, Analysis, Types, Hoister, Parts, ReferenceCalls, Nullables, Arrays, Captures, Fields, AnnotationSignatures, ArgumentLists, MutableInvariants, this);
         Targets = new(Names, Members, Analysis, Boxed, Hoister, Parts, Arrays, Fields, AnnotationSignatures, ArgumentLists, Contracts, MutableInvariants, this);
         Collections = new(framework, Names, Members, Analysis, Types, Hoister, Conversions, Parts, Recovery, Dependencies, Sequences, Arrays, Spans, ArgumentLists, this);
-        InitializerConstructors = new(Sources, Defaults);
-        ObjectInitializers = new(Sources, Names, Members, Analysis, Types, Hoister, Defaults, Parts, Dependencies, Normalizations, ArgumentLists, MethodCalls, Targets, Collections, InitializerConstructors, this);
+        InitializerConstructors = new(Sources, Excluded, Defaults);
+        ObjectInitializers = new(Sources, Excluded, Names, Members, Analysis, Types, Hoister, Defaults, Parts, Dependencies, Normalizations, ArgumentLists, MethodCalls, Targets, Collections, InitializerConstructors, this);
         Invocations = new(framework, Sources, Externals, Names, Members, Analysis, Types, Hoister, Defaults, Parts, Equalities, Dependencies, ReferenceCalls, Tasks, Operators, Nullables, FrozenCollections, ArgumentLists, ExternalValues, MethodCalls, Collections, ObjectInitializers, this);
-        WithExpressions = new(Sources, Externals, Names, Conditions, Members, Types, Hoister, Dependencies, Arrays, Contracts, Normalizations, Targets, MutableInvariants, this);
+        WithExpressions = new(Sources, Externals, Excluded, Names, Conditions, Members, Types, Hoister, Dependencies, Arrays, Contracts, Normalizations, Targets, MutableInvariants, this);
         ConditionalAccesses = new(Types, Hoister, this);
         Assignments = new(Sources, Conditions, Analysis, Types, Hoister, Conversions, Equalities, Tuples, Guards, Operators, Fields, Contracts, Targets, ConditionalAccesses, State);
         Statements = new(Sources, Names, Members, Analysis, Invariants, Types, Boxed, Hoister, Conversions, Parts, Recovery, Dependencies, State, Tuples, Patterns, Guards, Tasks, Blocks, Sequences, Arrays, Assignments);
