@@ -2469,11 +2469,34 @@ static predicate <<#name>>(<<#left>>: <<#structure>><<typeArguments>>, <<#right>
 Structure values cannot be `null`, so the function only compares the fields. As for a record, the function is state-free, and declared without the `reads *` clause, if its comparisons read no mutable state. For a structure that is not a record, these operators are not defined unless the structure declares them, and user-defined operators are not supported.
 
 The following is informative:
-+ A conversion of a structure to `object` or to an interface, which copies it into a heap object, is not supported, since a structure cannot implement an interface.
++ A conversion of a structure to `object` or to an interface, which copies it into a heap object, is not supported, since a structure cannot implement an interface. The exception is specified in the [Collection Structure Conversions](#collection-structure-conversions) section.
 + A datatype value is not stored in the heap. A local variable of a structure type therefore keeps all that Dafny knows about it across calls, unlike an object, whose fields a call can modify (see the [Frame](#frame) section). A field of a structure type in an object follows the rule of the other fields.
 + The framework can declare structures, such as `KeyValuePair<TKey, TValue>`, as datatypes that follow these rules.
 
 Counterparts (see the [Token Mapping](#token-mapping) section): the tokens of the datatype declaration outside entities have the structure name as their counterpart. In a constructor, the declarations of the local variables of the fields have the field names as their counterpart, and the final assignment of `result` has the constructor name. In a datatype update, the added tokens have the `with` keyword as their counterpart.
+
+### Collection Structure Conversions
+
+The conversion of a readonly structure to an interface is supported only when it is an implicit conversion, as given by the semantic model, where:
++ The structure is `System.Collections.Immutable.ImmutableArray<T>`.
++ The destination type is `System.Collections.Generic.IReadOnlyList<T>` or `System.Collections.Generic.IReadOnlyCollection<T>`, with the same type argument, including its nullable annotations, at any depth. The destination type itself can be one that can be `null`.
+
+The conversion can be used wherever an implicit conversion is, such as for an argument, for the receiver of an extension member, in an assignment or in a `return` statement. The framework declares in the datatype of the structure a static method with the fixed name `ToReadOnlyList`, and the conversion is translated as a call of this method:
+
+```text
+<<#structure>><<typeArguments>>.ToReadOnlyList(<<value>>)
+```
+
+The call is hoisted, as any method call (see the [Call Hoisting](#call-hoisting) section). In C#, the conversion creates an object, so the conversion follows the rules of a creation: it is not supported where calls cannot be hoisted, such as in a condition of a contract, a method whose expression has this conversion is not pure-eligible (see the [Pure Methods](#pure-methods) section), and a lambda that has it doesn't satisfy the rules of the computed expression of a lambda (see the [Lambda Expression](#lambda-expression) section).
+
+`ToReadOnlyList` has the precondition that *value* is not the default value of the structure, and the postcondition that `Elements()` of its result is `Elements()` of *value*. The tokens added have *value* as their counterpart.
+
+The following is informative:
++ In C#, the conversion of a default `ImmutableArray<T>` succeeds, and the use of its result throws `InvalidOperationException`. The translation is stricter: Dafny reports the conversion itself, unless it can prove that the value is not the default one, as for the other uses of an `ImmutableArray<T>`.
++ `ToReadOnlyList` doesn't state that its result is a new object. Two conversions of the same array give two objects, which `==` finds different, but which `Equals` finds equal, and the equality of records compares a property of an interface type with `Equals`, while its translation compares references. Dafny therefore knows neither that the results of two conversions are the same object nor that they are different ones, and can prove nothing that is false in C#.
++ A type declared with an interface type has mutable elements as far as Dafny knows. After a call, which can modify any object (see the [Frame](#frame) section), Dafny forgets the elements of the result of a conversion that was stored in a local variable, but not those of the array. Each use of the array itself as an argument is a new conversion, with known elements.
++ C# prefers a parameter of type `IReadOnlyCollection<T>` to one of type `IEnumerable<T>` for an `ImmutableArray<T>`. When a method has both versions, a call with an array uses this conversion, and a call with a LINQ chain gives a sequence (see the [Sequence Parameters](#sequence-parameters) section).
++ Arrays have no such conversion (see the [Array Conversions](#array-conversions) section): an array can be copied first to an `ImmutableArray<T>`.
 
 ### Type Parameters
 
@@ -3684,6 +3707,7 @@ The type of each expression must be supported, as specified in the [Types](#type
 + A conversion from a type parameter to one of its bounds (see the [Type Parameters](#type-parameters) section).
 + A conversion of `null` to a class, interface or array type.
 + An implicit span conversion, from an array or a `string` to `ReadOnlySpan<T>`, from an array to `Span<T>`, or from `Span<T>` to `ReadOnlySpan<T>`, translated as specified in the [Span Creation](#span-creation) section. Unlike the others, it adds a call of a framework function.
++ A conversion of an `ImmutableArray<T>` to `IReadOnlyList<T>` or `IReadOnlyCollection<T>`, translated as specified in the [Collection Structure Conversions](#collection-structure-conversions) section. It adds a call of a framework method, which is hoisted.
 
 A class or interface follows a base if the computation of root methods follows the base from it (see the [Identifiers](#identifiers) section): the Dafny type of the class or interface then extends that of the base. A type declared in the framework only extends the bases that the framework manifest declares for it, directly or through the declared types, so a value of such a type, or of a class of the compilation that derives from it, doesn't convert to a .NET base that the manifest doesn't declare, such as an external base class (see the [External Types](#external-types) section). The same rule applies wherever the translation relies on the conversion of a type to one of its bases: the `as` operator and the type patterns, in both directions, since Dafny rejects a type test or a cast between types that don't extend one another (see the [As Operator](#as-operator) and [Patterns](#patterns) sections), the iteration variable of a `foreach` statement (see the [Foreach Statement](#foreach-statement) section), and the elements of a spread element (see the [Spread Elements](#spread-elements) section). A conversion that relies on a base that is not followed is not supported (`SymbolWithoutSource`).
 
@@ -4881,7 +4905,7 @@ This section is informative only. It lists the unsupported features of the table
 + Most `T?` type parameters
 + Conversions that change only nullable annotations
 + Variance and array covariance
-+ Conversions of `string`, arrays and structures to other types, boxing
++ Conversions of `string`, arrays and structures to other types, boxing, except the conversion of `ImmutableArray<T>` to `IReadOnlyList<T>` or `IReadOnlyCollection<T>`
 + Multidimensional arrays, array members other than `Length`, `new T[n]`
 + Tuples of fewer than 2 or more than 7 elements, assignment of tuple elements
 + Most generic constraints, constraints with bases
@@ -5019,7 +5043,7 @@ This section is informative only. It lists the unsupported features of the table
 | 3007 | `VarianceConversion` | A conversion that relies on variance, including array covariance | [Type Parameters](#type-parameters), [Array Conversions](#array-conversions), [Function Types](#function-types) |
 | 3008 | `StringConversion` | A conversion of `string` to another type, or `string` as the type argument of a type parameter with the `class` constraint | [Strings](#strings) |
 | 3009 | `ArrayConversion` | A conversion of an array to `System.Array`, `object` or an interface | [Array Conversions](#array-conversions) |
-| 3010 | `StructureBoxing` | A conversion of a structure to `object` or to an interface | [Structure Equality](#structure-equality) |
+| 3010 | `StructureBoxing` | A conversion of a structure to `object` or to an interface, other than a supported conversion of `ImmutableArray<T>` | [Structure Equality](#structure-equality), [Collection Structure Conversions](#collection-structure-conversions) |
 | 3011 | `MultidimensionalArray` | A multidimensional array | [Arrays](#arrays) |
 | 3012 | `UnsupportedArrayMember` | A member of an array other than `Length`, such as `LongLength`, `Rank` or `Clone()` | [Array Length](#array-length) |
 | 3013 | `TypeParameterArrayCreation` | `new T[n]` with a type parameter `T` | [Array Creation](#array-creation) |
