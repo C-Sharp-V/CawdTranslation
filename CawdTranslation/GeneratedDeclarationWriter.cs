@@ -23,9 +23,10 @@ using Microsoft.CodeAnalysis;
 /// <param name="recovery">Collects the unsupported features.</param>
 /// <param name="dependencies">Records the types that the translated code depends on.</param>
 /// <param name="contracts">Translates contracts to clauses.</param>
+/// <param name="sequences">Translates sequences.</param>
 /// <param name="methodParts">Translates the parts of methods.</param>
 /// <param name="catalogClauses">Translates the conditions of the catalog to clauses.</param>
-internal sealed class GeneratedDeclarationWriter(FrameworkDescription framework, ExternalTypes externals, ExcludedCode excluded, DafnyNames names, CatalogContracts catalog, MethodAnalysis analysis, TypeWriter types, ErrorRecovery recovery, DependencyTracker dependencies, ContractWriter contracts, MethodPartWriter methodParts, CatalogClauseWriter catalogClauses)
+internal sealed class GeneratedDeclarationWriter(FrameworkDescription framework, ExternalTypes externals, ExcludedCode excluded, DafnyNames names, CatalogContracts catalog, MethodAnalysis analysis, TypeWriter types, ErrorRecovery recovery, DependencyTracker dependencies, ContractWriter contracts, SequenceWriter sequences, MethodPartWriter methodParts, CatalogClauseWriter catalogClauses)
 {
     private const string FrameClauseLine = "modifies (iset o: object {:nowarn} | true)";
 
@@ -197,6 +198,9 @@ internal sealed class GeneratedDeclarationWriter(FrameworkDescription framework,
             writer.WriteText(IsAxiom ? $"{{:axiom}} {Name}" : Name, Counterpart.Approximate);
         }
 
+        if (excluded.IsExcludedMember(method))
+            CheckInterfaceSequences(method);
+
         WriteGeneratedTypeParameters(writer, method.TypeParameters, IsConstructor ? null : analysis.GetNullableForms(method, Location.None));
         types.WithNullableFormContext(signature, p =>
         {
@@ -236,6 +240,9 @@ internal sealed class GeneratedDeclarationWriter(FrameworkDescription framework,
         SupportRules.CheckExtensionBlock(member.ContainingType);
 
         IMethodSymbol Implementation = DeclarationRules.GetExtensionImplementation(member);
+
+        CheckInterfaceSequences(Implementation);
+
         bool IsThrowing = analysis.CanThrow(member);
         bool IsTrusted = excluded.IsTrustedUnverifiedMember(member);
 
@@ -361,9 +368,39 @@ internal sealed class GeneratedDeclarationWriter(FrameworkDescription framework,
 
             IsFirst = false;
             writer.WriteText($"{(Parameter.RefKind == RefKind.Ref ? names.GetIncomingName(Parameter) : names.GetParameterName(Parameter))}: ", Counterpart.Approximate);
-            types.WriteType(writer, signature.Parameters[i].Type, Counterpart.Approximate, Location.None);
+            WriteGeneratedParameterType(writer, Parameter, signature.Parameters[i]);
         }
 
         writer.Write(")", Counterpart.Approximate);
+    }
+
+    // IEnumerable<T> has no declaration that Dafny accepts, since its GetEnumerator method hides that of IEnumerable. A generated or unverified member that uses
+    // it other than for a sequence parameter is not declared, so that the other members of its type can be used.
+    private void CheckInterfaceSequences(IMethodSymbol method)
+    {
+        if (HasInterfaceSequence(method.ReturnType) || method.Parameters.Any(p => analysis.IsSequenceParameter(p) ? HasInterfaceSequenceArgument(p.Type) : HasInterfaceSequence(p.Type)))
+            throw UnsupportedException.Create(UnsupportedCode.UnsupportedLinqCall, $"The member {method.ToDisplayString()} has the type IEnumerable<T> other than for a sequence parameter.", Location.None);
+    }
+
+    private static bool HasInterfaceSequence(ITypeSymbol type)
+        => type.OriginalDefinition.SpecialType == SpecialType.System_Collections_Generic_IEnumerable_T ||
+           (type is IArrayTypeSymbol Array ? HasInterfaceSequence(Array.ElementType) : HasInterfaceSequenceArgument(type));
+
+    private static bool HasInterfaceSequenceArgument(ITypeSymbol type)
+        => type is INamedTypeSymbol Named && Named.TypeArguments.Any(HasInterfaceSequence);
+
+    // A sequence parameter of a generated or unverified member has the type that it has in translated code, since the calls give a sequence.
+    private void WriteGeneratedParameterType(DafnyWriter writer, IParameterSymbol parameter, IParameterSymbol signature)
+    {
+        if (!analysis.IsSequenceParameter(parameter) || signature.Type is not INamedTypeSymbol { TypeArguments: [ITypeSymbol ElementType] })
+        {
+            types.WriteType(writer, signature.Type, Counterpart.Approximate, Location.None);
+            return;
+        }
+
+        if (!analysis.IsSequenceParameter(signature.OriginalDefinition))
+            throw UnsupportedException.Create(UnsupportedCode.UnsupportedLinqCall, $"The parameter {parameter.Name} is not a sequence parameter in the method that {parameter.ContainingSymbol.ToDisplayString()} overrides or implements.", Location.None);
+
+        sequences.WriteSequenceParameterType(writer, ElementType, Counterpart.Approximate, Location.None);
     }
 }

@@ -63,7 +63,7 @@ internal sealed class AnnotationSignatures(FrameworkDescription framework, Membe
         bool IsDifferent = false;
 
         for (int i = 0; i < method.Parameters.Length; i++)
-            IsDifferent |= IsAnnotationDifferent(method, method.Parameters[i].Type, Implemented.Parameters[i].Type, MethodLocation);
+            IsDifferent |= !IsSameSequence(method.Parameters[i], Implemented.Parameters[i], MethodLocation) && IsAnnotationDifferent(method, method.Parameters[i].Type, Implemented.Parameters[i].Type, MethodLocation);
 
         // A task type is compared through its result type, which is the translated return type.
         if (TypeRules.GetResultType(method) is ITypeSymbol ResultType && TypeRules.GetResultType(Implemented) is ITypeSymbol ImplementedResultType)
@@ -78,6 +78,15 @@ internal sealed class AnnotationSignatures(FrameworkDescription framework, Membe
             ? throw UnsupportedException.Create(UnsupportedCode.NullableAnnotationConversion, $"The method {method.ToDisplayString()} differs from {Implemented.ToDisplayString()} in the nullable annotations of its parameters or return value, and is abstract, an init accessor, a virtual or overriding pure getter, or has ref or out parameters or contracts.", MethodLocation)
             : Implemented;
     }
+
+    // Whether two parameters are sequence parameters with the same translated element type. The interface IEnumerable<T> is not translated, since it would be
+    // required as a type of the program.
+    private bool IsSameSequence(IParameterSymbol parameter, IParameterSymbol implementedParameter, Location location)
+        => analysis.IsSequenceParameter(parameter) &&
+           analysis.IsSequenceParameter(implementedParameter.OriginalDefinition) &&
+           parameter.Type is INamedTypeSymbol { TypeArguments: [ITypeSymbol ElementType] } &&
+           implementedParameter.Type is INamedTypeSymbol { TypeArguments: [ITypeSymbol ImplementedElementType] } &&
+           conversions.GetDafnyTypeText(ElementType, location) == conversions.GetDafnyTypeText(ImplementedElementType, location);
 
     // Whether the translated types differ, in which case only the annotation of the type itself, and not those of its type arguments or elements, can differ.
     private bool IsAnnotationDifferent(IMethodSymbol method, ITypeSymbol type, ITypeSymbol implementedType, Location location)

@@ -275,15 +275,17 @@ internal sealed partial class MethodAnalysis
     /// <summary>
     /// Gets whether a parameter is a sequence parameter: a parameter of type <c>IEnumerable&lt;T&gt;</c> that cannot be <see langword="null"/>, neither
     /// <see langword="ref"/>, <see langword="out"/>, <see langword="in"/> nor <see langword="params"/>, of a method, a constructor or an extension block with source.
+    /// In generated code, whose nullable context is disabled by default, the type can also have no nullable annotation.
     /// </summary>
     /// <param name="parameter">The parameter.</param>
     /// <returns><see langword="true"/> if the parameter is a sequence parameter; otherwise, <see langword="false"/>.</returns>
     public bool IsSequenceParameter(IParameterSymbol parameter)
-        => parameter is { RefKind: RefKind.None, IsParams: false, Type: INamedTypeSymbol { NullableAnnotation: NullableAnnotation.NotAnnotated } Type } &&
+        => parameter is { RefKind: RefKind.None, IsParams: false, Type: INamedTypeSymbol { NullableAnnotation: not NullableAnnotation.Annotated } Type } &&
            Type.OriginalDefinition.SpecialType == SpecialType.System_Collections_Generic_IEnumerable_T &&
            parameter.ContainingSymbol is IMethodSymbol { MethodKind: MethodKind.Ordinary or MethodKind.Constructor } or INamedTypeSymbol { IsExtension: true } &&
            parameter.ContainingSymbol.ContainingType?.Name != ContractConditions.CatalogSyntheticTypeName &&
-           sources.IsOwnSource(parameter.ContainingSymbol.OriginalDefinition);
+           sources.IsOwnSource(parameter.ContainingSymbol.OriginalDefinition) &&
+           (Type.NullableAnnotation == NullableAnnotation.NotAnnotated || excluded.IsGeneratedMember(parameter.ContainingSymbol));
 
     /// <summary>
     /// Gets whether an operation is a reference to a sequence parameter, after its implicit conversion and its null check if any.
