@@ -40,7 +40,7 @@ internal sealed partial class SequenceWriter(FrameworkDescription framework, Sou
     /// <returns><see langword="true"/> if the expression is a source; otherwise, <see langword="false"/>.</returns>
     public bool TryWriteSequence(DafnyWriter writer, IOperation source, Counterpart counterpart)
     {
-        IOperation Source = OperationRules.StripImplicitConversion(source);
+        IOperation Source = analysis.StripSequenceNullCheck(source);
 
         if (Source is IInvocationOperation Invocation && LinqRules.IsLinqChain(Invocation))
         {

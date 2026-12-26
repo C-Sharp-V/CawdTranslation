@@ -1,6 +1,7 @@
 namespace CSharpV.Cawd.Translation.Analysis;
 
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -56,6 +57,22 @@ internal static class OperationRules
             IFieldReferenceOperation Field => Field.Field.Type,
             _ => operation.Type ?? throw new InvalidOperationException($"The expression {operation.Syntax} has no type."),
         };
+
+    /// <summary>
+    /// Gets the type of an expression whose value is that of one of its branches. For a type parameter, C# computes the annotation from the values, which can be the default value of the type parameter, while the declared types of the branches have none.
+    /// </summary>
+    /// <param name="operation">The expression.</param>
+    /// <param name="branches">The values of the branches, with the <see langword="throw"/> expressions, which have no value.</param>
+    /// <returns>The type.</returns>
+    /// <exception cref="InvalidOperationException">The expression has no type.</exception>
+    public static ITypeSymbol GetBranchType(IOperation operation, params IEnumerable<IOperation> branches)
+    {
+        ITypeSymbol Type = operation.Type ?? throw new InvalidOperationException($"The expression {operation.Syntax} has no type.");
+
+        return Type is ITypeParameterSymbol { NullableAnnotation: NullableAnnotation.Annotated } && branches.Where(p => StripImplicitConversion(p) is not IThrowOperation).All(IsDeclaredWithoutAnnotation)
+            ? Type.WithNullableAnnotation(NullableAnnotation.NotAnnotated)
+            : Type;
+    }
 
     /// <summary>
     /// Gets the type of the place that receives the value of an operation.
@@ -178,5 +195,16 @@ internal static class OperationRules
             ITupleOperation Tuple => Tuple,
             IDeclarationExpressionOperation { Expression: ITupleOperation Tuple } => Tuple,
             _ => throw new InvalidOperationException($"The deconstruction target {target.Syntax} is not a tuple."),
+        };
+
+    // Whether the value of an expression comes from a declaration whose type has no ? annotation.
+    private static bool IsDeclaredWithoutAnnotation(IOperation operation)
+        => StripImplicitConversion(operation) switch
+        {
+            IInvocationOperation Invocation => Invocation.TargetMethod.ReturnNullableAnnotation != NullableAnnotation.Annotated,
+            IPropertyReferenceOperation Property => Property.Property.NullableAnnotation != NullableAnnotation.Annotated,
+            IConditionalOperation { WhenFalse: IOperation WhenFalse } Conditional => GetBranchType(Conditional, Conditional.WhenTrue, WhenFalse).NullableAnnotation != NullableAnnotation.Annotated,
+            ISwitchExpressionOperation Switch => GetBranchType(Switch, Switch.Arms.Select(p => p.Value)).NullableAnnotation != NullableAnnotation.Annotated,
+            _ => GetDeclaredType(StripImplicitConversion(operation)).NullableAnnotation != NullableAnnotation.Annotated,
         };
 }

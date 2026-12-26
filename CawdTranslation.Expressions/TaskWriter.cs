@@ -48,18 +48,23 @@ internal sealed class TaskWriter(SourceCompilations sources, DafnyNames names, M
     {
         Counterpart AwaitCounterpart = Counterpart.Of(await.Syntax);
 
-        if (await.Operation is IInvocationOperation Pause && (TaskRules.IsTaskMember(Pause.TargetMethod, nameof(System.Threading.Tasks.Task.Delay)) || TaskRules.IsTaskMember(Pause.TargetMethod, nameof(System.Threading.Tasks.Task.Yield))))
+        // The call of ConfigureAwait is dropped, as in a task expression.
+        IOperation Awaited = TaskRules.StripTaskWrappers(await.Operation);
+
+        if (Awaited is IInvocationOperation Pause && (TaskRules.IsTaskMember(Pause.TargetMethod, nameof(System.Threading.Tasks.Task.Delay)) || TaskRules.IsTaskMember(Pause.TargetMethod, nameof(System.Threading.Tasks.Task.Yield))))
         {
             CheckNotHoisted(Pause.Arguments.Select(p => p.Value), Pause);
+            CheckConfigureAwait(await.Operation);
             WriteInterleave(hoister.GetCurrentBody(await), AwaitCounterpart);
             return;
         }
 
-        if (await.Operation is IInvocationOperation WhenAll && TaskRules.IsTaskMember(WhenAll.TargetMethod, nameof(System.Threading.Tasks.Task.WhenAll)))
+        if (Awaited is IInvocationOperation WhenAll && TaskRules.IsTaskMember(WhenAll.TargetMethod, nameof(System.Threading.Tasks.Task.WhenAll)))
         {
             if (await.Parent is not IExpressionStatementOperation)
                 throw UnsupportedException.Create(UnsupportedCode.AsynchronousCode, $"The await of {WhenAll.Syntax} is not an expression statement.", await.Syntax.GetLocation());
 
+            CheckConfigureAwait(await.Operation);
             WriteWhenAll(hoister.GetCurrentBody(await), WhenAll, AwaitCounterpart);
             return;
         }
@@ -128,6 +133,13 @@ internal sealed class TaskWriter(SourceCompilations sources, DafnyNames names, M
             default:
                 throw TaskRules.CreateNotTaskExpression(task);
         }
+    }
+
+    // The argument of ConfigureAwait, whose call surrounds an awaited pause or Task.WhenAll, is not translated.
+    private void CheckConfigureAwait(IOperation awaited)
+    {
+        if (OperationRules.StripImplicitConversion(awaited) is IInvocationOperation { TargetMethod.Name: nameof(System.Threading.Tasks.Task.ConfigureAwait) } Configure)
+            CheckNotHoisted(Configure.Arguments.Select(p => p.Value), Configure);
     }
 
     private void CheckNotHoisted(IEnumerable<IOperation> valueList, IOperation operation)

@@ -145,6 +145,9 @@ internal sealed class ExpressionWriter(DafnyNames names, MethodAnalysis analysis
             case IUnaryOperation Unary:
                 WriteUnary(writer, Unary);
                 break;
+            case IBinaryOperation or IIsPatternOperation when analysis.IsSequenceNullTest(operation, out bool Result):
+                writer.WriteText(Result ? "true" : "false", ValueCounterpart);
+                break;
             case IBinaryOperation Binary:
                 WriteBinary(writer, Binary);
                 break;

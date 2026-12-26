@@ -39,6 +39,8 @@ internal sealed partial class MethodAnalysis
             // The elements placeholder stands for the elements given to a collection builder, which are checked as the next children of the collection.
             case IParameterReferenceOperation or IInstanceReferenceOperation or IDelegateCreationOperation or ITypeOfOperation or ICollectionExpressionElementsPlaceholderOperation:
                 return null;
+            case ICoalesceOperation or IBinaryOperation or IIsPatternOperation when IsSequenceParameterReference(operation) || IsSequenceNullTest(operation, out _):
+                return null;
             case ILocalReferenceOperation Local:
                 return member is not null && (IsInPlaceConditionPart(Local) || IsUnchangedLocal(member, Local.Local)) ? null : operation;
             case IFieldReferenceOperation Field when Field.Field.IsReadOnly || Field.Field.IsConst || MemberRules.IsTupleElement(Field.Field):
@@ -272,26 +274,56 @@ internal sealed partial class MethodAnalysis
 
     /// <summary>
     /// Gets whether a parameter is a sequence parameter: a parameter of type <c>IEnumerable&lt;T&gt;</c> that cannot be <see langword="null"/>, neither
-    /// <see langword="ref"/>, <see langword="out"/>, <see langword="in"/> nor <see langword="params"/>, of a method or a constructor with source.
+    /// <see langword="ref"/>, <see langword="out"/>, <see langword="in"/> nor <see langword="params"/>, of a method, a constructor or an extension block with source.
     /// </summary>
     /// <param name="parameter">The parameter.</param>
     /// <returns><see langword="true"/> if the parameter is a sequence parameter; otherwise, <see langword="false"/>.</returns>
     public bool IsSequenceParameter(IParameterSymbol parameter)
         => parameter is { RefKind: RefKind.None, IsParams: false, Type: INamedTypeSymbol { NullableAnnotation: NullableAnnotation.NotAnnotated } Type } &&
            Type.OriginalDefinition.SpecialType == SpecialType.System_Collections_Generic_IEnumerable_T &&
-           parameter.ContainingSymbol is IMethodSymbol { MethodKind: MethodKind.Ordinary or MethodKind.Constructor } Method &&
-           sources.IsOwnSource(Method.OriginalDefinition);
+           parameter.ContainingSymbol is IMethodSymbol { MethodKind: MethodKind.Ordinary or MethodKind.Constructor } or INamedTypeSymbol { IsExtension: true } &&
+           sources.IsOwnSource(parameter.ContainingSymbol.OriginalDefinition);
 
     /// <summary>
-    /// Gets whether an operation is a reference to a sequence parameter, after its implicit conversion if any.
+    /// Gets whether an operation is a reference to a sequence parameter, after its implicit conversion and its null check if any.
     /// </summary>
     /// <param name="operation">The operation.</param>
     /// <returns><see langword="true"/> if the operation is such a reference; otherwise, <see langword="false"/>.</returns>
-    /// <remarks>
-    /// A reference to a sequence parameter, after its implicit conversion if any.
-    /// </remarks>
     public bool IsSequenceParameterReference(IOperation operation)
-        => OperationRules.StripImplicitConversion(operation) is IParameterReferenceOperation Reference && IsSequenceParameter(Reference.Parameter);
+        => StripSequenceNullCheck(operation) is IParameterReferenceOperation Reference && IsSequenceParameter(Reference.Parameter);
+
+    /// <summary>
+    /// Removes the implicit conversion of an operation and, if the operation is the <c>??</c> operator on a sequence parameter, the operator: a sequence parameter is never <see langword="null"/>, and the right operand is never evaluated.
+    /// </summary>
+    /// <param name="operation">The operation.</param>
+    /// <returns>The reference to the sequence parameter, or the operation without its implicit conversion.</returns>
+    public IOperation StripSequenceNullCheck(IOperation operation)
+    {
+        IOperation Stripped = OperationRules.StripImplicitConversion(operation);
+
+        return Stripped is ICoalesceOperation Coalesce && IsSequenceParameterReference(Coalesce.Value) ? StripSequenceNullCheck(Coalesce.Value) : Stripped;
+    }
+
+    /// <summary>
+    /// Gets whether an operation compares a sequence parameter with <see langword="null"/>, which gives the same result at each evaluation, since a sequence parameter is never <see langword="null"/>.
+    /// </summary>
+    /// <param name="operation">The operation.</param>
+    /// <param name="result">The result of the comparison.</param>
+    /// <returns><see langword="true"/> if the operation is such a comparison; otherwise, <see langword="false"/>.</returns>
+    public bool IsSequenceNullTest(IOperation operation, out bool result)
+    {
+        IOperation? Tested = operation switch
+        {
+            IIsPatternOperation { Pattern: IConstantPatternOperation Constant } IsPattern when OperationRules.IsNullLiteral(Constant.Value) => IsPattern.Value,
+            IIsPatternOperation { Pattern: INegatedPatternOperation { Pattern: IConstantPatternOperation Constant } } IsNotPattern when OperationRules.IsNullLiteral(Constant.Value) => IsNotPattern.Value,
+            IBinaryOperation { OperatorKind: BinaryOperatorKind.Equals or BinaryOperatorKind.NotEquals } Binary when OperationRules.IsNullLiteral(Binary.RightOperand) => Binary.LeftOperand,
+            IBinaryOperation { OperatorKind: BinaryOperatorKind.Equals or BinaryOperatorKind.NotEquals } Binary when OperationRules.IsNullLiteral(Binary.LeftOperand) => Binary.RightOperand,
+            _ => null,
+        };
+
+        result = operation is IIsPatternOperation { Pattern: INegatedPatternOperation } or IBinaryOperation { OperatorKind: BinaryOperatorKind.NotEquals };
+        return Tested is not null && IsSequenceParameterReference(Tested);
+    }
 
     private bool IsStateFreeFunction(INamedTypeSymbol type, IMethodSymbol function)
         => type.DeclaringSyntaxReferences.IsEmpty

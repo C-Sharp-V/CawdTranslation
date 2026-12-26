@@ -1,6 +1,5 @@
 namespace CSharpV.Cawd.Translation.Expressions;
 
-using System;
 using System.Linq;
 using CSharpV.Cawd.Translation.Analysis;
 using CSharpV.Cawd.Translation.Core;
@@ -83,7 +82,7 @@ internal sealed class SwitchExpressionWriter(MethodAnalysis analysis, TypeWriter
         BodyContext Context = hoister.GetCurrentBody(switchExpression);
         Counterpart SwitchCounterpart = GetSwitchCounterpart(switchExpression);
         Location SwitchLocation = switchExpression.Syntax.GetLocation();
-        ITypeSymbol Type = switchExpression.Type ?? throw new InvalidOperationException($"The switch expression {switchExpression.Syntax} has no type.");
+        ITypeSymbol Type = OperationRules.GetBranchType(switchExpression, switchExpression.Arms.Select(p => p.Value));
         DafnyWriter Value = new();
 
         valueWriter.WriteValue(Value, switchExpression.Value);
