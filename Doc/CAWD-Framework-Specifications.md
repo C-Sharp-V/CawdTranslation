@@ -153,7 +153,7 @@ The builder executes the following operations, in order:
 1. Read the manifest source, and check it. An unknown documentation comment ID, a type listed twice, a base class or an interface that the type doesn't have in .NET, a derivable type that is not a class or whose declared base class is not derivable, a type whose `Elements` function reads no mutable state but that is not a collection, and a type with a default value that is not a modeled readonly structure, and a type that is not modeled whose declared base class or interface is modeled, are errors. For the accepted types, an unknown documentation comment ID, a type listed twice, a type that the framework declares, including the exception classes, and an empty reason, are errors. An external assembly listed twice, a declared type whose assembly is neither a reference assembly nor an external assembly of the manifest source, and a declared type of an external assembly whose loaded version is not one of the versions listed for it, are errors (see the [External Assemblies](#external-assemblies) section). A generated declaration cannot extend a modeled type, since it would have to redeclare the members of the model with their clauses.
 2. For each assembly that contains a declared type, select the contract version: the highest version returned by `TryGetAssemblyVersionList` for the name of the assembly that is not greater than the version of the reference assembly. If there is none, the assembly has no contracts: the methods of its types are declared as those of any assembly, and none of them can throw.
 3. Add the exception classes to the declared types (see the [Exception Classes](#exception-classes) section). For each declared type that is not modeled, generate its declaration (see the [Type Declarations](#type-declarations) section).
-4. For each declared type that is not modeled, and for each public method and constructor of the type that is declared by the type itself rather than inherited, such as from `object`, generate the declaration of the method (see the [Method Declarations](#method-declarations) section), whether the contract catalog has a contract for it or not. The contract, queried with the assembly name, the contract version and the documentation comment ID of the method without its `M:` prefix, only decides whether the method can throw. The accessors of each public property of the type, other than an indexer, and the `set` accessor of the indexer of a collection, that are declared by the type itself, are generated in the same way, as specified in the [Property Accessors](#property-accessors) section. For a modeled type, each of these members that its model doesn't declare is added to `ExcludedMethods` in the manifest. If the declaration cannot be generated, because the translation library doesn't support the member, its signature or one of its types, the method is excluded: it is added to `ExcludedMethods` in the manifest, and the builder reports a warning that names it and gives the code of the unsupported feature. This applies, for example, to explicit interface implementations, and to operators and conversions. For each derivable class declared in a Dafny model, the `requires` and `ensures` clauses of its methods and framework functions without body, and of its constructors, are copied to `MemberClauses` in the manifest (see the [Derivable Classes](#derivable-classes) section).
+4. For each declared type that is not modeled, and for each public method and constructor of the type that is declared by the type itself rather than inherited, such as from `object`, generate the declaration of the method (see the [Method Declarations](#method-declarations) section), whether the contract catalog has a contract for it or not. The contract, queried with the assembly name, the contract version and the documentation comment ID of the method without its `M:` prefix, decides whether the method can throw, and gives the clauses of its declaration (see the [Contract Clauses](#contract-clauses) section). The accessors of each public property of the type, other than an indexer, and the `set` accessor of the indexer of a collection, that are declared by the type itself, are generated in the same way, as specified in the [Property Accessors](#property-accessors) section. For a modeled type, each of these members that its model doesn't declare is added to `ExcludedMethods` in the manifest. If the declaration cannot be generated, because the translation library doesn't support the member, its signature or one of its types, the method is excluded: it is added to `ExcludedMethods` in the manifest, and the builder reports a warning that names it and gives the code of the unsupported feature. This applies, for example, to explicit interface implementations, and to operators and conversions. For each derivable class declared in a Dafny model, the `requires` and `ensures` clauses of its methods and framework functions without body, and of its constructors, are copied to `MemberClauses` in the manifest (see the [Derivable Classes](#derivable-classes) section).
 
    The builder generates no fields, and no protected members: the translation library doesn't use them (see the CAWD Framework section of the translation library specification). Events are not supported by the translation library, and are not generated.
 
@@ -175,6 +175,7 @@ The builder uses services of the translation library that are not part of its pu
 + The name of a type, a method or a parameter.
 + The translation of a type.
 + Whether a method can throw, according to the rule of the Throwing Methods section of the translation library specification, including the resolution of inherited documentation (`InheritDoc`) in the contract catalog, and the combination of the inherited contracts with the contract of each member of the chain.
++ The `requires` and `ensures` clauses of a generated declaration, and its conditions that are not translated.
 
 These rules depend on what the framework declares: the names of methods depend on their root methods, computed with the interfaces declared for their type, a parameter type can be translated only if it is declared, and whether a method can throw depends on the contract version of its assembly. In the translation library, they take a framework description as input, which holds the content of a framework manifest (see the CAWD Framework section of the translation library specification). The builder creates this description from the manifest source and from the contract versions it selected in step 2 of the [Operations](#operations) section, before the framework manifest exists, and passes it to the services. The translation library creates the same description from the framework manifest when it translates code, so that both apply the same rules to the same content.
 
@@ -186,7 +187,7 @@ The translation library uses the same services, at translation time, to generate
 
 A declared class is translated to a trait and a class, and a declared interface to a trait, with the names given by the translation library and with the type parameters of the type, preceded by those of its containing types for a nested type, from the outermost, without bounds (see the [Type Parameter Constraints](#type-parameter-constraints) section). The trait extends `object`, the trait of the base class declared in the manifest, if any, and the traits of the interfaces declared in the manifest, with their type arguments. The declaration has no fields. An abstract class, a static class and an interface have no class.
 
-Dafny requires a class to implement every method and function of the traits it extends, directly or indirectly, that has no body: a class that doesn't is rejected (`class 'c_List' does not implement trait method`). Since the methods of the framework have no body, the class of a declared type redeclares each of them: each instance method and function without body of its trait, of the traits of the base classes declared in the manifest, and of the traits of the declared interfaces, including those of Dafny models. A redeclaration has the same name, type parameters, parameters and return type as the declaration it implements, after substitution of the type arguments of the trait, the same clauses, no body, and the `{:axiom}` attribute, which tells Dafny that the absence of a body is intended. For a generated declaration, which has no contract, the redeclaration is:
+Dafny requires a class to implement every method and function of the traits it extends, directly or indirectly, that has no body: a class that doesn't is rejected (`class 'c_List' does not implement trait method`). Since the methods of the framework have no body, the class of a declared type redeclares each of them: each instance method and function without body of its trait, of the traits of the base classes declared in the manifest, and of the traits of the declared interfaces, including those of Dafny models. A redeclaration has the same name, type parameters, parameters and return type as the declaration it implements, after substitution of the type arguments of the trait, the same clauses, no body, and the `{:axiom}` attribute, which tells Dafny that the absence of a body is intended. The redeclaration of a generated declaration is the following, with its `requires` clauses before the frame clause and its `ensures` clauses after it:
 
 ```text
 method {:axiom} <<#name>><<typeParameters>>(<<parameters>>) returns (result: <<returnType>>)
@@ -231,7 +232,7 @@ The constructors of a derivable class are in the class of its Dafny model, not i
 + In each clause, the builder replaces each name of a type parameter of the class, and of a parameter of the constructor, with the name at the same position in the type arguments of the probe class and in the generated declaration of the constructor, whose parameters have the names of the translation library.
 + A clause of a constructor must not use `old`: in the redeclaration, which is a method, `old` would give the state before its call, after the creation of the object, rather than the state before the creation. A clause that contains `old(` is an error of the builder.
 
-Generated declarations have no field and no contract, and always follow these rules. For the Dafny models, the builder checks them: for each derivable class declared in a Dafny model, it writes a probe class that derives from it, with the redeclarations that the translation library writes for a class of the compilation that derives from it, including the clauses of `MemberClauses` and the redeclarations of its constructors with clauses, and runs `dafny resolve --type-system-refresh` with the generated files, the models and the probe. A clause that refers to a name that the redeclaration doesn't declare doesn't resolve in the probe. An error is an error of the builder (see the [Messages](#messages) section), and the output of Dafny is copied to the standard error stream. The probe is not part of the library.
+Generated declarations have no field. The builder also writes their clauses to `MemberClauses`, for the derivable classes that are not modeled, with the names of the translation library, so that a class of the compilation redeclares them. For the Dafny models, the builder checks them: for each derivable class declared in a Dafny model, it writes a probe class that derives from it, with the redeclarations that the translation library writes for a class of the compilation that derives from it, including the clauses of `MemberClauses` and the redeclarations of its constructors with clauses, and runs `dafny resolve --type-system-refresh` with the generated files, the models and the probe. A clause that refers to a name that the redeclaration doesn't declare doesn't resolve in the probe. An error is an error of the builder (see the [Messages](#messages) section), and the output of Dafny is copied to the standard error stream. The probe is not part of the library.
 
 ### Method Declarations
 
@@ -244,7 +245,74 @@ A method that overrides or implements a method of a base that the manifest decla
 
 A static method is declared with `static`. A constructor is declared in the class as a Dafny constructor without body, with the `{:axiom}` attribute, with the same clauses and the name of its Dafny constructor (`n_` prefix). A framework function is declared in a Dafny model, not generated.
 
-A generated declaration has no `requires` and no `ensures` clause: the preconditions and postconditions of the contract are not used in this version (see the [Future Features](#future-features) section). The exceptions documented by the contract are used only by the rule that decides whether the method can throw.
+A generated declaration has the clauses of its contract in the contract catalog, as specified in the [Contract Clauses](#contract-clauses) section. The exceptions documented by the contract are used only by the rule that decides whether the method can throw.
+
+### Contract Clauses
+
+A generated declaration has the `requires` and `ensures` clauses given by the preconditions and the postconditions of its contract in the contract catalog, whatever their `Source`. A Dafny model keeps the clauses it is written with: the builder adds nothing to it. A clause is written as specified in the Contract Clauses section of the translation library specification: the `requires` clauses before the frame clause, and the `ensures` clauses after it, each written `ensures result.Normal? ==> (<<condition>>)` if the method can throw.
+
+#### Conditions of a Declaration
+
+The contract of a method or an accessor is its effective contract, resolved as specified in the Throwing Methods section of the translation library specification, including the inherited documentation. When contracts are combined, the preconditions of a member, if it has any, replace those it inherits, and its postconditions are added to those it inherits, as specified in the *Inherited Contracts* section of the data model specification.
+
+Dafny requires the preconditions of an override to be implied by those of the method it overrides, and its postconditions to imply those of that method. The methods that a method follows are those of the computation of its root method, and its first declaration is the one that gives its types (see the [Method Declarations](#method-declarations) section). The declaration in the trait, and the redeclaration in a class, have the following clauses:
++ The `requires` clauses are those of the effective contract of the first declaration, or of the method itself if it follows no method. A method that follows several methods with different first declarations has no `requires` clause: Dafny accepts an override that requires less than the method it overrides.
++ The `ensures` clauses are those of all the methods that the method follows, directly or through other methods, beginning with the first declaration, and then its own, each clause once.
++ A precondition of a method that follows another one, and that its first declaration doesn't have, gives no clause: a call through the first declaration doesn't check it. It is listed as a condition not translated, unless it always holds.
+
+A constructor and a static method follow no method, and have the clauses of their own contract. A static method with an `ensures` clause has the `{:axiom}` attribute, as a redeclaration has.
+
+#### Binding
+
+A condition is C# text, and its member comes from a reference assembly and has no source. The condition is bound in a static method, the synthetic method, generated for it in a class of its own, in a syntax tree added to a copy of the compilation that resolves the member: the compilation of the reference assemblies for the builder, and the translated compilation for the translation library. The class is `unsafe`, in a tree with `#nullable enable` and where the diagnostics of experimental members are disabled. Its warnings are ignored, except the one on the dereference of a value that can be `null` (see the [Well-Formed Clauses](#well-formed-clauses) section). The conditions of a type are bound together, in one tree. The synthetic method returns `bool`, and its body is the condition, preceded by the conditions of the clauses written before it, joined with `&&`, so that C# knows what they guarantee. It has:
++ The type parameters of the type of the member, preceded by those of its containing types, and then those of the member, with their constraints.
++ For an instance member other than a constructor, a parameter that stands for `this`, whose type is the type of the member. The `this` keyword is replaced by a reference to it. A member used without `this` doesn't bind.
++ The parameters of the member, with their names, passed by value. An `out` parameter is declared only for a postcondition. The implicit parameter of a `set` accessor is named `value`.
++ For a postcondition of a member that returns a value, a parameter that stands for the `result` keyword, which is replaced by a reference to it. Its type is the return type of the member, or the result type of a task type. The `old` operator is parsed as specified in the C#V Extensions section of the translation library specification.
+
+The parameter types and the type of `result` are those of the declaration, including their nullable annotations: those of the first declaration for a method that follows one. A condition that comes from another member, through inherited documentation or because the method follows it, is bound with the names of the parameters of that member and with its type, constructed with the type arguments of the base of the type, and its parameters are translated to those of the declaration at the same positions.
+
+No namespace is imported: a condition names a type with its namespace, as in `result >= System.TimeSpan.Zero`, or with a keyword of C#.
+
+The bound condition is translated as specified in the Conditions section of the translation library specification. For a method with a `ref` parameter, a precondition uses its incoming value, and a postcondition its final value.
+
+A condition that always holds, such as `name is not null` for a parameter whose type cannot be `null`, gives no clause.
+
+#### Well-Formed Clauses
+
+Dafny checks that each clause is well-formed, including those of a declaration without body: an operation of a clause must not overflow, dereference `null` or call a function whose precondition is not met. In a contract with source, Dafny reports an error to the developer. A clause of the catalog must not give such an error:
++ The operators `+`, `-`, `*` and unary `-` on integer types are translated to operations on `int`, the unbounded integers of Dafny, whose operands are converted with `as int`, and so are both sides of a comparison of their result. For example, `offset + count <= buffer.Length` is translated to `<<offset>> as int + <<count>> as int <= <<length>> as int`: the condition of the documentation is about the exact sum, not one that overflows. An exact result used elsewhere than in a comparison or in another of these operators is not supported.
++ A condition where C# reports that a value that can be `null` is dereferenced (CS8602) is not translated.
++ A condition that contains a division, a remainder, an element access, or a call of a function that has a `requires` clause is not translated.
+
+#### Conditions Not Translated
+
+A condition that cannot be translated gives no clause, and the declaration keeps its other clauses. This is the case of a condition that:
++ Doesn't parse, or doesn't bind without error. A comparison of a value type with `null` is an example, such as `buffer is not null` for a `Span<char>`: such a condition always holds.
++ Is not supported by the translation library, such as a condition that reads a property whose `get` accessor is declared as a method.
++ Uses a type that is not resolved, or a member that is not declared.
++ Would give a clause that may not be well-formed, as specified above.
++ Uses `result` in a method that returns a task type without result.
++ Belongs to a declaration that is a function, and calls a function that is neither a framework function nor, in a postcondition, the declared function itself. Two functions whose clauses call each other don't terminate for Dafny.
++ Belongs to a function that reads no mutable state, and reads mutable state.
+
+A declaration is never excluded because of its contract. The types that a condition uses are dependencies of the declaration only if the condition is translated.
+
+The builder lists the conditions not translated in the audit report (see the [Audit Report](#audit-report) section), except those that compare a value type with `null`. The translation library gives no message for those of an external type.
+
+#### Results That Cannot Be Null
+
+If a generated declaration has a return type that can be `null`, because its first declaration has one, while the C# return type of the method is a reference type declared not to be `null`, the declaration has the clause `ensures result != null`, written `ensures result.Normal? ==> result.value != null` if the method can throw. The clause comes before the clauses of the contract. For a method that returns a task type, the result types of the tasks are compared. A return type without nullable information, from an assembly compiled without nullable annotations, gives no clause.
+
+For example, `Stopwatch.ToString()` returns `string`, and overrides `object.ToString()`, which returns `string?`: `string s = stopwatch.ToString();` is verified with this clause.
+
+#### Informative
+
+The following is informative:
++ The clauses of generated declarations are trusted, as those of the models are: Dafny checks the preconditions at each call, and relies on the postconditions. A wrong postcondition in the catalog can make the verification unsound. A missing precondition cannot make Dafny reject valid code: the call is only not checked.
++ An exception whose condition is a precondition is no longer an outcome of the method: a call that doesn't meet the precondition is an error, including in a `try` statement that catches the exception.
++ In the catalog of .NET 10, all 6,792 preconditions are inferred by `adpt` from the documentation of the exceptions `ArgumentNullException`, `ArgumentOutOfRangeException` and `ArgumentException`, and there is no postcondition. A prototype of the binding found the member of 6,722 of them in the reference assemblies, and 6,620 of these conditions bind. Of the other 102, 57 use an experimental type, whose diagnostic is disabled above, and 45 compare a value type with `null`. Binding all of them takes about 4 seconds.
++ 220 of these conditions are those of generated declarations. 23 of them are conditions of a method that follows one without the same condition: all of them are null checks, one of which also excludes `null` elements.
 
 ### Type Parameter Constraints
 
@@ -260,7 +328,9 @@ The `get` accessor of an indexer is declared only as a framework function. The `
 
 The translation library applies the same rules (see the CAWD Framework and Throwing Methods sections of its specification). A `get` accessor that the manifest lists as a framework function is declared in a Dafny model, as any framework function. An accessor whose declaration cannot be generated is excluded, as any method.
 
-The following is informative. As for methods, the preconditions and postconditions of the accessors are not used in this version (see the [Future Features](#future-features) section): an accessor tells Dafny nothing about its result, and a `get` accessor declared as a method cannot be used in a contract. If an accessor whose property the catalog doesn't document throws in .NET, for example `IEnumerator<T>.Current` before the first call of `MoveNext`, its callers are verified as if it returned normally.
+The clauses of an accessor are those of its contract in the entry of its property (see the [Contract Clauses](#contract-clauses) section).
+
+The following is informative. A `get` accessor declared as a method cannot be used in a contract, including in the conditions of the catalog. If an accessor whose property the catalog doesn't document throws in .NET, for example `IEnumerator<T>.Current` before the first call of `MoveNext`, its callers are verified as if it returned normally.
 
 ### Dafny Build
 
@@ -308,6 +378,8 @@ The report flags each audited type that meets one of the following criteria, in 
 
 An accepted type of the manifest source is not flagged, whatever criteria it meets. The report counts the audited types that are accepted, and lists in a last section the accepted types that it would not flag anyway: those that are not audited, for example because a new version of .NET changed them, and those that meet no criterion. They can be removed from the list.
 
+The report also lists the conditions of the contract catalog that give no clause in the generated declarations (see the [Conditions Not Translated](#conditions-not-translated) section), in the ordinal order of the documentation comment IDs of their members, then in the order of the catalog, each with the reason.
+
 The report is a Markdown file, with the following content, where each section lists its types in the ordinal order of their documentation comment IDs, each type is written in a code span delimited by two backquotes, since a documentation comment ID can contain a backquote, and a section without type has the line `None.` instead of its list:
 
 ```text
@@ -338,6 +410,10 @@ Flagged types: <number of audited types that meet at least one criterion and are
 ## Accepted Types Not Flagged (<number>)
 
 - `` <documentation comment ID> ``
+
+## Conditions Not Translated (<number>)
+
+- `` <documentation comment ID> ``: `` <condition> `` (<reason>)
 ```
 
 ## Messages
@@ -408,7 +484,7 @@ The framework manifest, `CawdFramework.json`, is a JSON file read by the transla
 | `Assemblies` | Array | For each assembly that contains a declared type, an object with `Name`, the assembly name, and `ContractVersion`, the contract version selected for it, in four parts, or `null` if it has no contracts. |
 | `Types` | Array | The declared types, as objects described below. |
 | `Functions` | Array | The framework functions, as objects described below. |
-| `MemberClauses` | Array | The `requires` and `ensures` clauses of the methods and framework functions without body, and of the constructors, of the Dafny models of the derivable classes, as objects described below, sorted by `Id` with ordinal comparison. A member without such a clause is not listed. |
+| `MemberClauses` | Array | The `requires` and `ensures` clauses of the methods and framework functions without body, and of the constructors, of the derivable classes, from their Dafny models or from their generated declarations, as objects described below, sorted by `Id` with ordinal comparison. A member without such a clause is not listed. |
 | `ExcludedMethods` | Array of strings | The documentation comment IDs of the public methods, constructors and accessors of the declared types that are not declared: those whose declaration cannot be generated, and those of a modeled type that its model doesn't declare. |
 
 Each element of `ExternalAssemblies` is an object with:
@@ -445,7 +521,7 @@ Each element of `MemberClauses` is an object with:
 | Property | Type | Content |
 | -------- | ---- | ------- |
 | `Id` | String | The documentation comment ID of the method, accessor or constructor, such as ``M:System.Collections.Generic.List`1.Add(`0)``. |
-| `Clauses` | Array of strings | The clauses of its declaration in the trait of its Dafny model, or in the class for a constructor, in the order of the model, each on a single line and beginning with `requires` or `ensures`, with the names of the translation library (see the [Derivable Classes](#derivable-classes) section), such as `ensures Elements() == old(Elements()) + [p_ccf225ee86a7460b]`. |
+| `Clauses` | Array of strings | The clauses of its declaration in its trait, or in the class for a constructor, in the order of the declaration, each on a single line and beginning with `requires` or `ensures`, with the names of the translation library (see the [Derivable Classes](#derivable-classes) section), such as `ensures Elements() == old(Elements()) + [p_ccf225ee86a7460b]`. |
 
 Property names are case-sensitive. A missing property, a property that is not listed above, and a value of the wrong type are errors.
 
@@ -505,11 +581,13 @@ The following members are needed by DataModelExtensions and AdptCore, whose scan
 + Revealed by the scans of library 1.2.18: of `System.String`, the framework function `IndexOf(System.String,System.Int32,System.StringComparison)`, whose start index out of range is a precondition, specified for `Ordinal` as `IndexOf(System.String,System.StringComparison)` from the start index, the method `Split(System.Char[])`, whose result is a new array of the ordinal pieces between the separators, or between white space for a `null` or empty array, and the constructor `#ctor(System.Char,System.Int32)`, listed in the manifest source as a framework function, declared as a static function of the trait whose result has the character repeated, with the precondition of `ArgumentOutOfRangeException` on a negative count; of `System.Int32`, the framework function `CompareTo(System.Int32)`, of which only the sign of the result is specified, as .NET documents it; of `ImmutableArray<T>`, the framework functions `AddRange(System.Collections.Immutable.ImmutableArray{`0})` and `RemoveAt(System.Int32)`, which read no mutable state, with the precondition that the arrays are not the default value, and, for `RemoveAt`, that the index is in the array.
 + Revealed by the scans of library 1.2.20: `System.Array`, as a modeled type that declares only the static method `TrueForAll``1(``0[],System.Predicate{``0})`, which returns `true` for an empty array, and assumes, as `List<T>.TrueForAll`, that the predicate doesn't change the array, and, of `System.String`, the static framework function `CompareOrdinal(System.String,System.String)`, of which only the sign of the result is specified: it compares the code units in order with the recursive predicate `OrdinalLess`, with the attribute `{:fuel 5}`, and a `null` string is less than any other string. `ToFrozenDictionary` is not declared, since its source is an `IEnumerable<T>`.
 + For the lambdas of AdptCore (library 1.2.26): of `ImmutableArray<T>`, the framework function `Contains(`0)`, which reads no mutable state, with the precondition that the value is not the default value, of which only the result for an empty array is specified, since `EqualityComparer<T>.Default` is not known to Dafny, and, of `FrozenSet<T>` and `FrozenDictionary<TKey, TValue>`, the framework functions `Contains(`0)` and `ContainsKey(`0)` declared without `reads` clause, since a frozen collection never changes, with the clause `decreases {} as set<object>`, which stays below the measure of the function they override in the interface of the collection, which reads it. For the same reason, both are listed in the manifest source with `ElementsReadsNoState`, their models redeclare `Elements` without `reads` clause and with the same `decreases` clause, and their static property `Empty` is a framework function that reads no mutable state, whose result has no element, so that a property initialized with it, as `ConditionTable` in AdptCore, has no call.
++ For the contracts of the catalog on durations: of `System.TimeSpan`, the static readonly field `Zero`, and the framework function `get_TotalMilliseconds`, whose result is, as .NET computes it, the number of ticks converted to `double` and divided by 10000, limited to the range from -922337203685477 to 922337203685477, and, of `System.Threading.Timeout`, a modeled static class, the static readonly field `InfiniteTimeSpan`, a duration of -1 millisecond. The two fields are listed in `Functions` with their documentation comment IDs, which begin with `F:`, and declared in the models as static functions without parameters that read no mutable state, with the name of the field. The other fields of the declared types stay undeclared.
++ `System.Diagnostics.Stopwatch` and `System.Threading.Thread`, as classes without model. Their contracts, and those of `System.Threading.Tasks.Task.Delay`, are written by hand in the contract catalog, with the source `Manual`:
+  * `Stopwatch.Elapsed`: the postcondition `result >= System.TimeSpan.Zero`.
+  * `Thread.Sleep(int)` and `Task.Delay(int)`, with or without a cancellation token: the precondition that the number of milliseconds is at least -1, the value of `Timeout.Infinite`.
+  * `Thread.Sleep(TimeSpan)`: the precondition `timeout.TotalMilliseconds >= -1 && timeout.TotalMilliseconds <= int.MaxValue`.
+  * `Task.Delay(TimeSpan)`, with or without a cancellation token: the same precondition with the bound 4294967294, which .NET accepts.
 
 ## Future Features
 
-### Contracts of .NET Methods
-
-In this version, the declarations generated for .NET methods have no `requires` and no `ensures` clause: Dafny checks nothing at a call of a .NET method, and knows nothing of its result, beyond its type and the rule that decides whether it can throw. The Dafny models are not affected: their declarations can have contracts.
-
-A future version will translate the preconditions and postconditions of the contract catalog into these clauses, including those of the accessors, from the `GetterContract` and `SetterContract` members of the entries of properties. The conditions of the catalog are C# text. To translate them, the builder must parse each condition with the C#V compiler, which knows the `result` keyword and the `implies` operator, and bind it in the context of the method, whose symbol comes from a reference assembly and has no source: its parameters, `this` and `result`. The way to do this, for example through a source method generated for each condition in a compilation that references the reference assemblies, or through speculative binding, and the case of the conditions that cannot be translated, remain to be specified. The translation of a bound condition then follows the Conditions section of the translation library specification.
+The invariants of the contract catalog are not translated.
