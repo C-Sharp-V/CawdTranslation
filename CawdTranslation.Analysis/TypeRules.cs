@@ -33,6 +33,11 @@ internal static class TypeRules
     public const string ReadOnlySpanId = "T:System.ReadOnlySpan`1";
 
     /// <summary>
+    /// The documentation comment ID of <see cref="System.Collections.Immutable.ImmutableArray{T}"/>.
+    /// </summary>
+    public const string ImmutableArrayId = "T:System.Collections.Immutable.ImmutableArray`1";
+
+    /// <summary>
     /// The documentation comment ID of <see cref="System.Span{T}"/>.
     /// </summary>
     public const string WritableSpanId = "T:System.Span`1";

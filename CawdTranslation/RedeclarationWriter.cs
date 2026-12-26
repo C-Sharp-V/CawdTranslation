@@ -33,10 +33,6 @@ internal sealed class RedeclarationWriter(FrameworkDescription framework, Source
     // The ensures keyword at the beginning of a clause of the framework manifest.
     private static readonly Regex EnsuresKeywordRegex = new(@"^ensures\s+", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
-    // A name in the text of a Dafny clause: an identifier not preceded by a character of an identifier, a question mark, or a dot that is not part of the
-    // .. operator of a slice, since a name after a single dot is a member.
-    private static readonly Regex ClauseNameRegex = new(@"(?<![A-Za-z0-9_'?])(?<!(?<!\.)\.)[A-Za-z_][A-Za-z0-9_']*", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
-
     /// <summary>
     /// Writes, in the Dafny class of a class that is not abstract and that derives from a class declared in the framework, the redeclaration without body of each
     /// instance method and function of the framework that its trait inherits without body, and that no class of the compilation in its chain of base classes
@@ -118,22 +114,6 @@ internal sealed class RedeclarationWriter(FrameworkDescription framework, Source
     }
 
     /// <summary>
-    /// Replaces names in the text of a Dafny clause, in a single pass. A name is an identifier that is not preceded by a letter, a digit, <c>_</c>, <c>'</c>,
-    /// <c>?</c>, or a <c>.</c> that is not part of the <c>..</c> operator of a slice.
-    /// </summary>
-    /// <param name="clause">The text of the clause.</param>
-    /// <param name="nameTable">The replacement of each name to replace.</param>
-    /// <returns>The clause, with each name of the table replaced.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="clause"/> or <paramref name="nameTable"/> is <see langword="null"/>.</exception>
-    public static string ReplaceNames(string clause, IReadOnlyDictionary<string, string> nameTable)
-    {
-        ArgumentNullException.ThrowIfNull(clause);
-        ArgumentNullException.ThrowIfNull(nameTable);
-
-        return ClauseNameRegex.Replace(clause, p => nameTable.TryGetValue(p.Value, out string? Replacement) ? Replacement : p.Value);
-    }
-
-    /// <summary>
     /// Writes the redeclaration, as a method without body, of a framework constructor with clauses: the hash of the constructor with the <c>k_</c> prefix, the
     /// parameters that its clauses use, the frame clause of all methods, and its clauses, with each name of a type parameter of its class replaced with its type
     /// argument. The framework builder uses the same redeclaration to check the Dafny models of derivable classes.
@@ -203,7 +183,7 @@ internal sealed class RedeclarationWriter(FrameworkDescription framework, Source
     /// <returns>The parameters.</returns>
     public List<IParameterSymbol> GetUsedParameters(IMethodSymbol baseConstructor)
     {
-        HashSet<string> NameSet = GetClauseNames(framework.GetMemberClauses(baseConstructor));
+        HashSet<string> NameSet = ClauseText.GetNames(framework.GetMemberClauses(baseConstructor));
 
         return [.. baseConstructor.Parameters.Where(p => NameSet.Contains(names.GetParameterName(p)))];
     }
@@ -253,10 +233,10 @@ internal sealed class RedeclarationWriter(FrameworkDescription framework, Source
 
         foreach (string Clause in Clauses)
         {
-            if (EnsuresKeywordRegex.Match(Clause) is not { Success: true } Keyword || GetClauseNames([Clause]).Overlaps(ParameterNameSet))
+            if (EnsuresKeywordRegex.Match(Clause) is not { Success: true } Keyword || ClauseText.GetNames([Clause]).Overlaps(ParameterNameSet))
                 continue;
 
-            writer.WriteText($"requires {ReplaceNames(Clause[Keyword.Length..], ArgumentTable)}", FactCounterpart);
+            writer.WriteText($"requires {ClauseText.ReplaceNames(Clause[Keyword.Length..], ArgumentTable)}", FactCounterpart);
             writer.WriteLine();
         }
 
@@ -278,15 +258,12 @@ internal sealed class RedeclarationWriter(FrameworkDescription framework, Source
 
         foreach (string Clause in Clauses)
         {
-            writer.WriteText(ReplaceNames(Clause, ArgumentTable), counterpart);
+            writer.WriteText(ClauseText.ReplaceNames(Clause, ArgumentTable), counterpart);
             writer.WriteLine();
         }
 
         writer.Unindent();
     }
-
-    private static HashSet<string> GetClauseNames(IEnumerable<string> clauses)
-        => new(clauses.SelectMany(p => ClauseNameRegex.Matches(p).Cast<Match>()).Select(p => p.Value), StringComparer.Ordinal);
 
     // The base keyword of the initializer of the last constructor of a chain, the base class in the base list of a primary constructor, or the name of the
     // constructor, or of the class for an implicit constructor.

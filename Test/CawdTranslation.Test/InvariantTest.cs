@@ -209,6 +209,19 @@ internal class InvariantTest
         Assert.That(Result.UnsupportedFeature.Message, Is.EqualTo(expected));
     }
 
+    // The comparison gives a warning, since every int is less than the constant.
+    [Test]
+    public void TestWarningAsError()
+    {
+        Microsoft.CodeAnalysis.CSharp.CSharpCompilation Compilation = CreateCompilation("""
+            /// <invariant condition="Count &lt; 3000000000"/>
+            public class Counter { public int Count { get; } }
+            """);
+        Compilation Strict = Compilation.WithOptions(Compilation.Options.WithGeneralDiagnosticOption(ReportDiagnostic.Error));
+
+        Assert.That(TranslateAll(Strict, "My.Counter"), Does.Contain("3000000000"));
+    }
+
     private static Microsoft.CodeAnalysis.CSharp.CSharpCompilation CreateCompilation(string types)
         => Sample.CreateCompilation(source: $$"""
             #nullable enable

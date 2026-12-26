@@ -38,6 +38,16 @@ internal sealed class ContractConditions(SourceCompilations sources, ErrorRecove
     /// </summary>
     public const string ConditionAttributeName = "condition";
 
+    /// <summary>
+    /// The name of the class of the synthetic methods where the conditions of the contract catalog are bound.
+    /// </summary>
+    public const string CatalogSyntheticTypeName = "__cawd_catalog";
+
+    /// <summary>
+    /// The name of the variable that stands for the return value in a synthetic method. It has the length of the <c>result</c> keyword that it replaces, so that the spans of the condition don't change: its second letter is the Cyrillic small letter ie.
+    /// </summary>
+    public const string ReturnValueVariableName = "rеsult";
+
     private const string ConditionPlaceholder = "true";
     private const string PostconditionTagName = "postcondition";
     private const string PreconditionTagName = "precondition";
@@ -47,9 +57,6 @@ internal sealed class ContractConditions(SourceCompilations sources, ErrorRecove
     private const string SetAccessorValue = "set";
     private const string OldKeyword = "old";
 
-    // The return value of a postcondition is a local variable whose name has the length of the keyword, so that the spans of the condition don't change: its
-    // second letter is the Cyrillic small letter ie.
-    private const string ReturnValueVariableName = "rеsult";
     private const string PostconditionFeature = "csharpv-postcondition";
     private const string PostconditionFeatureValue = "true";
 
@@ -296,7 +303,7 @@ internal sealed class ContractConditions(SourceCompilations sources, ErrorRecove
     {
         IMethodSymbol Member = condition.Member;
         SyntaxNode Statement = (SyntaxNode?)clause.FirstAncestorOrSelf<BlockSyntax>() ?? clause;
-        bool HasError = model.GetDiagnostics(Statement.Span).Any(p => p.Severity == DiagnosticSeverity.Error) ||
+        bool HasError = model.GetDiagnostics(Statement.Span).Any(p => p.Severity == DiagnosticSeverity.Error && !p.IsWarningAsError) ||
                         (condition.IsPostcondition && (DeclaresKeywordVariable(clause.Value) || HasInvalidOldOperand(clause.Value) || UsesVariableMissingOnEntry(model, clause.Value, condition))) ||
                         clause.Value.DescendantNodesAndSelf().Any(p => HasSideEffect(p) || p is BaseExpressionSyntax) ||
                         ReferencesInaccessibleOrOutSymbol(model, clause.Value, synthetic, condition) ||
@@ -384,9 +391,19 @@ internal sealed class ContractConditions(SourceCompilations sources, ErrorRecove
 
     // A postcondition is parsed as the C#V compiler parses it, where result and old are keywords, and a precondition as regular code.
     private static ExpressionSyntax ParseCondition(ContractCondition condition, ParseOptions options)
-        => condition.IsPostcondition
-            ? ReplaceResultKeyword(SyntaxFactory.ParseExpression(condition.Text, options: GetPostconditionOptions(options)))
-            : SyntaxFactory.ParseExpression(condition.Text, options: options);
+        => ParseConditionText(condition.Text, condition.IsPostcondition, options);
+
+    /// <summary>
+    /// Parses the text of a condition. In a postcondition, the <c>result</c> keyword is replaced by the variable of the return value.
+    /// </summary>
+    /// <param name="text">The text of the condition.</param>
+    /// <param name="isPostcondition">Whether the condition is a postcondition.</param>
+    /// <param name="options">The options of the syntax tree where the condition is bound.</param>
+    /// <returns>The expression.</returns>
+    public static ExpressionSyntax ParseConditionText(string text, bool isPostcondition, ParseOptions options)
+        => isPostcondition
+            ? ReplaceResultKeyword(SyntaxFactory.ParseExpression(text, options: GetPostconditionOptions(options)))
+            : SyntaxFactory.ParseExpression(text, options: options);
 
     // A variable declared in a postcondition must be called @result or @old if its name is result or old.
     private static bool DeclaresKeywordVariable(ExpressionSyntax expression)

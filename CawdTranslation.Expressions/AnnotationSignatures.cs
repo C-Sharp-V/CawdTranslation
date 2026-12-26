@@ -20,7 +20,7 @@ internal sealed class AnnotationSignatures(FrameworkDescription framework, Membe
     private readonly Dictionary<IMethodSymbol, IMethodSymbol?> AnnotationSignatureTable = new(SymbolEqualityComparer.Default);
 
     /// <summary>
-    /// Gets the method that a method of the compilation overrides or implements, constructed with the type arguments of its type, if their translated parameter
+    /// Gets the first declaration of the method that a method of the compilation overrides or implements, constructed with the type arguments of its type, if their translated parameter
     /// or return types differ in the annotation of the types themselves: the method then gets a dispatcher method with the types of that method.
     /// </summary>
     /// <param name="method">The method.</param>
@@ -50,14 +50,20 @@ internal sealed class AnnotationSignatures(FrameworkDescription framework, Membe
 
     private IMethodSymbol? FindAnnotationSignature(IMethodSymbol method)
     {
-        if (method.DeclaringSyntaxReferences.IsEmpty || Identifiers.GetFollowedMethods(method, framework).ToList() is not [IMethodSymbol Implemented])
+        if (method.DeclaringSyntaxReferences.IsEmpty)
+            return null;
+
+        // The method that it overrides can itself have the types of another one, so the types are compared with those of the first declaration.
+        IMethodSymbol Implemented = Identifiers.GetFirstDeclaration(method, framework);
+
+        if (SymbolEqualityComparer.Default.Equals(Implemented, method))
             return null;
 
         Location MethodLocation = DeclarationRules.GetLocation(method);
         bool IsDifferent = false;
 
         for (int i = 0; i < method.Parameters.Length; i++)
-            IsDifferent |= IsAnnotationDifferent(method, method.Parameters[i].Type, Implemented.Parameters[i].Type, MethodLocation);
+            IsDifferent |= !IsSameSequence(method.Parameters[i], Implemented.Parameters[i], MethodLocation) && IsAnnotationDifferent(method, method.Parameters[i].Type, Implemented.Parameters[i].Type, MethodLocation);
 
         // A task type is compared through its result type, which is the translated return type.
         if (TypeRules.GetResultType(method) is ITypeSymbol ResultType && TypeRules.GetResultType(Implemented) is ITypeSymbol ImplementedResultType)
@@ -72,6 +78,15 @@ internal sealed class AnnotationSignatures(FrameworkDescription framework, Membe
             ? throw UnsupportedException.Create(UnsupportedCode.NullableAnnotationConversion, $"The method {method.ToDisplayString()} differs from {Implemented.ToDisplayString()} in the nullable annotations of its parameters or return value, and is abstract, an init accessor, a virtual or overriding pure getter, or has ref or out parameters or contracts.", MethodLocation)
             : Implemented;
     }
+
+    // Whether two parameters are sequence parameters with the same translated element type. The interface IEnumerable<T> is not translated, since it would be
+    // required as a type of the program.
+    private bool IsSameSequence(IParameterSymbol parameter, IParameterSymbol implementedParameter, Location location)
+        => analysis.IsSequenceParameter(parameter) &&
+           analysis.IsSequenceParameter(implementedParameter.OriginalDefinition) &&
+           parameter.Type is INamedTypeSymbol { TypeArguments: [ITypeSymbol ElementType] } &&
+           implementedParameter.Type is INamedTypeSymbol { TypeArguments: [ITypeSymbol ImplementedElementType] } &&
+           conversions.GetDafnyTypeText(ElementType, location) == conversions.GetDafnyTypeText(ImplementedElementType, location);
 
     // Whether the translated types differ, in which case only the annotation of the type itself, and not those of its type arguments or elements, can differ.
     private bool IsAnnotationDifferent(IMethodSymbol method, ITypeSymbol type, ITypeSymbol implementedType, Location location)

@@ -14,6 +14,7 @@ using Microsoft.CodeAnalysis.Operations;
 /// </summary>
 /// <param name="sources">The compilations of the translation.</param>
 /// <param name="externals">The external types.</param>
+/// <param name="excluded">The generated and unverified code.</param>
 /// <param name="names">The names of the translation.</param>
 /// <param name="conditions">The conditions of contracts.</param>
 /// <param name="members">Resolves the members.</param>
@@ -26,7 +27,7 @@ using Microsoft.CodeAnalysis.Operations;
 /// <param name="targets">Translates the targets of assignments, with the reads and the stores of their values.</param>
 /// <param name="mutableInvariants">Translates the invariants over mutable state.</param>
 /// <param name="valueWriter">Writes the values of expressions.</param>
-internal sealed class WithWriter(SourceCompilations sources, ExternalTypes externals, DafnyNames names, ContractConditions conditions, MemberResolver members, TypeWriter types, ValueHoister hoister, DependencyTracker dependencies, ArrayWriter arrays, ContractWriter contracts, NormalizationWriter normalizations, TargetWriter targets, MutableInvariantWriter mutableInvariants, IValueWriter valueWriter)
+internal sealed class WithWriter(SourceCompilations sources, ExternalTypes externals, ExcludedCode excluded, DafnyNames names, ContractConditions conditions, MemberResolver members, TypeWriter types, ValueHoister hoister, DependencyTracker dependencies, ArrayWriter arrays, ContractWriter contracts, NormalizationWriter normalizations, TargetWriter targets, MutableInvariantWriter mutableInvariants, IValueWriter valueWriter)
 {
     /// <summary>
     /// Writes a <see langword="with"/> expression: a datatype update for a structure, and a copy whose members are assigned for a record.
@@ -52,6 +53,9 @@ internal sealed class WithWriter(SourceCompilations sources, ExternalTypes exter
 
         if (Type.DeclaringSyntaxReferences.IsEmpty)
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedExpression, $"The with expression {with.Syntax} applies to {Type.ToDisplayString()}, which has no source.", WithLocation);
+
+        if (excluded.IsExcludedType(Type))
+            throw UnsupportedException.Create(UnsupportedCode.UnsupportedExpression, $"The with expression {with.Syntax} applies to {Type.ToDisplayString()}, which is not translated.", WithLocation);
 
         dependencies.RequireType(Type);
 

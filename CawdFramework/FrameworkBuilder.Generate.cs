@@ -42,12 +42,13 @@ internal sealed partial class FrameworkBuilder
     /// generated, with a warning, and the members of the modeled types that their models don't declare.
     /// </summary>
     /// <param name="framework">The description of the framework.</param>
+    /// <param name="references">The compilation that references the reference assemblies.</param>
     /// <param name="typeList">The declared types, in the ordinal order of their IDs.</param>
     /// <param name="excludedList">The excluded methods.</param>
     /// <returns>The generated files, with their path in the temporary directory.</returns>
-    private List<(string Path, string Content)> GenerateDeclarations(FrameworkDescription framework, List<(ManifestType Declared, INamedTypeSymbol Symbol)> typeList, List<string> excludedList)
+    private List<(string Path, string Content)> GenerateDeclarations(FrameworkDescription framework, CSharpCompilation references, List<(ManifestType Declared, INamedTypeSymbol Symbol)> typeList, List<string> excludedList)
     {
-        using TranslationSession Session = new(new TranslatorOptions(), framework, [], isBuildingFramework: true);
+        using TranslationSession Session = new(new TranslatorOptions(), framework, [], isBuildingFramework: true, references);
         List<(string Path, string Content)> FileList = [];
         List<INamedTypeSymbol> ModeledList = [.. typeList.Where(p => p.Declared.IsModeled).Select(p => p.Symbol)];
 
@@ -97,7 +98,7 @@ internal sealed partial class FrameworkBuilder
 
     // The names that a model can declare for a modeled type: a member that the framework declares, a framework function, an instance member of a declared
     // base type, which the class of the type redeclares, a name that the translation library uses for collections, or a fixed name of the model of
-    // ReadOnlySpan<T> or Span<T>.
+    // ImmutableArray<T>, ReadOnlySpan<T> or Span<T>.
     private static HashSet<string> GetAllowedNames(TranslationSession session, FrameworkDescription framework, INamedTypeSymbol type)
     {
         ImmutableArray<IMethodSymbol> Members = session.FrameworkTypes.GetFrameworkMembers(type);
@@ -109,6 +110,10 @@ internal sealed partial class FrameworkBuilder
         HashSet<string> AllowedSet = new(StringComparer.Ordinal) { ElementsName, FromElementsName };
 
         AllowedSet.UnionWith(Members.Concat(Functions).Concat(Inherited).Select(session.Names.GetFrameworkMemberName));
+        AllowedSet.UnionWith(type.GetMembers().OfType<IFieldSymbol>().Where(framework.IsFieldFunction).Select(session.Names.GetFieldName));
+
+        if (GetId(type) == TypeRules.ImmutableArrayId)
+            _ = AllowedSet.Add(CollectionWriter.ToReadOnlyListName);
 
         if (GetId(type) == TypeRules.ReadOnlySpanId)
             AllowedSet.UnionWith(SpanWriter.SpanModelNames);
@@ -171,22 +176,46 @@ internal sealed partial class FrameworkBuilder
         return -1;
     }
 
-    // The framework functions, with whether their declaration in the Dafny model of their type has a body. A class derived from a derivable class redeclares
-    // the functions without body.
+    // The framework functions, with whether their declaration in the Dafny model of their type has a body and a requires clause. A class derived from a
+    // derivable class redeclares the functions without body.
     private ImmutableArray<ManifestFunction> GetFunctionBodies(FrameworkDescription framework, ImmutableArray<ManifestFunction> functions, CSharpCompilation references)
     {
         using TranslationSession Session = new(new TranslatorOptions(), framework, [], isBuildingFramework: true);
 
-        return [.. functions.Select(p => p with { HasBody = HasModelBody(Session, p, references) })];
+        return [.. functions.Select(p => p with { HasBody = HasModelBody(Session, p, references), HasPrecondition = HasModelPrecondition(Session, p, references) })];
     }
+
+    private bool HasModelPrecondition(TranslationSession session, ManifestFunction function, CSharpCompilation references)
+        => TryGetFunctionNames(session, function, references, out ImmutableArray<string> TypeNames, out string Name) &&
+           inputs.Models.SelectMany(p => GetTypeBodies(p.Content, TypeNames))
+                        .Any(p => FunctionDeclarationRegex.Matches(p).Any(q => q.Groups["Name"].Value == Name && HasRequiresClause(p, q.Index + q.Length)));
+
+    // The names of the type of a framework function, and its own name.
+    private static bool TryGetFunctionNames(TranslationSession session, ManifestFunction function, CSharpCompilation references, out ImmutableArray<string> typeNames, out string name)
+    {
+        ISymbol? Symbol = DocumentationCommentId.GetFirstSymbolForDeclarationId(function.Id, references);
+
+        typeNames = Symbol is null ? [] : session.Names.GetFrameworkTypeNames(Symbol.ContainingType);
+        name = Symbol switch
+        {
+            IMethodSymbol Method => session.Names.GetFrameworkMemberName(Method),
+            IFieldSymbol Field => session.Names.GetFieldName(Field),
+            _ => string.Empty,
+        };
+
+        return name.Length > 0;
+    }
+
+    // Whether a line of a declaration begins with requires, before its body, whose opening brace begins a line.
+    private static bool HasRequiresClause(string body, int headerStart)
+        => body[headerStart..FindDeclarationEnd(body, headerStart)].Split('\n').Select(p => p.Trim()).TakeWhile(p => !p.StartsWith('{')).Any(p => p.StartsWith("requires", StringComparison.Ordinal));
 
     private bool HasModelBody(TranslationSession session, ManifestFunction function, CSharpCompilation references)
     {
-        if (DocumentationCommentId.GetFirstSymbolForDeclarationId(function.Id, references) is not IMethodSymbol Method)
+        if (!TryGetFunctionNames(session, function, references, out ImmutableArray<string> TypeNames, out string Name))
             return false;
 
-        string Name = session.Names.GetFrameworkMemberName(Method);
-        IEnumerable<string> Bodies = inputs.Models.SelectMany(p => GetTypeBodies(p.Content, session.Names.GetFrameworkTypeNames(Method.ContainingType)));
+        IEnumerable<string> Bodies = inputs.Models.SelectMany(p => GetTypeBodies(p.Content, TypeNames));
 
         return Bodies.Any(p => FunctionDeclarationRegex.Matches(p).Any(q => q.Groups["Name"].Value == Name && TryGetBody(p, q.Index + q.Length, out _)));
     }

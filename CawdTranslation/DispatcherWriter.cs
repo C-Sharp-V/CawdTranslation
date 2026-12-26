@@ -42,6 +42,7 @@ internal sealed class DispatcherWriter(DafnyNames names, ParameterWriter paramet
         methodParts.WriteReturns(writer, TypeRules.GetResultType(signature), [], syntax is null ? nameCounterpart : Counterpart.Of(syntax.ReturnType), syntax?.ReturnType.GetLocation() ?? DeclarationRules.GetLocation(method), isThrowing);
         writer.WriteLine();
         BodyText.WriteFrame(writer, nameCounterpart);
+        WriteResultClause(writer, method, signature, isThrowing ? "ensures result.Normal? ==> (result.value != null)" : "ensures result != null", nameCounterpart);
         writer.Write("{", nameCounterpart);
         writer.WriteLine();
         writer.Indent();
@@ -88,6 +89,7 @@ internal sealed class DispatcherWriter(DafnyNames names, ParameterWriter paramet
         Counterpart NameCounterpart = Counterpart.Of(syntax.Identifier);
 
         functions.WriteFunctionHeader(writer, name, signature.ReturnType, syntax, getter, isStateFree: false);
+        WriteResultClause(writer, getter, signature, $"ensures {name}() != null", NameCounterpart);
         writer.Write("{", NameCounterpart);
         writer.WriteLine();
         writer.Indent();
@@ -95,6 +97,17 @@ internal sealed class DispatcherWriter(DafnyNames names, ParameterWriter paramet
         writer.Unindent();
         writer.Write("}", NameCounterpart);
         writer.WriteLine();
+    }
+
+    // The result of the implementation method cannot be null, while that of the dispatcher can.
+    private static void WriteResultClause(DafnyWriter writer, IMethodSymbol method, IMethodSymbol signature, string clause, Counterpart counterpart)
+    {
+        if (!CatalogClauseWriter.IsResultNeverNull(method, signature))
+            return;
+
+        writer.Indent();
+        WriteLine(writer, clause, counterpart);
+        writer.Unindent();
     }
 
     private static void WriteLine(DafnyWriter writer, string text, Counterpart counterpart)

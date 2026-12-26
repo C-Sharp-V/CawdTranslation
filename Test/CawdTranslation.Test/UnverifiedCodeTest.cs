@@ -228,6 +228,112 @@ internal class UnverifiedCodeTest
         Assert.That(Result.UnverifiedSymbols, Is.Empty, "Generated code is not reported as unverified.");
     }
 
+    // An extension member is declared without body as its implementation method, with the receiver as its first parameter.
+    [Test]
+    public void TestUnverifiedExtensionMembers()
+    {
+        const string Source = $$"""
+            namespace My
+            {
+                public class Box { public int Value { get; set; } }
+
+                public static class Extensions
+                {
+                    extension(Box box)
+                    {
+                        /// <unverified/>
+                        /// <precondition condition="a &gt; 0" cref="System.ArgumentOutOfRangeException"/>
+                        /// <postcondition condition="result &gt;= a"/>
+                        /// <nothrow/>
+                        public int Grow(int a) { switch (a) { case 1: goto case 2; case 2: break; } return a; }
+
+                        /// <unverified/>
+                        public int Twice { get { int a = 0; {{UnsupportedBody}} return a; } set { int a = 0; {{UnsupportedBody}} } }
+
+                        /// <unverified/>
+                        public void Convert(decimal value) { }
+                    }
+                }
+
+                public static class User { public static int Use(Box box) { box.Twice = 1; int x = box.Twice; return x + box.Grow(1); } }
+            }
+            """;
+
+        string Grow = Names.Get(IdentifierKind.Method, "Grow(My.Box,System.Int32)");
+        string GetTwice = Names.Get(IdentifierKind.Method, "get_Twice(My.Box)");
+        string SetTwice = Names.Get(IdentifierKind.Method, "set_Twice(My.Box,System.Int32)");
+        string Convert = Names.Get(IdentifierKind.Method, "Convert(My.Box,System.Decimal)");
+        TranslationResult Result = Translate(Source, "My.Extensions", "My.User");
+
+        Assert.That(Result.Status, Is.EqualTo(TranslationStatus.Success), Result.UnsupportedFeature.Message);
+
+        string Content = Result.DafnyFiles.Single(p => p.Name == $"{Names.Get(IdentifierKind.Class, "T:My.Extensions")}.dfy").Content;
+        string User = Result.DafnyFiles.Single(p => p.Name == $"{Names.Get(IdentifierKind.Class, "T:My.User")}.dfy").Content;
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Content, Does.Match($@"static method {{:axiom}} {Grow}\(p_\w+: \w+\?, (p_\w+): int32\) returns \(result: int32\)\n        requires \(\1 > 0\)\n        modifies [^\n]*\n        ensures \(result >= \1\)\n"), "The contracts of the member are trusted.");
+        Assert.That(Content, Does.Match($@"static method {{:axiom}} {GetTwice}\(p_\w+: \w+\?\) returns \(result: Outcome<int32>\)\n"), "The get accessor is a method that can throw.");
+        Assert.That(Content, Does.Match($@"static method {{:axiom}} {SetTwice}\(p_\w+: \w+\?, p_\w+: int32\) returns \(result: Outcome<\(\)>\)\n"), "The set accessor is a method that can throw.");
+        Assert.That(Content, Does.Not.Contain(Convert), "A member whose declaration cannot be generated is not declared.");
+        Assert.That(User, Does.Contain($".{Grow}(").And.Contain($".{GetTwice}(").And.Contain($".{SetTwice}("));
+        Assert.That(Result.UnverifiedSymbols, Has.Length.EqualTo(3));
+    }
+
+    [Test]
+    public void TestExtensionMembersOfUnverifiedClass()
+    {
+        const string Source = $$"""
+            namespace My
+            {
+                /// <unverified/>
+                public static class Extensions
+                {
+                    extension(string text)
+                    {
+                        public int Size { get { int a = 0; {{UnsupportedBody}} return a; } }
+                        public void Run(int a) {{UnsupportedBody}}
+                    }
+                }
+
+                public static class User { public static int Use(string text) { text.Run(1); return text.Size; } }
+            }
+            """;
+
+        string Size = Names.Get(IdentifierKind.Method, "get_Size(System.String)");
+        string Run = Names.Get(IdentifierKind.Method, "Run(System.String,System.Int32)");
+        TranslationResult Result = Translate(Source, "My.Extensions", "My.User");
+
+        Assert.That(Result.Status, Is.EqualTo(TranslationStatus.Success), Result.UnsupportedFeature.Message);
+
+        string Content = Result.DafnyFiles.Single(p => p.Name == $"{Names.Get(IdentifierKind.Class, "T:My.Extensions")}.dfy").Content;
+
+        Assert.That(Content, Does.Contain($"static method {{:axiom}} {Size}(").And.Contain($"static method {{:axiom}} {Run}("));
+    }
+
+    [Test]
+    public void TestUndeclaredUnverifiedExtensionMember()
+    {
+        const string Source = """
+            namespace My
+            {
+                public static class Extensions
+                {
+                    extension(int value)
+                    {
+                        /// <unverified/>
+                        public void Convert(decimal other) { }
+                    }
+                }
+
+                public static class User { public static void Use() { 1.Convert(2m); } }
+            }
+            """;
+
+        TranslationResult Result = Translate(Source, "My.User");
+
+        Assert.That(Result.UnsupportedFeatures.Select(p => p.Code), Does.Contain(UnsupportedCode.SymbolWithoutSource));
+    }
+
     private static TranslationResult Translate(string source, params ReadOnlySpan<string> typeNames)
     {
         CSharpCompilation Compilation = Sample.CreateCompilation(source: source);

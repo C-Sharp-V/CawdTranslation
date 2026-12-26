@@ -23,8 +23,10 @@ using Microsoft.CodeAnalysis;
 /// <param name="recovery">Collects the unsupported features.</param>
 /// <param name="dependencies">Records the types that the translated code depends on.</param>
 /// <param name="contracts">Translates contracts to clauses.</param>
+/// <param name="sequences">Translates sequences.</param>
 /// <param name="methodParts">Translates the parts of methods.</param>
-internal sealed class GeneratedDeclarationWriter(FrameworkDescription framework, ExternalTypes externals, ExcludedCode excluded, DafnyNames names, CatalogContracts catalog, MethodAnalysis analysis, TypeWriter types, ErrorRecovery recovery, DependencyTracker dependencies, ContractWriter contracts, MethodPartWriter methodParts)
+/// <param name="catalogClauses">Translates the conditions of the catalog to clauses.</param>
+internal sealed class GeneratedDeclarationWriter(FrameworkDescription framework, ExternalTypes externals, ExcludedCode excluded, DafnyNames names, CatalogContracts catalog, MethodAnalysis analysis, TypeWriter types, ErrorRecovery recovery, DependencyTracker dependencies, ContractWriter contracts, SequenceWriter sequences, MethodPartWriter methodParts, CatalogClauseWriter catalogClauses)
 {
     private const string FrameClauseLine = "modifies (iset o: object {:nowarn} | true)";
 
@@ -48,7 +50,7 @@ internal sealed class GeneratedDeclarationWriter(FrameworkDescription framework,
 
         try
         {
-            dependencies.RunDeferred(DependencyList, () => recovery.RunTentatively(() => WriteGeneratedMethod(new DafnyWriter(), Method, GetImplementedSignature(Method), isRedeclaration: false)));
+            dependencies.RunDeferred(DependencyList, () => recovery.RunTentatively(() => WriteGeneratedMethod(new DafnyWriter(), Method, Identifiers.GetFirstDeclaration(Method, framework), isRedeclaration: false, isSignatureOnly: true)));
 
             if (DependencyList.FirstOrDefault(p => !externals.IsResolvedType(p)) is INamedTypeSymbol Unresolved)
                 throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The type {Unresolved.ToDisplayString()} has no source, and is not declared in the CAWD framework.", Location.None);
@@ -92,8 +94,8 @@ internal sealed class GeneratedDeclarationWriter(FrameworkDescription framework,
         writer.WriteLine();
         writer.Indent();
 
-        foreach (IMethodSymbol Method in GetSortedMembers(type).Where(p => p.MethodKind != MethodKind.Constructor && isDeclared(p)))
-            WriteGeneratedMethod(writer, Method, GetImplementedSignature(Method), isRedeclaration: false);
+        foreach (IMethodSymbol Method in GetSortedMembers(type).Concat(GetExtensionMembers(type)).Where(p => p.MethodKind != MethodKind.Constructor && isDeclared(p)))
+            WriteGeneratedMethod(writer, Method, Identifiers.GetFirstDeclaration(Method, framework), isRedeclaration: false);
 
         writer.Unindent();
         writer.Write("}", Counterpart.Approximate);
@@ -131,7 +133,7 @@ internal sealed class GeneratedDeclarationWriter(FrameworkDescription framework,
 
         foreach (IMethodSymbol Method in OwnMethods.Concat(InheritedMethods))
             if (RedeclaredSet.Add(names.GetName(IdentifierKind.Method, Identifiers.GetSignature(names.GetRootMethod(Method.OriginalDefinition)), Method.Name, Location.None)))
-                WriteGeneratedMethod(writer, Method.OriginalDefinition, Method, isRedeclaration: true);
+                WriteGeneratedMethod(writer, Method, Identifiers.GetFirstDeclaration(Method, framework), isRedeclaration: true);
 
         writer.Unindent();
         writer.Write("}", Counterpart.Approximate);
@@ -139,27 +141,36 @@ internal sealed class GeneratedDeclarationWriter(FrameworkDescription framework,
     }
 
     /// <summary>
-    /// Writes the generated declaration of a method, a constructor or an accessor, without body and without contract clause: the frame clause only, and the
+    /// Writes the generated declaration of a method, a constructor or an accessor, without body: the frame clause, the clauses of its contract, and the
     /// <c>{:axiom}</c> attribute on a Dafny constructor and on the redeclaration of an inherited method in a class.
     /// </summary>
     /// <param name="writer">The writer.</param>
-    /// <param name="method">The member, which gives the names.</param>
+    /// <param name="member">The member, which gives the names and the contract, constructed with the type arguments of the type that inherits it.</param>
     /// <param name="signature">The same member, as a member of the type that inherits it, which gives the types.</param>
     /// <param name="isRedeclaration">Whether the declaration is the redeclaration of an inherited method in a class.</param>
+    /// <param name="isSignatureOnly">Whether the declaration is only checked: a condition of the catalog that cannot be translated never prevents the declaration of its member.</param>
     /// <exception cref="UnsupportedException">The member is an operator, a conversion or an explicit interface implementation, or a type of its signature is
     /// not supported.</exception>
-    public void WriteGeneratedMethod(DafnyWriter writer, IMethodSymbol method, IMethodSymbol signature, bool isRedeclaration)
+    public void WriteGeneratedMethod(DafnyWriter writer, IMethodSymbol member, IMethodSymbol signature, bool isRedeclaration, bool isSignatureOnly = false)
     {
+        IMethodSymbol method = member.OriginalDefinition;
+
         if (method.MethodKind is MethodKind.UserDefinedOperator or MethodKind.Conversion)
             throw UnsupportedException.Create(UnsupportedCode.UserDefinedOperator, $"The user-defined operator {method.ToDisplayString()} is not supported.", Location.None);
 
         if (method.MethodKind == MethodKind.ExplicitInterfaceImplementation)
             throw UnsupportedException.Create(UnsupportedCode.ExplicitInterfaceImplementation, $"The explicit interface implementation {method.ToDisplayString()} is not supported.", Location.None);
 
+        if (DeclarationRules.IsExtensionMember(method))
+        {
+            WriteGeneratedExtensionMember(writer, method);
+            return;
+        }
+
         // A getter of an external type is assumed to have no effect, and is declared as a function.
         if (analysis.IsExternalGetterAccessor(method))
         {
-            WriteExternalGetterFunction(writer, method, signature, isRedeclaration);
+            WriteExternalGetterFunction(writer, method, signature, isRedeclaration, isSignatureOnly ? CatalogClauses.Empty : GetCatalogClauses(member, signature, isThrowing: false));
             return;
         }
 
@@ -167,6 +178,7 @@ internal sealed class GeneratedDeclarationWriter(FrameworkDescription framework,
         bool IsConstructor = method.MethodKind == MethodKind.Constructor;
         bool IsStructureConstructor = IsConstructor && Type.TypeKind == TypeKind.Struct;
         bool IsThrowing = !IsConstructor && (excluded.IsExcludedMember(method) ? analysis.CanThrow(method) : catalog.FrameworkMethodCanThrow(method));
+        CatalogClauses Clauses = isSignatureOnly || excluded.IsExcludedMember(method) ? CatalogClauses.Empty : GetCatalogClauses(member, signature, IsThrowing);
 
         if (IsConstructor && !IsStructureConstructor)
         {
@@ -180,11 +192,14 @@ internal sealed class GeneratedDeclarationWriter(FrameworkDescription framework,
 
             writer.WriteText(method.IsStatic || IsStructureConstructor ? "static method " : "method ", Counterpart.Approximate);
 
-            // A static method without body that has the clauses of trusted contracts is an axiom.
-            bool IsAxiom = isRedeclaration || (method.IsStatic && excluded.IsTrustedUnverifiedMember(method));
+            // A static method without body that has postconditions, which are trusted, is an axiom.
+            bool IsAxiom = isRedeclaration || (method.IsStatic && (excluded.IsTrustedUnverifiedMember(method) || !Clauses.Ensures.IsEmpty));
 
             writer.WriteText(IsAxiom ? $"{{:axiom}} {Name}" : Name, Counterpart.Approximate);
         }
+
+        if (excluded.IsExcludedMember(method))
+            CheckInterfaceSequences(method);
 
         WriteGeneratedTypeParameters(writer, method.TypeParameters, IsConstructor ? null : analysis.GetNullableForms(method, Location.None));
         types.WithNullableFormContext(signature, p =>
@@ -213,11 +228,72 @@ internal sealed class GeneratedDeclarationWriter(FrameworkDescription framework,
             return;
         }
 
+        WriteClauses(writer, Clauses.Requires);
+        WriteClauses(writer, [FrameClauseLine]);
+        WriteClauses(writer, Clauses.Ensures);
+    }
+
+    // A generated or unverified member of an extension block is declared as its implementation method, a static method of the static class. Its contracts are
+    // those of the member.
+    private void WriteGeneratedExtensionMember(DafnyWriter writer, IMethodSymbol member)
+    {
+        SupportRules.CheckExtensionBlock(member.ContainingType);
+
+        IMethodSymbol Implementation = DeclarationRules.GetExtensionImplementation(member);
+
+        CheckInterfaceSequences(Implementation);
+
+        bool IsThrowing = analysis.CanThrow(member);
+        bool IsTrusted = excluded.IsTrustedUnverifiedMember(member);
+
+        names.WithExtensionImplementation(Implementation, () =>
+        {
+            writer.WriteText(IsTrusted ? "static method {:axiom} " : "static method ", Counterpart.Approximate);
+            writer.WriteText(names.GetName(IdentifierKind.Method, Identifiers.GetSignature(Implementation), member.Name, Location.None), Counterpart.Approximate);
+            WriteGeneratedTypeParameters(writer, Implementation.TypeParameters);
+            WriteGeneratedParameters(writer, Implementation, Implementation);
+            methodParts.WriteReturns(writer, TypeRules.GetResultType(Implementation), DeclarationRules.GetReferenceParameters(Implementation), Counterpart.Approximate, Location.None, IsThrowing);
+            writer.WriteLine();
+
+            if (IsTrusted)
+                contracts.WriteFrameWithContracts(writer, member, Counterpart.Approximate, IsThrowing);
+            else
+                WriteClauses(writer, [FrameClauseLine]);
+        });
+    }
+
+    // The clauses of the member, with the names of the declaration and the type arguments of the type that inherits it. The types that they use are required.
+    private CatalogClauses GetCatalogClauses(IMethodSymbol member, IMethodSymbol signature, bool isThrowing)
+    {
+        IMethodSymbol Definition = member.OriginalDefinition;
+        CatalogClauses Clauses = catalogClauses.GetClauses(Definition, SymbolEqualityComparer.Default.Equals(member, Definition) ? signature : Identifiers.GetFirstDeclaration(Definition, framework), isThrowing);
+
+        foreach (INamedTypeSymbol Dependency in Clauses.Dependencies)
+            dependencies.RequireType(Dependency);
+
+        return catalogClauses.ReplaceNames(Clauses, member, Definition);
+    }
+
+    private static void WriteClauses(DafnyWriter writer, IEnumerable<string> clauses)
+    {
         writer.Indent();
-        writer.WriteText(FrameClauseLine, Counterpart.Approximate);
-        writer.WriteLine();
+
+        foreach (string Clause in clauses)
+        {
+            writer.WriteText(Clause, Counterpart.Approximate);
+            writer.WriteLine();
+        }
+
         writer.Unindent();
     }
+
+    /// <summary>
+    /// Gets the clauses that the contract catalog gives to the declaration of a member, and its conditions that give none.
+    /// </summary>
+    /// <param name="method">The member.</param>
+    /// <returns>The clauses.</returns>
+    public CatalogClauses GetMemberClauses(IMethodSymbol method)
+        => catalogClauses.GetClauses(method, Identifiers.GetFirstDeclaration(method, framework), method.MethodKind != MethodKind.Constructor && !analysis.IsExternalGetterAccessor(method) && catalog.FrameworkMethodCanThrow(method));
 
     /// <summary>
     /// Gets the methods of a type, in the ordinal order of their documentation comment IDs, so that the output is deterministic.
@@ -227,18 +303,9 @@ internal sealed class GeneratedDeclarationWriter(FrameworkDescription framework,
     public static IEnumerable<IMethodSymbol> GetSortedMembers(INamedTypeSymbol type)
         => type.GetMembers().OfType<IMethodSymbol>().OrderBy(p => p.OriginalDefinition.GetDocumentationCommentId() ?? p.Name, StringComparer.Ordinal);
 
-    /// <summary>
-    /// Gets the declaration whose types a generated declaration takes: the method of a followed base that the method overrides or implements, constructed with the type arguments of that base. A method that follows no method, or several, keeps its own types.
-    /// </summary>
-    /// <param name="method">The method.</param>
-    /// <returns>The declaration.</returns>
-    /// <remarks>
-    /// The declaration whose types a generated declaration takes: the method of a followed base that it overrides or implements, constructed with the type
-    /// arguments of that base, since Dafny requires the same types, for example string? for StringComparer.GetHashCode(string), which implements
-    /// IEqualityComparer&lt;string?&gt;.GetHashCode. A method that follows no method, or several, keeps its own types.
-    /// </remarks>
-    public IMethodSymbol GetImplementedSignature(IMethodSymbol method)
-        => Identifiers.GetFollowedMethods(method, framework).ToList() is [IMethodSymbol Implemented] ? Implemented : method;
+    // The members of the extension blocks of a static class, except the guard polyfills, whose calls are translated as calls of the .NET methods.
+    private static IEnumerable<IMethodSymbol> GetExtensionMembers(INamedTypeSymbol type)
+        => type.GetTypeMembers().Where(p => p.IsExtension).SelectMany(GetSortedMembers).Where(p => !GuardRules.IsGuardPolyfill(p));
 
     /// <summary>
     /// Writes type parameters in angle brackets, without bounds, followed by the nullable forms of a method, if any, or nothing.
@@ -261,7 +328,7 @@ internal sealed class GeneratedDeclarationWriter(FrameworkDescription framework,
 
     // function <<#name>>(): <<type>> in a trait, function {:axiom} for a redeclaration in a class and in a datatype, and static function {:axiom} for a static
     // property, followed by reads * unless the getter reads no mutable state.
-    private void WriteExternalGetterFunction(DafnyWriter writer, IMethodSymbol method, IMethodSymbol signature, bool isRedeclaration)
+    private void WriteExternalGetterFunction(DafnyWriter writer, IMethodSymbol method, IMethodSymbol signature, bool isRedeclaration, CatalogClauses clauses)
     {
         string Name = names.GetName(IdentifierKind.Method, Identifiers.GetSignature(names.GetRootMethod(method)), method.Name, Location.None);
         bool IsAxiom = isRedeclaration || method.IsStatic || method.ContainingType.TypeKind == TypeKind.Struct;
@@ -270,14 +337,12 @@ internal sealed class GeneratedDeclarationWriter(FrameworkDescription framework,
         writer.WriteText(IsAxiom ? $"{{:axiom}} {Name}(): " : $"{Name}(): ", Counterpart.Approximate);
         types.WriteType(writer, signature.ReturnType, Counterpart.Approximate, Location.None);
         writer.WriteLine();
+        WriteClauses(writer, clauses.Requires);
 
-        if (MethodAnalysis.IsStateFreeAccessor(method))
-            return;
+        if (!MethodAnalysis.IsStateFreeAccessor(method))
+            WriteClauses(writer, ["reads *"]);
 
-        writer.Indent();
-        writer.WriteText("reads *", Counterpart.Approximate);
-        writer.WriteLine();
-        writer.Unindent();
+        WriteClauses(writer, clauses.Ensures);
     }
 
     // The parameters, named after those of the member, with the types of its signature in the inheriting type. An out parameter is left out, and a ref
@@ -303,9 +368,39 @@ internal sealed class GeneratedDeclarationWriter(FrameworkDescription framework,
 
             IsFirst = false;
             writer.WriteText($"{(Parameter.RefKind == RefKind.Ref ? names.GetIncomingName(Parameter) : names.GetParameterName(Parameter))}: ", Counterpart.Approximate);
-            types.WriteType(writer, signature.Parameters[i].Type, Counterpart.Approximate, Location.None);
+            WriteGeneratedParameterType(writer, Parameter, signature.Parameters[i]);
         }
 
         writer.Write(")", Counterpart.Approximate);
+    }
+
+    // IEnumerable<T> has no declaration that Dafny accepts, since its GetEnumerator method hides that of IEnumerable. A generated or unverified member that uses
+    // it other than for a sequence parameter is not declared, so that the other members of its type can be used.
+    private void CheckInterfaceSequences(IMethodSymbol method)
+    {
+        if (HasInterfaceSequence(method.ReturnType) || method.Parameters.Any(p => analysis.IsSequenceParameter(p) ? HasInterfaceSequenceArgument(p.Type) : HasInterfaceSequence(p.Type)))
+            throw UnsupportedException.Create(UnsupportedCode.UnsupportedLinqCall, $"The member {method.ToDisplayString()} has the type IEnumerable<T> other than for a sequence parameter.", Location.None);
+    }
+
+    private static bool HasInterfaceSequence(ITypeSymbol type)
+        => type.OriginalDefinition.SpecialType == SpecialType.System_Collections_Generic_IEnumerable_T ||
+           (type is IArrayTypeSymbol Array ? HasInterfaceSequence(Array.ElementType) : HasInterfaceSequenceArgument(type));
+
+    private static bool HasInterfaceSequenceArgument(ITypeSymbol type)
+        => type is INamedTypeSymbol Named && Named.TypeArguments.Any(HasInterfaceSequence);
+
+    // A sequence parameter of a generated or unverified member has the type that it has in translated code, since the calls give a sequence.
+    private void WriteGeneratedParameterType(DafnyWriter writer, IParameterSymbol parameter, IParameterSymbol signature)
+    {
+        if (!analysis.IsSequenceParameter(parameter) || signature.Type is not INamedTypeSymbol { TypeArguments: [ITypeSymbol ElementType] })
+        {
+            types.WriteType(writer, signature.Type, Counterpart.Approximate, Location.None);
+            return;
+        }
+
+        if (!analysis.IsSequenceParameter(signature.OriginalDefinition))
+            throw UnsupportedException.Create(UnsupportedCode.UnsupportedLinqCall, $"The parameter {parameter.Name} is not a sequence parameter in the method that {parameter.ContainingSymbol.ToDisplayString()} overrides or implements.", Location.None);
+
+        sequences.WriteSequenceParameterType(writer, ElementType, Counterpart.Approximate, Location.None);
     }
 }

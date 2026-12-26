@@ -145,6 +145,9 @@ internal sealed class ExpressionWriter(DafnyNames names, MethodAnalysis analysis
             case IUnaryOperation Unary:
                 WriteUnary(writer, Unary);
                 break;
+            case IBinaryOperation or IIsPatternOperation when analysis.IsSequenceNullTest(operation, out bool Result):
+                writer.WriteText(Result ? "true" : "false", ValueCounterpart);
+                break;
             case IBinaryOperation Binary:
                 WriteBinary(writer, Binary);
                 break;
@@ -473,6 +476,13 @@ internal sealed class ExpressionWriter(DafnyNames names, MethodAnalysis analysis
         else if (SpanWriter.IsSpanConversion(conversion))
         {
             spans.WriteSpanConversion(writer, conversion);
+        }
+        else if (OperationRules.IsCollectionStructureConversion(conversion) && Source is INamedTypeSymbol { TypeArguments: [ITypeSymbol SourceElement] } Structure && Destination is INamedTypeSymbol { TypeArguments: [ITypeSymbol DestinationElement] })
+        {
+            if (conversions.GetDafnyTypeText(SourceElement, ConversionLocation) != conversions.GetDafnyTypeText(DestinationElement, ConversionLocation))
+                throw UnsupportedException.Create(UnsupportedCode.NullableAnnotationConversion, $"The value {conversion.Operand.Syntax} is converted from {Source.ToDisplayString()} to {Destination.ToDisplayString()}, which differ in the nullable annotations of their type arguments or elements.", ConversionLocation);
+
+            collections.WriteStructureConversion(writer, conversion, Structure, Destination);
         }
         else
         {

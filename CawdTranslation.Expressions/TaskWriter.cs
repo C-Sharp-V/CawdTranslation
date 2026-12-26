@@ -17,8 +17,9 @@ using Microsoft.CodeAnalysis.Operations;
 /// <param name="types">Writes the types.</param>
 /// <param name="hoister">Hoists the parts of expressions.</param>
 /// <param name="parts">Writes the parts of calls.</param>
+/// <param name="catalogClauses">Translates the conditions of the catalog.</param>
 /// <param name="valueWriter">Writes the values of expressions.</param>
-internal sealed class TaskWriter(SourceCompilations sources, DafnyNames names, MethodAnalysis analysis, TypeWriter types, ValueHoister hoister, CallParts parts, IValueWriter valueWriter)
+internal sealed class TaskWriter(SourceCompilations sources, DafnyNames names, MethodAnalysis analysis, TypeWriter types, ValueHoister hoister, CallParts parts, CatalogClauseWriter catalogClauses, IValueWriter valueWriter)
 {
     private const string InterleaveStatement = "Interleave();";
 
@@ -39,7 +40,7 @@ internal sealed class TaskWriter(SourceCompilations sources, DafnyNames names, M
     }
 
     /// <summary>
-    /// Writes an <see langword="await"/> expression: the value of the task, or <c>Interleave();</c> for <c>Task.Delay</c> and <c>Task.Yield</c>.
+    /// Writes an <see langword="await"/> expression: the value of the task, or <c>Interleave();</c> for <c>Task.Delay</c>, after the assertions of its preconditions, and <c>Task.Yield</c>.
     /// </summary>
     /// <param name="writer">The writer.</param>
     /// <param name="await">The expression.</param>
@@ -48,18 +49,24 @@ internal sealed class TaskWriter(SourceCompilations sources, DafnyNames names, M
     {
         Counterpart AwaitCounterpart = Counterpart.Of(await.Syntax);
 
-        if (await.Operation is IInvocationOperation Pause && (TaskRules.IsTaskMember(Pause.TargetMethod, nameof(System.Threading.Tasks.Task.Delay)) || TaskRules.IsTaskMember(Pause.TargetMethod, nameof(System.Threading.Tasks.Task.Yield))))
+        // The call of ConfigureAwait is dropped, as in a task expression.
+        IOperation Awaited = TaskRules.StripTaskWrappers(await.Operation);
+
+        if (Awaited is IInvocationOperation Pause && (TaskRules.IsTaskMember(Pause.TargetMethod, nameof(System.Threading.Tasks.Task.Delay)) || TaskRules.IsTaskMember(Pause.TargetMethod, nameof(System.Threading.Tasks.Task.Yield))))
         {
             CheckNotHoisted(Pause.Arguments.Select(p => p.Value), Pause);
+            CheckConfigureAwait(await.Operation);
+            WritePausePreconditions(hoister.GetCurrentBody(await).Writer, Pause, AwaitCounterpart);
             WriteInterleave(hoister.GetCurrentBody(await), AwaitCounterpart);
             return;
         }
 
-        if (await.Operation is IInvocationOperation WhenAll && TaskRules.IsTaskMember(WhenAll.TargetMethod, nameof(System.Threading.Tasks.Task.WhenAll)))
+        if (Awaited is IInvocationOperation WhenAll && TaskRules.IsTaskMember(WhenAll.TargetMethod, nameof(System.Threading.Tasks.Task.WhenAll)))
         {
             if (await.Parent is not IExpressionStatementOperation)
                 throw UnsupportedException.Create(UnsupportedCode.AsynchronousCode, $"The await of {WhenAll.Syntax} is not an expression statement.", await.Syntax.GetLocation());
 
+            CheckConfigureAwait(await.Operation);
             WriteWhenAll(hoister.GetCurrentBody(await), WhenAll, AwaitCounterpart);
             return;
         }
@@ -128,6 +135,36 @@ internal sealed class TaskWriter(SourceCompilations sources, DafnyNames names, M
             default:
                 throw TaskRules.CreateNotTaskExpression(task);
         }
+    }
+
+    // assert <<condition>>; for each precondition that the catalog gives to the method, with the arguments of the call.
+    private void WritePausePreconditions(DafnyWriter writer, IInvocationOperation pause, Counterpart counterpart)
+    {
+        foreach ((string Condition, IParameterSymbol? Parameter) in catalogClauses.GetCallConditions(pause.TargetMethod, p => GetArgumentText(pause, p)))
+        {
+            Counterpart ConditionCounterpart = Parameter is null ? counterpart : Counterpart.Of(GetArgument(pause, Parameter).Syntax);
+
+            writer.WriteText($"assert {Condition};", ConditionCounterpart);
+            writer.WriteLine();
+        }
+    }
+
+    private static IOperation GetArgument(IInvocationOperation call, IParameterSymbol parameter)
+        => call.Arguments.First(p => p.Parameter?.Ordinal == parameter.Ordinal).Value;
+
+    private string GetArgumentText(IInvocationOperation call, IParameterSymbol parameter)
+    {
+        DafnyWriter Argument = new();
+
+        valueWriter.WriteValue(Argument, GetArgument(call, parameter));
+        return Argument.Text;
+    }
+
+    // The argument of ConfigureAwait, whose call surrounds an awaited pause or Task.WhenAll, is not translated.
+    private void CheckConfigureAwait(IOperation awaited)
+    {
+        if (OperationRules.StripImplicitConversion(awaited) is IInvocationOperation { TargetMethod.Name: nameof(System.Threading.Tasks.Task.ConfigureAwait) } Configure)
+            CheckNotHoisted(Configure.Arguments.Select(p => p.Value), Configure);
     }
 
     private void CheckNotHoisted(IEnumerable<IOperation> valueList, IOperation operation)

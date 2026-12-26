@@ -26,6 +26,7 @@ internal sealed class EqualityWriter(FrameworkDescription framework, MethodAnaly
     /// <param name="right">Writes the right operand.</param>
     /// <param name="counterpart">The counterpart of the added tokens.</param>
     /// <param name="location">The location reported if the comparison is not supported.</param>
+    /// <exception cref="UnsupportedException">The type is a generated or unverified record, or has an element whose comparison is not supported.</exception>
     public void WriteEquality(DafnyWriter writer, ITypeSymbol type, Action<DafnyWriter> left, Action<DafnyWriter> right, Counterpart counterpart, Location location)
     {
         if (type is INamedTypeSymbol { IsTupleType: true } Tuple)
@@ -38,6 +39,9 @@ internal sealed class EqualityWriter(FrameworkDescription framework, MethodAnaly
         }
         else if (type is INamedTypeSymbol Named && !TypeRules.IsExternalValueType(Named) && analysis.GetEqualityFunction(Named) is IMethodSymbol Function)
         {
+            if (analysis.IsExcludedMethod(Function))
+                throw UnsupportedException.Create(UnsupportedCode.UserDefinedOperator, $"The equality of the record {Named.ToDisplayString()}, which is not translated, is not supported.", location);
+
             WriteFunctionEquality(writer, Named, Function, left, right, counterpart, location);
         }
         else

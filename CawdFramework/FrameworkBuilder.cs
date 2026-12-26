@@ -67,18 +67,21 @@ internal sealed partial class FrameworkBuilder(BuilderInputs inputs, TextWriter 
 
         FrameworkDescription Description = new(Manifest);
         List<string> ExcludedList = [];
-        List<(string Path, string Content)> FileList = GenerateDeclarations(Description, TypeList, ExcludedList);
+        List<(string Path, string Content)> FileList = GenerateDeclarations(Description, References, TypeList, ExcludedList);
 
         FileList.AddRange(inputs.Models.Select(p => (p.Path, p.Content)));
         Manifest = Manifest with { ExcludedMethods = [.. ExcludedList.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)] };
-        Manifest = Manifest with { MemberClauses = GetMemberClauses(new FrameworkDescription(Manifest), TypeList) };
+
+        List<string> UntranslatedList = [];
+
+        Manifest = Manifest with { MemberClauses = GetMemberClauses(new FrameworkDescription(Manifest), References, TypeList, UntranslatedList) };
 
         // The clauses and the probe of the derivable classes use the redeclarations of the members that the framework declares, so they are created with the
         // excluded methods.
         BuildLibrary(temporaryDirectory, FileList, CreateDerivableProbe(new FrameworkDescription(Manifest), TypeList));
 
         File.WriteAllBytes(Path.Combine(temporaryDirectory, ManifestFileName), ManifestWriter.Write(Manifest));
-        File.WriteAllText(Path.Combine(temporaryDirectory, AuditFileName), CreateAuditReport(Description, References, Source.AcceptedTypes.Select(p => p.Id), inputs.ReferencePackVersion, inputs.CatalogVersion), new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+        File.WriteAllText(Path.Combine(temporaryDirectory, AuditFileName), CreateAuditReport(Description, References, Source.AcceptedTypes.Select(p => p.Id), UntranslatedList, inputs.ReferencePackVersion, inputs.CatalogVersion), new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
     }
 
     private void WriteError(string message)

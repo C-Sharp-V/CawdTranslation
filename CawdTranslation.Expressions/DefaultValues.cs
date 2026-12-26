@@ -11,10 +11,11 @@ using Microsoft.CodeAnalysis;
 /// </summary>
 /// <param name="framework">The description of the CAWD framework.</param>
 /// <param name="externals">The external types.</param>
+/// <param name="excluded">The generated and unverified code.</param>
 /// <param name="names">The names of the translation.</param>
 /// <param name="types">Writes the types.</param>
 /// <param name="dependencies">Records the types that the translated code depends on.</param>
-internal sealed class DefaultValues(FrameworkDescription framework, ExternalTypes externals, DafnyNames names, TypeWriter types, DependencyTracker dependencies)
+internal sealed class DefaultValues(FrameworkDescription framework, ExternalTypes externals, ExcludedCode excluded, DafnyNames names, TypeWriter types, DependencyTracker dependencies)
 {
     /// <summary>
     /// Gets whether a type has a default value: the value of a field before any initializer or constructor runs.
@@ -89,13 +90,13 @@ internal sealed class DefaultValues(FrameworkDescription framework, ExternalType
     /// <exception cref="UnsupportedException">A type argument of the structure is not supported.</exception>
     /// <remarks>
     /// &lt;&lt;#constructorName&gt;&gt;(&lt;&lt;default1&gt;&gt;, ..., &lt;&lt;defaultN&gt;&gt;), with the default values of the fields, or &lt;&lt;#structure&gt;&gt;&lt;&lt;typeArguments&gt;&gt;.&lt;&lt;#constructorName&gt;&gt; for a
-    /// structure without source, whose datatype has a constructor without fields.
+    /// structure without source, or generated or unverified, whose datatype has a constructor without fields.
     /// </remarks>
     public void WriteStructureDefault(DafnyWriter writer, INamedTypeSymbol type, Counterpart counterpart)
     {
         dependencies.RequireType(type);
 
-        if (type.DeclaringSyntaxReferences.IsEmpty)
+        if (type.DeclaringSyntaxReferences.IsEmpty || excluded.IsExcludedType(type))
         {
             writer.Write(names.GetTypeName(type, IdentifierKind.Datatype, Location.None), counterpart);
             types.WriteTypeArguments(writer, type, counterpart, Location.None);
@@ -139,5 +140,5 @@ internal sealed class DefaultValues(FrameworkDescription framework, ExternalType
         => type.TypeKind == TypeKind.Struct && type.IsReadOnly &&
            (type.DeclaringSyntaxReferences.IsEmpty
                ? framework.TryGetType(type.OriginalDefinition, out ManifestType? DeclaredType) ? DeclaredType.HasDefault : externals.IsExternalType(type.OriginalDefinition)
-               : DeclarationRules.GetInstanceFields(type.OriginalDefinition).All(p => HasDefault(p.Type)));
+               : excluded.IsExcludedType(type) || DeclarationRules.GetInstanceFields(type.OriginalDefinition).All(p => HasDefault(p.Type)));
 }

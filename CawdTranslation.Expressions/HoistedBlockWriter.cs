@@ -101,7 +101,8 @@ internal sealed class HoistedBlockWriter(SourceCompilations sources, TypeWriter 
         BodyContext Context = hoister.GetCurrentBody(conditional);
         DafnyWriter Main = Context.Writer;
         Counterpart WholeCounterpart = Counterpart.Of(syntax);
-        ITypeSymbol Type = conditional.Type ?? throw new InvalidOperationException($"The conditional expression {syntax} has no type.");
+        IOperation WhenFalse = conditional.WhenFalse ?? throw new InvalidOperationException($"The conditional expression {syntax} has no else part.");
+        ITypeSymbol Type = OperationRules.GetBranchType(conditional, conditional.WhenTrue, WhenFalse);
         DafnyWriter Condition = new();
 
         valueWriter.WriteValue(Condition, conditional.Condition);
@@ -115,7 +116,7 @@ internal sealed class HoistedBlockWriter(SourceCompilations sources, TypeWriter 
         WriteHoistedAssignmentBlock(Main, Temporary, conditional.WhenTrue, Counterpart.Of(syntax.QuestionToken));
         Main.Write("else", Counterpart.Of(syntax.ColonToken));
         Main.WriteLine();
-        WriteHoistedAssignmentBlock(Main, Temporary, conditional.WhenFalse ?? throw new InvalidOperationException($"The conditional expression {syntax} has no else part."), Counterpart.Of(syntax.ColonToken));
+        WriteHoistedAssignmentBlock(Main, Temporary, WhenFalse, Counterpart.Of(syntax.ColonToken));
         writer.Write(Temporary, WholeCounterpart);
     }
 

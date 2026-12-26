@@ -205,6 +205,14 @@ internal static class DeclarationRules
            constructor.Parameters[0].Type.Equals(constructor.ContainingType, SymbolEqualityComparer.Default);
 
     /// <summary>
+    /// Gets whether a constructor is the parameterless constructor that C# provides for a class or a record class with no constructor.
+    /// </summary>
+    /// <param name="constructor">The constructor.</param>
+    /// <returns><see langword="true"/> if the constructor is implicit; otherwise, <see langword="false"/>.</returns>
+    public static bool IsImplicitClassConstructor(IMethodSymbol constructor)
+        => constructor is { MethodKind: MethodKind.Constructor, IsImplicitlyDeclared: true, ContainingType.TypeKind: TypeKind.Class, Parameters.IsEmpty: true };
+
+    /// <summary>
     /// Gets the type of a field or a property.
     /// </summary>
     /// <param name="member">The member.</param>

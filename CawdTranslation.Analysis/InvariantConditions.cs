@@ -208,7 +208,7 @@ internal sealed class InvariantConditions(SourceCompilations sources, MethodAnal
     {
         SyntaxNode Statement = (SyntaxNode?)clause.FirstAncestorOrSelf<BlockSyntax>() ?? clause;
         Location AttributeLocation = invariant.Attribute.GetLocation();
-        bool HasError = model.GetDiagnostics(Statement.Span).Any(p => p.Severity == DiagnosticSeverity.Error) ||
+        bool HasError = model.GetDiagnostics(Statement.Span).Any(p => p.Severity == DiagnosticSeverity.Error && !p.IsWarningAsError) ||
                         clause.Value.DescendantNodesAndSelf().Any(p => ContractConditions.HasSideEffect(p) || p is BaseExpressionSyntax);
 
         if (HasError)

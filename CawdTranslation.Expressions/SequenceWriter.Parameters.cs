@@ -40,29 +40,33 @@ internal sealed partial class SequenceWriter
                                        reference.Syntax.GetLocation());
 
     /// <summary>
-    /// Writes the argument of a sequence parameter, the sequence of a source that reads no mutable state and has the element type of the parameter.
+    /// Writes the argument of a sequence parameter, or the receiver of an extension block member whose receiver parameter is one, the sequence of a source that reads no mutable state and has the element type of the parameter.
     /// </summary>
     /// <param name="writer">The writer.</param>
-    /// <param name="argument">The argument.</param>
+    /// <param name="argument">The value of the argument.</param>
     /// <param name="parameter">The parameter.</param>
     /// <exception cref="UnsupportedException">The argument is not such a source.</exception>
-    public void WriteSequenceArgument(DafnyWriter writer, IArgumentOperation argument, IParameterSymbol parameter)
+    public void WriteSequenceArgument(DafnyWriter writer, IOperation argument, IParameterSymbol parameter)
     {
-        IOperation Source = OperationRules.StripImplicitConversion(argument.Value);
+        IOperation Source = analysis.StripSequenceNullCheck(argument);
         ITypeSymbol ElementType = ((INamedTypeSymbol)parameter.Type).TypeArguments[0];
         ISymbol? Caller = sources.GetSemanticModel(argument.Syntax.SyntaxTree).GetEnclosingSymbol(argument.Syntax.SpanStart);
-        Location ArgumentLocation = argument.Value.Syntax.GetLocation();
+        Location ArgumentLocation = argument.Syntax.GetLocation();
+
+        // The literal null has no type.
+        if (OperationRules.IsNullLiteral(Source))
+            throw UnsupportedException.Create(UnsupportedCode.UnsupportedLinqCall, $"The argument {argument.Syntax} of the sequence parameter {parameter.Name} is null.", ArgumentLocation);
 
         if (TypeRules.GetEnumerableElementType(OperationRules.GetDeclaredType(Source)) is not ITypeSymbol SourceElementType || !SourceElementType.Equals(ElementType, SymbolEqualityComparer.Default))
-            throw UnsupportedException.Create(UnsupportedCode.UnsupportedLinqCall, $"The elements of the argument {argument.Value.Syntax} of the sequence parameter {parameter.Name} need a conversion.", ArgumentLocation);
+            throw UnsupportedException.Create(UnsupportedCode.UnsupportedLinqCall, $"The elements of the argument {argument.Syntax} of the sequence parameter {parameter.Name} need a conversion.", ArgumentLocation);
 
         // The lambdas of a chain are not checked by FindStatefulPart, and a chain with lambdas that read mutable state or have effects is evaluated by a loop.
         bool IsStateful = !analysis.IsStateFreeLinqSource(Source) ||
                           analysis.FindStatefulPart(Source, Caller) is not null ||
                           (Source is IInvocationOperation Chain && LinqRules.IsLinqChain(Chain) && analysis.IsStatefulLinqCall(Chain));
 
-        if (IsStateful || !TryWriteSequence(writer, Source, Counterpart.Of(argument.Value.Syntax)))
-            throw UnsupportedException.Create(UnsupportedCode.UnsupportedLinqCall, $"The argument {argument.Value.Syntax} of the sequence parameter {parameter.Name} is not an immutable collection, a LINQ chain on one or a sequence parameter that reads no mutable state.", ArgumentLocation);
+        if (IsStateful || !TryWriteSequence(writer, Source, Counterpart.Of(argument.Syntax)))
+            throw UnsupportedException.Create(UnsupportedCode.UnsupportedLinqCall, $"The argument {argument.Syntax} of the sequence parameter {parameter.Name} is not an immutable collection, a LINQ chain on one or a sequence parameter that reads no mutable state.", ArgumentLocation);
     }
 
     // A sequence parameter used as a source is the sequence itself. Any other use is written by ValueWriter.WriteValue, which rejects it.

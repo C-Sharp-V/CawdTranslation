@@ -14,20 +14,22 @@ using Microsoft.CodeAnalysis.Operations;
 /// Finds the initializer constructors of classes, whose parameters include the values of the members of an object initializer (see the Object Initializers section of the specification).
 /// </summary>
 /// <param name="sources">The compilations of the translation.</param>
+/// <param name="excluded">The generated and unverified code.</param>
 /// <param name="defaults">The default values of types.</param>
-internal sealed class InitializerConstructors(SourceCompilations sources, DefaultValues defaults)
+internal sealed class InitializerConstructors(SourceCompilations sources, ExcludedCode excluded, DefaultValues defaults)
 {
     private const string SetsRequiredMembersName = "System.Diagnostics.CodeAnalysis.SetsRequiredMembersAttribute";
 
     private Dictionary<INamedTypeSymbol, SortedDictionary<string, (IMethodSymbol Constructor, List<ISymbol> Members)>>? InitializerUseTable;
 
     /// <summary>
-    /// Gets whether the value of a member is given to an initializer constructor: an <see langword="init"/> auto-property, or a required member without default value.
+    /// Gets whether the value of a member is given to an initializer constructor: an <see langword="init"/> auto-property, or a required member without default value,
+    /// of a translated class. A class that is not translated has no initializer constructor: its members are assigned with their accessors after the creation.
     /// </summary>
     /// <param name="member">The member.</param>
     /// <returns><see langword="true"/> if the value is given to the constructor; otherwise, <see langword="false"/>.</returns>
     public bool IsInitMember(ISymbol member)
-        => member switch
+        => !member.DeclaringSyntaxReferences.IsEmpty && !excluded.IsExcludedMember(member) && member switch
         {
             IPropertySymbol { SetMethod.IsInitOnly: true } => true,
             IPropertySymbol { IsRequired: true } Property => !defaults.HasDefault(Property.Type),

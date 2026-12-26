@@ -36,55 +36,81 @@ internal sealed class CatalogContracts(FrameworkDescription framework, SourceCom
                Contract.Exceptions.Any(p => !IsArgumentExceptionName(p));
     }
 
+    /// <summary>
+    /// Gets the preconditions and the postconditions of the effective contract of a member without source, each with the member that states it: the
+    /// preconditions of a member, if it has any, replace those it inherits, and its postconditions are added to those it inherits.
+    /// </summary>
+    /// <param name="method">The method, the constructor or the accessor.</param>
+    /// <returns>The conditions, not bound, the preconditions first.</returns>
+    public List<CatalogCondition> GetConditions(IMethodSymbol method)
+    {
+        List<(IMethodSymbol Member, MemberContract Contract)> ChainList = [];
+
+        foreach ((IMethodSymbol? Member, MemberContract? Contract) in GetContractChain(method.OriginalDefinition))
+            if (Member is not null && Contract is not null)
+                ChainList.Add((Member, Contract));
+
+        (IMethodSymbol Member, MemberContract Contract) Closest = ChainList.FirstOrDefault(p => p.Contract.Preconditions.Length > 0);
+        IEnumerable<CatalogCondition> Preconditions = Closest.Contract is null ? [] : Closest.Contract.Preconditions.Select(p => new CatalogCondition(Closest.Member, IsPostcondition: false, p.Condition));
+        IEnumerable<CatalogCondition> Postconditions = Enumerable.Reverse(ChainList).SelectMany(p => p.Contract.Postconditions.Select(q => new CatalogCondition(p.Member, IsPostcondition: true, q.Condition)));
+
+        return [.. Preconditions, .. Postconditions];
+    }
+
     // The effective contract of a method, or of an accessor in the entries of its property, combined with the inherited contracts.
     private MemberContract? GetFrameworkContract(IMethodSymbol method)
-        => method.AssociatedSymbol is IPropertySymbol Property
-            ? CombineContracts(GetPropertyChain(Property).Select(p => method.MethodKind == MethodKind.PropertyGet ? p.GetterContract : p.SetterContract))
-            : CombineContracts(GetMethodChain(method).Select(p => (MemberContract?)p.Contract));
+        => CombineContracts(GetContractChain(method).Select(p => p.Contract));
+
+    // The contracts of the chain of inherited documentation of a method or an accessor, each with its member, from the member itself. A property of the chain
+    // can have no accessor of this kind.
+    private IEnumerable<(IMethodSymbol? Member, MemberContract? Contract)> GetContractChain(IMethodSymbol method)
+        => method.AssociatedSymbol is not IPropertySymbol Property ? GetMethodChain(method).Select(p => ((IMethodSymbol?)p.Member, (MemberContract?)p.Entry.Contract)) :
+           method.MethodKind == MethodKind.PropertyGet ? GetPropertyChain(Property).Select(p => (p.Member.GetMethod, p.Entry.GetterContract)) :
+           GetPropertyChain(Property).Select(p => (p.Member.SetMethod, p.Entry.SetterContract));
 
     // The entries of the chain of inherited documentation, from the member to the entry that inherits nothing. The chain is abandoned, and only the entry of
     // the member itself is returned, if it comes back to a member already queried or if an inherited member has no entry.
-    private List<MethodContract> GetMethodChain(IMethodSymbol method)
+    private List<(IMethodSymbol Member, MethodContract Entry)> GetMethodChain(IMethodSymbol method)
     {
         if (QueryMethod(method) is not MethodContract Entry)
             return [];
 
-        List<MethodContract> ChainList = [Entry];
+        List<(IMethodSymbol Member, MethodContract Entry)> ChainList = [(method, Entry)];
         HashSet<string> VisitedSet = new(StringComparer.Ordinal) { GetId(method) };
         IMethodSymbol Current = method;
 
-        while (ChainList[^1].InheritDoc is FullMemberName Name)
+        while (ChainList[^1].Entry.InheritDoc is FullMemberName Name)
         {
             IMethodSymbol? Next = Name == FullMemberName.Empty ? GetInheritedMethod(Current) : FindMember<IMethodSymbol>(Name);
 
             if (Next is null || !VisitedSet.Add(GetId(Next)) || QueryMethod(Next) is not MethodContract NextEntry)
-                return [Entry];
+                return [(method, Entry)];
 
             Current = Next;
-            ChainList.Add(NextEntry);
+            ChainList.Add((Next, NextEntry));
         }
 
         return ChainList;
     }
 
-    private List<PropertyContract> GetPropertyChain(IPropertySymbol property)
+    private List<(IPropertySymbol Member, PropertyContract Entry)> GetPropertyChain(IPropertySymbol property)
     {
         if (QueryProperty(property) is not PropertyContract Entry)
             return [];
 
-        List<PropertyContract> ChainList = [Entry];
+        List<(IPropertySymbol Member, PropertyContract Entry)> ChainList = [(property, Entry)];
         HashSet<string> VisitedSet = new(StringComparer.Ordinal) { GetId(property) };
         IPropertySymbol Current = property;
 
-        while (ChainList[^1].InheritDoc is FullMemberName Name)
+        while (ChainList[^1].Entry.InheritDoc is FullMemberName Name)
         {
             IPropertySymbol? Next = Name == FullMemberName.Empty ? GetInheritedProperty(Current) : FindMember<IPropertySymbol>(Name);
 
             if (Next is null || !VisitedSet.Add(GetId(Next)) || QueryProperty(Next) is not PropertyContract NextEntry)
-                return [Entry];
+                return [(property, Entry)];
 
             Current = Next;
-            ChainList.Add(NextEntry);
+            ChainList.Add((Next, NextEntry));
         }
 
         return ChainList;

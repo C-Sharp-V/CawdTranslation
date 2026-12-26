@@ -264,7 +264,7 @@ internal sealed class MethodCallWriter(DafnyNames names, MemberResolver members,
         DafnyWriter Call = new();
 
         WriteExtensionAccessorName(Call, invocation.TargetMethod, CounterpartRules.GetCallNameCounterpart(invocation.Syntax), CallLocation);
-        argumentLists.WriteArguments(Call, invocation.Arguments, CounterpartRules.GetCallNameCounterpart(invocation.Syntax), leadingValue: invocation.Instance);
+        argumentLists.WriteArguments(Call, invocation.Arguments, CounterpartRules.GetCallNameCounterpart(invocation.Syntax), leadingValue: invocation.Instance, leadingParameter: invocation.TargetMethod.ContainingType.ExtensionParameter);
 
         if (analysis.IsPureMethod(invocation.TargetMethod))
         {
@@ -273,9 +273,9 @@ internal sealed class MethodCallWriter(DafnyNames names, MemberResolver members,
         }
 
         if (ReferenceArguments.Count > 0)
-            referenceCalls.WriteReferenceCallResult(writer, invocation, invocation.TargetMethod.OriginalDefinition, Call, ReferenceArguments);
+            referenceCalls.WriteReferenceCallResult(writer, invocation, invocation.TargetMethod, Call, ReferenceArguments);
         else
-            WriteMethodCallResult(writer, invocation, invocation.TargetMethod.OriginalDefinition, Call);
+            WriteMethodCallResult(writer, invocation, invocation.TargetMethod, Call);
     }
 
     /// <summary>
@@ -288,6 +288,9 @@ internal sealed class MethodCallWriter(DafnyNames names, MemberResolver members,
     /// <exception cref="UnsupportedException">A type argument is not supported.</exception>
     public void WriteExtensionAccessorName(DafnyWriter writer, IMethodSymbol member, Counterpart counterpart, Location location)
     {
+        // A generated or unverified member may not be declared.
+        _ = members.ResolveMember(member, location);
+
         IMethodSymbol Implementation = DeclarationRules.GetExtensionImplementation(member);
         List<ITypeSymbol> TypeArgumentList = [.. member.ContainingType.TypeArguments, .. member.TypeArguments];
 
@@ -322,12 +325,12 @@ internal sealed class MethodCallWriter(DafnyNames names, MemberResolver members,
         DafnyWriter Call = new();
 
         WriteExtensionAccessorName(Call, Getter, NameCounterpart, ReadLocation);
-        argumentLists.WriteArguments(Call, [], NameCounterpart, leadingValue: property.Instance);
+        argumentLists.WriteArguments(Call, [], NameCounterpart, leadingValue: property.Instance, leadingParameter: property.Property.ContainingType.ExtensionParameter);
 
         if (analysis.IsPureGetterRead(Getter))
             hoister.WriteRead(writer, property, p => p.Append(Call));
         else
-            WriteMethodCallResult(writer, property, Getter.OriginalDefinition, Call);
+            WriteMethodCallResult(writer, property, Getter, Call);
     }
 
     // A call of a local function: <<#type>>.<<#name>> for a static one, with the type parameters of the containing method and of the local functions that contain it,

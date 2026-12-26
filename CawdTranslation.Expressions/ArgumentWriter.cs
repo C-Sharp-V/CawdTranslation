@@ -95,8 +95,9 @@ internal sealed class ArgumentWriter(MethodAnalysis analysis, TypeWriter types, 
     /// <param name="extraValues">The values written after the arguments, such as those of the members of an initializer constructor, if any.</param>
     /// <param name="extraNames">The names written after the arguments, such as those of captured variables, if any.</param>
     /// <param name="leadingValue">The value written before the arguments, such as the receiver of an extension member, if any.</param>
+    /// <param name="leadingParameter">The parameter that receives the leading value, if any.</param>
     /// <exception cref="UnsupportedException">An argument is not supported.</exception>
-    public void WriteArguments(DafnyWriter writer, ImmutableArray<IArgumentOperation> arguments, Counterpart counterpart, List<IOperation>? extraValues = null, List<string>? extraNames = null, IOperation? leadingValue = null)
+    public void WriteArguments(DafnyWriter writer, ImmutableArray<IArgumentOperation> arguments, Counterpart counterpart, List<IOperation>? extraValues = null, List<string>? extraNames = null, IOperation? leadingValue = null, IParameterSymbol? leadingParameter = null)
     {
         Dictionary<IArgumentOperation, DafnyWriter> HoistedTable = HoistArgumentsOutOfOrder(arguments);
         bool IsFirst = true;
@@ -107,7 +108,14 @@ internal sealed class ArgumentWriter(MethodAnalysis analysis, TypeWriter types, 
         // The receiver of an extension member is the first argument of its implementation method, and is evaluated first.
         if (leadingValue is not null)
         {
-            recovery.WriteSibling(ref IsAbandoned, () => valueWriter.WriteValue(writer, leadingValue));
+            recovery.WriteSibling(ref IsAbandoned, () =>
+            {
+                if (leadingParameter is not null && analysis.IsSequenceParameter(leadingParameter.OriginalDefinition))
+                    sequences.WriteSequenceArgument(writer, leadingValue, leadingParameter);
+                else
+                    valueWriter.WriteValue(writer, leadingValue);
+            });
+
             IsFirst = false;
         }
 
@@ -197,7 +205,7 @@ internal sealed class ArgumentWriter(MethodAnalysis analysis, TypeWriter types, 
         if (hoistedTable.TryGetValue(argument, out DafnyWriter? Hoisted))
             writer.Append(Hoisted);
         else if (argument.Parameter is IParameterSymbol Parameter && analysis.IsSequenceParameter(Parameter.OriginalDefinition))
-            sequences.WriteSequenceArgument(writer, argument, Parameter);
+            sequences.WriteSequenceArgument(writer, argument.Value, Parameter);
         else if (analysis.IsWidenedArrayArgument(argument.Value, out IArrayTypeSymbol? Destination))
             WriteWidenedArrayArgument(writer, argument, Destination);
         else

@@ -1,5 +1,5 @@
 {
-  "CatalogVersion": "4.0.4",
+  "CatalogVersion": "4.0.5",
   "ReferencePackVersion": "10.0.14",
   "RuntimeAssemblies": [
     "Microsoft.CSharp",
@@ -2078,6 +2078,17 @@
       "HasDefault": true
     },
     {
+      "Id": "T:System.Diagnostics.Stopwatch",
+      "Assembly": "System.Runtime",
+      "BaseClass": null,
+      "Interfaces": [],
+      "IsCollection": false,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": false,
+      "HasDefault": false
+    },
+    {
       "Id": "T:System.Diagnostics.Tracing.EventSourceException",
       "Assembly": "System.Diagnostics.Tracing",
       "BaseClass": "System.Exception",
@@ -3664,6 +3675,17 @@
       "HasDefault": false
     },
     {
+      "Id": "T:System.Threading.Thread",
+      "Assembly": "System.Threading.Thread",
+      "BaseClass": null,
+      "Interfaces": [],
+      "IsCollection": false,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": false,
+      "HasDefault": false
+    },
+    {
       "Id": "T:System.Threading.ThreadAbortException",
       "Assembly": "System.Threading.Thread",
       "BaseClass": "System.SystemException",
@@ -3705,6 +3727,17 @@
       "ElementsReadsNoState": false,
       "IsDerivable": true,
       "IsModeled": false,
+      "HasDefault": false
+    },
+    {
+      "Id": "T:System.Threading.Timeout",
+      "Assembly": "System.Runtime",
+      "BaseClass": null,
+      "Interfaces": [],
+      "IsCollection": false,
+      "ElementsReadsNoState": false,
+      "IsDerivable": false,
+      "IsModeled": true,
       "HasDefault": false
     },
     {
@@ -3996,2992 +4029,3619 @@
   ],
   "Functions": [
     {
+      "Id": "F:System.Threading.Timeout.InfiniteTimeSpan",
+      "ReadsNoState": true,
+      "HasBody": true,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "F:System.TimeSpan.Zero",
+      "ReadsNoState": true,
+      "HasBody": true,
+      "HasPrecondition": false
+    },
+    {
       "Id": "M:MpirDotNet.mpq_t.#ctor",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.#ctor(MpirDotNet.mpq_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.#ctor(MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.#ctor(MpirDotNet.mpz_t,MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:MpirDotNet.mpq_t.#ctor(MpirDotNet.mpz_t,MpirDotNet.mpz_t,System.Boolean)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:MpirDotNet.mpq_t.#ctor(System.Double)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:MpirDotNet.mpq_t.#ctor(System.Int64)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.#ctor(System.Int64,System.UInt64)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:MpirDotNet.mpq_t.#ctor(System.Int64,System.UInt64,System.Boolean)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:MpirDotNet.mpq_t.#ctor(System.UInt64)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.#ctor(System.UInt64,System.UInt64)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:MpirDotNet.mpq_t.#ctor(System.UInt64,System.UInt64,System.Boolean)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:MpirDotNet.mpq_t.Abs",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.CompareTo(MpirDotNet.mpq_t)",
       "ReadsNoState": true,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.CompareTo(MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.CompareTo(System.Double)",
       "ReadsNoState": true,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.CompareTo(System.Int64)",
       "ReadsNoState": true,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.CompareTo(System.UInt64)",
       "ReadsNoState": true,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.Equals(MpirDotNet.mpq_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.GetDenominator",
       "ReadsNoState": true,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.GetNumerator",
       "ReadsNoState": true,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.Inverse",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:MpirDotNet.mpq_t.IsEqualTo(MpirDotNet.mpq_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.get_Sign",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.op_Addition(MpirDotNet.mpq_t,MpirDotNet.mpq_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.op_Division(MpirDotNet.mpq_t,MpirDotNet.mpq_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:MpirDotNet.mpq_t.op_Equality(MpirDotNet.mpq_t,MpirDotNet.mpq_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.op_Equality(MpirDotNet.mpq_t,MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.op_Equality(MpirDotNet.mpq_t,System.Double)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.op_Equality(MpirDotNet.mpq_t,System.Int64)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.op_Equality(MpirDotNet.mpq_t,System.UInt64)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.op_Equality(System.Double,MpirDotNet.mpq_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.op_Equality(System.Int64,MpirDotNet.mpq_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.op_Equality(System.UInt64,MpirDotNet.mpq_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.op_Explicit(MpirDotNet.mpq_t)~System.Double",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.op_Explicit(MpirDotNet.mpq_t)~System.Single",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.op_GreaterThan(MpirDotNet.mpq_t,MpirDotNet.mpq_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.op_GreaterThan(MpirDotNet.mpq_t,MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.op_GreaterThan(MpirDotNet.mpq_t,System.Double)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.op_GreaterThan(MpirDotNet.mpq_t,System.Int64)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.op_GreaterThan(MpirDotNet.mpq_t,System.UInt64)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.op_GreaterThan(System.Double,MpirDotNet.mpq_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.op_GreaterThan(System.Int64,MpirDotNet.mpq_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.op_GreaterThan(System.UInt64,MpirDotNet.mpq_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.op_GreaterThanOrEqual(MpirDotNet.mpq_t,MpirDotNet.mpq_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.op_GreaterThanOrEqual(MpirDotNet.mpq_t,MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.op_GreaterThanOrEqual(MpirDotNet.mpq_t,System.Double)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.op_GreaterThanOrEqual(MpirDotNet.mpq_t,System.Int64)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.op_GreaterThanOrEqual(MpirDotNet.mpq_t,System.UInt64)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.op_GreaterThanOrEqual(System.Double,MpirDotNet.mpq_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.op_GreaterThanOrEqual(System.Int64,MpirDotNet.mpq_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.op_GreaterThanOrEqual(System.UInt64,MpirDotNet.mpq_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.op_Implicit(System.Double)~MpirDotNet.mpq_t",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:MpirDotNet.mpq_t.op_Implicit(System.Int32)~MpirDotNet.mpq_t",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.op_Implicit(System.Int64)~MpirDotNet.mpq_t",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.op_Implicit(System.Single)~MpirDotNet.mpq_t",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:MpirDotNet.mpq_t.op_Implicit(System.UInt32)~MpirDotNet.mpq_t",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.op_Implicit(System.UInt64)~MpirDotNet.mpq_t",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.op_Inequality(MpirDotNet.mpq_t,MpirDotNet.mpq_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.op_Inequality(MpirDotNet.mpq_t,MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.op_Inequality(MpirDotNet.mpq_t,System.Double)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.op_Inequality(MpirDotNet.mpq_t,System.Int64)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.op_Inequality(MpirDotNet.mpq_t,System.UInt64)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.op_Inequality(System.Double,MpirDotNet.mpq_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.op_Inequality(System.Int64,MpirDotNet.mpq_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.op_Inequality(System.UInt64,MpirDotNet.mpq_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.op_LessThan(MpirDotNet.mpq_t,MpirDotNet.mpq_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.op_LessThan(MpirDotNet.mpq_t,MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.op_LessThan(MpirDotNet.mpq_t,System.Double)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.op_LessThan(MpirDotNet.mpq_t,System.Int64)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.op_LessThan(MpirDotNet.mpq_t,System.UInt64)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.op_LessThan(System.Double,MpirDotNet.mpq_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.op_LessThan(System.Int64,MpirDotNet.mpq_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.op_LessThan(System.UInt64,MpirDotNet.mpq_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.op_LessThanOrEqual(MpirDotNet.mpq_t,MpirDotNet.mpq_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.op_LessThanOrEqual(MpirDotNet.mpq_t,MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.op_LessThanOrEqual(MpirDotNet.mpq_t,System.Double)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.op_LessThanOrEqual(MpirDotNet.mpq_t,System.Int64)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.op_LessThanOrEqual(MpirDotNet.mpq_t,System.UInt64)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.op_LessThanOrEqual(System.Double,MpirDotNet.mpq_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.op_LessThanOrEqual(System.Int64,MpirDotNet.mpq_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.op_LessThanOrEqual(System.UInt64,MpirDotNet.mpq_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.op_Multiply(MpirDotNet.mpq_t,MpirDotNet.mpq_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.op_Subtraction(MpirDotNet.mpq_t,MpirDotNet.mpq_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpq_t.op_UnaryNegation(MpirDotNet.mpq_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.#ctor",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.#ctor(MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.#ctor(System.Double)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:MpirDotNet.mpz_t.#ctor(System.Int32)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.#ctor(System.Int64)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.#ctor(System.Numerics.BigInteger)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.#ctor(System.UInt32)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.#ctor(System.UInt64)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.Abs",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.CompareTo(MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.CompareTo(System.Double)",
       "ReadsNoState": true,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.CompareTo(System.Int64)",
       "ReadsNoState": true,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.CompareTo(System.Single)",
       "ReadsNoState": true,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.CompareTo(System.UInt64)",
       "ReadsNoState": true,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.Equals(MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.Quotient(MpirDotNet.mpz_t,MpirDotNet.Rounding)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:MpirDotNet.mpz_t.Quotient(System.UInt64,MpirDotNet.Rounding)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:MpirDotNet.mpz_t.Remainder(MpirDotNet.mpz_t,MpirDotNet.Rounding)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:MpirDotNet.mpz_t.Remainder(System.UInt64,MpirDotNet.Rounding)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:MpirDotNet.mpz_t.get_NegativeOne",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.get_NegativeTen",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.get_NegativeThree",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.get_NegativeTwo",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.get_One",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.get_Sign",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.get_Ten",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.get_Three",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.get_Two",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.get_Zero",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Addition(MpirDotNet.mpz_t,MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Addition(MpirDotNet.mpz_t,System.Int64)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Addition(MpirDotNet.mpz_t,System.UInt64)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Addition(System.Int64,MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Addition(System.UInt64,MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Decrement(MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Equality(MpirDotNet.mpz_t,MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Equality(MpirDotNet.mpz_t,System.Double)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Equality(MpirDotNet.mpz_t,System.Int32)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Equality(MpirDotNet.mpz_t,System.Int64)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Equality(MpirDotNet.mpz_t,System.Single)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Equality(MpirDotNet.mpz_t,System.UInt32)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Equality(MpirDotNet.mpz_t,System.UInt64)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Equality(System.Double,MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Equality(System.Int32,MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Equality(System.Int64,MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Equality(System.Single,MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Equality(System.UInt32,MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Equality(System.UInt64,MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Explicit(MpirDotNet.mpz_t)~System.Byte",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Explicit(MpirDotNet.mpz_t)~System.Double",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Explicit(MpirDotNet.mpz_t)~System.Int16",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Explicit(MpirDotNet.mpz_t)~System.Int32",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Explicit(MpirDotNet.mpz_t)~System.Int64",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Explicit(MpirDotNet.mpz_t)~System.Numerics.BigInteger",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Explicit(MpirDotNet.mpz_t)~System.Single",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Explicit(MpirDotNet.mpz_t)~System.UInt16",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Explicit(MpirDotNet.mpz_t)~System.UInt32",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Explicit(MpirDotNet.mpz_t)~System.UInt64",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_GreaterThan(MpirDotNet.mpz_t,MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_GreaterThan(MpirDotNet.mpz_t,System.Double)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_GreaterThan(MpirDotNet.mpz_t,System.Int32)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_GreaterThan(MpirDotNet.mpz_t,System.Int64)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_GreaterThan(MpirDotNet.mpz_t,System.Single)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_GreaterThan(MpirDotNet.mpz_t,System.UInt32)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_GreaterThan(MpirDotNet.mpz_t,System.UInt64)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_GreaterThan(System.Double,MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_GreaterThan(System.Int32,MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_GreaterThan(System.Int64,MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_GreaterThan(System.Single,MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_GreaterThan(System.UInt32,MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_GreaterThan(System.UInt64,MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_GreaterThanOrEqual(MpirDotNet.mpz_t,MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_GreaterThanOrEqual(MpirDotNet.mpz_t,System.Double)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_GreaterThanOrEqual(MpirDotNet.mpz_t,System.Int32)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_GreaterThanOrEqual(MpirDotNet.mpz_t,System.Int64)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_GreaterThanOrEqual(MpirDotNet.mpz_t,System.Single)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_GreaterThanOrEqual(MpirDotNet.mpz_t,System.UInt32)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_GreaterThanOrEqual(MpirDotNet.mpz_t,System.UInt64)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_GreaterThanOrEqual(System.Double,MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_GreaterThanOrEqual(System.Int32,MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_GreaterThanOrEqual(System.Int64,MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_GreaterThanOrEqual(System.Single,MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_GreaterThanOrEqual(System.UInt32,MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_GreaterThanOrEqual(System.UInt64,MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Implicit(System.Byte)~MpirDotNet.mpz_t",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Implicit(System.Double)~MpirDotNet.mpz_t",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Implicit(System.Int16)~MpirDotNet.mpz_t",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Implicit(System.Int32)~MpirDotNet.mpz_t",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Implicit(System.Int64)~MpirDotNet.mpz_t",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Implicit(System.Numerics.BigInteger)~MpirDotNet.mpz_t",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Implicit(System.Single)~MpirDotNet.mpz_t",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Implicit(System.UInt16)~MpirDotNet.mpz_t",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Implicit(System.UInt32)~MpirDotNet.mpz_t",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Implicit(System.UInt64)~MpirDotNet.mpz_t",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Increment(MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Inequality(MpirDotNet.mpz_t,MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Inequality(MpirDotNet.mpz_t,System.Double)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Inequality(MpirDotNet.mpz_t,System.Int32)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Inequality(MpirDotNet.mpz_t,System.Int64)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Inequality(MpirDotNet.mpz_t,System.Single)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Inequality(MpirDotNet.mpz_t,System.UInt32)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Inequality(MpirDotNet.mpz_t,System.UInt64)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Inequality(System.Double,MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Inequality(System.Int32,MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Inequality(System.Int64,MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Inequality(System.Single,MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Inequality(System.UInt32,MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Inequality(System.UInt64,MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_LessThan(MpirDotNet.mpz_t,MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_LessThan(MpirDotNet.mpz_t,System.Double)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_LessThan(MpirDotNet.mpz_t,System.Int32)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_LessThan(MpirDotNet.mpz_t,System.Int64)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_LessThan(MpirDotNet.mpz_t,System.Single)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_LessThan(MpirDotNet.mpz_t,System.UInt32)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_LessThan(MpirDotNet.mpz_t,System.UInt64)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_LessThan(System.Double,MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_LessThan(System.Int32,MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_LessThan(System.Int64,MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_LessThan(System.Single,MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_LessThan(System.UInt32,MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_LessThan(System.UInt64,MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_LessThanOrEqual(MpirDotNet.mpz_t,MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_LessThanOrEqual(MpirDotNet.mpz_t,System.Double)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_LessThanOrEqual(MpirDotNet.mpz_t,System.Int32)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_LessThanOrEqual(MpirDotNet.mpz_t,System.Int64)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_LessThanOrEqual(MpirDotNet.mpz_t,System.Single)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_LessThanOrEqual(MpirDotNet.mpz_t,System.UInt32)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_LessThanOrEqual(MpirDotNet.mpz_t,System.UInt64)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_LessThanOrEqual(System.Double,MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_LessThanOrEqual(System.Int32,MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_LessThanOrEqual(System.Int64,MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_LessThanOrEqual(System.Single,MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_LessThanOrEqual(System.UInt32,MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_LessThanOrEqual(System.UInt64,MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Multiply(MpirDotNet.mpz_t,MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Multiply(MpirDotNet.mpz_t,System.Int64)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Multiply(MpirDotNet.mpz_t,System.UInt64)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Multiply(System.Int64,MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Multiply(System.UInt64,MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Subtraction(MpirDotNet.mpz_t,MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Subtraction(MpirDotNet.mpz_t,System.Int64)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Subtraction(MpirDotNet.mpz_t,System.UInt64)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Subtraction(System.Int64,MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_Subtraction(System.UInt64,MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:MpirDotNet.mpz_t.op_UnaryNegation(MpirDotNet.mpz_t)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Char.GetUnicodeCategory(System.Char)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Char.IsAsciiDigit(System.Char)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Char.IsAsciiLetterOrDigit(System.Char)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Char.IsWhiteSpace(System.Char)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.Concurrent.BlockingCollection`1.get_Count",
       "ReadsNoState": false,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.Concurrent.ConcurrentBag`1.get_Count",
       "ReadsNoState": false,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.Concurrent.ConcurrentDictionary`2.ContainsKey(`0)",
       "ReadsNoState": false,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.Concurrent.ConcurrentDictionary`2.get_Count",
       "ReadsNoState": false,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.Concurrent.ConcurrentQueue`1.get_Count",
       "ReadsNoState": false,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.Concurrent.ConcurrentStack`1.get_Count",
       "ReadsNoState": false,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.Frozen.FrozenDictionary`2.ContainsKey(`0)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.Frozen.FrozenDictionary`2.get_Count",
       "ReadsNoState": false,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.Frozen.FrozenDictionary`2.get_Empty",
       "ReadsNoState": true,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.Frozen.FrozenSet`1.Contains(`0)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.Frozen.FrozenSet`1.get_Count",
       "ReadsNoState": false,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.Frozen.FrozenSet`1.get_Empty",
       "ReadsNoState": true,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.Generic.Dictionary`2.ContainsKey(`0)",
       "ReadsNoState": false,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.Generic.Dictionary`2.KeyCollection.get_Count",
       "ReadsNoState": false,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.Generic.Dictionary`2.ValueCollection.get_Count",
       "ReadsNoState": false,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.Generic.Dictionary`2.get_Count",
       "ReadsNoState": false,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.Generic.Dictionary`2.get_Item(`0)",
       "ReadsNoState": false,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.Collections.Generic.HashSet`1.Contains(`0)",
       "ReadsNoState": false,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.Generic.HashSet`1.get_Count",
       "ReadsNoState": false,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.Generic.ICollection`1.get_Count",
       "ReadsNoState": false,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.Generic.IDictionary`2.ContainsKey(`0)",
       "ReadsNoState": false,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.Generic.IList`1.get_Item(System.Int32)",
       "ReadsNoState": false,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.Collections.Generic.IReadOnlyCollection`1.get_Count",
       "ReadsNoState": false,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.Generic.IReadOnlyDictionary`2.ContainsKey(`0)",
       "ReadsNoState": false,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.Generic.IReadOnlyList`1.get_Item(System.Int32)",
       "ReadsNoState": false,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.Collections.Generic.IReadOnlySet`1.Contains(`0)",
       "ReadsNoState": false,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.Generic.KeyValuePair`2.get_Key",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.Generic.KeyValuePair`2.get_Value",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.Generic.LinkedList`1.get_Count",
       "ReadsNoState": false,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.Generic.List`1.get_Count",
       "ReadsNoState": false,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.Generic.List`1.get_Item(System.Int32)",
       "ReadsNoState": false,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.Collections.Generic.OrderedDictionary`2.ContainsKey(`0)",
       "ReadsNoState": false,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.Generic.OrderedDictionary`2.KeyCollection.get_Count",
       "ReadsNoState": false,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.Generic.OrderedDictionary`2.ValueCollection.get_Count",
       "ReadsNoState": false,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.Generic.OrderedDictionary`2.get_Count",
       "ReadsNoState": false,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.Generic.OrderedDictionary`2.get_Item(`0)",
       "ReadsNoState": false,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.Collections.Generic.PriorityQueue`2.UnorderedItemsCollection.get_Count",
       "ReadsNoState": false,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.Generic.Queue`1.get_Count",
       "ReadsNoState": false,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.Generic.SortedDictionary`2.ContainsKey(`0)",
       "ReadsNoState": false,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.Generic.SortedDictionary`2.KeyCollection.get_Count",
       "ReadsNoState": false,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.Generic.SortedDictionary`2.ValueCollection.get_Count",
       "ReadsNoState": false,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.Generic.SortedDictionary`2.get_Count",
       "ReadsNoState": false,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.Generic.SortedDictionary`2.get_Item(`0)",
       "ReadsNoState": false,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.Collections.Generic.SortedList`2.ContainsKey(`0)",
       "ReadsNoState": false,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.Generic.SortedList`2.get_Count",
       "ReadsNoState": false,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.Generic.SortedList`2.get_Item(`0)",
       "ReadsNoState": false,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.Collections.Generic.SortedSet`1.Contains(`0)",
       "ReadsNoState": false,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.Generic.SortedSet`1.get_Count",
       "ReadsNoState": false,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.Generic.Stack`1.get_Count",
       "ReadsNoState": false,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.Immutable.ImmutableArray`1.Add(`0)",
       "ReadsNoState": true,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.Collections.Immutable.ImmutableArray`1.AddRange(System.Collections.Immutable.ImmutableArray{`0})",
       "ReadsNoState": true,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.Collections.Immutable.ImmutableArray`1.AsSpan",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.Collections.Immutable.ImmutableArray`1.Builder.get_Count",
       "ReadsNoState": false,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.Immutable.ImmutableArray`1.Contains(`0)",
       "ReadsNoState": true,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.Collections.Immutable.ImmutableArray`1.RemoveAt(System.Int32)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.Collections.Immutable.ImmutableArray`1.SetItem(System.Int32,`0)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.Collections.Immutable.ImmutableArray`1.get_IsDefault",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.Immutable.ImmutableArray`1.get_IsEmpty",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.Collections.Immutable.ImmutableArray`1.get_Item(System.Int32)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.Collections.Immutable.ImmutableArray`1.get_Length",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.Collections.Immutable.ImmutableDictionary`2.Builder.ContainsKey(`0)",
       "ReadsNoState": false,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.Immutable.ImmutableDictionary`2.Builder.get_Count",
       "ReadsNoState": false,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.Immutable.ImmutableDictionary`2.ContainsKey(`0)",
       "ReadsNoState": false,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.Immutable.ImmutableDictionary`2.get_Count",
       "ReadsNoState": false,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.Immutable.ImmutableHashSet`1.Builder.get_Count",
       "ReadsNoState": false,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.Immutable.ImmutableHashSet`1.Contains(`0)",
       "ReadsNoState": false,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.Immutable.ImmutableHashSet`1.get_Count",
       "ReadsNoState": false,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.Immutable.ImmutableList`1.Builder.get_Count",
       "ReadsNoState": false,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.Immutable.ImmutableList`1.Builder.get_Item(System.Int32)",
       "ReadsNoState": false,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.Collections.Immutable.ImmutableList`1.get_Count",
       "ReadsNoState": false,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.Immutable.ImmutableList`1.get_Item(System.Int32)",
       "ReadsNoState": false,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.Collections.Immutable.ImmutableSortedDictionary`2.Builder.ContainsKey(`0)",
       "ReadsNoState": false,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.Immutable.ImmutableSortedDictionary`2.Builder.get_Count",
       "ReadsNoState": false,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.Immutable.ImmutableSortedDictionary`2.ContainsKey(`0)",
       "ReadsNoState": false,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.Immutable.ImmutableSortedDictionary`2.get_Count",
       "ReadsNoState": false,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.Immutable.ImmutableSortedSet`1.Builder.get_Count",
       "ReadsNoState": false,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.Immutable.ImmutableSortedSet`1.Contains(`0)",
       "ReadsNoState": false,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.Immutable.ImmutableSortedSet`1.get_Count",
       "ReadsNoState": false,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.ObjectModel.Collection`1.get_Count",
       "ReadsNoState": false,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.ObjectModel.Collection`1.get_Item(System.Int32)",
       "ReadsNoState": false,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.Collections.ObjectModel.ReadOnlyCollection`1.get_Count",
       "ReadsNoState": false,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.ObjectModel.ReadOnlyCollection`1.get_Item(System.Int32)",
       "ReadsNoState": false,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.Collections.ObjectModel.ReadOnlyDictionary`2.ContainsKey(`0)",
       "ReadsNoState": false,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.ObjectModel.ReadOnlyDictionary`2.KeyCollection.get_Count",
       "ReadsNoState": false,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.ObjectModel.ReadOnlyDictionary`2.ValueCollection.get_Count",
       "ReadsNoState": false,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.ObjectModel.ReadOnlyDictionary`2.get_Count",
       "ReadsNoState": false,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.ObjectModel.ReadOnlySet`1.Contains(`0)",
       "ReadsNoState": false,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Collections.ObjectModel.ReadOnlySet`1.get_Count",
       "ReadsNoState": false,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.DateOnly.AddDays(System.Int32)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.DateOnly.CompareTo(System.DateOnly)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.DateOnly.Equals(System.DateOnly)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.DateOnly.FromDayNumber(System.Int32)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.DateOnly.get_Day",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.DateOnly.get_DayNumber",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.DateOnly.get_Month",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.DateOnly.get_Year",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.DateOnly.op_Equality(System.DateOnly,System.DateOnly)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.DateOnly.op_GreaterThan(System.DateOnly,System.DateOnly)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.DateOnly.op_GreaterThanOrEqual(System.DateOnly,System.DateOnly)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.DateOnly.op_Inequality(System.DateOnly,System.DateOnly)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.DateOnly.op_LessThan(System.DateOnly,System.DateOnly)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.DateOnly.op_LessThanOrEqual(System.DateOnly,System.DateOnly)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.DateTime.Add(System.TimeSpan)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.DateTime.AddTicks(System.Int64)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.DateTime.Compare(System.DateTime,System.DateTime)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.DateTime.CompareTo(System.DateTime)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.DateTime.DaysInMonth(System.Int32,System.Int32)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.DateTime.Equals(System.DateTime)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.DateTime.Equals(System.DateTime,System.DateTime)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.DateTime.IsLeapYear(System.Int32)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.DateTime.Subtract(System.DateTime)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.DateTime.Subtract(System.TimeSpan)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.DateTime.get_Date",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.DateTime.get_Day",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.DateTime.get_Hour",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.DateTime.get_Millisecond",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.DateTime.get_Minute",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.DateTime.get_Month",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.DateTime.get_Second",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.DateTime.get_Ticks",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.DateTime.get_TimeOfDay",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.DateTime.get_Year",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.DateTime.op_Addition(System.DateTime,System.TimeSpan)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.DateTime.op_Equality(System.DateTime,System.DateTime)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.DateTime.op_GreaterThan(System.DateTime,System.DateTime)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.DateTime.op_GreaterThanOrEqual(System.DateTime,System.DateTime)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.DateTime.op_Inequality(System.DateTime,System.DateTime)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.DateTime.op_LessThan(System.DateTime,System.DateTime)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.DateTime.op_LessThanOrEqual(System.DateTime,System.DateTime)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.DateTime.op_Subtraction(System.DateTime,System.DateTime)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.DateTime.op_Subtraction(System.DateTime,System.TimeSpan)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.Double.CompareTo(System.Double)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Double.Equals(System.Double)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Double.IsFinite(System.Double)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Double.IsInfinity(System.Double)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Double.IsNaN(System.Double)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Double.IsNegativeInfinity(System.Double)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Double.IsNormal(System.Double)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Double.IsPositiveInfinity(System.Double)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Double.IsSubnormal(System.Double)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Guid.Equals(System.Guid)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Guid.op_Equality(System.Guid,System.Guid)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Guid.op_Inequality(System.Guid,System.Guid)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Int128.Abs(System.Int128)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.Int128.CompareTo(System.Int128)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Int128.Equals(System.Int128)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Int128.Max(System.Int128,System.Int128)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Int128.Min(System.Int128,System.Int128)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Int128.get_MaxValue",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Int128.get_MinValue",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Int128.get_One",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Int128.get_Zero",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Int128.op_Addition(System.Int128,System.Int128)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Int128.op_Division(System.Int128,System.Int128)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.Int128.op_Equality(System.Int128,System.Int128)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Int128.op_Explicit(System.Int128)~System.Int32",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Int128.op_Explicit(System.Int128)~System.Int64",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Int128.op_GreaterThan(System.Int128,System.Int128)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Int128.op_GreaterThanOrEqual(System.Int128,System.Int128)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Int128.op_Implicit(System.Int32)~System.Int128",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Int128.op_Implicit(System.Int64)~System.Int128",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Int128.op_Implicit(System.UInt32)~System.Int128",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Int128.op_Implicit(System.UInt64)~System.Int128",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Int128.op_Inequality(System.Int128,System.Int128)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Int128.op_LessThan(System.Int128,System.Int128)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Int128.op_LessThanOrEqual(System.Int128,System.Int128)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Int128.op_Modulus(System.Int128,System.Int128)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.Int128.op_Multiply(System.Int128,System.Int128)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Int128.op_Subtraction(System.Int128,System.Int128)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Int128.op_UnaryNegation(System.Int128)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Int32.CompareTo(System.Int32)",
       "ReadsNoState": true,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Int32.ToString(System.IFormatProvider)",
       "ReadsNoState": true,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Linq.ILookup`2.get_Count",
       "ReadsNoState": false,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Linq.Lookup`2.get_Count",
       "ReadsNoState": false,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Math.Abs(System.Double)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Math.Abs(System.Single)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Math.Ceiling(System.Double)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Math.Floor(System.Double)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Math.Max(System.Double,System.Double)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Math.Max(System.Single,System.Single)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Math.Min(System.Double,System.Double)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Math.Min(System.Single,System.Single)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Math.Round(System.Double)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Math.Sign(System.Double)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.Math.Sign(System.Single)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.Math.Truncate(System.Double)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.MathF.Abs(System.Single)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.MathF.Ceiling(System.Single)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.MathF.Floor(System.Single)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.MathF.Max(System.Single,System.Single)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.MathF.Min(System.Single,System.Single)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.MathF.Round(System.Single)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.MathF.Sign(System.Single)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.MathF.Truncate(System.Single)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.MemoryExtensions.AsSpan(System.String)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.MemoryExtensions.AsSpan(System.String,System.Int32)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.MemoryExtensions.AsSpan(System.String,System.Int32,System.Int32)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.MemoryExtensions.AsSpan``1(``0[])",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.MemoryExtensions.AsSpan``1(``0[],System.Int32)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.MemoryExtensions.AsSpan``1(``0[],System.Int32,System.Int32)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.MemoryExtensions.ContainsAnyExceptInRange``1(System.ReadOnlySpan{``0},``0,``0)",
       "ReadsNoState": false,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.MemoryExtensions.ContainsAnyExcept``1(System.ReadOnlySpan{``0},``0)",
       "ReadsNoState": false,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.MemoryExtensions.StartsWith(System.ReadOnlySpan{System.Char},System.ReadOnlySpan{System.Char},System.StringComparison)",
       "ReadsNoState": false,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.Numerics.BigInteger.Abs(System.Numerics.BigInteger)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Numerics.BigInteger.CompareTo(System.Numerics.BigInteger)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Numerics.BigInteger.Equals(System.Numerics.BigInteger)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Numerics.BigInteger.Max(System.Numerics.BigInteger,System.Numerics.BigInteger)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Numerics.BigInteger.Min(System.Numerics.BigInteger,System.Numerics.BigInteger)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Numerics.BigInteger.Pow(System.Numerics.BigInteger,System.Int32)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.Numerics.BigInteger.get_IsEven",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Numerics.BigInteger.get_IsOne",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Numerics.BigInteger.get_IsZero",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Numerics.BigInteger.get_MinusOne",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Numerics.BigInteger.get_One",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Numerics.BigInteger.get_Sign",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Numerics.BigInteger.get_Zero",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Numerics.BigInteger.op_Addition(System.Numerics.BigInteger,System.Numerics.BigInteger)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Numerics.BigInteger.op_Division(System.Numerics.BigInteger,System.Numerics.BigInteger)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.Numerics.BigInteger.op_Equality(System.Numerics.BigInteger,System.Numerics.BigInteger)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Numerics.BigInteger.op_Explicit(System.Numerics.BigInteger)~System.Int32",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.Numerics.BigInteger.op_Explicit(System.Numerics.BigInteger)~System.Int64",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.Numerics.BigInteger.op_GreaterThan(System.Numerics.BigInteger,System.Numerics.BigInteger)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Numerics.BigInteger.op_GreaterThanOrEqual(System.Numerics.BigInteger,System.Numerics.BigInteger)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Numerics.BigInteger.op_Implicit(System.Int32)~System.Numerics.BigInteger",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Numerics.BigInteger.op_Implicit(System.Int64)~System.Numerics.BigInteger",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Numerics.BigInteger.op_Inequality(System.Numerics.BigInteger,System.Numerics.BigInteger)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Numerics.BigInteger.op_LessThan(System.Numerics.BigInteger,System.Numerics.BigInteger)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Numerics.BigInteger.op_LessThanOrEqual(System.Numerics.BigInteger,System.Numerics.BigInteger)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Numerics.BigInteger.op_Modulus(System.Numerics.BigInteger,System.Numerics.BigInteger)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.Numerics.BigInteger.op_Multiply(System.Numerics.BigInteger,System.Numerics.BigInteger)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Numerics.BigInteger.op_Subtraction(System.Numerics.BigInteger,System.Numerics.BigInteger)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Numerics.BigInteger.op_UnaryNegation(System.Numerics.BigInteger)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.ReadOnlySpan`1.Slice(System.Int32)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.ReadOnlySpan`1.Slice(System.Int32,System.Int32)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.ReadOnlySpan`1.get_IsEmpty",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.ReadOnlySpan`1.get_Item(System.Int32)",
       "ReadsNoState": false,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.ReadOnlySpan`1.get_Length",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.Single.CompareTo(System.Single)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Single.Equals(System.Single)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Single.IsFinite(System.Single)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Single.IsInfinity(System.Single)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Single.IsNaN(System.Single)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Single.IsNegativeInfinity(System.Single)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Single.IsNormal(System.Single)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Single.IsPositiveInfinity(System.Single)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Single.IsSubnormal(System.Single)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Span`1.Slice(System.Int32)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.Span`1.Slice(System.Int32,System.Int32)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.Span`1.get_IsEmpty",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.Span`1.get_Item(System.Int32)",
       "ReadsNoState": false,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.Span`1.get_Length",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.String.#ctor(System.Char,System.Int32)",
       "ReadsNoState": true,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.String.CompareOrdinal(System.String,System.String)",
       "ReadsNoState": true,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.String.Concat(System.String,System.String)",
       "ReadsNoState": true,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.String.Contains(System.Char)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.String.Contains(System.Char,System.StringComparison)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.String.Contains(System.String,System.StringComparison)",
       "ReadsNoState": true,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.String.EndsWith(System.Char)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.String.EndsWith(System.String,System.StringComparison)",
       "ReadsNoState": true,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.String.Equals(System.String,System.String,System.StringComparison)",
       "ReadsNoState": true,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.String.Equals(System.String,System.StringComparison)",
       "ReadsNoState": true,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.String.IndexOf(System.Char)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.String.IndexOf(System.Char,System.Int32)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.String.IndexOf(System.Char,System.StringComparison)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.String.IndexOf(System.String,System.Int32,System.StringComparison)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.String.IndexOf(System.String,System.StringComparison)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.String.IndexOfAny(System.Char[])",
       "ReadsNoState": false,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.String.IsNullOrEmpty(System.String)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.String.Join(System.Char,System.String[])",
       "ReadsNoState": false,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.String.LastIndexOf(System.Char)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.String.LastIndexOf(System.String,System.StringComparison)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.String.Replace(System.Char,System.Char)",
       "ReadsNoState": true,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.String.Replace(System.String,System.String)",
       "ReadsNoState": true,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.String.Replace(System.String,System.String,System.StringComparison)",
       "ReadsNoState": true,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.String.StartsWith(System.Char)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.String.StartsWith(System.String,System.StringComparison)",
       "ReadsNoState": true,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.String.Substring(System.Int32)",
       "ReadsNoState": true,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.String.Substring(System.Int32,System.Int32)",
       "ReadsNoState": true,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.String.Trim",
       "ReadsNoState": true,
-      "HasBody": false
+      "HasBody": false,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.String.get_Chars(System.Int32)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.String.get_Length",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.String.op_Equality(System.String,System.String)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.String.op_Inequality(System.String,System.String)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.TimeOnly.Add(System.TimeSpan)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.TimeOnly.CompareTo(System.TimeOnly)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.TimeOnly.Equals(System.TimeOnly)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.TimeOnly.IsBetween(System.TimeOnly,System.TimeOnly)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.TimeOnly.get_Hour",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.TimeOnly.get_Millisecond",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.TimeOnly.get_Minute",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.TimeOnly.get_Second",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.TimeOnly.get_Ticks",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.TimeOnly.op_Equality(System.TimeOnly,System.TimeOnly)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.TimeOnly.op_GreaterThan(System.TimeOnly,System.TimeOnly)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.TimeOnly.op_GreaterThanOrEqual(System.TimeOnly,System.TimeOnly)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.TimeOnly.op_Inequality(System.TimeOnly,System.TimeOnly)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.TimeOnly.op_LessThan(System.TimeOnly,System.TimeOnly)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.TimeOnly.op_LessThanOrEqual(System.TimeOnly,System.TimeOnly)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.TimeOnly.op_Subtraction(System.TimeOnly,System.TimeOnly)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.TimeSpan.Add(System.TimeSpan)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.TimeSpan.Compare(System.TimeSpan,System.TimeSpan)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.TimeSpan.CompareTo(System.TimeSpan)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.TimeSpan.Duration",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.TimeSpan.Equals(System.TimeSpan)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.TimeSpan.Equals(System.TimeSpan,System.TimeSpan)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.TimeSpan.FromDays(System.Int32)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.TimeSpan.FromHours(System.Int32)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.TimeSpan.FromMilliseconds(System.Int64)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.TimeSpan.FromMinutes(System.Int64)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.TimeSpan.FromSeconds(System.Int64)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.TimeSpan.FromTicks(System.Int64)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.TimeSpan.Negate",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.TimeSpan.Subtract(System.TimeSpan)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.TimeSpan.get_Days",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.TimeSpan.get_Hours",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.TimeSpan.get_Milliseconds",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.TimeSpan.get_Minutes",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.TimeSpan.get_Seconds",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.TimeSpan.get_Ticks",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.TimeSpan.get_TotalMilliseconds",
+      "ReadsNoState": true,
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.TimeSpan.op_Addition(System.TimeSpan,System.TimeSpan)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.TimeSpan.op_Equality(System.TimeSpan,System.TimeSpan)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.TimeSpan.op_GreaterThan(System.TimeSpan,System.TimeSpan)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.TimeSpan.op_GreaterThanOrEqual(System.TimeSpan,System.TimeSpan)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.TimeSpan.op_Inequality(System.TimeSpan,System.TimeSpan)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.TimeSpan.op_LessThan(System.TimeSpan,System.TimeSpan)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.TimeSpan.op_LessThanOrEqual(System.TimeSpan,System.TimeSpan)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.TimeSpan.op_Subtraction(System.TimeSpan,System.TimeSpan)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.TimeSpan.op_UnaryNegation(System.TimeSpan)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.TimeSpan.op_UnaryPlus(System.TimeSpan)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.UInt128.CompareTo(System.UInt128)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.UInt128.Equals(System.UInt128)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.UInt128.Max(System.UInt128,System.UInt128)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.UInt128.Min(System.UInt128,System.UInt128)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.UInt128.get_MaxValue",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.UInt128.get_MinValue",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.UInt128.get_One",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.UInt128.get_Zero",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.UInt128.op_Addition(System.UInt128,System.UInt128)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.UInt128.op_Division(System.UInt128,System.UInt128)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.UInt128.op_Equality(System.UInt128,System.UInt128)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.UInt128.op_Explicit(System.UInt128)~System.Int32",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.UInt128.op_Explicit(System.UInt128)~System.Int64",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.UInt128.op_GreaterThan(System.UInt128,System.UInt128)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.UInt128.op_GreaterThanOrEqual(System.UInt128,System.UInt128)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.UInt128.op_Implicit(System.UInt32)~System.UInt128",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.UInt128.op_Implicit(System.UInt64)~System.UInt128",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.UInt128.op_Inequality(System.UInt128,System.UInt128)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.UInt128.op_LessThan(System.UInt128,System.UInt128)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.UInt128.op_LessThanOrEqual(System.UInt128,System.UInt128)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.UInt128.op_Modulus(System.UInt128,System.UInt128)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": true
     },
     {
       "Id": "M:System.UInt128.op_Multiply(System.UInt128,System.UInt128)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.UInt128.op_Subtraction(System.UInt128,System.UInt128)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.UInt128.op_UnaryNegation(System.UInt128)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Version.get_Build",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Version.get_Major",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Version.get_Minor",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Version.get_Revision",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Version.op_Equality(System.Version,System.Version)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Version.op_GreaterThan(System.Version,System.Version)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Version.op_GreaterThanOrEqual(System.Version,System.Version)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Version.op_Inequality(System.Version,System.Version)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Version.op_LessThan(System.Version,System.Version)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Version.op_LessThanOrEqual(System.Version,System.Version)",
       "ReadsNoState": true,
-      "HasBody": true
+      "HasBody": true,
+      "HasPrecondition": false
     }
   ],
   "MemberClauses": [
+    {
+      "Id": "M:System.ArgumentException.ThrowIfNullOrEmpty(System.String,System.String)",
+      "Clauses": [
+        "requires !(t_ea6d3ad5882a4b9b.m_0d3d16036dbaaf31(p_a52646028297f708, null))"
+      ]
+    },
+    {
+      "Id": "M:System.ArgumentException.ThrowIfNullOrWhiteSpace(System.String,System.String)",
+      "Clauses": [
+        "requires !(t_ea6d3ad5882a4b9b.m_0d3d16036dbaaf31(p_cbdfdd48f1b52c38, null))"
+      ]
+    },
     {
       "Id": "M:System.Collections.Generic.Dictionary`2.#ctor",
       "Clauses": [
@@ -7281,6 +7941,198 @@
       "Clauses": [
         "requires 0 <= p_40a617c12c304d96 as int < |Elements()|",
         "ensures Elements() == old(Elements())[p_40a617c12c304d96 := p_83dfbc773cea8769]"
+      ]
+    },
+    {
+      "Id": "M:System.Diagnostics.Stopwatch.get_Elapsed",
+      "Clauses": [
+        "ensures x_50b9baa0e255aed1.m_c810383888c9fc68(result, x_50b9baa0e255aed1.f_be8f1fb3e1e38cc4())"
+      ]
+    },
+    {
+      "Id": "M:System.Globalization.CultureInfo.#ctor(System.Int32)",
+      "Clauses": [
+        "requires (p_ddeaf935622fc529 >= 0)"
+      ]
+    },
+    {
+      "Id": "M:System.Globalization.CultureInfo.#ctor(System.Int32,System.Boolean)",
+      "Clauses": [
+        "requires (p_ffde9929793fffbe >= 0)"
+      ]
+    },
+    {
+      "Id": "M:System.Globalization.CultureInfo.GetCultureInfo(System.Int32)",
+      "Clauses": [
+        "requires (p_933c9f70bc4b9da6 >= 0)"
+      ]
+    },
+    {
+      "Id": "M:System.IO.Stream.CopyTo(System.IO.Stream,System.Int32)",
+      "Clauses": [
+        "requires (p_70528b092a9588e0 > 0)"
+      ]
+    },
+    {
+      "Id": "M:System.IO.Stream.CopyToAsync(System.IO.Stream,System.Int32)",
+      "Clauses": [
+        "requires (p_54434058bc467f58 > 0)"
+      ]
+    },
+    {
+      "Id": "M:System.IO.Stream.CopyToAsync(System.IO.Stream,System.Int32,System.Threading.CancellationToken)",
+      "Clauses": [
+        "requires (p_f23bc1050660fd04 > 0)"
+      ]
+    },
+    {
+      "Id": "M:System.IO.Stream.Read(System.Byte[],System.Int32,System.Int32)",
+      "Clauses": [
+        "requires (p_622f66bd9fa671c0 >= 0) && (p_aabd0cd94d8c1285 >= 0)"
+      ]
+    },
+    {
+      "Id": "M:System.IO.Stream.ReadAsync(System.Byte[],System.Int32,System.Int32)",
+      "Clauses": [
+        "requires (p_88e2d1b5e55127b0 >= 0) && (p_70e957240dfc4ea2 >= 0)"
+      ]
+    },
+    {
+      "Id": "M:System.IO.Stream.ReadAsync(System.Byte[],System.Int32,System.Int32,System.Threading.CancellationToken)",
+      "Clauses": [
+        "requires (p_e9814318ea6d1546 >= 0) && (p_7612dbbb45d1e7b7 >= 0)"
+      ]
+    },
+    {
+      "Id": "M:System.IO.Stream.ReadExactly(System.Byte[],System.Int32,System.Int32)",
+      "Clauses": [
+        "requires (p_d7d8e7bd3d68dd1c >= 0) && (p_cf9f7348227a0b8d >= 0) && ((p_d7d8e7bd3d68dd1c as int) + (p_cf9f7348227a0b8d as int)) <= (ArrayLength(p_9c05d9a967e6ab7f) as int)"
+      ]
+    },
+    {
+      "Id": "M:System.IO.Stream.ReadExactlyAsync(System.Byte[],System.Int32,System.Int32,System.Threading.CancellationToken)",
+      "Clauses": [
+        "requires (p_037d78e5c6c970e1 >= 0) && (p_eba8e4ab5fd570de >= 0) && ((p_037d78e5c6c970e1 as int) + (p_eba8e4ab5fd570de as int)) <= (ArrayLength(p_40e6d45e013b1d83) as int)"
+      ]
+    },
+    {
+      "Id": "M:System.IO.Stream.Write(System.Byte[],System.Int32,System.Int32)",
+      "Clauses": [
+        "requires (p_febbcd015b211595 >= 0) && (p_88c28b26b091a0af >= 0)"
+      ]
+    },
+    {
+      "Id": "M:System.IO.Stream.WriteAsync(System.Byte[],System.Int32,System.Int32)",
+      "Clauses": [
+        "requires (p_b7d157ff1e4c4d37 >= 0) && (p_b54ac3d91fe1371d >= 0)"
+      ]
+    },
+    {
+      "Id": "M:System.IO.Stream.WriteAsync(System.Byte[],System.Int32,System.Int32,System.Threading.CancellationToken)",
+      "Clauses": [
+        "requires (p_24694e543aabe77d >= 0) && (p_73b342d3c09fa71c >= 0)"
+      ]
+    },
+    {
+      "Id": "M:System.IO.TextReader.Read(System.Char[],System.Int32,System.Int32)",
+      "Clauses": [
+        "requires (p_501892c3098ebd17 >= 0) && (p_e939fbbc4acc6f2f >= 0)"
+      ]
+    },
+    {
+      "Id": "M:System.IO.TextReader.ReadAsync(System.Char[],System.Int32,System.Int32)",
+      "Clauses": [
+        "requires (p_9c2c11e369cbc46e >= 0) && (p_82bb2d26f4a1202b >= 0)"
+      ]
+    },
+    {
+      "Id": "M:System.IO.TextReader.ReadBlock(System.Char[],System.Int32,System.Int32)",
+      "Clauses": [
+        "requires (p_0a00c19b5ed3f013 >= 0) && (p_8c196e1d959be31d >= 0)"
+      ]
+    },
+    {
+      "Id": "M:System.IO.TextReader.ReadBlockAsync(System.Char[],System.Int32,System.Int32)",
+      "Clauses": [
+        "requires (p_2353b46bc96d1849 >= 0) && (p_ef808cc49fc70d7a >= 0)"
+      ]
+    },
+    {
+      "Id": "M:System.IO.TextWriter.Write(System.Char[],System.Int32,System.Int32)",
+      "Clauses": [
+        "requires (p_658357e3011a4242 >= 0) && (p_a62d42e668a0cc7d >= 0)"
+      ]
+    },
+    {
+      "Id": "M:System.IO.TextWriter.WriteAsync(System.Char[],System.Int32,System.Int32)",
+      "Clauses": [
+        "requires (p_b07927dc574c0dfc >= 0) && (p_54e6cbde6375a3d6 >= 0)"
+      ]
+    },
+    {
+      "Id": "M:System.IO.TextWriter.WriteLine(System.Char[],System.Int32,System.Int32)",
+      "Clauses": [
+        "requires (p_904d2a7ba7fa148f >= 0) && (p_bb627a425dc11aff >= 0)"
+      ]
+    },
+    {
+      "Id": "M:System.IO.TextWriter.WriteLineAsync(System.Char[],System.Int32,System.Int32)",
+      "Clauses": [
+        "requires (p_72df87a80ce50487 >= 0) && (p_f9773a1dd9b0d998 >= 0)"
+      ]
+    },
+    {
+      "Id": "M:System.Text.Encoding.GetEncoding(System.Int32)",
+      "Clauses": [
+        "requires (p_785e1d9a4113d548 >= 0) && (p_785e1d9a4113d548 <= 65535)"
+      ]
+    },
+    {
+      "Id": "M:System.Text.Encoding.GetMaxByteCount(System.Int32)",
+      "Clauses": [
+        "requires (p_47d26b3bc93589ed >= 0)"
+      ]
+    },
+    {
+      "Id": "M:System.Text.Encoding.GetMaxCharCount(System.Int32)",
+      "Clauses": [
+        "requires (p_fc8e040386308046 >= 0)"
+      ]
+    },
+    {
+      "Id": "M:System.Text.UTF8Encoding.GetMaxByteCount(System.Int32)",
+      "Clauses": [
+        "requires (p_18d0560f93c4fbab >= 0)"
+      ]
+    },
+    {
+      "Id": "M:System.Text.UTF8Encoding.GetMaxCharCount(System.Int32)",
+      "Clauses": [
+        "requires (p_52754e7f146a245f >= 0)"
+      ]
+    },
+    {
+      "Id": "M:System.Threading.Lock.TryEnter(System.Int32)",
+      "Clauses": [
+        "requires (p_8fb223c87ecd3b52 >= (-1))"
+      ]
+    },
+    {
+      "Id": "M:System.Threading.Thread.Sleep(System.Int32)",
+      "Clauses": [
+        "requires (p_793b94f9f9db6303 >= (-1))"
+      ]
+    },
+    {
+      "Id": "M:System.Threading.Thread.Sleep(System.TimeSpan)",
+      "Clauses": [
+        "requires FloatGreaterOrEqual(p_f31b1a5f34a208b8.m_4dea3c39bb23626b(), Literal64(-1.0, -1, 0)) && FloatLessOrEqual(p_f31b1a5f34a208b8.m_4dea3c39bb23626b(), Literal64(2147483647.0, 2147483647, 0))"
+      ]
+    },
+    {
+      "Id": "M:System.Type.MakeGenericMethodParameter(System.Int32)",
+      "Clauses": [
+        "requires (p_efc6ac167ece13ae >= 0)"
       ]
     }
   ],
@@ -9663,6 +10515,34 @@
     "M:System.Threading.Monitor.get_LockContentionCount",
     "M:System.Threading.Tasks.TaskCanceledException.#ctor(System.Threading.Tasks.Task)",
     "M:System.Threading.Tasks.TaskCanceledException.get_Task",
+    "M:System.Threading.Thread.#ctor(System.Threading.ParameterizedThreadStart)",
+    "M:System.Threading.Thread.#ctor(System.Threading.ParameterizedThreadStart,System.Int32)",
+    "M:System.Threading.Thread.#ctor(System.Threading.ThreadStart)",
+    "M:System.Threading.Thread.#ctor(System.Threading.ThreadStart,System.Int32)",
+    "M:System.Threading.Thread.Abort(System.Object)",
+    "M:System.Threading.Thread.AllocateDataSlot",
+    "M:System.Threading.Thread.AllocateNamedDataSlot(System.String)",
+    "M:System.Threading.Thread.GetApartmentState",
+    "M:System.Threading.Thread.GetCompressedStack",
+    "M:System.Threading.Thread.GetData(System.LocalDataStoreSlot)",
+    "M:System.Threading.Thread.GetDomain",
+    "M:System.Threading.Thread.GetNamedDataSlot(System.String)",
+    "M:System.Threading.Thread.SetApartmentState(System.Threading.ApartmentState)",
+    "M:System.Threading.Thread.SetCompressedStack(System.Threading.CompressedStack)",
+    "M:System.Threading.Thread.SetData(System.LocalDataStoreSlot,System.Object)",
+    "M:System.Threading.Thread.Start(System.Object)",
+    "M:System.Threading.Thread.TrySetApartmentState(System.Threading.ApartmentState)",
+    "M:System.Threading.Thread.UnsafeStart(System.Object)",
+    "M:System.Threading.Thread.VolatileRead(System.Object@)",
+    "M:System.Threading.Thread.VolatileWrite(System.Object@,System.Object)",
+    "M:System.Threading.Thread.get_ApartmentState",
+    "M:System.Threading.Thread.get_CurrentPrincipal",
+    "M:System.Threading.Thread.get_ExecutionContext",
+    "M:System.Threading.Thread.get_Priority",
+    "M:System.Threading.Thread.get_ThreadState",
+    "M:System.Threading.Thread.set_ApartmentState(System.Threading.ApartmentState)",
+    "M:System.Threading.Thread.set_CurrentPrincipal(System.Security.Principal.IPrincipal)",
+    "M:System.Threading.Thread.set_Priority(System.Threading.ThreadPriority)",
     "M:System.Threading.ThreadAbortException.get_ExceptionState",
     "M:System.TimeOnly.#ctor(System.Int32,System.Int32,System.Int32,System.Int32)",
     "M:System.TimeOnly.#ctor(System.Int32,System.Int32,System.Int32,System.Int32,System.Int32)",
@@ -9770,7 +10650,6 @@
     "M:System.TimeSpan.get_TotalDays",
     "M:System.TimeSpan.get_TotalHours",
     "M:System.TimeSpan.get_TotalMicroseconds",
-    "M:System.TimeSpan.get_TotalMilliseconds",
     "M:System.TimeSpan.get_TotalMinutes",
     "M:System.TimeSpan.get_TotalNanoseconds",
     "M:System.TimeSpan.get_TotalSeconds",

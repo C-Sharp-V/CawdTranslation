@@ -83,6 +83,8 @@ internal sealed class TargetWriter(DafnyNames names, MemberResolver members, Met
             case IFieldReferenceOperation { Instance: null or IInstanceReferenceOperation or IParameterReferenceOperation or ILocalReferenceOperation }:
                 break;
             case IFieldReferenceOperation { Instance: IOperation Instance } Field:
+                members.CheckDeclaredField(Field.Field, TargetLocation);
+
                 DafnyWriter Receiver = hoister.WriteValueTemporary(context, hoister.TranslateValue(context, Instance, isDirect: true), Instance.Type ?? Field.Field.ContainingType, Counterpart.Of(Instance.Syntax), TargetLocation);
                 DafnyWriter Hoisted = new();
 

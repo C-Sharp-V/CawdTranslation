@@ -116,6 +116,20 @@ internal class ExternalTypeTest
 
             public class StringBox : Box<string> { }
 
+            public interface IRead<T> { string? Read(T key); }
+
+            public class GenericReader<T> : IRead<T>
+            {
+                public virtual string Read(T key) => string.Empty;
+            }
+
+            public class InheritingReader : GenericReader<int> { }
+
+            public class OverridingReader : GenericReader<int>
+            {
+                public override string Read(int key) => string.Empty;
+            }
+
             public static class Serializer
             {
                 public static T? Read<T>(string json) => default;
@@ -213,6 +227,25 @@ internal class ExternalTypeTest
         Assert.That(Result.DafnyFiles.Select(p => p.Name), Has.Member($"{Interface}.dfy"));
         Assert.That(Content, Does.Contain($"({Names.Get(IdentifierKind.Parameter, "M:Fake0123456789.Implementer.Add(System.Int32,System.Int32)/a")}: int32, {Names.Get(IdentifierKind.Parameter, "M:Fake0123456789.Implementer.Add(System.Int32,System.Int32)/b")}: int32)"));
         Assert.That(Content, Does.Contain(Names.Get(IdentifierKind.Method, "Spread(System.ReadOnlySpan{System.Int32})")), "A params span parameter is supported.");
+    }
+
+    [TestCase("InheritingReader", 1)]
+    [TestCase("OverridingReader", 2)]
+    public void TestImplementationWithOtherAnnotations(string typeName, int expectedCount)
+    {
+        TranslationResult Result = Translate($"{typeName} r = new {typeName}(); string? s = r.Read(1); return 0;");
+        string Class = Names.Get(IdentifierKind.Class, $"T:Fake0123456789.{typeName}");
+        string Generic = Names.Get(IdentifierKind.Class, "T:Fake0123456789.GenericReader`1");
+        string Read = Names.Get(IdentifierKind.Method, "Read(`0)");
+        string String = Names.Get(IdentifierKind.Trait, TestFramework.StringId);
+        string Content = Result.DafnyFiles.Single(p => p.Name == $"{Class}.dfy").Content;
+        string GenericContent = Result.DafnyFiles.Single(p => p.Name == $"{Generic}.dfy").Content;
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Result.UnsupportedFeatures.Select(p => p.Message), Is.Empty);
+        Assert.That(Regex(Content, $@"{Read}\("), Is.EqualTo(expectedCount), "The class redeclares the method, and the trait declares its override.");
+        Assert.That(Regex(Content, $@"{Read}\(\w+: int32\) returns \(result: {String}\?\)"), Is.EqualTo(expectedCount), "Each declaration has the types of the method of the interface.");
+        Assert.That(Regex(GenericContent, $@"{Read}\(\w+: \w+\) returns \(result: {String}\?\)"), Is.EqualTo(2));
     }
 
     [Test]
@@ -549,6 +582,27 @@ internal class ExternalTypeTest
     [TestCase("return 0; }\npublic static int Open<U>(Box<U> box) { U? u = box.Get(); return 0;", "CAWD3005: The type argument U of Fake0123456789.Box<U>.Get() is a type parameter, which has no nullable form.", null)]
     public void TestNullableTypeParameterUnsupported(string body, string expected, string? nestedTypeName)
         => Assert.That(Translate(body, nestedTypeName: nestedTypeName).UnsupportedFeatures.Select(p => p.Message), Does.Contain(expected));
+
+    // The init accessor of an external type is called after the creation, since the type has no initializer constructor.
+    [Test]
+    public void TestInitMemberOfExternalType()
+    {
+        TranslationResult Result = Translate("Contract c = new Contract(1) { Size = 2 }; return c.Size;");
+
+        Assert.That(Result.UnsupportedFeatures.Select(p => p.Message), Is.Empty);
+
+        string Constructor = Names.Get(IdentifierKind.Constructor, "M:Fake0123456789.Contract.#ctor(System.Int32)");
+        string SetSize = Names.Get(IdentifierKind.Method, "set_Size(System.Int32)");
+        string User = Result.DafnyFiles.Single(p => p.Name == $"{Names.Get(IdentifierKind.Class, "T:App.User")}.dfy").Content;
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(User, Does.Contain($".{Constructor}(1);\n"));
+        Assert.That(User, Does.Contain($".{SetSize}(2);\n"));
+    }
+
+    [Test]
+    public void TestInstanceMemberOfExternalMutableStructure()
+        => Assert.That(Translate("return new Mutable().Get();").UnsupportedFeatures.Select(p => p.Message), Is.EqualTo([$"{Unsupported.GetIdentifier(UnsupportedCode.MutableStructure)}: The structure Fake0123456789.Mutable is not readonly."]));
 
     private static FrameworkDescription CreateImplementerFramework()
     {

@@ -79,7 +79,7 @@ internal static class FrameworkManifestReader
                reader.GetBoolean("HasDefault"));
 
     private static ManifestFunction ReadFunction(ManifestObject reader)
-        => new(reader.GetString("Id"), reader.GetBoolean("ReadsNoState"), reader.GetBoolean("HasBody"));
+        => new(reader.GetString("Id"), reader.GetBoolean("ReadsNoState"), reader.GetBoolean("HasBody")) { HasPrecondition = reader.GetBoolean("HasPrecondition") };
 
     private static ManifestMemberClauses ReadMemberClauses(ManifestObject reader)
         => new(reader.GetString("Id"), reader.GetStringArray("Clauses"));

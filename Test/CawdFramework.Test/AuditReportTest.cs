@@ -20,7 +20,7 @@ internal class AuditReportTest
     [Test]
     public void TestReport()
     {
-        string Report = FrameworkBuilder.CreateAuditReport(CreateDescription(), References, [], ReferencePackVersion, CatalogVersion);
+        string Report = FrameworkBuilder.CreateAuditReport(CreateDescription(), References, [], [], ReferencePackVersion, CatalogVersion);
         List<string> Collections = GetSection(Report, "Collections");
         List<string> Derivables = GetSection(Report, "Derivable Classes");
         List<string> Structures = GetSection(Report, "Readonly Structures");
@@ -39,7 +39,7 @@ internal class AuditReportTest
         Assert.That(Report, Does.Not.Contain("`` T:System.IO.TextWriter ``"), "A declared type is not audited.");
         Assert.That(Report, Does.Not.Contain("`` T:System.Int64 ``"), "A built-in type is not audited.");
         Assert.That(Report, Does.Not.Contain("`` T:System.Action ``"), "A delegate is not audited.");
-        Assert.That(Report, Does.EndWith("\r\n## Accepted Types Not Flagged (0)\r\n\r\nNone.\r\n"));
+        Assert.That(Report, Does.EndWith("\r\n## Accepted Types Not Flagged (0)\r\n\r\nNone.\r\n\r\n## Conditions Not Translated (0)\r\n\r\nNone.\r\n"));
     }
 
     [Test]
@@ -49,8 +49,8 @@ internal class AuditReportTest
         const string Uri = "T:System.Uri";
         const string Int64 = "T:System.Int64";
 
-        string Flagged = FrameworkBuilder.CreateAuditReport(CreateDescription(), References, [], ReferencePackVersion, CatalogVersion);
-        string Report = FrameworkBuilder.CreateAuditReport(CreateDescription(), References, [Dictionary, Uri, Int64], ReferencePackVersion, CatalogVersion);
+        string Flagged = FrameworkBuilder.CreateAuditReport(CreateDescription(), References, [], [], ReferencePackVersion, CatalogVersion);
+        string Report = FrameworkBuilder.CreateAuditReport(CreateDescription(), References, [Dictionary, Uri, Int64], [], ReferencePackVersion, CatalogVersion);
         int FlaggedCount = int.Parse(GetHeader(Flagged, "Flagged types"), System.Globalization.CultureInfo.InvariantCulture);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
@@ -61,6 +61,16 @@ internal class AuditReportTest
     }
 
     [Test]
+    public void TestUntranslatedConditions()
+    {
+        const string Line = "- `` M:A.B(System.Int32) ``: `` c / 2 > 0 `` (a division can fail)";
+
+        string Report = FrameworkBuilder.CreateAuditReport(CreateDescription(), CSharpCompilation.Create("Empty"), [], [Line], ReferencePackVersion, CatalogVersion);
+
+        Assert.That(Report, Does.EndWith($"\r\n## Conditions Not Translated (1)\r\n\r\n{Line}\r\n"));
+    }
+
+    [Test]
     public void TestEmptyReport()
     {
         const string Expected = $"# CAWD Framework Audit\r\n\r\nReference pack: {ReferencePackVersion}\r\nContract catalog: {CatalogVersion}\r\nAudited types: 0\r\nAccepted types: 0\r\nFlagged types: 0\r\n" +
@@ -68,9 +78,10 @@ internal class AuditReportTest
                                 "\r\n## Derivable Classes (0)\r\n\r\nNone.\r\n" +
                                 "\r\n## Readonly Structures (0)\r\n\r\nNone.\r\n" +
                                 "\r\n## Ref Structs (0)\r\n\r\nNone.\r\n" +
-                                "\r\n## Accepted Types Not Flagged (0)\r\n\r\nNone.\r\n";
+                                "\r\n## Accepted Types Not Flagged (0)\r\n\r\nNone.\r\n" +
+                                "\r\n## Conditions Not Translated (0)\r\n\r\nNone.\r\n";
 
-        Assert.That(FrameworkBuilder.CreateAuditReport(CreateDescription(), CSharpCompilation.Create("Empty"), [], ReferencePackVersion, CatalogVersion), Is.EqualTo(Expected));
+        Assert.That(FrameworkBuilder.CreateAuditReport(CreateDescription(), CSharpCompilation.Create("Empty"), [], [], ReferencePackVersion, CatalogVersion), Is.EqualTo(Expected));
     }
 
     [Test]
@@ -81,9 +92,10 @@ internal class AuditReportTest
         IEnumerable<string> NullAccepted = Builder.CreateNull<IEnumerable<string>>();
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(() => FrameworkBuilder.CreateAuditReport(NullFramework, References, [], ReferencePackVersion, CatalogVersion), Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("framework"));
-        Assert.That(() => FrameworkBuilder.CreateAuditReport(CreateDescription(), NullReferences, [], ReferencePackVersion, CatalogVersion), Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("references"));
-        Assert.That(() => FrameworkBuilder.CreateAuditReport(CreateDescription(), References, NullAccepted, ReferencePackVersion, CatalogVersion), Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("acceptedTypes"));
+        Assert.That(() => FrameworkBuilder.CreateAuditReport(NullFramework, References, [], [], ReferencePackVersion, CatalogVersion), Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("framework"));
+        Assert.That(() => FrameworkBuilder.CreateAuditReport(CreateDescription(), NullReferences, [], [], ReferencePackVersion, CatalogVersion), Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("references"));
+        Assert.That(() => FrameworkBuilder.CreateAuditReport(CreateDescription(), References, NullAccepted, [], ReferencePackVersion, CatalogVersion), Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("acceptedTypes"));
+        Assert.That(() => FrameworkBuilder.CreateAuditReport(CreateDescription(), References, [], NullAccepted, ReferencePackVersion, CatalogVersion), Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("untranslatedConditions"));
     }
 
     // The value of a line of the header, such as "Flagged types: 12".
