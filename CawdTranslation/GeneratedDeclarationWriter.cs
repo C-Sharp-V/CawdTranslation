@@ -131,7 +131,7 @@ internal sealed class GeneratedDeclarationWriter(FrameworkDescription framework,
 
         foreach (IMethodSymbol Method in OwnMethods.Concat(InheritedMethods))
             if (RedeclaredSet.Add(names.GetName(IdentifierKind.Method, Identifiers.GetSignature(names.GetRootMethod(Method.OriginalDefinition)), Method.Name, Location.None)))
-                WriteGeneratedMethod(writer, Method.OriginalDefinition, Method, isRedeclaration: true);
+                WriteGeneratedMethod(writer, Method.OriginalDefinition, GetImplementedSignature(Method), isRedeclaration: true);
 
         writer.Unindent();
         writer.Write("}", Counterpart.Approximate);
@@ -228,17 +228,16 @@ internal sealed class GeneratedDeclarationWriter(FrameworkDescription framework,
         => type.GetMembers().OfType<IMethodSymbol>().OrderBy(p => p.OriginalDefinition.GetDocumentationCommentId() ?? p.Name, StringComparer.Ordinal);
 
     /// <summary>
-    /// Gets the declaration whose types a generated declaration takes: the method of a followed base that the method overrides or implements, constructed with the type arguments of that base. A method that follows no method, or several, keeps its own types.
+    /// Gets the declaration whose types a generated declaration takes: the first declaration of the method that the method overrides or implements, directly or through other methods, constructed with the type arguments of its type. A method that follows no method, or methods with several first declarations, keeps its own types.
     /// </summary>
     /// <param name="method">The method.</param>
     /// <returns>The declaration.</returns>
     /// <remarks>
-    /// The declaration whose types a generated declaration takes: the method of a followed base that it overrides or implements, constructed with the type
-    /// arguments of that base, since Dafny requires the same types, for example string? for StringComparer.GetHashCode(string), which implements
-    /// IEqualityComparer&lt;string?&gt;.GetHashCode. A method that follows no method, or several, keeps its own types.
+    /// Dafny requires the same types in all the declarations of a method, for example string? for StringComparer.GetHashCode(string), which implements
+    /// IEqualityComparer&lt;string?&gt;.GetHashCode, and for each override of ToString, whose result can be null in object.ToString.
     /// </remarks>
     public IMethodSymbol GetImplementedSignature(IMethodSymbol method)
-        => Identifiers.GetFollowedMethods(method, framework).ToList() is [IMethodSymbol Implemented] ? Implemented : method;
+        => Identifiers.GetFollowedMethods(method, framework).Select(GetImplementedSignature).Distinct<IMethodSymbol>(SymbolEqualityComparer.Default).ToList() is [IMethodSymbol Implemented] ? Implemented : method;
 
     /// <summary>
     /// Writes type parameters in angle brackets, without bounds, followed by the nullable forms of a method, if any, or nothing.

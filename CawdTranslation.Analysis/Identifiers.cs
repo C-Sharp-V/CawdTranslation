@@ -210,7 +210,7 @@ internal static class Identifiers
 
         foreach (INamedTypeSymbol Interface in Type.AllInterfaces.Where(p => framework.IsFollowed(Type, p)))
             foreach (IMethodSymbol InterfaceMethod in Interface.GetMembers().OfType<IMethodSymbol>())
-                if (SymbolEqualityComparer.Default.Equals(Type.FindImplementationForInterfaceMember(InterfaceMethod)?.OriginalDefinition, method))
+                if (SymbolEqualityComparer.Default.Equals(Type.FindImplementationForInterfaceMember(InterfaceMethod)?.OriginalDefinition, method.OriginalDefinition))
                     yield return InterfaceMethod;
     }
 
