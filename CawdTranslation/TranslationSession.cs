@@ -22,10 +22,11 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
     /// <param name="framework">The description of the CAWD framework.</param>
     /// <param name="compilations">The compilations whose code can be translated.</param>
     /// <param name="isBuildingFramework">Whether the session generates the declarations of the framework for the framework builder, in which case a .NET assembly is never an external assembly.</param>
-    public TranslationSession(TranslatorOptions options, FrameworkDescription framework, ImmutableArray<Compilation> compilations, bool isBuildingFramework = false)
+    /// <param name="references">The compilation of the reference assemblies when the framework is built, where the conditions of the catalog are bound, or <see langword="null"/>.</param>
+    public TranslationSession(TranslatorOptions options, FrameworkDescription framework, ImmutableArray<Compilation> compilations, bool isBuildingFramework = false, Compilation? references = null)
     {
         Framework = framework;
-        Sources = new(compilations);
+        Sources = new(compilations, references);
         Progress = new(options.Heartbeat);
         Dependencies = new(Sources, Progress);
         Names = new(framework);
@@ -48,7 +49,8 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
         Patterns = new(Names, Members, Analysis, Hoister, Conversions, Equalities, Tuples, this);
         Guards = new(framework, Sources, Names, Hoister, Parts, Equalities);
         ReferenceCalls = new(Names, Analysis, Types, Boxed, Hoister);
-        Tasks = new(Sources, Names, Analysis, Types, Hoister, Parts, this);
+        CatalogClauses = new(framework, Externals, Names, new CatalogConditions(Sources, Catalog), Analysis, Types, Recovery, Dependencies, State, isBuildingFramework, this);
+        Tasks = new(Sources, Names, Analysis, Types, Hoister, Parts, CatalogClauses, this);
         TypeOfs = new(framework, Externals, Types, Recovery, Dependencies);
         Blocks = new(Sources, Types, Hoister, Conversions, this);
         Operators = new(Analysis, Types, Hoister, Conversions, Parts, FloatingPoint, this);
@@ -62,7 +64,7 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
         Captures = new(Sources, Analysis);
         InvariantClauses = new(Names, Invariants, Types, Recovery, State, TypeParameters, Captures, this);
         MutableInvariants = new(Sources, Names, Conditions, Analysis, Invariants, Types, State, TypeParameters, InvariantClauses);
-        Fields = new(Sources, Names, Types, Hoister, Dependencies, State, Tuples, MutableInvariants, this);
+        Fields = new(framework, Sources, Names, Types, Hoister, Parts, Dependencies, State, Tuples, MutableInvariants, this);
         Contracts = new(Names, Conditions, Analysis, Parts, Recovery, Dependencies, State, Fields, InvariantClauses, MutableInvariants, this);
         Normalizations = new(Sources, Analysis, State, this);
         AnnotationSignatures = new(framework, Members, Analysis, Conversions, Contracts);
@@ -93,12 +95,12 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
         Chains = new(framework, Sources, Defaults);
         Redeclarations = new(framework, Sources, Excluded, Names, Catalog, Types, Recovery, ParameterLists, MethodParts, Chains);
         Constructors = new(Sources, Names, Types, Hoister, Defaults, Recovery, InvariantClauses, MutableInvariants, Contracts, Normalizations, ParameterLists, InitializerConstructors, Statements, MethodParts, Chains, Redeclarations);
-        GeneratedDeclarations = new(framework, Externals, Excluded, Names, Catalog, Analysis, Types, Recovery, Dependencies, Contracts, MethodParts);
+        GeneratedDeclarations = new(framework, Externals, Excluded, Names, Catalog, Analysis, Types, Recovery, Dependencies, Contracts, MethodParts, CatalogClauses);
         ExternalDeclarations = new(framework, Externals, Names, Members, Types, FileList, GeneratedDeclarations);
         FrameworkTypes = new(framework, Names, GeneratedDeclarations);
         BaseTypes = new(framework, Sources, Members, Types);
         Records = new(Names, Analysis, Invariants, Types, Equalities, State, Functions, this);
-        TypeMembers = new(Sources, Excluded, Members, Invariants, Recovery, Progress, Properties, Methods, ExtensionBlocks, GeneratedDeclarations);
+        TypeMembers = new(framework, Sources, Excluded, Members, Invariants, Recovery, Progress, Properties, Methods, ExtensionBlocks, GeneratedDeclarations);
         UntranslatedWrites = new(Sources, Excluded, Invariants);
         Enums = new(Names, Types, FileList);
         Interfaces = new(Names, Invariants, Recovery, TypeParameters, FileList, BaseTypes, TypeMembers);
@@ -177,6 +179,7 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
     private readonly ExtensionWriter ExtensionBlocks;
     private readonly ConstructorChains Chains;
     private readonly ConstructorWriter Constructors;
+    private readonly CatalogClauseWriter CatalogClauses;
     private readonly GeneratedDeclarationWriter GeneratedDeclarations;
     private readonly ExternalTypeWriter ExternalDeclarations;
     private readonly BaseWriter BaseTypes;

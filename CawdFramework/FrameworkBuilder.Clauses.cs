@@ -7,7 +7,9 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using CSharpV.Cawd.Translation;
 using CSharpV.Cawd.Translation.Core;
+using CSharpV.Cawd.Translation.Expressions;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 
 /// <content>
 /// Copies the <c>requires</c> and <c>ensures</c> clauses of the methods and functions without body, and of the constructors, of the Dafny models of the derivable classes to the manifest,
@@ -33,13 +35,15 @@ internal sealed partial class FrameworkBuilder
     /// the redeclaration that the translation library writes, matched by position.
     /// </summary>
     /// <param name="framework">The description of the framework, without member clauses.</param>
+    /// <param name="references">The compilation that references the reference assemblies.</param>
     /// <param name="typeList">The declared types.</param>
+    /// <param name="untranslatedList">The lines of the audit report for the conditions of the catalog that give no clause.</param>
     /// <returns>The clauses of each member that has some, sorted by ID.</returns>
     /// <exception cref="BuilderException">The declaration of a member in a model doesn't have as many type parameters, parameters and return values as its
     /// redeclaration.</exception>
-    private ImmutableArray<ManifestMemberClauses> GetMemberClauses(FrameworkDescription framework, List<(ManifestType Declared, INamedTypeSymbol Symbol)> typeList)
+    private ImmutableArray<ManifestMemberClauses> GetMemberClauses(FrameworkDescription framework, CSharpCompilation references, List<(ManifestType Declared, INamedTypeSymbol Symbol)> typeList, List<string> untranslatedList)
     {
-        using TranslationSession Session = new(new TranslatorOptions(), framework, [], isBuildingFramework: true);
+        using TranslationSession Session = new(new TranslatorOptions(), framework, [], isBuildingFramework: true, references);
         List<ManifestMemberClauses> MemberList = [];
 
         foreach (INamedTypeSymbol Symbol in typeList.Where(p => p.Declared.IsModeled && p.Declared.IsDerivable).Select(p => p.Symbol))
@@ -61,7 +65,24 @@ internal sealed partial class FrameworkBuilder
             }
         }
 
+        foreach (INamedTypeSymbol Symbol in typeList.Where(p => !p.Declared.IsModeled).Select(p => p.Symbol))
+            AddCatalogClauses(MemberList, Session, framework, Symbol, untranslatedList);
+
         return [.. MemberList.OrderBy(p => p.Id, StringComparer.Ordinal)];
+    }
+
+    // The clauses that the contract catalog gives to the members of a type that is not modeled.
+    private static void AddCatalogClauses(List<ManifestMemberClauses> memberList, TranslationSession session, FrameworkDescription framework, INamedTypeSymbol type, List<string> untranslatedList)
+    {
+        foreach (IMethodSymbol Member in session.FrameworkTypes.GetFrameworkMembers(type).Where(framework.IsDeclaredMethod))
+        {
+            CatalogClauses Clauses = session.FrameworkTypes.GetMemberClauses(Member);
+
+            if (!Clauses.Requires.IsEmpty || !Clauses.Ensures.IsEmpty)
+                memberList.Add(new ManifestMemberClauses(GetId(Member), [.. Clauses.Requires, .. Clauses.Ensures]));
+
+            untranslatedList.AddRange(Clauses.Untranslated.Select(p => $"- `` {GetId(Member)} ``: `` {p.Condition} `` ({p.Reason})"));
+        }
     }
 
     // The clauses of the members of a derivable class in the trait of a model, if the model declares it.
@@ -102,7 +123,7 @@ internal sealed partial class FrameworkBuilder
                 for (int i = 0; i < ModelNames.Count; i++)
                     NameTable[ModelNames[i]] = RedeclarationNames[i];
 
-                memberList.Add(new ManifestMemberClauses(GetId(Member), [.. ClauseList.Select(p => RedeclarationWriter.ReplaceNames(p, NameTable))]));
+                memberList.Add(new ManifestMemberClauses(GetId(Member), [.. ClauseList.Select(p => ClauseText.ReplaceNames(p, NameTable))]));
             }
         }
     }
@@ -144,7 +165,7 @@ internal sealed partial class FrameworkBuilder
                 for (int i = 0; i < ModelNames.Count; i++)
                     NameTable[ModelNames[i]] = ParameterNames[i];
 
-                memberList.Add(new ManifestMemberClauses(GetId(Constructor), [.. ClauseList.Select(p => RedeclarationWriter.ReplaceNames(p, NameTable))]));
+                memberList.Add(new ManifestMemberClauses(GetId(Constructor), [.. ClauseList.Select(p => ClauseText.ReplaceNames(p, NameTable))]));
             }
         }
     }

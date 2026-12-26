@@ -84,6 +84,7 @@ internal class FrameworkManifestReaderTest
     [TestCase("ExternalAssemblies", 0, "Versions")]
     [TestCase("Functions", 1, "ReadsNoState")]
     [TestCase("Functions", 1, "HasBody")]
+    [TestCase("Functions", 1, "HasPrecondition")]
     [TestCase("MemberClauses", 0, "Clauses")]
     public void TestMissingItemProperty(string arrayName, int index, string name)
     {

@@ -12,6 +12,7 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 /// <summary>
 /// Checks and translates the members of types, in the order of their declaration (see the Class section of the specification).
 /// </summary>
+/// <param name="framework">The description of the CAWD framework.</param>
 /// <param name="sources">The compilations of the translation.</param>
 /// <param name="excluded">The excluded code.</param>
 /// <param name="members">Resolves the members.</param>
@@ -22,7 +23,7 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 /// <param name="methods">Translates methods.</param>
 /// <param name="extensionBlocks">Translates extension blocks.</param>
 /// <param name="generatedDeclarations">Generates the declarations, without body, of the types and members whose code is not translated: those of the framework, of external assemblies and of code generators.</param>
-internal sealed class TypeMemberWriter(SourceCompilations sources, ExcludedCode excluded, MemberResolver members, InvariantConditions invariants, ErrorRecovery recovery, TranslationProgress progress, PropertyWriter properties, MethodWriter methods, ExtensionWriter extensionBlocks, GeneratedDeclarationWriter generatedDeclarations)
+internal sealed class TypeMemberWriter(FrameworkDescription framework, SourceCompilations sources, ExcludedCode excluded, MemberResolver members, InvariantConditions invariants, ErrorRecovery recovery, TranslationProgress progress, PropertyWriter properties, MethodWriter methods, ExtensionWriter extensionBlocks, GeneratedDeclarationWriter generatedDeclarations)
 {
     /// <summary>
     /// Writes the methods and the accessors of the properties of a type, in the order of the parts and of declaration. A generated or unverified member is declared without body.
@@ -117,7 +118,7 @@ internal sealed class TypeMemberWriter(SourceCompilations sources, ExcludedCode 
         foreach (IMethodSymbol Method in Methods.Where(members.IsDeclaredGeneratedMember))
         {
             BodyText.WriteSeparator(writer, ref isFirst);
-            generatedDeclarations.WriteGeneratedMethod(writer, Method, generatedDeclarations.GetImplementedSignature(Method), isRedeclaration: type.TypeKind == TypeKind.Struct && !Method.IsStatic);
+            generatedDeclarations.WriteGeneratedMethod(writer, Method, Identifiers.GetFirstDeclaration(Method, framework), isRedeclaration: type.TypeKind == TypeKind.Struct && !Method.IsStatic);
         }
     }
 

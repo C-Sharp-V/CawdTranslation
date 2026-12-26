@@ -6,6 +6,7 @@ using System.Linq;
 using CSharpV.Cawd.Translation.Analysis;
 using CSharpV.Cawd.Translation.Test;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using NUnit.Framework;
 
 [TestFixture]
@@ -73,6 +74,35 @@ internal class ContractConditionsTest
         List<BoundCondition> Second = Conditions.GetBoundConditions(Method);
 
         Assert.That(Second, Is.SameAs(First));
+    }
+
+    // The second condition gives a nullable warning, since the test of the first one tells the compiler that the parameter can be null.
+    [Test]
+    public void TestWarningAsError()
+    {
+        const string Source = """
+            #nullable enable
+            using System.Linq;
+
+            public class Account
+            {
+                /// <precondition condition="items is not null" cref="System.ArgumentNullException"/>
+                /// <precondition condition="items.Any()" cref="System.ArgumentException"/>
+                public void Good(System.Collections.Generic.IEnumerable<int> items) { }
+            }
+            """;
+
+        CSharpCompilation Regular = Sample.CreateCompilation(source: Source, isLinqReferenced: true);
+        CSharpCompilation Strict = Regular.WithOptions(Regular.Options.WithGeneralDiagnosticOption(ReportDiagnostic.Error));
+        IMethodSymbol Method = Strict.GetSymbolsWithName("Good", SymbolFilter.Member).OfType<IMethodSymbol>().Single();
+        ErrorRecovery Recovery = new();
+        ContractConditions Conditions = new(new SourceCompilations([Strict]), Recovery);
+
+        List<BoundCondition> BoundList = Conditions.GetBoundConditions(Method);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(BoundList, Has.Count.EqualTo(2));
+        Assert.That(Recovery.GetUnsupportedFeatures(), Is.Empty);
     }
 
     private static ContractConditions CreateConditions(string members, out ErrorRecovery recovery, out IMethodSymbol method)

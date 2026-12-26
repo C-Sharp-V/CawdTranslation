@@ -20,7 +20,7 @@ internal sealed class AnnotationSignatures(FrameworkDescription framework, Membe
     private readonly Dictionary<IMethodSymbol, IMethodSymbol?> AnnotationSignatureTable = new(SymbolEqualityComparer.Default);
 
     /// <summary>
-    /// Gets the method that a method of the compilation overrides or implements, constructed with the type arguments of its type, if their translated parameter
+    /// Gets the first declaration of the method that a method of the compilation overrides or implements, constructed with the type arguments of its type, if their translated parameter
     /// or return types differ in the annotation of the types themselves: the method then gets a dispatcher method with the types of that method.
     /// </summary>
     /// <param name="method">The method.</param>
@@ -50,7 +50,13 @@ internal sealed class AnnotationSignatures(FrameworkDescription framework, Membe
 
     private IMethodSymbol? FindAnnotationSignature(IMethodSymbol method)
     {
-        if (method.DeclaringSyntaxReferences.IsEmpty || Identifiers.GetFollowedMethods(method, framework).ToList() is not [IMethodSymbol Implemented])
+        if (method.DeclaringSyntaxReferences.IsEmpty)
+            return null;
+
+        // The method that it overrides can itself have the types of another one, so the types are compared with those of the first declaration.
+        IMethodSymbol Implemented = Identifiers.GetFirstDeclaration(method, framework);
+
+        if (SymbolEqualityComparer.Default.Equals(Implemented, method))
             return null;
 
         Location MethodLocation = DeclarationRules.GetLocation(method);

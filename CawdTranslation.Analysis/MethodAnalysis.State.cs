@@ -282,6 +282,7 @@ internal sealed partial class MethodAnalysis
         => parameter is { RefKind: RefKind.None, IsParams: false, Type: INamedTypeSymbol { NullableAnnotation: NullableAnnotation.NotAnnotated } Type } &&
            Type.OriginalDefinition.SpecialType == SpecialType.System_Collections_Generic_IEnumerable_T &&
            parameter.ContainingSymbol is IMethodSymbol { MethodKind: MethodKind.Ordinary or MethodKind.Constructor } or INamedTypeSymbol { IsExtension: true } &&
+           parameter.ContainingSymbol.ContainingType?.Name != ContractConditions.CatalogSyntheticTypeName &&
            sources.IsOwnSource(parameter.ContainingSymbol.OriginalDefinition);
 
     /// <summary>

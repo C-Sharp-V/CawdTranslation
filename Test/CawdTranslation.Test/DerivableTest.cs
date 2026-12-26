@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using CSharpV.Cawd.Translation.Core;
+using CSharpV.Cawd.Translation.Expressions;
 using Microsoft.CodeAnalysis;
 using NUnit.Framework;
 
@@ -20,7 +21,7 @@ internal class DerivableTest
     {
         Dictionary<string, string> NameTable = new(StringComparer.Ordinal) { ["x"] = "a", ["T"] = "int" };
 
-        Assert.That(RedeclarationWriter.ReplaceNames(clause, NameTable), Is.EqualTo(expected));
+        Assert.That(ClauseText.ReplaceNames(clause, NameTable), Is.EqualTo(expected));
     }
 
     [Test]
@@ -30,8 +31,8 @@ internal class DerivableTest
         Dictionary<string, string> NullTable = Sample.CreateNull<Dictionary<string, string>>();
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(() => RedeclarationWriter.ReplaceNames(NullClause, new Dictionary<string, string>(StringComparer.Ordinal)), Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("clause"));
-        Assert.That(() => RedeclarationWriter.ReplaceNames("x", NullTable), Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("nameTable"));
+        Assert.That(() => ClauseText.ReplaceNames(NullClause, new Dictionary<string, string>(StringComparer.Ordinal)), Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("clause"));
+        Assert.That(() => ClauseText.ReplaceNames("x", NullTable), Throws.ArgumentNullException.With.Property(nameof(ArgumentNullException.ParamName)).EqualTo("nameTable"));
     }
 
     [Test]

@@ -182,5 +182,6 @@ internal static class TestFramework
             ["Id"] = function.Id,
             ["ReadsNoState"] = function.ReadsNoState,
             ["HasBody"] = function.HasBody,
+            ["HasPrecondition"] = function.HasPrecondition,
         };
 }

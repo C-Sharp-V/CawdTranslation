@@ -17,8 +17,9 @@ using Microsoft.CodeAnalysis.Operations;
 /// <param name="types">Writes the types.</param>
 /// <param name="hoister">Hoists the parts of expressions.</param>
 /// <param name="parts">Writes the parts of calls.</param>
+/// <param name="catalogClauses">Translates the conditions of the catalog.</param>
 /// <param name="valueWriter">Writes the values of expressions.</param>
-internal sealed class TaskWriter(SourceCompilations sources, DafnyNames names, MethodAnalysis analysis, TypeWriter types, ValueHoister hoister, CallParts parts, IValueWriter valueWriter)
+internal sealed class TaskWriter(SourceCompilations sources, DafnyNames names, MethodAnalysis analysis, TypeWriter types, ValueHoister hoister, CallParts parts, CatalogClauseWriter catalogClauses, IValueWriter valueWriter)
 {
     private const string InterleaveStatement = "Interleave();";
 
@@ -39,7 +40,7 @@ internal sealed class TaskWriter(SourceCompilations sources, DafnyNames names, M
     }
 
     /// <summary>
-    /// Writes an <see langword="await"/> expression: the value of the task, or <c>Interleave();</c> for <c>Task.Delay</c> and <c>Task.Yield</c>.
+    /// Writes an <see langword="await"/> expression: the value of the task, or <c>Interleave();</c> for <c>Task.Delay</c>, after the assertions of its preconditions, and <c>Task.Yield</c>.
     /// </summary>
     /// <param name="writer">The writer.</param>
     /// <param name="await">The expression.</param>
@@ -55,6 +56,7 @@ internal sealed class TaskWriter(SourceCompilations sources, DafnyNames names, M
         {
             CheckNotHoisted(Pause.Arguments.Select(p => p.Value), Pause);
             CheckConfigureAwait(await.Operation);
+            WritePausePreconditions(hoister.GetCurrentBody(await).Writer, Pause, AwaitCounterpart);
             WriteInterleave(hoister.GetCurrentBody(await), AwaitCounterpart);
             return;
         }
@@ -133,6 +135,29 @@ internal sealed class TaskWriter(SourceCompilations sources, DafnyNames names, M
             default:
                 throw TaskRules.CreateNotTaskExpression(task);
         }
+    }
+
+    // assert <<condition>>; for each precondition that the catalog gives to the method, with the arguments of the call.
+    private void WritePausePreconditions(DafnyWriter writer, IInvocationOperation pause, Counterpart counterpart)
+    {
+        foreach ((string Condition, IParameterSymbol? Parameter) in catalogClauses.GetCallConditions(pause.TargetMethod, p => GetArgumentText(pause, p)))
+        {
+            Counterpart ConditionCounterpart = Parameter is null ? counterpart : Counterpart.Of(GetArgument(pause, Parameter).Syntax);
+
+            writer.WriteText($"assert {Condition};", ConditionCounterpart);
+            writer.WriteLine();
+        }
+    }
+
+    private static IOperation GetArgument(IInvocationOperation call, IParameterSymbol parameter)
+        => call.Arguments.First(p => p.Parameter?.Ordinal == parameter.Ordinal).Value;
+
+    private string GetArgumentText(IInvocationOperation call, IParameterSymbol parameter)
+    {
+        DafnyWriter Argument = new();
+
+        valueWriter.WriteValue(Argument, GetArgument(call, parameter));
+        return Argument.Text;
     }
 
     // The argument of ConfigureAwait, whose call surrounds an awaited pause or Task.WhenAll, is not translated.

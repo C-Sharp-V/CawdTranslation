@@ -11,16 +11,18 @@ using Microsoft.CodeAnalysis.Operations;
 /// <summary>
 /// Translates the accesses to fields and to boxed variables (see the Fields section of the specification).
 /// </summary>
+/// <param name="framework">The description of the CAWD framework.</param>
 /// <param name="sources">The compilations of the translation.</param>
 /// <param name="names">The names of the translation.</param>
 /// <param name="types">Writes the types.</param>
 /// <param name="hoister">Hoists the parts of expressions.</param>
+/// <param name="parts">Writes the parts of calls.</param>
 /// <param name="dependencies">Records the types that the translated code depends on.</param>
 /// <param name="state">The state of the translation of a body.</param>
 /// <param name="tuples">Translates tuples.</param>
 /// <param name="mutableInvariants">Translates the invariants over mutable state.</param>
 /// <param name="valueWriter">Writes the values of expressions.</param>
-internal sealed class FieldWriter(SourceCompilations sources, DafnyNames names, TypeWriter types, ValueHoister hoister, DependencyTracker dependencies, TranslationState state, TupleWriter tuples, MutableInvariantWriter mutableInvariants, IValueWriter valueWriter)
+internal sealed class FieldWriter(FrameworkDescription framework, SourceCompilations sources, DafnyNames names, TypeWriter types, ValueHoister hoister, CallParts parts, DependencyTracker dependencies, TranslationState state, TupleWriter tuples, MutableInvariantWriter mutableInvariants, IValueWriter valueWriter)
 {
     private const string CellValueName = "Value";
 
@@ -60,7 +62,23 @@ internal sealed class FieldWriter(SourceCompilations sources, DafnyNames names, 
             return;
         }
 
+        if (framework.IsFieldFunction(field.Field))
+        {
+            WriteFieldFunctionCall(writer, field);
+            return;
+        }
+
         hoister.WriteRead(writer, field, p => WriteFieldValue(p, field));
+    }
+
+    // <<#type>>.<<#name>>(), for a static readonly field that the framework declares as a function.
+    private void WriteFieldFunctionCall(DafnyWriter writer, IFieldReferenceOperation field)
+    {
+        Counterpart NameCounterpart = field.Syntax is MemberAccessExpressionSyntax Access ? Counterpart.Of(Access.Name) : Counterpart.Of(field.Syntax);
+
+        parts.WriteStaticPrefix(writer, field.Field.ContainingType, NameCounterpart, field.Syntax.GetLocation());
+        writer.Write(names.GetFieldName(field.Field.OriginalDefinition), NameCounterpart);
+        writer.WriteText("()", NameCounterpart);
     }
 
     // The reference to the field, after the axiom of its class for the guarded state of a class with invariants over mutable state.

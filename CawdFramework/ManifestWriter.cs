@@ -80,6 +80,7 @@ internal static class ManifestWriter
             writer.WriteString("Id", Function.Id);
             writer.WriteBoolean("ReadsNoState", Function.ReadsNoState);
             writer.WriteBoolean("HasBody", Function.HasBody);
+            writer.WriteBoolean("HasPrecondition", Function.HasPrecondition);
             writer.WriteEndObject();
         }
 

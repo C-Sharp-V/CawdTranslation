@@ -12,7 +12,8 @@ using Microsoft.CodeAnalysis;
 /// Finds symbols and semantic models in the compilations of a translation, and in the copies of these compilations where conditions are bound.
 /// </summary>
 /// <param name="compilations">The compilations whose code can be translated.</param>
-internal sealed class SourceCompilations(ImmutableArray<Compilation> compilations)
+/// <param name="references">The compilation of the reference assemblies when the framework is built, or <see langword="null"/>.</param>
+internal sealed class SourceCompilations(ImmutableArray<Compilation> compilations, Compilation? references = null)
 {
     private readonly Dictionary<SyntaxTree, SemanticModel> ModelTable = [];
 
@@ -48,6 +49,14 @@ internal sealed class SourceCompilations(ImmutableArray<Compilation> compilation
     /// <returns>The type, or <see langword="null"/> if it is not found.</returns>
     public INamedTypeSymbol? FindType(string fullName)
         => compilations.Select(p => p.GetTypeByMetadataName(fullName)).FirstOrDefault(p => p is not null);
+
+    /// <summary>
+    /// Finds a compilation that references an assembly.
+    /// </summary>
+    /// <param name="assembly">The assembly.</param>
+    /// <returns>The compilation, one of the list or the compilation of the reference assemblies, or <see langword="null"/> if there is none.</returns>
+    public Compilation? FindReferencingCompilation(IAssemblySymbol assembly)
+        => (references is null ? compilations : compilations.Add(references)).FirstOrDefault(p => p.SourceModule.ReferencedAssemblySymbols.Contains(assembly, SymbolEqualityComparer.Default));
 
     /// <summary>
     /// Adds the semantic model of a syntax tree that replaces a tree of a compilation, in a copy of that compilation where conditions are bound.

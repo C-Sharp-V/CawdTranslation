@@ -214,6 +214,19 @@ internal static class Identifiers
                     yield return InterfaceMethod;
     }
 
+    /// <summary>
+    /// Gets the declaration whose types the translated declaration of a method takes: the first declaration of the method that the method overrides or implements, directly or through other methods, constructed with the type arguments of its type. A method that follows no method, or methods with several first declarations, keeps its own types.
+    /// </summary>
+    /// <param name="method">The method.</param>
+    /// <param name="framework">The description of the framework, which restricts what is followed from its types.</param>
+    /// <returns>The declaration.</returns>
+    /// <remarks>
+    /// Dafny requires the same types in all the declarations of a method, for example string? for StringComparer.GetHashCode(string), which implements
+    /// IEqualityComparer&lt;string?&gt;.GetHashCode, and for each override of ToString, whose result can be null in object.ToString.
+    /// </remarks>
+    public static IMethodSymbol GetFirstDeclaration(IMethodSymbol method, FrameworkDescription framework)
+        => GetFollowedMethods(method, framework).Select(p => GetFirstDeclaration(p, framework)).Distinct<IMethodSymbol>(SymbolEqualityComparer.Default).ToList() is [IMethodSymbol Implemented] ? Implemented : method;
+
     private static Location GetLocation(ISymbol symbol)
         => symbol.Locations.FirstOrDefault() ?? Location.None;
 

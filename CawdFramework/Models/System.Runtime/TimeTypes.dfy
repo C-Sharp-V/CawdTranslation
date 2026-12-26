@@ -121,6 +121,22 @@ datatype x_50b9baa0e255aed1 = y_50b9baa0e255aed1 | TimeSpanValue(TimeSpanTicks: 
         CsMod(CsDiv(TimeSpanTicksOf(this) as int, TicksPerMillisecond), 1000) as int32
     }
 
+    // get_TotalMilliseconds: the ticks converted to double, divided by the ticks of a millisecond, and limited to the range of the durations as .NET does.
+    function m_4dea3c39bb23626b(): float64
+    {
+        var quotient := Divide64(IntegerToFloat64(TimeSpanTicksOf(this) as int), Literal64(10000.0, 10000, 0));
+
+        if FloatGreater(quotient, MaxTotalMilliseconds()) then MaxTotalMilliseconds()
+        else if FloatLess(quotient, MinTotalMilliseconds()) then MinTotalMilliseconds()
+        else quotient
+    }
+
+    // Zero, a static readonly field.
+    static function f_be8f1fb3e1e38cc4(): x_50b9baa0e255aed1
+    {
+        y_50b9baa0e255aed1
+    }
+
     // Add(System.TimeSpan): OverflowException, thrown for a result out of range, is a precondition.
     function m_c03fcc4f29eb7b73(ts: x_50b9baa0e255aed1): x_50b9baa0e255aed1
         requires InInt64Range(TimeSpanTicksOf(this) as int + TimeSpanTicksOf(ts) as int)
@@ -241,6 +257,17 @@ function TimeSpanOf(ticks: int): x_50b9baa0e255aed1
     requires InInt64Range(ticks)
 {
     if ticks == 0 then y_50b9baa0e255aed1 else TimeSpanValue(ticks as int64)
+}
+
+// The limits of TimeSpan.TotalMilliseconds.
+function MaxTotalMilliseconds(): float64
+{
+    Literal64(922337203685477.0, 922337203685477, 0)
+}
+
+function MinTotalMilliseconds(): float64
+{
+    Literal64(-922337203685477.0, -922337203685477, 0)
 }
 
 function TimeSpanTicksOf(t: x_50b9baa0e255aed1): int64

@@ -6,6 +6,7 @@ using System.Collections.Immutable;
 using System.Linq;
 using CSharpV.Cawd.Translation.Analysis;
 using CSharpV.Cawd.Translation.Core;
+using CSharpV.Cawd.Translation.Expressions;
 using Microsoft.CodeAnalysis;
 
 /// <summary>
@@ -97,4 +98,12 @@ internal sealed class FrameworkTypeGenerator(FrameworkDescription framework, Daf
     // A member of a type declared in the framework that is generated: not a framework function, and whose declaration can be generated.
     private bool IsFrameworkGenerated(IMethodSymbol method, bool isCollection)
         => MemberResolver.IsGeneratedCandidate(method.OriginalDefinition, isCollection, isInternalVisible: false) && !framework.IsFunction(method, out _) && generatedDeclarations.GetDeclarationFailure(method) is null;
+
+    /// <summary>
+    /// Gets the clauses that the contract catalog gives to the declaration of a member of a type declared in the framework, and its conditions that give none.
+    /// </summary>
+    /// <param name="method">The member.</param>
+    /// <returns>The clauses.</returns>
+    public CatalogClauses GetMemberClauses(IMethodSymbol method)
+        => generatedDeclarations.GetMemberClauses(method);
 }

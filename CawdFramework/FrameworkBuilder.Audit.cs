@@ -25,16 +25,18 @@ internal sealed partial class FrameworkBuilder
     /// <param name="framework">The description of the framework, with the exception classes.</param>
     /// <param name="references">The compilation that references the reference assemblies.</param>
     /// <param name="acceptedTypes">The documentation comment IDs of the types accepted as left to the contract catalog, which are not flagged.</param>
+    /// <param name="untranslatedConditions">The lines of the conditions of the contract catalog that give no clause, each beginning with the member.</param>
     /// <param name="referencePackVersion">The version of the reference pack.</param>
     /// <param name="catalogVersion">The version of the contract catalog package.</param>
     /// <returns>The text of the report, with Windows line endings.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="framework"/>, <paramref name="references"/> or <paramref name="acceptedTypes"/> is
+    /// <exception cref="ArgumentNullException"><paramref name="framework"/>, <paramref name="references"/>, <paramref name="acceptedTypes"/> or <paramref name="untranslatedConditions"/> is
     /// <see langword="null"/>.</exception>
-    public static string CreateAuditReport(FrameworkDescription framework, Compilation references, IEnumerable<string> acceptedTypes, string referencePackVersion, string catalogVersion)
+    public static string CreateAuditReport(FrameworkDescription framework, Compilation references, IEnumerable<string> acceptedTypes, IEnumerable<string> untranslatedConditions, string referencePackVersion, string catalogVersion)
     {
         ArgumentNullException.ThrowIfNull(framework);
         ArgumentNullException.ThrowIfNull(references);
         ArgumentNullException.ThrowIfNull(acceptedTypes);
+        ArgumentNullException.ThrowIfNull(untranslatedConditions);
 
         HashSet<string> AcceptedSet = new(acceptedTypes, StringComparer.Ordinal);
 
@@ -58,6 +60,7 @@ internal sealed partial class FrameworkBuilder
         AppendSection(Report, "Readonly Structures", [.. ReviewedList.Where(IsStructureCandidate)]);
         AppendSection(Report, "Ref Structs", [.. ReviewedList.Where(p => p.IsRefLikeType)]);
         AppendIdSection(Report, "Accepted Types Not Flagged", NotFlaggedList);
+        AppendLines(Report, "Conditions Not Translated", [.. untranslatedConditions]);
 
         return Report.ToString();
     }

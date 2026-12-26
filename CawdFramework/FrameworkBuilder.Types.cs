@@ -149,11 +149,11 @@ internal sealed partial class FrameworkBuilder
                 throw new BuilderException($"'{Base}' is not a base of '{type.Id}' in .NET");
     }
 
-    // Each framework function must be a method or an accessor of the reference assemblies.
+    // Each framework function must be a method, an accessor or a static readonly field of the reference assemblies.
     private static void CheckFunctions(ManifestSource source, CSharpCompilation references)
     {
         foreach (ManifestFunction Function in source.Functions)
-            if (DocumentationCommentId.GetFirstSymbolForDeclarationId(Function.Id, references) is not IMethodSymbol)
+            if (DocumentationCommentId.GetFirstSymbolForDeclarationId(Function.Id, references) is not (IMethodSymbol or IFieldSymbol { IsStatic: true, IsReadOnly: true }))
                 throw new BuilderException($"Unknown documentation comment ID in the manifest source: {Function.Id}");
     }
 

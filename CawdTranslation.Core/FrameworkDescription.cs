@@ -164,6 +164,14 @@ internal class FrameworkDescription(FrameworkManifest manifest)
     }
 
     /// <summary>
+    /// Gets whether a method is a framework function that has a precondition, which must be met where it is called.
+    /// </summary>
+    /// <param name="method">The method.</param>
+    /// <returns><see langword="true"/> if the method is such a function; otherwise, <see langword="false"/>.</returns>
+    public bool HasPrecondition(IMethodSymbol method)
+        => GetId(method) is string Id && FunctionTable.TryGetValue(Id, out ManifestFunction? Function) && Function.HasPrecondition;
+
+    /// <summary>
     /// Gets whether the framework declares a method, a constructor or an accessor of a type that it declares: a public member, unless the manifest excludes it, with special rules for indexers.
     /// </summary>
     /// <param name="method">The method.</param>
@@ -177,14 +185,22 @@ internal class FrameworkDescription(FrameworkManifest manifest)
                : IsFunction(method, out _) || !ExcludedMethodSet.Contains(Id));
 
     /// <summary>
-    /// Gets whether the framework declares a field of a type that it declares: only its public <see langword="const"/> fields, and <see cref="string.Empty"/>.
+    /// Gets whether the framework declares a field of a type that it declares: only its public <see langword="const"/> fields, <see cref="string.Empty"/>, and its fields listed with the framework functions.
     /// </summary>
     /// <param name="field">The field.</param>
     /// <returns><see langword="true"/> if the framework declares the field; otherwise, <see langword="false"/>.</returns>
     public bool IsDeclaredField(IFieldSymbol field)
         => TryGetType(field.ContainingType, out _) &&
            field.DeclaredAccessibility == Accessibility.Public &&
-           (field.IsConst || field.OriginalDefinition.GetDocumentationCommentId() == StringEmptyId);
+           (field.IsConst || field.OriginalDefinition.GetDocumentationCommentId() == StringEmptyId || IsFieldFunction(field));
+
+    /// <summary>
+    /// Gets whether the framework declares a static readonly field as a function without parameters.
+    /// </summary>
+    /// <param name="field">The field.</param>
+    /// <returns><see langword="true"/> if the field is declared as a function; otherwise, <see langword="false"/>.</returns>
+    public bool IsFieldFunction(IFieldSymbol field)
+        => field.OriginalDefinition.GetDocumentationCommentId() is string Id && FunctionTable.ContainsKey(Id);
 
     /// <summary>
     /// Gets whether an assembly is a .NET assembly, whose types only the framework declares.
