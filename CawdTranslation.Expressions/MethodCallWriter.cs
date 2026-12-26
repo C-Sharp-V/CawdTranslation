@@ -288,6 +288,9 @@ internal sealed class MethodCallWriter(DafnyNames names, MemberResolver members,
     /// <exception cref="UnsupportedException">A type argument is not supported.</exception>
     public void WriteExtensionAccessorName(DafnyWriter writer, IMethodSymbol member, Counterpart counterpart, Location location)
     {
+        // A generated or unverified member may not be declared.
+        _ = members.ResolveMember(member, location);
+
         IMethodSymbol Implementation = DeclarationRules.GetExtensionImplementation(member);
         List<ITypeSymbol> TypeArgumentList = [.. member.ContainingType.TypeArguments, .. member.TypeArguments];
 

@@ -1,5 +1,7 @@
 namespace CSharpV.Cawd.Translation;
 
+using System.Collections.Generic;
+using System.Linq;
 using CSharpV.Cawd.Translation.Analysis;
 using CSharpV.Cawd.Translation.Core;
 using CSharpV.Cawd.Translation.Expressions;
@@ -12,6 +14,8 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 /// Translates the members of extension blocks to static members (see the Extension Members section of the specification).
 /// </summary>
 /// <param name="sources">The compilations of the translation.</param>
+/// <param name="excluded">The generated and unverified code.</param>
+/// <param name="members">Resolves the members that translated code uses.</param>
 /// <param name="names">The names of the translation.</param>
 /// <param name="analysis">The analysis of methods and expressions.</param>
 /// <param name="recovery">Collects the unsupported features.</param>
@@ -21,7 +25,8 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 /// <param name="methodParts">Translates the parts of methods: type parameters, return values and bodies, with the methods of the local functions that they declare.</param>
 /// <param name="functions">Translates the parts of the functions of pure getters and pure methods.</param>
 /// <param name="properties">Translates properties to functions and methods.</param>
-internal sealed class ExtensionWriter(SourceCompilations sources, DafnyNames names, MethodAnalysis analysis, ErrorRecovery recovery, TypeParameterWriter typeParameters, ContractWriter contracts, ParameterWriter parameterLists, MethodPartWriter methodParts, FunctionWriter functions, PropertyWriter properties)
+/// <param name="generatedDeclarations">Generates the declarations, without body, of the members whose code is not translated.</param>
+internal sealed class ExtensionWriter(SourceCompilations sources, ExcludedCode excluded, MemberResolver members, DafnyNames names, MethodAnalysis analysis, ErrorRecovery recovery, TypeParameterWriter typeParameters, ContractWriter contracts, ParameterWriter parameterLists, MethodPartWriter methodParts, FunctionWriter functions, PropertyWriter properties, GeneratedDeclarationWriter generatedDeclarations)
 {
     /// <summary>
     /// Writes the members of an extension block, in the order of declaration.
@@ -30,7 +35,8 @@ internal sealed class ExtensionWriter(SourceCompilations sources, DafnyNames nam
     /// <param name="block">The extension block.</param>
     /// <param name="isFirst">Whether no member was written yet.</param>
     /// <remarks>
-    /// The members of an extension block, in the order of declaration. The guard polyfills are not translated.
+    /// The members of an extension block, in the order of declaration. The guard polyfills are not translated, and a generated or unverified member is
+    /// declared without body.
     /// </remarks>
     public void WriteExtensionBlock(DafnyWriter writer, ExtensionBlockDeclarationSyntax block, ref bool isFirst)
     {
@@ -40,14 +46,36 @@ internal sealed class ExtensionWriter(SourceCompilations sources, DafnyNames nam
         {
             if (Member is MethodDeclarationSyntax Method && Model.GetDeclaredSymbol(Method) is IMethodSymbol MethodSymbol && !GuardRules.IsGuardPolyfill(MethodSymbol))
             {
+                if (excluded.IsExcludedMember(MethodSymbol))
+                {
+                    WriteExcludedMethods(writer, [MethodSymbol], ref isFirst);
+                    continue;
+                }
+
                 BodyText.WriteSeparator(writer, ref isFirst);
                 _ = recovery.Recover(() => WriteExtensionMethod(writer, MethodSymbol, Method));
             }
             else if (Member is PropertyDeclarationSyntax Property && Model.GetDeclaredSymbol(Property) is IPropertySymbol PropertySymbol)
             {
+                if (excluded.IsExcludedMember(PropertySymbol))
+                {
+                    WriteExcludedMethods(writer, [PropertySymbol.GetMethod, PropertySymbol.SetMethod], ref isFirst);
+                    continue;
+                }
+
                 BodyText.WriteSeparator(writer, ref isFirst);
                 _ = recovery.Recover(() => WriteExtensionProperty(writer, PropertySymbol, Property));
             }
+        }
+    }
+
+    // The declarations of a generated or unverified method, or of the accessors of a property. A member whose declaration cannot be generated is not declared.
+    private void WriteExcludedMethods(DafnyWriter writer, IEnumerable<IMethodSymbol?> methods, ref bool isFirst)
+    {
+        foreach (IMethodSymbol Method in methods.OfType<IMethodSymbol>().Where(members.IsDeclaredGeneratedMember))
+        {
+            BodyText.WriteSeparator(writer, ref isFirst);
+            generatedDeclarations.WriteGeneratedMethod(writer, Method, Method, isRedeclaration: false);
         }
     }
 

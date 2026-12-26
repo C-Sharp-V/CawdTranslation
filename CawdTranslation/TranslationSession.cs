@@ -91,13 +91,13 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
         StaticState = new(Names, Analysis, Types, Hoister, Defaults, Fields, ExternalValues, MethodParts, Functions, MutableInvariants, FieldDeclarations);
         Properties = new(Names, Conditions, Analysis, Normalizations, AnnotationSignatures, MethodParts, Functions, Dispatchers, MutableInvariants, StaticState);
         Methods = new(Names, Analysis, Contracts, AnnotationSignatures, ParameterLists, MethodParts, Functions, Dispatchers);
-        ExtensionBlocks = new(Sources, Names, Analysis, Recovery, TypeParameters, Contracts, ParameterLists, MethodParts, Functions, Properties);
         Chains = new(framework, Sources, Defaults);
         Redeclarations = new(framework, Sources, Excluded, Names, Catalog, Types, Recovery, ParameterLists, MethodParts, Chains);
         Constructors = new(Sources, Names, Types, Hoister, Defaults, Recovery, InvariantClauses, MutableInvariants, Contracts, Normalizations, ParameterLists, InitializerConstructors, Statements, MethodParts, Chains, Redeclarations);
         GeneratedDeclarations = new(framework, Externals, Excluded, Names, Catalog, Analysis, Types, Recovery, Dependencies, Contracts, MethodParts, CatalogClauses);
         ExternalDeclarations = new(framework, Externals, Names, Members, Types, FileList, GeneratedDeclarations);
         FrameworkTypes = new(framework, Names, GeneratedDeclarations);
+        ExtensionBlocks = new(Sources, Excluded, Members, Names, Analysis, Recovery, TypeParameters, Contracts, ParameterLists, MethodParts, Functions, Properties, GeneratedDeclarations);
         BaseTypes = new(framework, Sources, Members, Types);
         Records = new(Names, Analysis, Invariants, Types, Equalities, State, Functions, this);
         TypeMembers = new(framework, Sources, Excluded, Members, Invariants, Recovery, Progress, Properties, Methods, ExtensionBlocks, GeneratedDeclarations);

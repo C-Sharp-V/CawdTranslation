@@ -93,7 +93,7 @@ internal sealed class GeneratedDeclarationWriter(FrameworkDescription framework,
         writer.WriteLine();
         writer.Indent();
 
-        foreach (IMethodSymbol Method in GetSortedMembers(type).Where(p => p.MethodKind != MethodKind.Constructor && isDeclared(p)))
+        foreach (IMethodSymbol Method in GetSortedMembers(type).Concat(GetExtensionMembers(type)).Where(p => p.MethodKind != MethodKind.Constructor && isDeclared(p)))
             WriteGeneratedMethod(writer, Method, Identifiers.GetFirstDeclaration(Method, framework), isRedeclaration: false);
 
         writer.Unindent();
@@ -160,6 +160,12 @@ internal sealed class GeneratedDeclarationWriter(FrameworkDescription framework,
         if (method.MethodKind == MethodKind.ExplicitInterfaceImplementation)
             throw UnsupportedException.Create(UnsupportedCode.ExplicitInterfaceImplementation, $"The explicit interface implementation {method.ToDisplayString()} is not supported.", Location.None);
 
+        if (DeclarationRules.IsExtensionMember(method))
+        {
+            WriteGeneratedExtensionMember(writer, method);
+            return;
+        }
+
         // A getter of an external type is assumed to have no effect, and is declared as a function.
         if (analysis.IsExternalGetterAccessor(method))
         {
@@ -223,6 +229,32 @@ internal sealed class GeneratedDeclarationWriter(FrameworkDescription framework,
         WriteClauses(writer, Clauses.Ensures);
     }
 
+    // A generated or unverified member of an extension block is declared as its implementation method, a static method of the static class. Its contracts are
+    // those of the member.
+    private void WriteGeneratedExtensionMember(DafnyWriter writer, IMethodSymbol member)
+    {
+        SupportRules.CheckExtensionBlock(member.ContainingType);
+
+        IMethodSymbol Implementation = DeclarationRules.GetExtensionImplementation(member);
+        bool IsThrowing = analysis.CanThrow(member);
+        bool IsTrusted = excluded.IsTrustedUnverifiedMember(member);
+
+        names.WithExtensionImplementation(Implementation, () =>
+        {
+            writer.WriteText(IsTrusted ? "static method {:axiom} " : "static method ", Counterpart.Approximate);
+            writer.WriteText(names.GetName(IdentifierKind.Method, Identifiers.GetSignature(Implementation), member.Name, Location.None), Counterpart.Approximate);
+            WriteGeneratedTypeParameters(writer, Implementation.TypeParameters);
+            WriteGeneratedParameters(writer, Implementation, Implementation);
+            methodParts.WriteReturns(writer, TypeRules.GetResultType(Implementation), DeclarationRules.GetReferenceParameters(Implementation), Counterpart.Approximate, Location.None, IsThrowing);
+            writer.WriteLine();
+
+            if (IsTrusted)
+                contracts.WriteFrameWithContracts(writer, member, Counterpart.Approximate, IsThrowing);
+            else
+                WriteClauses(writer, [FrameClauseLine]);
+        });
+    }
+
     // The clauses of the member, with the names of the declaration and the type arguments of the type that inherits it. The types that they use are required.
     private CatalogClauses GetCatalogClauses(IMethodSymbol member, IMethodSymbol signature, bool isThrowing)
     {
@@ -263,6 +295,10 @@ internal sealed class GeneratedDeclarationWriter(FrameworkDescription framework,
     /// <returns>The methods.</returns>
     public static IEnumerable<IMethodSymbol> GetSortedMembers(INamedTypeSymbol type)
         => type.GetMembers().OfType<IMethodSymbol>().OrderBy(p => p.OriginalDefinition.GetDocumentationCommentId() ?? p.Name, StringComparer.Ordinal);
+
+    // The members of the extension blocks of a static class, except the guard polyfills, whose calls are translated as calls of the .NET methods.
+    private static IEnumerable<IMethodSymbol> GetExtensionMembers(INamedTypeSymbol type)
+        => type.GetTypeMembers().Where(p => p.IsExtension).SelectMany(GetSortedMembers).Where(p => !GuardRules.IsGuardPolyfill(p));
 
     /// <summary>
     /// Writes type parameters in angle brackets, without bounds, followed by the nullable forms of a method, if any, or nothing.
