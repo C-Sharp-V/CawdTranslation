@@ -68,15 +68,7 @@ internal sealed class ConstructorChains(FrameworkDescription framework, SourceCo
         remainingStatements = RemainingList;
 
         if (link.Primary is TypeDeclarationSyntax Primary)
-        {
-            List<InstanceField> FieldList = DeclarationRules.GetInstanceFields(link.Class);
-
-            foreach (ParameterSyntax Parameter in Primary.ParameterList?.Parameters ?? default)
-                if (DeclarationRules.GetPositionalProperty(link.Class, Parameter) is IPropertySymbol Property)
-                    AssignmentList.Add(new(FieldList.First(p => p.Member.Equals(Property, SymbolEqualityComparer.Default)), Value: null, link.Constructor.Parameters.First(p => p.Name == Parameter.Identifier.ValueText), Parameter.Identifier, Parameter));
-
-            return AssignmentList;
-        }
+            return GetPositionalAssignments(link, Primary);
 
         if (Body is null)
             return AssignmentList;
@@ -125,6 +117,19 @@ internal sealed class ConstructorChains(FrameworkDescription framework, SourceCo
             : Base.InstanceConstructors.FirstOrDefault(p => p.Parameters.IsEmpty);
 
         return Target is null ? null : sources.ToSourceSymbol(Target);
+    }
+
+    // The assignments of the properties of a positional record from the parameters of its primary constructor.
+    private static List<PhaseOneAssignment> GetPositionalAssignments(ConstructorLink link, TypeDeclarationSyntax primary)
+    {
+        List<PhaseOneAssignment> AssignmentList = [];
+        List<InstanceField> FieldList = DeclarationRules.GetInstanceFields(link.Class);
+
+        foreach (ParameterSyntax Parameter in primary.ParameterList?.Parameters ?? default)
+            if (DeclarationRules.GetPositionalProperty(link.Class, Parameter) is IPropertySymbol Property)
+                AssignmentList.Add(new(FieldList.First(p => p.Member.Equals(Property, SymbolEqualityComparer.Default)), Value: null, link.Constructor.Parameters.First(p => p.Name == Parameter.Identifier.ValueText), Parameter.Identifier, Parameter));
+
+        return AssignmentList;
     }
 
     private static PhaseOneAssignment? GetLeadingAssignment(StatementSyntax statement, ConstructorLink link, SemanticModel model)

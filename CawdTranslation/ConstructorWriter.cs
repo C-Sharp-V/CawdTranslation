@@ -199,10 +199,9 @@ internal sealed class ConstructorWriter(SourceCompilations sources, DafnyNames n
 
         writer.Indent();
 
-        foreach (InstanceField Field in DeclarationRules.GetInstanceFields(link.Class).Where(p => mutableInvariants.FindGuardedType(p.Member) is not null && !initializerConstructors.IsGivenToInitializerConstructor(p.Member) && SupportsEquality(p.Type) && !IsAssignedByCaller(p.Member, link)))
+        foreach (InstanceField Field in DeclarationRules.GetInstanceFields(link.Class).Where(p => HasGuardedStateFact(p, link)))
         {
-            PhaseOneAssignment? Last = AssignmentList.LastOrDefault(p => SymbolEqualityComparer.Default.Equals(p.Field.Member, Field.Member)) ??
-                                       (Field.Initializer is EqualsValueClauseSyntax Initializer ? new(Field, Initializer.Value, Parameter: null, Field.Identifier, Initializer) : null);
+            PhaseOneAssignment? Last = FindLastAssignment(AssignmentList, Field);
             Counterpart FieldCounterpart = Counterpart.Of(Field.Identifier);
             DafnyWriter Value = new();
 
@@ -222,6 +221,14 @@ internal sealed class ConstructorWriter(SourceCompilations sources, DafnyNames n
 
         writer.Unindent();
     }
+
+    private bool HasGuardedStateFact(InstanceField field, ConstructorLink link)
+        => mutableInvariants.FindGuardedType(field.Member) is not null && !initializerConstructors.IsGivenToInitializerConstructor(field.Member) && SupportsEquality(field.Type) && !IsAssignedByCaller(field.Member, link);
+
+    // The last assignment of a field in the first phase, or its initializer.
+    private static PhaseOneAssignment? FindLastAssignment(List<PhaseOneAssignment> assignmentList, InstanceField field)
+        => assignmentList.LastOrDefault(p => SymbolEqualityComparer.Default.Equals(p.Field.Member, field.Member)) ??
+           (field.Initializer is EqualsValueClauseSyntax Initializer ? new(field, Initializer.Value, Parameter: null, field.Identifier, Initializer) : null);
 
     // Whether another constructor, which calls this one, assigns the field in its first phase, which is executed before the body methods.
     private bool IsAssignedByCaller(ISymbol member, ConstructorLink link)
@@ -261,6 +268,16 @@ internal sealed class ConstructorWriter(SourceCompilations sources, DafnyNames n
     // Each field without default value must be assigned in the first phase, and each readonly field at most once.
     private void CheckChainAssignments(List<ConstructorLink> chain)
     {
+        Dictionary<ISymbol, int> CountTable = CountAssignments(chain);
+
+        foreach (INamedTypeSymbol Class in chain.Select(p => p.Class).Distinct(SymbolEqualityComparer.Default).Cast<INamedTypeSymbol>())
+            foreach (InstanceField Field in DeclarationRules.GetInstanceFields(Class))
+                CheckAssignmentCount(chain[0].Constructor, Field, GetCount(CountTable, Field.Member));
+    }
+
+    // The number of assignments of each field in the first phase of the constructors.
+    private Dictionary<ISymbol, int> CountAssignments(List<ConstructorLink> chain)
+    {
         Dictionary<ISymbol, int> CountTable = new(SymbolEqualityComparer.Default);
 
         foreach (ConstructorLink Link in chain)
@@ -273,19 +290,16 @@ internal sealed class ConstructorWriter(SourceCompilations sources, DafnyNames n
                 CountTable[Assignment.Field.Member] = GetCount(CountTable, Assignment.Field.Member) + 1;
         }
 
-        foreach (INamedTypeSymbol Class in chain.Select(p => p.Class).Distinct(SymbolEqualityComparer.Default).Cast<INamedTypeSymbol>())
-        {
-            foreach (InstanceField Field in DeclarationRules.GetInstanceFields(Class))
-            {
-                int Count = GetCount(CountTable, Field.Member);
+        return CountTable;
+    }
 
-                if (Count == 0 && !defaults.HasDefault(Field.Type) && !Field.IsRequired)
-                    throw UnsupportedException.Create(UnsupportedCode.FieldNotInitialized, $"The field {Field.Member.Name} has no default value, and is not assigned in the first phase of the constructor {chain[0].Constructor.ToDisplayString()}.", Field.Identifier.GetLocation());
+    private void CheckAssignmentCount(IMethodSymbol constructor, InstanceField field, int count)
+    {
+        if (count == 0 && !defaults.HasDefault(field.Type) && !field.IsRequired)
+            throw UnsupportedException.Create(UnsupportedCode.FieldNotInitialized, $"The field {field.Member.Name} has no default value, and is not assigned in the first phase of the constructor {constructor.ToDisplayString()}.", field.Identifier.GetLocation());
 
-                if (Count > 1 && Field.IsReadOnly)
-                    throw UnsupportedException.Create(UnsupportedCode.ReadonlyFieldAssignedTwice, $"The readonly field {Field.Member.Name} is assigned more than once in the first phase of the constructor {chain[0].Constructor.ToDisplayString()}.", Field.Identifier.GetLocation());
-            }
-        }
+        if (count > 1 && field.IsReadOnly)
+            throw UnsupportedException.Create(UnsupportedCode.ReadonlyFieldAssignedTwice, $"The readonly field {field.Member.Name} is assigned more than once in the first phase of the constructor {constructor.ToDisplayString()}.", field.Identifier.GetLocation());
     }
 
     // For each class of the chain, once, its fields that have a default value and are not readonly get it.
@@ -371,28 +385,34 @@ internal sealed class ConstructorWriter(SourceCompilations sources, DafnyNames n
         List<InstanceField> FieldList = DeclarationRules.GetInstanceFields(link.Class);
 
         if (link.Primary is TypeDeclarationSyntax Primary)
-            foreach (InstanceField Field in FieldList)
-                if (Field.Member is IParameterSymbol Captured)
-                    WritePhaseOneAssignment(writer, new(Field, Value: null, Captured, Field.Identifier, Field.Identifier.Parent ?? Primary));
+            WriteCapturedParameters(writer, FieldList, Primary);
 
         foreach (InstanceField Field in FieldList.Where(p => p.Member is not IParameterSymbol))
         {
             if (Field.Initializer is EqualsValueClauseSyntax Initializer)
-            {
-                Counterpart InitializerCounterpart = Counterpart.Of(Initializer);
-                DafnyWriter Value = hoister.TranslateExpression(Initializer.Value);
-
-                writer.Write(initSet.Contains(Field.Member) ? "var _" : names.GetFieldName(Field.Member), InitializerCounterpart);
-                writer.WriteText(" := ", InitializerCounterpart);
-                writer.Append(Value);
-                writer.Write(";", InitializerCounterpart);
-                writer.WriteLine();
-            }
+                WriteInitializer(writer, Initializer, initSet.Contains(Field.Member) ? "var _" : names.GetFieldName(Field.Member));
             else if (Field.IsReadOnly && !PhaseOneSet.Contains(Field.Member) && !initSet.Contains(Field.Member) && defaults.HasDefault(Field.Type))
-            {
                 WriteDefaultAssignment(writer, Field);
-            }
         }
+    }
+
+    private void WriteCapturedParameters(DafnyWriter writer, List<InstanceField> fieldList, TypeDeclarationSyntax primary)
+    {
+        foreach (InstanceField Field in fieldList)
+            if (Field.Member is IParameterSymbol Captured)
+                WritePhaseOneAssignment(writer, new(Field, Value: null, Captured, Field.Identifier, Field.Identifier.Parent ?? primary));
+    }
+
+    private void WriteInitializer(DafnyWriter writer, EqualsValueClauseSyntax initializer, string target)
+    {
+        Counterpart InitializerCounterpart = Counterpart.Of(initializer);
+        DafnyWriter Value = hoister.TranslateExpression(initializer.Value);
+
+        writer.Write(target, InitializerCounterpart);
+        writer.WriteText(" := ", InitializerCounterpart);
+        writer.Append(Value);
+        writer.Write(";", InitializerCounterpart);
+        writer.WriteLine();
     }
 
     // The parameters of the next constructor are declared as variables, with the arguments of the initializer of the current one: the values of named

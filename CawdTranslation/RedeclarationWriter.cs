@@ -88,29 +88,33 @@ internal sealed class RedeclarationWriter(FrameworkDescription framework, Source
                 WriteElementsRedeclaration(writer, Base, DeclaredType, counterpart, ref isFirst);
 
             foreach (IMethodSymbol Method in Base.GetMembers().OfType<IMethodSymbol>().Where(p => !overriddenSet.Contains(p.OriginalDefinition)))
-            {
-                ManifestFunction? Function = null;
-                bool IsMethod = IsRedeclared(Method);
-                bool IsFunction = !IsMethod && IsRedeclaredFunction(Method, out Function);
-
-                if (!IsMethod && !IsFunction)
-                    continue;
-
-                string Name = names.GetName(IdentifierKind.Method, Identifiers.GetSignature(names.GetRootMethod(Method.OriginalDefinition)), Method.Name, Location.None);
-
-                if (!WrittenSet.Add(Name))
-                    continue;
-
-                BodyText.WriteSeparator(writer, ref isFirst);
-
-                if (IsFunction)
-                    WriteFunctionRedeclaration(writer, Method, Name, Function?.ReadsNoState ?? false, counterpart);
-                else
-                    WriteMethodRedeclaration(writer, Method, Name, counterpart);
-
-                WriteMemberClauses(writer, Method, Base, counterpart);
-            }
+                WriteInheritedMember(writer, Method, Base, WrittenSet, counterpart, ref isFirst);
         }
+    }
+
+    // The redeclaration of a member of a base class of the framework, unless a member with the same name is already written.
+    private void WriteInheritedMember(DafnyWriter writer, IMethodSymbol method, INamedTypeSymbol frameworkBase, HashSet<string> writtenSet, Counterpart counterpart, ref bool isFirst)
+    {
+        ManifestFunction? Function = null;
+        bool IsMethod = IsRedeclared(method);
+        bool IsFunction = !IsMethod && IsRedeclaredFunction(method, out Function);
+
+        if (!IsMethod && !IsFunction)
+            return;
+
+        string Name = names.GetName(IdentifierKind.Method, Identifiers.GetSignature(names.GetRootMethod(method.OriginalDefinition)), method.Name, Location.None);
+
+        if (!writtenSet.Add(Name))
+            return;
+
+        BodyText.WriteSeparator(writer, ref isFirst);
+
+        if (IsFunction)
+            WriteFunctionRedeclaration(writer, method, Name, Function?.ReadsNoState ?? false, counterpart);
+        else
+            WriteMethodRedeclaration(writer, method, Name, counterpart);
+
+        WriteMemberClauses(writer, method, frameworkBase, counterpart);
     }
 
     /// <summary>

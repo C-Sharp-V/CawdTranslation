@@ -250,14 +250,13 @@ internal static class LinqRules
     private static bool IsSupportedOverload(IMethodSymbol method, IInvocationOperation invocation)
     {
         ImmutableArray<IParameterSymbol> ParameterList = method.Parameters;
-        bool HasFunction = ParameterList.Length == 2 && TypeRules.IsFuncType(ParameterList[1].Type) && ((INamedTypeSymbol)ParameterList[1].Type).TypeArguments.Length == 2;
+        bool HasFunction = HasElementFunction(ParameterList);
 
         return method.Name switch
         {
             "Select" or "Where" or "All" => HasFunction,
             "Append" or "Concat" => ParameterList.Length == 2,
-            "Contains" => ParameterList.Length == 2 || (ParameterList.Length == 3 && IsSpanContains(method) && GetLinqArgument(invocation, 2) is null),
-            "SequenceEqual" => ParameterList.Length == 2 || (ParameterList.Length == 3 && IsDefaultComparer(GetLinqArgument(invocation, 2))),
+            "Contains" or "SequenceEqual" => ParameterList.Length == 2 || (ParameterList.Length == 3 && HasSupportedComparer(method, invocation)),
             "Skip" or "Take" => ParameterList.Length == 2 && ParameterList[1].Type.SpecialType == SpecialType.System_Int32,
             "Any" or "Count" or "First" or "FirstOrDefault" => ParameterList.Length == 1 || HasFunction,
             "Sum" => (ParameterList.Length == 1 || HasFunction) && GetLinqIntegerSuffix(invocation.TargetMethod.ReturnType) is not null,
@@ -266,6 +265,14 @@ internal static class LinqRules
             _ => ParameterList.Length == 1,
         };
     }
+
+    // Whether the only argument of a method, after the sequence, is a function of one parameter.
+    private static bool HasElementFunction(ImmutableArray<IParameterSymbol> parameterList)
+        => parameterList.Length == 2 && TypeRules.IsFuncType(parameterList[1].Type) && ((INamedTypeSymbol)parameterList[1].Type).TypeArguments.Length == 2;
+
+    // Whether the comparer of Contains or SequenceEqual is the default one.
+    private static bool HasSupportedComparer(IMethodSymbol method, IInvocationOperation invocation)
+        => method.Name == "SequenceEqual" ? IsDefaultComparer(GetLinqArgument(invocation, 2)) : IsSpanContains(method) && GetLinqArgument(invocation, 2) is null;
 
     // StringComparer.Ordinal, converted to IEqualityComparer<string?>.
     private static bool IsOrdinalStringComparer(IOperation comparer)

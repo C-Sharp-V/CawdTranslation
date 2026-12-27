@@ -93,19 +93,7 @@ internal sealed partial class MethodAnalysis
         if (GetPureGetterExpression(method) is not IOperation Expression)
             return null;
 
-        string? Reason;
-        _ = StateFreeMethodInProgressSet.Add(method);
-
-        try
-        {
-            Reason = FindStatefulPart(Expression, member: null) is IOperation Part ? $"it reads mutable state in {Part.Syntax}" :
-                     FindStatefulContractPart(method) is IOperation ContractPart ? $"its contract reads mutable state in {ContractPart.Syntax}" :
-                     null;
-        }
-        finally
-        {
-            _ = StateFreeMethodInProgressSet.Remove(method);
-        }
+        string? Reason = FindStatefulReason(method, Expression);
 
         if (Reason is not null)
             StatefulReasonTable[method] = Reason;
@@ -113,6 +101,23 @@ internal sealed partial class MethodAnalysis
             _ = StateFreeMethodSet.Add(method);
 
         return Reason;
+    }
+
+    // The part of the expression or of the contract that reads mutable state. The method is assumed to be state-free where it is called recursively.
+    private string? FindStatefulReason(IMethodSymbol method, IOperation expression)
+    {
+        _ = StateFreeMethodInProgressSet.Add(method);
+
+        try
+        {
+            return FindStatefulPart(expression, member: null) is IOperation Part ? $"it reads mutable state in {Part.Syntax}" :
+                   FindStatefulContractPart(method) is IOperation ContractPart ? $"its contract reads mutable state in {ContractPart.Syntax}" :
+                   null;
+        }
+        finally
+        {
+            _ = StateFreeMethodInProgressSet.Remove(method);
+        }
     }
 
     // The first part of a condition of the contract of a method that reads mutable state, or null if none does. A function without the reads * clause cannot
@@ -172,15 +177,20 @@ internal sealed partial class MethodAnalysis
 
     // The reasons that the declaration of a method gives, before its expression is examined.
     private string? GetShapeImpureReason(IMethodSymbol method)
+        => GetDeclarationImpureReason(method) ?? GetSignatureImpureReason(method) ?? (GetPureGetterExpression(method) is null ? "its body is not an expression or a single return statement" : null);
+
+    private string? GetDeclarationImpureReason(IMethodSymbol method)
         => method.MethodKind != MethodKind.Ordinary ? "it is not an ordinary method" :
            method.ContainingType.TypeKind == TypeKind.Interface ? "it is declared in an interface" :
            method.IsVirtual || method.IsAbstract || method.IsOverride ? "it is virtual, abstract or an override" :
            !method.IsStatic && !method.ContainingType.IsExtension && !SymbolEqualityComparer.Default.Equals(names.GetRootMethod(method), method) ? "it implements an interface method" :
            excluded.IsGeneratedMember(method) || excluded.IsUnverifiedMember(method) ? "it is generated or unverified" :
-           method.ReturnsVoid ? "it doesn't return a value" :
+           null;
+
+    private static string? GetSignatureImpureReason(IMethodSymbol method)
+        => method.ReturnsVoid ? "it doesn't return a value" :
            method.IsAsync || TypeRules.IsTaskType(method.ReturnType) ? "it is asynchronous" :
            method.Parameters.Any(p => p.RefKind is RefKind.Ref or RefKind.Out) ? "it has an out or ref parameter" :
-           GetPureGetterExpression(method) is null ? "its body is not an expression or a single return statement" :
            null;
 
     // For a part that calls a method of the compilation that is not a pure method, the reason of that method, so that the message leads to the cause.

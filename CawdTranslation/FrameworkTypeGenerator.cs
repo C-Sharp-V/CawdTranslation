@@ -47,11 +47,7 @@ internal sealed class FrameworkTypeGenerator(FrameworkDescription framework, Daf
         if (!framework.TryGetType(Type, out ManifestType? DeclaredType) || Type.TypeKind is not (TypeKind.Class or TypeKind.Interface))
             throw new ArgumentException($"The type {Type.ToDisplayString()} is not a class or an interface declared in the framework.", nameof(type));
 
-        List<ExcludedMember> ExcludedList = [];
-
-        foreach (IMethodSymbol Member in GetFrameworkMembers(Type).Where(p => !framework.IsFunction(p, out _)))
-            if (generatedDeclarations.GetDeclarationFailure(Member) is Unsupported Feature)
-                ExcludedList.Add(new ExcludedMember(Member.GetDocumentationCommentId() ?? Member.Name, Feature));
+        excludedMembers = GetExcludedMembers(Type);
 
         bool IsDeclared(IMethodSymbol method)
         {
@@ -71,8 +67,19 @@ internal sealed class FrameworkTypeGenerator(FrameworkDescription framework, Daf
         }
 
         fileName = $"{TraitName}.dfy";
-        excludedMembers = [.. ExcludedList];
         return Writer.ToFile(fileName).Content;
+    }
+
+    // The members whose declaration cannot be generated.
+    private ImmutableArray<ExcludedMember> GetExcludedMembers(INamedTypeSymbol type)
+    {
+        List<ExcludedMember> ExcludedList = [];
+
+        foreach (IMethodSymbol Member in GetFrameworkMembers(type).Where(p => !framework.IsFunction(p, out _)))
+            if (generatedDeclarations.GetDeclarationFailure(Member) is Unsupported Feature)
+                ExcludedList.Add(new ExcludedMember(Member.GetDocumentationCommentId() ?? Member.Name, Feature));
+
+        return [.. ExcludedList];
     }
 
     // The bases of the type in .NET that the manifest declares for it: its base class, then its interfaces, in the order of the manifest.

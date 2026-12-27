@@ -143,9 +143,7 @@ internal sealed partial class MethodAnalysis
         if (Resolved.DeclaringSyntaxReferences.IsEmpty)
             return IsStateFreeExternalGetter(Resolved) || (framework.IsFunction(Resolved, out bool ReadsNoState) && ReadsNoState);
 
-        bool IsOwnRoot = names.GetRootMethod(Resolved).Equals(Resolved, SymbolEqualityComparer.Default);
-
-        if (!IsOwnRoot || Resolved.IsVirtual || Resolved.IsAbstract || Resolved.IsOverride || Resolved.ContainingType.TypeKind == TypeKind.Interface || !IsPureEligible(Resolved))
+        if (IsReplaceableAccessor(Resolved) || !IsPureEligible(Resolved))
             return false;
 
         if (GetPureGetterExpression(Resolved) is not IOperation Expression)
@@ -163,6 +161,10 @@ internal sealed partial class MethodAnalysis
             _ = StateFreeGetterInProgressSet.Remove(Resolved);
         }
     }
+
+    // Whether an accessor implements or overrides another one, or can be implemented or overridden.
+    private bool IsReplaceableAccessor(IMethodSymbol accessor)
+        => !names.GetRootMethod(accessor).Equals(accessor, SymbolEqualityComparer.Default) || accessor.IsVirtual || accessor.IsAbstract || accessor.IsOverride || accessor.ContainingType.TypeKind == TypeKind.Interface;
 
     /// <summary>
     /// Gets whether a lambda is stateful: its body is not a single expression that reads no mutable state and has no effect.

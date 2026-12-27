@@ -47,10 +47,23 @@ internal sealed class DispatcherWriter(DafnyNames names, ParameterWriter paramet
         writer.WriteLine();
         writer.Indent();
 
+        WriteNotNullAssumptions(writer, method, signature, nameCounterpart);
+        WriteImplementationCall(writer, method, implementationName, nameCounterpart, isThrowing);
+        writer.Unindent();
+        writer.Write("}", nameCounterpart);
+        writer.WriteLine();
+    }
+
+    // assume {:axiom} <<parameter>> != null; for each parameter with the DisallowNull attribute.
+    private void WriteNotNullAssumptions(DafnyWriter writer, IMethodSymbol method, IMethodSymbol signature, Counterpart nameCounterpart)
+    {
         for (int i = 0; i < method.Parameters.Length; i++)
             if (signature.OriginalDefinition.Parameters[i].GetAttributes().Any(p => p.AttributeClass is INamedTypeSymbol Class && AttributeRules.GetFullName(Class) == DisallowNullName))
                 WriteLine(writer, $"assume {{:axiom}} {names.GetParameterName(method.Parameters[i])} != null;", nameCounterpart);
+    }
 
+    private void WriteImplementationCall(DafnyWriter writer, IMethodSymbol method, string implementationName, Counterpart nameCounterpart, bool isThrowing)
+    {
         string TypeArguments = method.TypeParameters.IsEmpty ? string.Empty : $"<{string.Join(", ", method.TypeParameters.Select(p => names.GetTypeParameterName(p, DeclarationRules.GetLocation(p))))}>";
         string Call = $"{implementationName}{TypeArguments}({string.Join(", ", method.Parameters.Select(names.GetParameterName))})";
 
@@ -64,10 +77,6 @@ internal sealed class DispatcherWriter(DafnyNames names, ParameterWriter paramet
         {
             WriteLine(writer, isThrowing || TypeRules.GetResultType(method) is not null ? $"result := {Call};" : $"{Call};", nameCounterpart);
         }
-
-        writer.Unindent();
-        writer.Write("}", nameCounterpart);
-        writer.WriteLine();
     }
 
     /// <summary>
