@@ -545,6 +545,40 @@ internal class TranslationTest
             public bool Contains(int x) { int b = low; return x >= b; }
         }
         """, new[] { " > f_", " := f_", " := p_" }, TestName = "Captured parameters of primary constructors, read from their fields.")]
+    [TestCase("""
+        /// <invariant condition="low &gt;= 0"/>
+        public class Range(int low)
+        {
+            /// <nothrow/>
+            public int Get() => low;
+        }
+        """, new[] { "| (x.f_" }, TestName = "An invariant that reads a captured parameter of a primary constructor.")]
+    [TestCase("""
+        public delegate T Converter<S, T>(S x);
+
+        public static class Converters
+        {
+            /// <nothrow/>
+            public static int Run(Converter<long, int> converter) => converter(1);
+        }
+        """, new[] { "<int64, int32>" }, TestName = "A delegate type with two type parameters.")]
+    [TestCase("""
+        public static class Loops
+        {
+            public static int Count()
+            {
+                int n = 0;
+                do { n++; } while (Next(n) < 3);
+                return n;
+            }
+
+            private static int Next(int n)
+            {
+                System.ArgumentOutOfRangeException.ThrowIfNegative(n);
+                return n + 1;
+            }
+        }
+        """, new[] { "while " }, TestName = "A do statement whose condition contains a call.")]
     public void TestTranslation(string source, string[] fragments)
     {
         TranslationResult Result = Translate(source);
@@ -867,6 +901,24 @@ internal class TranslationTest
             public static FrozenSet<string> Freeze(List<string> list) => list.ToFrozenSet(StringComparer.Ordinal);
         }
         """, "CAWD5030: The comparer of list.ToFrozenSet(StringComparer.Ordinal) is not omitted, null or a property of StringComparer.", TestName = "A comparer of a class named StringComparer outside System.")]
+    [TestCase("""
+        public static class Actions
+        {
+            public static System.Action Both(System.Action first, System.Action second) => first + second;
+        }
+        """, "CAWD5011: The operator of first + second is not supported.", TestName = "An operator on delegates.")]
+    [TestCase("""
+        public static class Actions
+        {
+            public static System.Action Make() => delegate { };
+        }
+        """, "CAWD3019: The conversion of delegate { } to System.Action is not supported: only lambdas and method groups are converted to delegates.", TestName = "An anonymous method.")]
+    [TestCase("""
+        public static class Elements
+        {
+            public static int Get(int[] items, System.Index i) => items[i];
+        }
+        """, "CAWD5015: The index i is a value of type System.Index or System.Range.", TestName = "An array element at a value of type Index.")]
     public void TestUnsupported(string source, string expected)
         => Assert.That(Translate(source).UnsupportedFeature.Message, Is.EqualTo(expected));
 

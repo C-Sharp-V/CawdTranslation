@@ -10,7 +10,7 @@ using NUnit.Framework;
 
 // These tests translate null checks on sequence parameters, sequence receivers of extension blocks, throw expressions in a branch of a type parameter type, and awaited delays with ConfigureAwait.
 [TestFixture]
-[Category("Features")]
+[Category("Contracts")]
 internal class SequenceGuardEndToEndTest
 {
     // The type of a sequence parameter is never null, so that Dafny proves the postcondition of each check.

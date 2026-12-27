@@ -17,7 +17,7 @@ using NUnit.Framework;
 // - Completing.ReplacePreconditions(string): the contract of Completed.Run, with the precondition value.Length > 0.
 // - Completing.AddPostcondition(string): the contract of Completed.Run, with the postcondition result < 100.
 [TestFixture]
-[Category("Features")]
+[Category("Contracts")]
 internal class CatalogContractEndToEndTest
 {
     private const string FakeAssemblyName = "fake0123456789";

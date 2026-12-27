@@ -14,6 +14,7 @@ using NUnit.Framework;
 // - Completed.Run(string): the precondition value is not null, and the postcondition result >= 0.
 // - Completed.Value: the precondition value >= 0 of the set accessor.
 // - Completing.ReplacePreconditions(string): the contract of Completed.Run, with the precondition value.Length > 0.
+// - Completing.RemovePreconditions(string): the contract of Completed.Run, with the precondition true.
 // - Completing.AddPostcondition(string): the contract of Completed.Run, with the postcondition result < 100.
 [TestFixture]
 internal partial class CatalogClauseTest
@@ -27,6 +28,9 @@ internal partial class CatalogClauseTest
     [TestCase(CompletedDeclaration, "_ = new Completed().Run(string.Empty);", "requires (p >= 0);ensures result.Normal? ==> ((result.value >= 0))", TestName = "A postcondition, and a null test that always holds")]
     [TestCase(CompletedDeclaration + "public class Completing { public int ReplacePreconditions(string value) => 0; }", "_ = new Completing().ReplacePreconditions(\"a\");", "requires (p.m() > 0);ensures result.Normal? ==> ((result.value >= 0))", TestName = "A property of a parameter")]
     [TestCase("public class Throwing { public virtual void Run(int value) { } } public class Derived : Throwing { public override void Run(int number) { } }", "new Derived().Run(1);", "requires (p > 0)", TestName = "An override")]
+    [TestCase("public class Base { public virtual void Run(int number) { } } public class Throwing : Base { public override void Run(int value) { } }", "new Throwing().Run(1);", "", TestName = "A precondition that the overridden method doesn't have")]
+    [TestCase("public class Completed { public int Run(string? value) => 0; }", "_ = new Completed().Run(null);", "requires !(t.m(p, null));ensures result.Normal? ==> ((result.value >= 0))", TestName = "A null test of a nullable parameter")]
+    [TestCase(CompletedDeclaration + "public class Completing { public int RemovePreconditions(string value) => 0; }", "_ = new Completing().RemovePreconditions(string.Empty);", "ensures result.Normal? ==> ((result.value >= 0))", TestName = "A precondition that is a constant")]
     public void TestClauses(string declarations, string statement, string expected)
         => Assert.That(string.Join(';', GetClauses(Translate(declarations, statement))), Is.EqualTo(expected));
 
@@ -65,7 +69,7 @@ internal partial class CatalogClauseTest
         Assert.That(GetClauses(Result), Is.Empty);
     }
 
-    [GeneratedRegex("([mp])_[0-9a-f]{16}")]
+    [GeneratedRegex("([mpt])_[0-9a-f]{16}")]
     private static partial Regex NamePattern { get; }
 
     private static TranslationResult Translate(string declarations, string statement, ReportDiagnostic generalOption = ReportDiagnostic.Default, FrameworkDescription? framework = null)

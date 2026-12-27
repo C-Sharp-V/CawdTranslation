@@ -11,7 +11,7 @@ using NUnit.Framework;
 // These tests translate classes with invariants over mutable state, and verify them with Dafny: the programs that keep their invariants are verified, and those
 // that break them are not.
 [TestFixture]
-[Category("Features")]
+[Category("Contracts")]
 internal class MutableInvariantEndToEndTest
 {
     private const string AssertionError = "assertion might not hold";

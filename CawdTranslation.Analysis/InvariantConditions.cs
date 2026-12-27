@@ -206,12 +206,9 @@ internal sealed class InvariantConditions(SourceCompilations sources, MethodAnal
 
     private void CheckInvariantValidity(SemanticModel model, BoundInvariant invariant, EqualsValueClauseSyntax clause, out bool isMutable)
     {
-        SyntaxNode Statement = (SyntaxNode?)clause.FirstAncestorOrSelf<BlockSyntax>() ?? clause;
         Location AttributeLocation = invariant.Attribute.GetLocation();
-        bool HasError = model.GetDiagnostics(Statement.Span).Any(p => p.Severity == DiagnosticSeverity.Error && !p.IsWarningAsError) ||
-                        clause.Value.DescendantNodesAndSelf().Any(p => ContractConditions.HasSideEffect(p) || p is BaseExpressionSyntax);
 
-        if (HasError)
+        if (HasError(model, clause))
             throw UnsupportedException.Create(UnsupportedCode.InvalidContractTag, $"The condition {invariant.Text} of the invariant tag of {invariant.Type.ToDisplayString()} is not valid.", AttributeLocation);
 
         if (analysis.FindHoistedPart(invariant.Operation, isEffectChecked: false) is IOperation HoistedPart)
@@ -219,14 +216,22 @@ internal sealed class InvariantConditions(SourceCompilations sources, MethodAnal
 
         isMutable = analysis.FindStatefulPart(invariant.Operation, member: null) is not null;
 
-        if (!isMutable || FindUnguardedPart(invariant.Operation, invariant.Type) is not IOperation Part)
-            return;
-
-        if (IsReadThroughThisOrStatic(Part))
-            throw UnsupportedException.Create(UnsupportedCode.InvalidContractTag, $"The condition {invariant.Text} of the invariant tag of {invariant.Type.ToDisplayString()} reads {Part.Syntax}, which can change after construction.", AttributeLocation);
-
-        throw UnsupportedException.Create(UnsupportedCode.InvariantReadsMutableState, $"The condition {invariant.Text} of the invariant tag of {invariant.Type.ToDisplayString()} reads mutable state through {Part.Syntax}.", AttributeLocation);
+        if (isMutable && FindUnguardedPart(invariant.Operation, invariant.Type) is IOperation Part)
+            throw CreateUnguardedPartException(invariant, Part);
     }
+
+    private static bool HasError(SemanticModel model, EqualsValueClauseSyntax clause)
+    {
+        SyntaxNode Statement = (SyntaxNode?)clause.FirstAncestorOrSelf<BlockSyntax>() ?? clause;
+
+        return model.GetDiagnostics(Statement.Span).Any(p => p.Severity == DiagnosticSeverity.Error && !p.IsWarningAsError) ||
+               clause.Value.DescendantNodesAndSelf().Any(p => ContractConditions.HasSideEffect(p) || p is BaseExpressionSyntax);
+    }
+
+    private static UnsupportedException CreateUnguardedPartException(BoundInvariant invariant, IOperation part)
+        => IsReadThroughThisOrStatic(part)
+            ? UnsupportedException.Create(UnsupportedCode.InvalidContractTag, $"The condition {invariant.Text} of the invariant tag of {invariant.Type.ToDisplayString()} reads {part.Syntax}, which can change after construction.", invariant.Attribute.GetLocation())
+            : UnsupportedException.Create(UnsupportedCode.InvariantReadsMutableState, $"The condition {invariant.Text} of the invariant tag of {invariant.Type.ToDisplayString()} reads mutable state through {part.Syntax}.", invariant.Attribute.GetLocation());
 
     // The first part of a condition that reads mutable state other than the guarded state of the class that declares the tag.
     private IOperation? FindUnguardedPart(IOperation operation, INamedTypeSymbol type)

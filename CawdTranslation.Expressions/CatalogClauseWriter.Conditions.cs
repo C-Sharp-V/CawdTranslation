@@ -22,6 +22,13 @@ internal sealed partial class CatalogClauseWriter
         [BinaryOperatorKind.NotEquals] = "!=",
     };
 
+    private static readonly Dictionary<BinaryOperatorKind, string> ArithmeticTable = new()
+    {
+        [BinaryOperatorKind.Add] = "+",
+        [BinaryOperatorKind.Subtract] = "-",
+        [BinaryOperatorKind.Multiply] = "*",
+    };
+
     private static IEnumerable<IOperation> GetConjuncts(IOperation operation)
         => operation is IBinaryOperation { OperatorKind: BinaryOperatorKind.ConditionalAnd } And ? GetConjuncts(And.LeftOperand).Concat(GetConjuncts(And.RightOperand)) : [operation];
 
@@ -51,24 +58,32 @@ internal sealed partial class CatalogClauseWriter
 
         foreach (IOperation Part in GetEvaluatedParts(operation))
         {
-            string Reason = Part switch
-            {
-                IBinaryOperation { OperatorKind: BinaryOperatorKind.Divide or BinaryOperatorKind.Remainder } => "a division can fail",
-                IArrayElementReferenceOperation or IImplicitIndexerReferenceOperation => "an element access can fail",
-                IConversionOperation Conversion when IsNarrowing(Conversion) => "a conversion can overflow",
-                IParameterReferenceOperation Parameter when IsNullableOnlyInSignature(Parameter.Parameter, signature, condition) => $"the parameter {Parameter.Parameter.Name} can be null in the method that it overrides or implements",
-                _ when GetCalledMethod(Part) is IMethodSymbol Called => FindCallObstacle(Called, method, condition, IsFunction),
-                _ => string.Empty,
-            };
+            string Reason = FindPartObstacle(Part, signature, condition);
+
+            if (Reason.Length == 0 && GetCalledMethod(Part) is IMethodSymbol Called)
+                Reason = FindCallObstacle(Called, method, condition, IsFunction);
 
             if (Reason.Length > 0)
                 return Reason;
         }
 
-        return analysis.FindHoistedPart(operation, isEffectChecked: false) is IOperation Hoisted ? $"{Hoisted.Syntax} calls a method" :
-               IsFunction && MethodAnalysis.IsStateFreeAccessor(method) && analysis.FindStatefulPart(operation, member: null) is IOperation Stateful ? $"{Stateful.Syntax} reads mutable state" :
-               string.Empty;
+        return FindStateObstacle(operation, method, IsFunction);
     }
+
+    private string FindStateObstacle(IOperation operation, IMethodSymbol method, bool isFunction)
+        => analysis.FindHoistedPart(operation, isEffectChecked: false) is IOperation Hoisted ? $"{Hoisted.Syntax} calls a method" :
+           isFunction && MethodAnalysis.IsStateFreeAccessor(method) && analysis.FindStatefulPart(operation, member: null) is IOperation Stateful ? $"{Stateful.Syntax} reads mutable state" :
+           string.Empty;
+
+    private static string FindPartObstacle(IOperation part, IMethodSymbol signature, CatalogCondition condition)
+        => part switch
+        {
+            IBinaryOperation { OperatorKind: BinaryOperatorKind.Divide or BinaryOperatorKind.Remainder } => "a division can fail",
+            IArrayElementReferenceOperation or IImplicitIndexerReferenceOperation => "an element access can fail",
+            IConversionOperation Conversion when IsNarrowing(Conversion) => "a conversion can overflow",
+            IParameterReferenceOperation Parameter when IsNullableOnlyInSignature(Parameter.Parameter, signature, condition) => $"the parameter {Parameter.Parameter.Name} can be null in the method that it overrides or implements",
+            _ => string.Empty,
+        };
 
     // Functions whose clauses call each other don't terminate for Dafny, so a function only calls framework functions, and itself in a postcondition.
     private string FindCallObstacle(IMethodSymbol called, IMethodSymbol method, CatalogCondition condition, bool isFunction)
@@ -133,13 +148,14 @@ internal sealed partial class CatalogClauseWriter
         }
     }
 
-    // The value of an integer expression as a Dafny int. An implicit conversion between integer types keeps the value.
+    // An implicit conversion between integer types keeps the value.
+    private static IOperation StripValueConversions(IOperation operation)
+        => operation is IConversionOperation { IsImplicit: true, OperatorMethod: null, ConstantValue.HasValue: false } Conversion ? StripValueConversions(Conversion.Operand) : operation;
+
+    // The value of an integer expression as a Dafny int.
     private void WriteExact(DafnyWriter writer, IOperation operation)
     {
-        IOperation Operation = operation;
-
-        while (Operation is IConversionOperation { IsImplicit: true, OperatorMethod: null } Conversion && !Operation.ConstantValue.HasValue)
-            Operation = Conversion.Operand;
+        IOperation Operation = StripValueConversions(operation);
 
         if (Operation.Type is not ITypeSymbol Type || !TypeRules.IsNumericSource(Type))
             throw CreateInexactException(operation);
@@ -152,11 +168,9 @@ internal sealed partial class CatalogClauseWriter
         }
         else if (Operation is IBinaryOperation Binary)
         {
-            string Operator = Binary.OperatorKind == BinaryOperatorKind.Add ? "+" : Binary.OperatorKind == BinaryOperatorKind.Subtract ? "-" : "*";
-
             writer.Write("(", Counterpart.Approximate);
             WriteExact(writer, Binary.LeftOperand);
-            writer.WriteText($" {Operator} ", Counterpart.Approximate);
+            writer.WriteText($" {ArithmeticTable[Binary.OperatorKind]} ", Counterpart.Approximate);
             WriteExact(writer, Binary.RightOperand);
             writer.Write(")", Counterpart.Approximate);
         }

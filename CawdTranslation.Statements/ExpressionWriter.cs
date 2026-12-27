@@ -410,14 +410,9 @@ internal sealed class ExpressionWriter(DafnyNames names, MethodAnalysis analysis
     // An identity or reference conversion adds nothing, and an implicit numeric conversion adds (<<expression>> as <<type>>).
     private void WriteConversion(DafnyWriter writer, IConversionOperation conversion)
     {
-        CommonConversion Conversion = conversion.Conversion;
-        ITypeSymbol? Source = conversion.Operand.Type;
-        ITypeSymbol? Destination = conversion.Type;
-        Location ConversionLocation = conversion.Syntax.GetLocation();
-
         // A union conversion calls a constructor of the union, which is an operator method of the conversion.
-        if (Conversion.IsUnion)
-            throw UnsupportedException.Create(UnsupportedCode.UnionType, $"The union {Destination?.ToDisplayString()} is not supported.", ConversionLocation);
+        if (conversion.Conversion.IsUnion)
+            throw UnsupportedException.Create(UnsupportedCode.UnionType, $"The union {conversion.Type?.ToDisplayString()} is not supported.", conversion.Syntax.GetLocation());
 
         if (conversion.OperatorMethod is IMethodSymbol ConversionMethod)
         {
@@ -431,64 +426,105 @@ internal sealed class ExpressionWriter(DafnyNames names, MethodAnalysis analysis
             return;
         }
 
+        WriteImplicitConversion(writer, conversion);
+    }
+
+    private void WriteImplicitConversion(DafnyWriter writer, IConversionOperation conversion)
+    {
+        ITypeSymbol? Source = conversion.Operand.Type;
+        ITypeSymbol? Destination = conversion.Type;
+        Location ConversionLocation = conversion.Syntax.GetLocation();
+
         if (conversion.Operand is IInterpolatedStringOperation && Destination?.SpecialType != SpecialType.System_String)
             throw UnsupportedException.Create(UnsupportedCode.InterpolatedString, $"The interpolated string {conversion.Operand.Syntax} is converted to {Destination?.ToDisplayString()}.", ConversionLocation);
 
-        if (Conversion.IsIdentity || (Source is not null && Destination is not null && IsSameIgnoringTupleNames(Source, Destination)))
+        if (IsSameValue(conversion))
         {
-            if (Source is not null && Destination is not null && conversions.HasDifferentNestedAnnotations(Source, Destination, ConversionLocation))
-                throw UnsupportedException.Create(UnsupportedCode.NullableAnnotationConversion, $"The value {conversion.Operand.Syntax} is converted from {Source.ToDisplayString()} to {Destination.ToDisplayString()}, which differ in the nullable annotations of their type arguments or elements.", ConversionLocation);
-
+            CheckNestedAnnotations(conversion);
             valueWriter.WriteValue(writer, conversion.Operand);
         }
-        else if (Conversion.IsReference && Source is not null && Destination is not null)
-        {
-            if (Source.SpecialType == SpecialType.System_String && Destination.SpecialType != SpecialType.System_String)
-                throw UnsupportedException.Create(UnsupportedCode.StringConversion, $"The string {conversion.Operand.Syntax} is converted to {Destination.ToDisplayString()}.", ConversionLocation);
-
-            if (IsVarianceConversion(Source, Destination))
-                throw UnsupportedException.Create(UnsupportedCode.VarianceConversion, $"The value {conversion.Operand.Syntax} is converted from {Source.ToDisplayString()} to {Destination.ToDisplayString()}, which relies on variance.", ConversionLocation);
-
-            if (Source is IArrayTypeSymbol && Destination is not IArrayTypeSymbol)
-                throw UnsupportedException.Create(UnsupportedCode.ArrayConversion, $"The array {conversion.Operand.Syntax} is converted to {Destination.ToDisplayString()}.", ConversionLocation);
-
-            if (Source is IArrayTypeSymbol && Destination is IArrayTypeSymbol)
-                throw UnsupportedException.Create(UnsupportedCode.VarianceConversion, $"The array {conversion.Operand.Syntax} is converted to {Destination.ToDisplayString()}, which relies on array covariance.", ConversionLocation);
-
-            if (Destination.SpecialType == SpecialType.System_Object)
-                throw UnsupportedException.Create(UnsupportedCode.UnsupportedType, "The type object is not supported.", ConversionLocation, Destination);
-
-            conversions.CheckFollowedBase(Destination, Source, $"The value {conversion.Operand.Syntax}", ConversionLocation);
-            valueWriter.WriteValue(writer, conversion.Operand);
-        }
-        else if (Conversion.IsNullable && Source is not null && Destination is not null && TypeRules.IsNullableOf(Destination, Source))
-        {
-            nullables.WriteHasValue(writer, conversion.Operand, Counterpart.Of(conversion.Syntax));
-        }
-        else if (Conversion.IsNumeric && Source is not null && Destination is not null && TypeRules.IsFloatType(Destination) && (TypeRules.IsNumericSource(Source) || TypeRules.IsFloatType(Source)))
-        {
-            floatingPoint.WriteToFloat(writer, conversion.Operand, Source, Destination, Counterpart.Of(conversion.Operand.Syntax));
-        }
-        else if (Conversion.IsNumeric && Source is not null && Destination is not null && TypeRules.IsNumericSource(Source) && TypeRules.IsIntegerType(Destination))
-        {
-            conversions.WriteNumericConversion(writer, p => valueWriter.WriteValue(p, conversion.Operand), Source, Destination, Counterpart.Of(conversion.Operand.Syntax));
-        }
-        else if (SpanWriter.IsSpanConversion(conversion))
-        {
-            spans.WriteSpanConversion(writer, conversion);
-        }
-        else if (OperationRules.IsCollectionStructureConversion(conversion) && Source is INamedTypeSymbol { TypeArguments: [ITypeSymbol SourceElement] } Structure && Destination is INamedTypeSymbol { TypeArguments: [ITypeSymbol DestinationElement] })
-        {
-            if (conversions.GetDafnyTypeText(SourceElement, ConversionLocation) != conversions.GetDafnyTypeText(DestinationElement, ConversionLocation))
-                throw UnsupportedException.Create(UnsupportedCode.NullableAnnotationConversion, $"The value {conversion.Operand.Syntax} is converted from {Source.ToDisplayString()} to {Destination.ToDisplayString()}, which differ in the nullable annotations of their type arguments or elements.", ConversionLocation);
-
-            collections.WriteStructureConversion(writer, conversion, Structure, Destination);
-        }
-        else
+        else if (Source is null || Destination is null || !TryWriteChangedType(writer, conversion, Source, Destination))
         {
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedExpression, $"The conversion of {conversion.Operand.Syntax} from {Source?.ToDisplayString()} to {Destination?.ToDisplayString()} is not supported.", ConversionLocation);
         }
     }
+
+    private static bool IsSameValue(IConversionOperation conversion)
+        => conversion.Conversion.IsIdentity ||
+           (conversion is { Operand.Type: ITypeSymbol Source, Type: ITypeSymbol Destination } && IsSameIgnoringTupleNames(Source, Destination));
+
+    private void CheckNestedAnnotations(IConversionOperation conversion)
+    {
+        if (conversion is { Operand.Type: ITypeSymbol Source, Type: ITypeSymbol Destination } && conversions.HasDifferentNestedAnnotations(Source, Destination, conversion.Syntax.GetLocation()))
+            throw CreateNestedAnnotationException(conversion, Source, Destination);
+    }
+
+    // Writes an implicit conversion between two different types, if it is supported.
+    private bool TryWriteChangedType(DafnyWriter writer, IConversionOperation conversion, ITypeSymbol source, ITypeSymbol destination)
+    {
+        CommonConversion Conversion = conversion.Conversion;
+
+        if (Conversion.IsReference)
+            WriteReferenceConversion(writer, conversion, source, destination);
+        else if (Conversion.IsNullable && TypeRules.IsNullableOf(destination, source))
+            nullables.WriteHasValue(writer, conversion.Operand, Counterpart.Of(conversion.Syntax));
+        else if (Conversion.IsNumeric && TypeRules.IsFloatType(destination) && (TypeRules.IsNumericSource(source) || TypeRules.IsFloatType(source)))
+            floatingPoint.WriteToFloat(writer, conversion.Operand, source, destination, Counterpart.Of(conversion.Operand.Syntax));
+        else if (Conversion.IsNumeric && TypeRules.IsNumericSource(source) && TypeRules.IsIntegerType(destination))
+            conversions.WriteNumericConversion(writer, p => valueWriter.WriteValue(p, conversion.Operand), source, destination, Counterpart.Of(conversion.Operand.Syntax));
+        else if (SpanWriter.IsSpanConversion(conversion))
+            spans.WriteSpanConversion(writer, conversion);
+        else
+            return TryWriteStructureConversion(writer, conversion, source, destination);
+
+        return true;
+    }
+
+    private void WriteReferenceConversion(DafnyWriter writer, IConversionOperation conversion, ITypeSymbol source, ITypeSymbol destination)
+    {
+        Location ConversionLocation = conversion.Syntax.GetLocation();
+
+        if (source.SpecialType == SpecialType.System_String && destination.SpecialType != SpecialType.System_String)
+            throw UnsupportedException.Create(UnsupportedCode.StringConversion, $"The string {conversion.Operand.Syntax} is converted to {destination.ToDisplayString()}.", ConversionLocation);
+
+        if (IsVarianceConversion(source, destination))
+            throw UnsupportedException.Create(UnsupportedCode.VarianceConversion, $"The value {conversion.Operand.Syntax} is converted from {source.ToDisplayString()} to {destination.ToDisplayString()}, which relies on variance.", ConversionLocation);
+
+        if (source is IArrayTypeSymbol)
+        {
+            throw destination is IArrayTypeSymbol
+                ? UnsupportedException.Create(UnsupportedCode.VarianceConversion, $"The array {conversion.Operand.Syntax} is converted to {destination.ToDisplayString()}, which relies on array covariance.", ConversionLocation)
+                : UnsupportedException.Create(UnsupportedCode.ArrayConversion, $"The array {conversion.Operand.Syntax} is converted to {destination.ToDisplayString()}.", ConversionLocation);
+        }
+
+        if (destination.SpecialType == SpecialType.System_Object)
+            throw UnsupportedException.Create(UnsupportedCode.UnsupportedType, "The type object is not supported.", ConversionLocation, destination);
+
+        conversions.CheckFollowedBase(destination, source, $"The value {conversion.Operand.Syntax}", ConversionLocation);
+        valueWriter.WriteValue(writer, conversion.Operand);
+    }
+
+    // Writes the conversion of a collection that is a structure, such as ImmutableArray<T>, to a collection interface.
+    private bool TryWriteStructureConversion(DafnyWriter writer, IConversionOperation conversion, ITypeSymbol source, ITypeSymbol destination)
+    {
+        Location ConversionLocation = conversion.Syntax.GetLocation();
+
+        if (!OperationRules.IsCollectionStructureConversion(conversion) ||
+            source is not INamedTypeSymbol { TypeArguments: [ITypeSymbol SourceElement] } Structure ||
+            destination is not INamedTypeSymbol { TypeArguments: [ITypeSymbol DestinationElement] })
+        {
+            return false;
+        }
+
+        if (conversions.GetDafnyTypeText(SourceElement, ConversionLocation) != conversions.GetDafnyTypeText(DestinationElement, ConversionLocation))
+            throw CreateNestedAnnotationException(conversion, source, destination);
+
+        collections.WriteStructureConversion(writer, conversion, Structure, destination);
+        return true;
+    }
+
+    private static UnsupportedException CreateNestedAnnotationException(IConversionOperation conversion, ITypeSymbol source, ITypeSymbol destination)
+        => UnsupportedException.Create(UnsupportedCode.NullableAnnotationConversion, $"The value {conversion.Operand.Syntax} is converted from {source.ToDisplayString()} to {destination.ToDisplayString()}, which differ in the nullable annotations of their type arguments or elements.", conversion.Syntax.GetLocation());
 
     // Whether two types are the same, except for the names of the elements of their tuple types, at any depth, which Dafny tuples don't have: a tuple
     // literal conversion such as that of (string.Empty, 0), whose first element is named Empty, to (string Name, int Count) only changes the names.
