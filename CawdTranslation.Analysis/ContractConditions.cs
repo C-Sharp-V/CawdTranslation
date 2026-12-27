@@ -316,51 +316,46 @@ internal sealed class ContractConditions(SourceCompilations sources, ErrorRecove
 
     private static XmlTextAttributeSyntax? GetConditionAttribute(IMethodSymbol member, XmlNameSyntax name, SyntaxList<XmlAttributeSyntax> attributes, bool isPostcondition, IPropertySymbol? property)
     {
-        Location TagLocation = name.GetLocation();
         string TagName = isPostcondition ? PostconditionTagName : PreconditionTagName;
-        XmlAttributeSyntax? Condition = null;
-        XmlAttributeSyntax? Accessor = null;
-        bool HasCref = false;
 
-        foreach (XmlAttributeSyntax Attribute in attributes)
-        {
-            string AttributeName = Attribute.Name.Prefix is null ? Attribute.Name.LocalName.ValueText : string.Empty;
+        if (attributes.FirstOrDefault(p => !IsValidAttribute(p, isPostcondition)) is XmlAttributeSyntax Invalid)
+            throw UnsupportedException.Create(UnsupportedCode.InvalidContractTag, $"The {TagName} tag of {member.ToDisplayString()} has the attribute {Invalid.Name}, which is not valid.", Invalid.GetLocation());
 
-            if (AttributeName == ConditionAttributeName)
-            {
-                Condition = Attribute;
-                continue;
-            }
+        bool HasCref = attributes.Any(p => GetAttributeName(p) == CrefAttributeName);
 
-            if (AttributeName == AccessorAttributeName)
-            {
-                Accessor = Attribute;
-                continue;
-            }
+        if (attributes.LastOrDefault(p => GetAttributeName(p) == ConditionAttributeName) is not XmlTextAttributeSyntax TextCondition || (!isPostcondition && !HasCref))
+            throw UnsupportedException.Create(UnsupportedCode.InvalidContractTag, $"The {TagName} tag of {member.ToDisplayString()} is malformed: it has no condition{(isPostcondition ? string.Empty : " or no cref")} attribute.", name.GetLocation());
 
-            if (AttributeName != CrefAttributeName || isPostcondition)
-                throw UnsupportedException.Create(UnsupportedCode.InvalidContractTag, $"The {TagName} tag of {member.ToDisplayString()} has the attribute {Attribute.Name}, which is not valid.", Attribute.GetLocation());
-
-            HasCref = true;
-        }
-
-        if (Condition is not XmlTextAttributeSyntax TextCondition || (!isPostcondition && !HasCref))
-            throw UnsupportedException.Create(UnsupportedCode.InvalidContractTag, $"The {TagName} tag of {member.ToDisplayString()} is malformed: it has no condition{(isPostcondition ? string.Empty : " or no cref")} attribute.", TagLocation);
-
-        if (Accessor is null)
+        if (attributes.LastOrDefault(p => GetAttributeName(p) == AccessorAttributeName) is not XmlAttributeSyntax Accessor)
             return TextCondition;
 
         string Value = Accessor is XmlTextAttributeSyntax AccessorText ? string.Concat(AccessorText.TextTokens.Select(p => p.ValueText)) : string.Empty;
-        bool IsValid = property is not null &&
-                       ((Value == GetAccessorValue && property.GetMethod is not null) || (Value == SetAccessorValue && property.SetMethod is not null));
 
-        if (!IsValid)
+        if (!IsAccessorOf(property, Value))
             throw UnsupportedException.Create(UnsupportedCode.InvalidContractTag, $"The accessor attribute of the {TagName} tag of {member.ToDisplayString()} is not valid.", Accessor.GetLocation());
 
         bool IsGetter = member.MethodKind == MethodKind.PropertyGet;
 
         return Value == GetAccessorValue == IsGetter ? TextCondition : null;
     }
+
+    private static string GetAttributeName(XmlAttributeSyntax attribute)
+        => attribute.Name.Prefix is null ? attribute.Name.LocalName.ValueText : string.Empty;
+
+    private static bool IsValidAttribute(XmlAttributeSyntax attribute, bool isPostcondition)
+    {
+        string AttributeName = GetAttributeName(attribute);
+
+        return AttributeName is ConditionAttributeName or AccessorAttributeName || (AttributeName == CrefAttributeName && !isPostcondition);
+    }
+
+    private static bool IsAccessorOf(IPropertySymbol? property, string value)
+        => value switch
+        {
+            GetAccessorValue => property?.GetMethod is not null,
+            SetAccessorValue => property?.SetMethod is not null,
+            _ => false,
+        };
 
     // The return value of a method, or of a get accessor, or null for a member that has none.
     private static string? GetReturnTypeText(IMethodSymbol member, SyntaxNode declaration)

@@ -58,21 +58,12 @@ internal sealed partial class StatementWriter
         List<IPatternOperation> PatternList = [.. Case.Clauses.OfType<IPatternCaseClauseOperation>().Select(p => p.Pattern)];
         IPatternCaseClauseOperation? SingleClause = Case.Clauses.Length == 1 ? Case.Clauses[0] as IPatternCaseClauseOperation : null;
         IPatternOperation? SinglePattern = SingleClause?.Pattern;
-        IOperation? Guard = SingleClause?.Guard;
-        bool HasBindings = SinglePattern is not null && OperationRules.HasPatternVariables(SinglePattern);
 
         if (Case.Clauses.Length > 1 && PatternList.Any(OperationRules.HasPatternVariables))
             throw UnsupportedException.Create(UnsupportedCode.SwitchSectionVariables, "A switch section with several labels declares pattern variables.", Section.Labels[0].GetLocation());
 
         if (SinglePattern is not null)
-            foreach (IDeclarationPatternOperation Declaration in SinglePattern.DescendantsAndSelf().OfType<IDeclarationPatternOperation>())
-                if (Declaration.DeclaredSymbol is ILocalSymbol Local)
-                    hoister.DeclarePatternVariable(context, Local, Counterpart.Of(Declaration.Syntax));
-
-        if (SinglePattern is not null)
-            foreach (IRecursivePatternOperation Recursive in SinglePattern.DescendantsAndSelf().OfType<IRecursivePatternOperation>())
-                if (Recursive.DeclaredSymbol is ILocalSymbol Local)
-                    hoister.DeclarePatternVariable(context, Local, Counterpart.Of(Recursive.Syntax));
+            DeclareSectionVariables(context, SinglePattern);
 
         string Test = context.CreateTemporary();
         DafnyWriter Condition = new();
@@ -83,31 +74,8 @@ internal sealed partial class StatementWriter
         Writer.Write(";", LabelCounterpart);
         Writer.WriteLine();
 
-        if (HasBindings || Guard is not null)
-        {
-            Writer.WriteText($"if {Test}", LabelCounterpart);
-            Writer.WriteLine();
-            Writer.Write("{", LabelCounterpart);
-            Writer.WriteLine();
-            Writer.Indent();
-
-            if (SinglePattern is not null)
-                patterns.WritePatternBindings(Writer, SinglePattern, value, type);
-
-            if (Guard is not null)
-            {
-                DafnyWriter GuardValue = hoister.TranslateValue(context, Guard);
-
-                Writer.WriteText($"{Test} := ", LabelCounterpart);
-                Writer.Append(GuardValue);
-                Writer.Write(";", LabelCounterpart);
-                Writer.WriteLine();
-            }
-
-            Writer.Unindent();
-            Writer.Write("}", LabelCounterpart);
-            Writer.WriteLine();
-        }
+        if (SingleClause is not null)
+            WriteSectionBindings(context, SingleClause, Test, value, type, LabelCounterpart);
 
         Writer.WriteText($"if {Test}", LabelCounterpart);
         Writer.WriteLine();
@@ -125,6 +93,47 @@ internal sealed partial class StatementWriter
             Writer.Write("}", LabelCounterpart);
             Writer.WriteLine();
         }
+    }
+
+    private void DeclareSectionVariables(BodyContext context, IPatternOperation pattern)
+    {
+        foreach (IDeclarationPatternOperation Declaration in pattern.DescendantsAndSelf().OfType<IDeclarationPatternOperation>())
+            if (Declaration.DeclaredSymbol is ILocalSymbol Local)
+                hoister.DeclarePatternVariable(context, Local, Counterpart.Of(Declaration.Syntax));
+
+        foreach (IRecursivePatternOperation Recursive in pattern.DescendantsAndSelf().OfType<IRecursivePatternOperation>())
+            if (Recursive.DeclaredSymbol is ILocalSymbol Local)
+                hoister.DeclarePatternVariable(context, Local, Counterpart.Of(Recursive.Syntax));
+    }
+
+    // if <<test>> { <<bindings>> <<test>> := <<guard>>; }, for a label with pattern variables or a guard.
+    private void WriteSectionBindings(BodyContext context, IPatternCaseClauseOperation clause, string test, DafnyWriter value, ITypeSymbol type, Counterpart counterpart)
+    {
+        if (!OperationRules.HasPatternVariables(clause.Pattern) && clause.Guard is null)
+            return;
+
+        DafnyWriter Writer = context.Writer;
+
+        Writer.WriteText($"if {test}", counterpart);
+        Writer.WriteLine();
+        Writer.Write("{", counterpart);
+        Writer.WriteLine();
+        Writer.Indent();
+        patterns.WritePatternBindings(Writer, clause.Pattern, value, type);
+
+        if (clause.Guard is not null)
+        {
+            DafnyWriter GuardValue = hoister.TranslateValue(context, clause.Guard);
+
+            Writer.WriteText($"{test} := ", counterpart);
+            Writer.Append(GuardValue);
+            Writer.Write(";", counterpart);
+            Writer.WriteLine();
+        }
+
+        Writer.Unindent();
+        Writer.Write("}", counterpart);
+        Writer.WriteLine();
     }
 
     private static bool IsDefaultCase(ISwitchCaseOperation switchCase)

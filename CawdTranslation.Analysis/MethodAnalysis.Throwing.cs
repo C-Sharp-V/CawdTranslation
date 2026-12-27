@@ -29,50 +29,80 @@ internal sealed partial class MethodAnalysis
     {
         IMethodSymbol Method = method.OriginalDefinition;
 
-        if (ThrowTable.TryGetValue(Method, out bool Cached))
-            return Cached;
+        return ThrowTable.TryGetValue(Method, out bool Cached) ? Cached :
+               TryGetSpecialThrow(Method, out bool Special) || TryGetDeclaredThrow(Method, out Special) ? Remember(Method, Special) :
+               AnalyzeThrow(Method);
+    }
+
+    // The methods whose rule doesn't depend on a declaration of the compilation.
+    private bool TryGetSpecialThrow(IMethodSymbol method, out bool canThrow)
+    {
+        canThrow = false;
 
         // The Invoke method of a delegate type cannot throw, since a closure cannot (see the Closures section).
-        if (Method.MethodKind == MethodKind.DelegateInvoke && TypeRules.IsClosureType(Method.ContainingType))
-            return Remember(Method, false);
+        if (method.MethodKind == MethodKind.DelegateInvoke && TypeRules.IsClosureType(method.ContainingType))
+            return true;
 
         // ToFrozenDictionary throws for two equal keys, which a precondition cannot exclude, since the comparer is not known to Dafny.
-        if (LinqRules.IsFrozenCreation(Method))
-            return Remember(Method, Method.Name == LinqRules.ToFrozenDictionaryName);
-
-        // A method of another compilation of the list is decided by its source, and a method declared in the framework by its contract.
-        if (!sources.IsOwnSource(Method))
+        if (LinqRules.IsFrozenCreation(method))
         {
-            IMethodSymbol Resolved = members.ResolveMember(Method, Location.None).OriginalDefinition;
-
-            return Remember(Method, Resolved.DeclaringSyntaxReferences.IsEmpty ? catalog.FrameworkMethodCanThrow(Resolved) : CanThrow(Resolved));
+            canThrow = method.Name == LinqRules.ToFrozenDictionaryName;
+            return true;
         }
 
-        IMethodSymbol Root = names.GetRootMethod(Method);
+        if (sources.IsOwnSource(method))
+            return false;
+
+        // A method of another compilation of the list is decided by its source, and a method declared in the framework by its contract.
+        IMethodSymbol Resolved = members.ResolveMember(method, Location.None).OriginalDefinition;
+
+        canThrow = Resolved.DeclaringSyntaxReferences.IsEmpty ? catalog.FrameworkMethodCanThrow(Resolved) : CanThrow(Resolved);
+        return true;
+    }
+
+    // The methods of the compilation whose rule doesn't depend on their body.
+    private bool TryGetDeclaredThrow(IMethodSymbol method, out bool canThrow)
+    {
+        IMethodSymbol Root = names.GetRootMethod(method);
+        bool IsRoot = SymbolEqualityComparer.Default.Equals(Root, method);
 
         // A root method without source that is declared, in the framework, in an external type or in another compilation of the list, decides with its own rule, so
         // that the methods that override or implement it have its Dafny signature. A root method that the framework excludes doesn't constrain them.
-        if (Root.DeclaringSyntaxReferences.IsEmpty && (framework.IsDeclaredMethod(Root) || members.IsDeclaredExternalMethod(Root) || sources.TryResolve(Root.ContainingType, out _)))
-            return Remember(Method, CanThrow(Root));
+        if (IsDeclaredWithoutSource(Root))
+        {
+            canThrow = CanThrow(Root);
+            return true;
+        }
 
         // A generated method can throw, unless it overrides or implements a method whose rule gives it its Dafny signature.
-        if (excluded.IsGeneratedMember(Method))
-            return Remember(Method, SymbolEqualityComparer.Default.Equals(Root, Method) || CanThrow(Root));
+        if (excluded.IsGeneratedMember(method))
+        {
+            canThrow = IsRoot || CanThrow(Root);
+            return true;
+        }
 
         // An unverified method can throw unless it has the <nothrow> tag, with the same exception for a method that overrides or implements another.
-        if (excluded.IsUnverifiedMember(Method))
-            return Remember(Method, SymbolEqualityComparer.Default.Equals(Root, Method) ? !HasNoThrowTag(Method) : CanThrow(Root));
+        if (excluded.IsUnverifiedMember(method))
+        {
+            canThrow = IsRoot ? !HasNoThrowTag(method) : CanThrow(Root);
+            return true;
+        }
 
         // A pure method is a function, which cannot throw.
-        if (HasNoThrowTag(Root) || IsPureMethod(Method))
-            return Remember(Method, false);
+        bool IsNoThrow = HasNoThrowTag(Root) || IsPureMethod(method);
 
-        if (Root.IsAbstract || Root.ContainingType.TypeKind == TypeKind.Interface || Root.IsVirtual)
-            return Remember(Method, true);
+        canThrow = !IsNoThrow;
+        return IsNoThrow || Root.IsAbstract || Root.ContainingType.TypeKind == TypeKind.Interface || Root.IsVirtual;
+    }
 
+    private bool IsDeclaredWithoutSource(IMethodSymbol root)
+        => root.DeclaringSyntaxReferences.IsEmpty && (framework.IsDeclaredMethod(root) || members.IsDeclaredExternalMethod(root) || sources.TryResolve(root.ContainingType, out _));
+
+    private bool AnalyzeThrow(IMethodSymbol method)
+    {
         // A set of methods that call each other, and that have no other reason to throw, cannot throw: a method being analyzed is assumed not to throw,
         // and a result that relies on this assumption is not remembered, except for the method whose analysis started it.
-        if (!ThrowInProgressSet.Add(Method))
+        if (!ThrowInProgressSet.Add(method))
         {
             IsThrowAnalysisTentative = true;
             return false;
@@ -84,7 +114,7 @@ internal sealed partial class MethodAnalysis
         // The analysis can be abandoned by an unsupported feature, and the translation then resumes.
         try
         {
-            Result = BodyCanThrow(Method);
+            Result = BodyCanThrow(method);
         }
         catch (UnsupportedException)
         {
@@ -95,11 +125,11 @@ internal sealed partial class MethodAnalysis
         }
         finally
         {
-            _ = ThrowInProgressSet.Remove(Method);
+            _ = ThrowInProgressSet.Remove(method);
         }
 
         if (IsOutermost || !IsThrowAnalysisTentative)
-            ThrowTable[Method] = Result;
+            ThrowTable[method] = Result;
 
         if (IsOutermost)
             IsThrowAnalysisTentative = false;
