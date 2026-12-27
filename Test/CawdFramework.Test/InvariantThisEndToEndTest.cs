@@ -10,7 +10,7 @@ using NUnit.Framework;
 
 // These tests translate instance members that rely on the invariant of their own instance, and verify them with Dafny.
 [TestFixture]
-[Category("Features")]
+[Category("Contracts")]
 internal class InvariantThisEndToEndTest
 {
     [Test]

@@ -11,7 +11,7 @@ using NUnit.Framework;
 // These tests translate constructors that check their arguments before assigning readonly members, and preconditions that compare a value with null, and verify
 // them with Dafny.
 [TestFixture]
-[Category("Features")]
+[Category("Contracts")]
 internal class FirstPhaseGuardEndToEndTest
 {
     [Test]
