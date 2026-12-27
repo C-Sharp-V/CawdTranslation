@@ -153,84 +153,101 @@ internal sealed class GeneratedDeclarationWriter(FrameworkDescription framework,
     /// not supported.</exception>
     public void WriteGeneratedMethod(DafnyWriter writer, IMethodSymbol member, IMethodSymbol signature, bool isRedeclaration, bool isSignatureOnly = false)
     {
-        IMethodSymbol method = member.OriginalDefinition;
+        IMethodSymbol Method = member.OriginalDefinition;
 
-        if (method.MethodKind is MethodKind.UserDefinedOperator or MethodKind.Conversion)
-            throw UnsupportedException.Create(UnsupportedCode.UserDefinedOperator, $"The user-defined operator {method.ToDisplayString()} is not supported.", Location.None);
-
-        if (method.MethodKind == MethodKind.ExplicitInterfaceImplementation)
-            throw UnsupportedException.Create(UnsupportedCode.ExplicitInterfaceImplementation, $"The explicit interface implementation {method.ToDisplayString()} is not supported.", Location.None);
-
-        if (DeclarationRules.IsExtensionMember(method))
-        {
-            WriteGeneratedExtensionMember(writer, method);
-            return;
-        }
+        CheckGeneratedMethodKind(Method);
 
         // A getter of an external type is assumed to have no effect, and is declared as a function.
-        if (analysis.IsExternalGetterAccessor(method))
-        {
-            WriteExternalGetterFunction(writer, method, signature, isRedeclaration, isSignatureOnly ? CatalogClauses.Empty : GetCatalogClauses(member, signature, isThrowing: false));
-            return;
-        }
-
-        INamedTypeSymbol Type = method.ContainingType;
-        bool IsConstructor = method.MethodKind == MethodKind.Constructor;
-        bool IsStructureConstructor = IsConstructor && Type.TypeKind == TypeKind.Struct;
-        bool IsThrowing = !IsConstructor && (excluded.IsExcludedMember(method) ? analysis.CanThrow(method) : catalog.FrameworkMethodCanThrow(method));
-        CatalogClauses Clauses = isSignatureOnly || excluded.IsExcludedMember(method) ? CatalogClauses.Empty : GetCatalogClauses(member, signature, IsThrowing);
-
-        if (IsConstructor && !IsStructureConstructor)
-        {
-            writer.WriteText($"constructor {{:axiom}} {names.GetName(IdentifierKind.Constructor, Identifiers.GetMemberId(method), Type.Name, Location.None)}", Counterpart.Approximate);
-        }
+        if (DeclarationRules.IsExtensionMember(Method))
+            WriteGeneratedExtensionMember(writer, Method);
+        else if (analysis.IsExternalGetterAccessor(Method))
+            WriteExternalGetterFunction(writer, Method, signature, isRedeclaration, isSignatureOnly ? CatalogClauses.Empty : GetCatalogClauses(member, signature, isThrowing: false));
         else
-        {
-            string Name = IsStructureConstructor
-                ? names.GetName(IdentifierKind.Constructor, Identifiers.GetMemberId(method), Type.Name, Location.None)
-                : names.GetName(IdentifierKind.Method, Identifiers.GetSignature(names.GetRootMethod(method)), method.Name, Location.None);
+            WriteGeneratedMethodOrConstructor(writer, member, signature, isRedeclaration, isSignatureOnly);
+    }
 
-            writer.WriteText(method.IsStatic || IsStructureConstructor ? "static method " : "method ", Counterpart.Approximate);
+    private void WriteGeneratedMethodOrConstructor(DafnyWriter writer, IMethodSymbol member, IMethodSymbol signature, bool isRedeclaration, bool isSignatureOnly)
+    {
+        IMethodSymbol Method = member.OriginalDefinition;
+        bool IsConstructor = Method.MethodKind == MethodKind.Constructor;
+        bool IsThrowing = !IsConstructor && CanGeneratedMethodThrow(Method);
+        CatalogClauses Clauses = isSignatureOnly || excluded.IsExcludedMember(Method) ? CatalogClauses.Empty : GetCatalogClauses(member, signature, IsThrowing);
 
-            // A static method without body that has postconditions, which are trusted, is an axiom.
-            bool IsAxiom = isRedeclaration || (method.IsStatic && (excluded.IsTrustedUnverifiedMember(method) || !Clauses.Ensures.IsEmpty));
+        if (IsConstructor)
+            WriteGeneratedConstructorName(writer, Method, isRedeclaration);
+        else
+            WriteGeneratedMethodName(writer, Method, isRedeclaration, !Clauses.Ensures.IsEmpty);
 
-            writer.WriteText(IsAxiom ? $"{{:axiom}} {Name}" : Name, Counterpart.Approximate);
-        }
+        if (excluded.IsExcludedMember(Method))
+            CheckInterfaceSequences(Method);
 
-        if (excluded.IsExcludedMember(method))
-            CheckInterfaceSequences(method);
-
-        WriteGeneratedTypeParameters(writer, method.TypeParameters, IsConstructor ? null : analysis.GetNullableForms(method, Location.None));
+        WriteGeneratedTypeParameters(writer, Method.TypeParameters, IsConstructor ? null : analysis.GetNullableForms(Method, Location.None));
         types.WithNullableFormContext(signature, p =>
         {
-            WriteGeneratedParameters(writer, method, p);
+            WriteGeneratedParameters(writer, Method, p);
 
-            if (IsStructureConstructor)
-            {
-                writer.WriteText($" returns ({ContractConditions.ResultKeyword}: ", Counterpart.Approximate);
-                writer.Write(names.GetTypeName(Type, IdentifierKind.Datatype, Location.None), Counterpart.Approximate);
-                types.WriteOwnTypeArguments(writer, Type, Counterpart.Approximate);
-                writer.Write(")", Counterpart.Approximate);
-            }
-            else if (!IsConstructor)
-            {
+            if (IsConstructor)
+                WriteGeneratedConstructorReturns(writer, Method.ContainingType);
+            else
                 methodParts.WriteReturns(writer, TypeRules.GetResultType(p), DeclarationRules.GetReferenceParameters(p), Counterpart.Approximate, Location.None, IsThrowing);
-            }
         });
 
         writer.WriteLine();
 
         // The contracts of an unverified member are trusted: its preconditions are checked at each call, and its postconditions assumed.
-        if (excluded.IsTrustedUnverifiedMember(method))
+        if (excluded.IsTrustedUnverifiedMember(Method))
         {
-            contracts.WriteFrameWithContracts(writer, method, Counterpart.Approximate, IsThrowing);
+            contracts.WriteFrameWithContracts(writer, Method, Counterpart.Approximate, IsThrowing);
             return;
         }
 
         WriteClauses(writer, Clauses.Requires);
         WriteClauses(writer, [FrameClauseLine]);
         WriteClauses(writer, Clauses.Ensures);
+    }
+
+    private bool CanGeneratedMethodThrow(IMethodSymbol method)
+        => excluded.IsExcludedMember(method) ? analysis.CanThrow(method) : catalog.FrameworkMethodCanThrow(method);
+
+    private static void CheckGeneratedMethodKind(IMethodSymbol method)
+    {
+        if (method.MethodKind is MethodKind.UserDefinedOperator or MethodKind.Conversion)
+            throw UnsupportedException.Create(UnsupportedCode.UserDefinedOperator, $"The user-defined operator {method.ToDisplayString()} is not supported.", Location.None);
+
+        if (method.MethodKind == MethodKind.ExplicitInterfaceImplementation)
+            throw UnsupportedException.Create(UnsupportedCode.ExplicitInterfaceImplementation, $"The explicit interface implementation {method.ToDisplayString()} is not supported.", Location.None);
+    }
+
+    // The constructor of a structure is a static method that returns the value.
+    private void WriteGeneratedConstructorName(DafnyWriter writer, IMethodSymbol constructor, bool isRedeclaration)
+    {
+        string Name = names.GetName(IdentifierKind.Constructor, Identifiers.GetMemberId(constructor), constructor.ContainingType.Name, Location.None);
+
+        if (constructor.ContainingType.TypeKind == TypeKind.Struct)
+            writer.WriteText(isRedeclaration ? $"static method {{:axiom}} {Name}" : $"static method {Name}", Counterpart.Approximate);
+        else
+            writer.WriteText($"constructor {{:axiom}} {Name}", Counterpart.Approximate);
+    }
+
+    private void WriteGeneratedConstructorReturns(DafnyWriter writer, INamedTypeSymbol type)
+    {
+        if (type.TypeKind != TypeKind.Struct)
+            return;
+
+        writer.WriteText($" returns ({ContractConditions.ResultKeyword}: ", Counterpart.Approximate);
+        writer.Write(names.GetTypeName(type, IdentifierKind.Datatype, Location.None), Counterpart.Approximate);
+        types.WriteOwnTypeArguments(writer, type, Counterpart.Approximate);
+        writer.Write(")", Counterpart.Approximate);
+    }
+
+    // A static method without body that has postconditions, which are trusted, is an axiom.
+    private void WriteGeneratedMethodName(DafnyWriter writer, IMethodSymbol method, bool isRedeclaration, bool hasPostcondition)
+    {
+        string Name = names.GetName(IdentifierKind.Method, Identifiers.GetSignature(names.GetRootMethod(method)), method.Name, Location.None);
+        bool IsAxiom = isRedeclaration || (method.IsStatic && (excluded.IsTrustedUnverifiedMember(method) || hasPostcondition));
+
+        writer.WriteText(method.IsStatic ? "static method " : "method ", Counterpart.Approximate);
+        writer.WriteText(IsAxiom ? $"{{:axiom}} {Name}" : Name, Counterpart.Approximate);
     }
 
     // A generated or unverified member of an extension block is declared as its implementation method, a static method of the static class. Its contracts are

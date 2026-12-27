@@ -108,14 +108,7 @@ internal sealed class ArgumentWriter(MethodAnalysis analysis, TypeWriter types, 
         // The receiver of an extension member is the first argument of its implementation method, and is evaluated first.
         if (leadingValue is not null)
         {
-            recovery.WriteSibling(ref IsAbandoned, () =>
-            {
-                if (leadingParameter is not null && analysis.IsSequenceParameter(leadingParameter.OriginalDefinition))
-                    sequences.WriteSequenceArgument(writer, leadingValue, leadingParameter);
-                else
-                    valueWriter.WriteValue(writer, leadingValue);
-            });
-
+            recovery.WriteSibling(ref IsAbandoned, () => WriteLeadingValue(writer, leadingValue, leadingParameter));
             IsFirst = false;
         }
 
@@ -125,19 +118,13 @@ internal sealed class ArgumentWriter(MethodAnalysis analysis, TypeWriter types, 
             if (Argument.Parameter?.RefKind == RefKind.Out)
                 continue;
 
-            if (!IsFirst)
-                writer.WriteText(", ", counterpart);
-
-            IsFirst = false;
+            WriteSeparator(writer, counterpart, ref IsFirst);
             recovery.WriteSibling(ref IsAbandoned, () => WriteArgument(writer, Argument, HoistedTable));
         }
 
         foreach (IOperation Value in extraValues ?? [])
         {
-            if (!IsFirst)
-                writer.WriteText(", ", counterpart);
-
-            IsFirst = false;
+            WriteSeparator(writer, counterpart, ref IsFirst);
             recovery.WriteSibling(ref IsAbandoned, () => valueWriter.WriteValue(writer, Value));
         }
 
@@ -145,14 +132,27 @@ internal sealed class ArgumentWriter(MethodAnalysis analysis, TypeWriter types, 
 
         foreach (string Name in extraNames ?? [])
         {
-            if (!IsFirst)
-                writer.WriteText(", ", counterpart);
-
-            IsFirst = false;
+            WriteSeparator(writer, counterpart, ref IsFirst);
             writer.Write(Name, counterpart);
         }
 
         writer.Write(")", counterpart);
+    }
+
+    private static void WriteSeparator(DafnyWriter writer, Counterpart counterpart, ref bool isFirst)
+    {
+        if (!isFirst)
+            writer.WriteText(", ", counterpart);
+
+        isFirst = false;
+    }
+
+    private void WriteLeadingValue(DafnyWriter writer, IOperation value, IParameterSymbol? parameter)
+    {
+        if (parameter is not null && analysis.IsSequenceParameter(parameter.OriginalDefinition))
+            sequences.WriteSequenceArgument(writer, value, parameter);
+        else
+            valueWriter.WriteValue(writer, value);
     }
 
     /// <summary>
