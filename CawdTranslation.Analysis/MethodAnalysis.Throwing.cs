@@ -170,24 +170,38 @@ internal sealed partial class MethodAnalysis
             SemanticModel Model = sources.GetSemanticModel(Declaration.SyntaxTree);
 
             // The bodies of local functions and lambdas are analyzed when they are called.
-            foreach (SyntaxNode Node in Declaration.DescendantNodes(p => p == Declaration || p is not (LocalFunctionStatementSyntax or AnonymousFunctionExpressionSyntax) || LinqRules.IsLinqLambda(p, Model)))
-            {
-                if (Node is ThrowStatementSyntax or ThrowExpressionSyntax && !IsArgumentExceptionThrow(Node, Model))
-                    return true;
-
-                if (Model.GetOperation(Node) is IInvocationOperation Invocation)
-                    SupportRules.CheckTypeParameterReceiver(Invocation);
-
-                if (Node is InvocationExpressionSyntax && Model.GetSymbolInfo(Node).Symbol is IMethodSymbol Called && !MemberRules.IsFunctionInvoke(Called) && !LinqRules.IsLinqMethod(Called) && !MemberRules.IsDebugAssert(Called) && !LoopInvariantRules.IsInvariantMethod(Called) && !TaskRules.IsTaskMember(Called) && !GuardRules.IsArgumentGuard(Called) && !MemberRules.IsHasFlag(Called) && !MemberRules.IsEnumIsDefined(Called) && !MemberRules.IsNullableMember(Called) && CanThrow(Called))
-                    return true;
-
-                if (Node is IdentifierNameSyntax or MemberAccessExpressionSyntax && Model.GetOperation(Node) is IPropertyReferenceOperation Property && !LoopInvariantRules.IsPositionProperty(Property.Property) && PropertyAccessCanThrow(Property))
-                    return true;
-            }
+            if (Declaration.DescendantNodes(p => p == Declaration || p is not (LocalFunctionStatementSyntax or AnonymousFunctionExpressionSyntax) || LinqRules.IsLinqLambda(p, Model)).Any(p => NodeCanThrow(p, Model)))
+                return true;
         }
 
         return false;
     }
+
+    private bool NodeCanThrow(SyntaxNode node, SemanticModel model)
+    {
+        if (node is ThrowStatementSyntax or ThrowExpressionSyntax && !IsArgumentExceptionThrow(node, model))
+            return true;
+
+        IOperation? Operation = model.GetOperation(node);
+
+        if (Operation is IInvocationOperation Invocation)
+            SupportRules.CheckTypeParameterReceiver(Invocation);
+
+        return node switch
+        {
+            InvocationExpressionSyntax => CallCanThrow(node, model),
+            IdentifierNameSyntax or MemberAccessExpressionSyntax => Operation is IPropertyReferenceOperation Property && !LoopInvariantRules.IsPositionProperty(Property.Property) && PropertyAccessCanThrow(Property),
+            _ => false,
+        };
+    }
+
+    private bool CallCanThrow(SyntaxNode node, SemanticModel model)
+        => model.GetSymbolInfo(node).Symbol is IMethodSymbol Called && !IsCallWithoutThrow(Called) && CanThrow(Called);
+
+    // Whether a call of a method has its own translation, which cannot throw.
+    private static bool IsCallWithoutThrow(IMethodSymbol method)
+        => MemberRules.IsFunctionInvoke(method) || LinqRules.IsLinqMethod(method) || MemberRules.IsDebugAssert(method) || LoopInvariantRules.IsInvariantMethod(method) || TaskRules.IsTaskMember(method) ||
+           GuardRules.IsArgumentGuard(method) || MemberRules.IsHasFlag(method) || MemberRules.IsEnumIsDefined(method) || MemberRules.IsNullableMember(method);
 
     private bool Remember(IMethodSymbol method, bool canThrow)
     {

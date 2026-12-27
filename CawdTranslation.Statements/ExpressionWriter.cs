@@ -326,10 +326,9 @@ internal sealed class ExpressionWriter(DafnyNames names, MethodAnalysis analysis
 
     private void WriteBinary(DafnyWriter writer, IBinaryOperation binary)
     {
-        Location BinaryLocation = binary.Syntax.GetLocation();
-        ITypeSymbol? Type = binary.LeftOperand.Type;
+        bool IsLogical = binary.OperatorKind is BinaryOperatorKind.ConditionalAnd or BinaryOperatorKind.ConditionalOr || OperatorRules.IsImplies(binary.OperatorKind);
 
-        if ((binary.OperatorKind is BinaryOperatorKind.ConditionalAnd or BinaryOperatorKind.ConditionalOr || OperatorRules.IsImplies(binary.OperatorKind)) && hoister.IsHoistedOperand(binary.RightOperand))
+        if (IsLogical && hoister.IsHoistedOperand(binary.RightOperand))
         {
             blocks.WriteHoistedLogical(writer, binary);
             return;
@@ -341,36 +340,35 @@ internal sealed class ExpressionWriter(DafnyNames names, MethodAnalysis analysis
             return;
         }
 
-        if (floatingPoint.TryWriteFloatBinary(writer, binary))
+        if (floatingPoint.TryWriteFloatBinary(writer, binary) || TryWriteBinaryCall(writer, binary) || operators.TryWriteBitwiseOrEnum(writer, binary))
             return;
 
+        WriteDafnyBinary(writer, binary);
+    }
+
+    // The operators that are translated to calls, and the comparisons with == and !=, which depend on the type of the operands.
+    private bool TryWriteBinaryCall(DafnyWriter writer, IBinaryOperation binary)
+    {
         // The comparisons of mpq_t and mpz_t are their operators, with the order of null of MpfrDotNet, and the overload that C# chooses.
         if (binary.OperatorMethod is IMethodSymbol ExternalMethod && MemberRules.IsExternalValueMember(ExternalMethod))
-        {
             operators.WriteOperatorCall(writer, binary, ExternalMethod, [binary.LeftOperand, binary.RightOperand], OperatorRules.GetOperatorCounterpart(binary));
-            return;
-        }
-
-        if (binary.OperatorKind is BinaryOperatorKind.Equals or BinaryOperatorKind.NotEquals)
-        {
+        else if (binary.OperatorKind is BinaryOperatorKind.Equals or BinaryOperatorKind.NotEquals)
             WriteEqualityOperator(writer, binary);
-            return;
-        }
-
-        if (binary.OperatorKind == BinaryOperatorKind.Add && (IsString(binary.LeftOperand) || IsString(binary.RightOperand)))
-        {
+        else if (binary.OperatorKind == BinaryOperatorKind.Add && (IsString(binary.LeftOperand) || IsString(binary.RightOperand)))
             equalities.WriteStringFunction(writer, binary, MethodAnalysis.ConcatName);
-            return;
-        }
-
-        if (binary.OperatorMethod is IMethodSymbol BinaryMethod)
-        {
+        else if (binary.OperatorMethod is IMethodSymbol BinaryMethod)
             operators.WriteOperatorCall(writer, binary, BinaryMethod, [binary.LeftOperand, binary.RightOperand], OperatorRules.GetOperatorCounterpart(binary));
-            return;
-        }
+        else
+            return false;
 
-        if (operators.TryWriteBitwiseOrEnum(writer, binary))
-            return;
+        return true;
+    }
+
+    // An operator that Dafny also has.
+    private void WriteDafnyBinary(DafnyWriter writer, IBinaryOperation binary)
+    {
+        Location BinaryLocation = binary.Syntax.GetLocation();
+        ITypeSymbol? Type = binary.LeftOperand.Type;
 
         if (OperatorRules.GetDafnyOperator(binary.OperatorKind, Type) is not string Operator)
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedOperator, $"The operator of {binary.Syntax} is not supported.", BinaryLocation);

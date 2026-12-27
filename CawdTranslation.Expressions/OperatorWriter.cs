@@ -30,56 +30,65 @@ internal sealed class OperatorWriter(MethodAnalysis analysis, TypeWriter types, 
     /// <exception cref="UnsupportedException">The cast is not supported.</exception>
     public void WriteCast(DafnyWriter writer, IConversionOperation conversion)
     {
-        ITypeSymbol? Source = conversion.Operand.Type;
-        ITypeSymbol? Destination = conversion.Type;
-        Counterpart WholeCounterpart = Counterpart.Of(conversion.Syntax);
-        Counterpart TypeCounterpart = conversion.Syntax is CastExpressionSyntax Cast ? Counterpart.Of(Cast.Type) : WholeCounterpart;
-        Location CastLocation = conversion.Syntax.GetLocation();
+        if (conversion.Operand.Type is not ITypeSymbol Source || conversion.Type is not ITypeSymbol Destination)
+            throw CreateUnsupportedCast(conversion);
 
-        if (Source is not null && Destination is not null && TypeRules.IsNullableOf(Source, Destination))
+        if (TypeRules.IsNullableOf(Source, Destination))
         {
             WriteNullableCast(writer, conversion);
             return;
         }
 
-        if (Source is not null && Destination is not null && floatingPoint.TryWriteFloatCast(writer, conversion, Source, Destination))
+        if (floatingPoint.TryWriteFloatCast(writer, conversion, Source, Destination))
             return;
 
-        if (Source is null || Destination is null || !TypeRules.IsCastType(Source) || !TypeRules.IsCastType(Destination))
-            throw UnsupportedException.Create(UnsupportedCode.UnsupportedCast, $"The cast {conversion.Syntax} is not between integer types, char and enums.", CastLocation);
+        if (!TypeRules.IsCastType(Source) || !TypeRules.IsCastType(Destination))
+            throw CreateUnsupportedCast(conversion);
 
         if (OperationRules.IsUnchecked(conversion.Syntax))
-        {
-            bool IsEnum = Destination.TypeKind == TypeKind.Enum;
-            string Target = types.GetNumericName(IsEnum ? GetUnderlyingType(Destination) : Destination);
-
-            if (IsEnum)
-                writer.Write("(", WholeCounterpart);
-
-            writer.WriteText($"Wrap_{Target}(", WholeCounterpart);
+            WriteUncheckedCast(writer, conversion, Destination);
+        else if (types.HasSameDafnyType(Source, Destination))
             valueWriter.WriteValue(writer, conversion.Operand);
-            writer.WriteText(" as int)", WholeCounterpart);
+        else
+            WriteCheckedCast(writer, conversion, Destination);
+    }
 
-            if (IsEnum)
-            {
-                writer.WriteText(" as ", WholeCounterpart);
-                types.WriteType(writer, Destination, TypeCounterpart, CastLocation);
-                writer.Write(")", WholeCounterpart);
-            }
+    private static UnsupportedException CreateUnsupportedCast(IConversionOperation conversion)
+        => UnsupportedException.Create(UnsupportedCode.UnsupportedCast, $"The cast {conversion.Syntax} is not between integer types, char and enums.", conversion.Syntax.GetLocation());
 
-            return;
-        }
+    private static Counterpart GetCastTypeCounterpart(IConversionOperation conversion)
+        => conversion.Syntax is CastExpressionSyntax Cast ? Counterpart.Of(Cast.Type) : Counterpart.Of(conversion.Syntax);
 
-        if (types.HasSameDafnyType(Source, Destination))
+    private void WriteUncheckedCast(DafnyWriter writer, IConversionOperation conversion, ITypeSymbol destination)
+    {
+        Counterpart WholeCounterpart = Counterpart.Of(conversion.Syntax);
+        bool IsEnum = destination.TypeKind == TypeKind.Enum;
+        string Target = types.GetNumericName(IsEnum ? GetUnderlyingType(destination) : destination);
+
+        if (IsEnum)
+            writer.Write("(", WholeCounterpart);
+
+        writer.WriteText($"Wrap_{Target}(", WholeCounterpart);
+        valueWriter.WriteValue(writer, conversion.Operand);
+        writer.WriteText(" as int)", WholeCounterpart);
+
+        if (IsEnum)
         {
-            valueWriter.WriteValue(writer, conversion.Operand);
-            return;
+            writer.WriteText(" as ", WholeCounterpart);
+            types.WriteType(writer, destination, GetCastTypeCounterpart(conversion), conversion.Syntax.GetLocation());
+            writer.Write(")", WholeCounterpart);
         }
+    }
+
+    private void WriteCheckedCast(DafnyWriter writer, IConversionOperation conversion, ITypeSymbol destination)
+    {
+        Counterpart WholeCounterpart = Counterpart.Of(conversion.Syntax);
+        Counterpart TypeCounterpart = GetCastTypeCounterpart(conversion);
 
         writer.Write("(", WholeCounterpart);
         valueWriter.WriteValue(writer, conversion.Operand);
         writer.WriteText(" as ", TypeCounterpart);
-        types.WriteType(writer, Destination, TypeCounterpart, CastLocation);
+        types.WriteType(writer, destination, TypeCounterpart, conversion.Syntax.GetLocation());
         writer.Write(")", WholeCounterpart);
     }
 

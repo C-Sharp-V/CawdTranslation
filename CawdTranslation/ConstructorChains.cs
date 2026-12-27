@@ -137,15 +137,18 @@ internal sealed class ConstructorChains(FrameworkDescription framework, SourceCo
         if (!IsTargetOfThis || model.GetSymbolInfo(Assignment.Left).Symbol is not ISymbol { IsStatic: false, Kind: SymbolKind.Field or SymbolKind.Property } Target || FindInstanceField(Target, link.Class) is not InstanceField Field)
             return null;
 
-        // An auto-property is assigned through its backing field only if its set accessor, if any, does nothing else.
-        if (Target is IPropertySymbol { SetMethod: IMethodSymbol Setter } && (Setter.IsVirtual || Setter.IsAbstract || Setter.IsOverride))
-            return null;
+        bool IsLeading = !IsOverridableProperty(Target) && !UsesThisOrCalls(Assignment.Right, model);
 
-        bool UsesThisOrCalls = Assignment.Right.DescendantNodesAndSelf().Any(p => p is ThisExpressionSyntax or BaseExpressionSyntax or InvocationExpressionSyntax ||
-            (p is IdentifierNameSyntax && model.GetSymbolInfo(p).Symbol is ISymbol { IsStatic: false } Symbol && Symbol.Kind is SymbolKind.Field or SymbolKind.Property or SymbolKind.Method));
-
-        return UsesThisOrCalls ? null : new(Field, Assignment.Right, Parameter: null, Assignment.Left.GetLastToken(), statement);
+        return IsLeading ? new(Field, Assignment.Right, Parameter: null, Assignment.Left.GetLastToken(), statement) : null;
     }
+
+    // An auto-property is assigned through its backing field only if its set accessor, if any, does nothing else.
+    private static bool IsOverridableProperty(ISymbol target)
+        => target is IPropertySymbol { SetMethod: IMethodSymbol Setter } && (Setter.IsVirtual || Setter.IsAbstract || Setter.IsOverride);
+
+    private static bool UsesThisOrCalls(ExpressionSyntax expression, SemanticModel model)
+        => expression.DescendantNodesAndSelf().Any(p => p is ThisExpressionSyntax or BaseExpressionSyntax or InvocationExpressionSyntax ||
+            (p is IdentifierNameSyntax && model.GetSymbolInfo(p).Symbol is ISymbol { IsStatic: false } Symbol && Symbol.Kind is SymbolKind.Field or SymbolKind.Property or SymbolKind.Method));
 
     // An argument guard is a call of a throw helper, or an if statement without else whose branch is a throw statement. It can be a leading statement if it
     // doesn't use this, explicitly or implicitly, outside of the parts that have a constant value, such as nameof.
