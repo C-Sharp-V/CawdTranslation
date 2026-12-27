@@ -47,17 +47,9 @@ internal sealed class DefaultValues(FrameworkDescription framework, ExternalType
         {
             WriteStructureDefault(writer, Structure, counterpart);
         }
-        else if (TypeRules.IsIntegerType(type) || type.SpecialType == SpecialType.System_Char || type.TypeKind == TypeKind.Enum)
+        else if (GetSimpleDefault(type) is string SimpleDefault)
         {
-            writer.Write("0", counterpart);
-        }
-        else if (TypeRules.IsFloatType(type))
-        {
-            writer.WriteText(ValueText.FormatFloat(0, TypeRules.GetFloatSize(type)), counterpart);
-        }
-        else if (type.SpecialType == SpecialType.System_Boolean)
-        {
-            writer.Write("false", counterpart);
+            writer.WriteText(SimpleDefault, counterpart);
         }
         else if (nullLocation is not null && TypeRules.IsNullableValueType(type))
         {
@@ -70,25 +62,37 @@ internal sealed class DefaultValues(FrameworkDescription framework, ExternalType
         }
         else if (type is INamedTypeSymbol { IsTupleType: true } Tuple)
         {
-            writer.Write("(", counterpart);
-
-            for (int i = 0; i < Tuple.TupleElements.Length; i++)
-            {
-                if (i > 0)
-                {
-                    writer.Write(",", counterpart);
-                    writer.WriteSpace();
-                }
-
-                WriteDefault(writer, Tuple.TupleElements[i].Type, counterpart, nullLocation);
-            }
-
-            writer.Write(")", counterpart);
+            WriteTupleDefault(writer, Tuple, counterpart, nullLocation);
         }
         else
         {
             writer.Write("null", counterpart);
         }
+    }
+
+    // The default value of a numeric type, char, an enum or bool, or null for another type.
+    private static string? GetSimpleDefault(ITypeSymbol type)
+        => TypeRules.IsIntegerType(type) || type.SpecialType == SpecialType.System_Char || type.TypeKind == TypeKind.Enum ? "0" :
+           TypeRules.IsFloatType(type) ? ValueText.FormatFloat(0, TypeRules.GetFloatSize(type)) :
+           type.SpecialType == SpecialType.System_Boolean ? "false" :
+           null;
+
+    private void WriteTupleDefault(DafnyWriter writer, INamedTypeSymbol tuple, Counterpart counterpart, Location? nullLocation)
+    {
+        writer.Write("(", counterpart);
+
+        for (int i = 0; i < tuple.TupleElements.Length; i++)
+        {
+            if (i > 0)
+            {
+                writer.Write(",", counterpart);
+                writer.WriteSpace();
+            }
+
+            WriteDefault(writer, tuple.TupleElements[i].Type, counterpart, nullLocation);
+        }
+
+        writer.Write(")", counterpart);
     }
 
     /// <summary>

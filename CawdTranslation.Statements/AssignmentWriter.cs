@@ -147,20 +147,22 @@ internal sealed class AssignmentWriter(SourceCompilations sources, ContractCondi
             return;
 
         Location CompoundLocation = compound.Syntax.GetLocation();
-        bool IsBitwise = OperatorRules.GetBitwiseFunction(compound.OperatorKind) is not null;
 
         if (compound.OperatorMethod is not null || !IsCompoundSupported(compound, targetType, operandType, operatorType))
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedOperator, $"The operator of the compound assignment {compound.Syntax} is not supported.", CompoundLocation);
 
+        bool IsBitwise = OperatorRules.GetBitwiseFunction(compound.OperatorKind) is not null;
+
         if (targetType.TypeKind == TypeKind.Enum)
-        {
-            if (IsBitwise && !TypeRules.IsFlagsEnum(targetType))
-                throw UnsupportedException.Create(UnsupportedCode.BitwiseOperator, $"The operator of {compound.Syntax} is applied to the enum {targetType.ToDisplayString()}, which doesn't have the Flags attribute.", CompoundLocation);
-        }
+            CheckEnumCompound(compound, targetType, IsBitwise);
         else if (!IsBitwise && !TypeRules.IsFloatType(targetType))
-        {
             OperatorRules.CheckDivision(compound.OperatorKind, operatorType, CompoundLocation);
-        }
+    }
+
+    private static void CheckEnumCompound(ICompoundAssignmentOperation compound, ITypeSymbol targetType, bool isBitwise)
+    {
+        if (isBitwise && !TypeRules.IsFlagsEnum(targetType))
+            throw UnsupportedException.Create(UnsupportedCode.BitwiseOperator, $"The operator of {compound.Syntax} is applied to the enum {targetType.ToDisplayString()}, which doesn't have the Flags attribute.", compound.Syntax.GetLocation());
     }
 
     private static bool IsCompoundSupported(ICompoundAssignmentOperation compound, ITypeSymbol targetType, ITypeSymbol operandType, ITypeSymbol operatorType)

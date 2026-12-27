@@ -168,16 +168,29 @@ internal sealed class PropertyWriter(DafnyNames names, ContractConditions condit
 
         if (WithBodyList.FirstOrDefault(p => p.IsKind(SyntaxKind.InitAccessorDeclaration)) is AccessorDeclarationSyntax InitWithBody)
         {
-            if (!DeclarationRules.IsNormalizingInit(InitWithBody) || WithBodyList.Count > 1)
-                throw UnsupportedException.Create(UnsupportedCode.InitAccessorWithBody, $"The init accessor of {property.ToDisplayString()} has a body that is not a normalization.", NameLocation);
-
-            normalizations.CheckNormalization(property, NameLocation);
+            CheckInitAccessor(property, InitWithBody, WithBodyList.Count > 1, NameLocation);
             return;
         }
 
+        CheckAutoAccessors(property, syntax, WithBodyList.Count, Accessors.Count);
+    }
+
+    // An init accessor with a body is a normalization, and is the only accessor with a body.
+    private void CheckInitAccessor(IPropertySymbol property, AccessorDeclarationSyntax accessor, bool hasOtherBody, Location location)
+    {
+        if (!DeclarationRules.IsNormalizingInit(accessor) || hasOtherBody)
+            throw UnsupportedException.Create(UnsupportedCode.InitAccessorWithBody, $"The init accessor of {property.ToDisplayString()} has a body that is not a normalization.", location);
+
+        normalizations.CheckNormalization(property, location);
+    }
+
+    // Either all accessors have a body, or none has one, and only an auto-property has an initializer.
+    private static void CheckAutoAccessors(IPropertySymbol property, PropertyDeclarationSyntax syntax, int withBodyCount, int accessorCount)
+    {
+        Location NameLocation = syntax.Identifier.GetLocation();
         bool IsAbstract = property.IsAbstract || syntax.Parent is InterfaceDeclarationSyntax;
 
-        if (!IsAbstract && WithBodyList.Count > 0 && WithBodyList.Count < Accessors.Count)
+        if (!IsAbstract && withBodyCount > 0 && withBodyCount < accessorCount)
             throw UnsupportedException.Create(UnsupportedCode.PropertyWithMixedAccessors, $"The property {property.ToDisplayString()} has accessors with and without body.", NameLocation);
 
         if (syntax.Initializer is not null && !DeclarationRules.IsAutoProperty(syntax))

@@ -78,29 +78,30 @@ internal sealed class GuardWriter(FrameworkDescription framework, SourceCompilat
         IMethodSymbol Method = invocation.TargetMethod;
         Counterpart CallCounterpart = Counterpart.Of(invocation.Syntax);
 
-        if (!GuardRules.ComparisonGuardTable.TryGetValue(Method.Name, out (string Operator, string? Constant) Guard) ||
-            AttributeRules.GetFullName(GuardRules.GetGuardClass(Method)) != GuardRules.ArgumentOutOfRangeExceptionName ||
-            x.Type is not ITypeSymbol XType ||
-            !GuardRules.IsGuardOperandType(XType, isOrdered: Guard.Operator is not ("==" or "!=") || Guard.Constant is not null))
-        {
+        if (!GuardRules.ComparisonGuardTable.TryGetValue(Method.Name, out (string Operator, string? Constant) Guard) || !IsComparisonGuardSupported(Method, x.Type, Guard.Operator, Guard.Constant))
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedArgumentGuard, $"The throw helper {GuardRules.GetGuardClass(Method).Name}.{Method.Name} is not supported with these arguments.", invocation.Syntax.GetLocation());
-        }
 
         DafnyWriter Left = hoister.TranslateValue(context, x);
-        DafnyWriter? Right = Guard.Constant is null ? hoister.TranslateValue(context, OperationRules.StripImplicitConversion(GetArgument(invocation, 1))) : null;
+        DafnyWriter Right = new();
+
+        if (Guard.Constant is string Constant)
+            Right.Write(Constant, CallCounterpart);
+        else
+            Right = hoister.TranslateValue(context, OperationRules.StripImplicitConversion(GetArgument(invocation, 1)));
+
         DafnyWriter Writer = context.Writer;
 
         Writer.WriteText("assert (", CallCounterpart);
         Writer.Append(Left);
         Writer.WriteText($" {Guard.Operator} ", CallCounterpart);
-
-        if (Right is null)
-            Writer.Write(Guard.Constant ?? string.Empty, CallCounterpart);
-        else
-            Writer.Append(Right);
-
+        Writer.Append(Right);
         Writer.Write(")", CallCounterpart);
     }
+
+    private static bool IsComparisonGuardSupported(IMethodSymbol method, ITypeSymbol? type, string comparison, string? constant)
+        => AttributeRules.GetFullName(GuardRules.GetGuardClass(method)) == GuardRules.ArgumentOutOfRangeExceptionName &&
+           type is not null &&
+           GuardRules.IsGuardOperandType(type, isOrdered: comparison is not ("==" or "!=") || constant is not null);
 
     private static IOperation GetArgument(IInvocationOperation invocation, int ordinal)
         => invocation.Arguments.First(p => p.Parameter?.Ordinal == ordinal).Value;
