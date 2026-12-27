@@ -150,6 +150,84 @@ internal class MutableInvariantTest
         Assert.That(Content.IndexOf($"assert forall x <- {CellSet} :: ", Math.Max(Record, 0), StringComparison.Ordinal), Is.Positive);
     }
 
+    // The members that the invariant uses, directly or through other members, don't require it.
+    [TestCase("""
+        /// <invariant condition="InRange()"/>
+        public class Good
+        {
+            private int L;
+
+            /// <nothrow/>
+            private int Twice => L;
+
+            /// <nothrow/>
+            private bool InRange() => L >= 0 && Twice >= 0;
+
+            /// <nothrow/>
+            public void Run() { L = 1; }
+        }
+        """, new[] { "InRange", "get_Twice" }, TestName = "A pure method that calls a getter")]
+    [TestCase("""
+        /// <invariant condition="IsEven(3)"/>
+        public class Good
+        {
+            private int L;
+
+            /// <nothrow/>
+            private bool IsEven(int n) => n <= 0 ? L >= 0 : IsOdd(n - 1);
+
+            /// <nothrow/>
+            private bool IsOdd(int n) => n <= 0 ? L >= 0 : IsEven(n - 1);
+
+            /// <nothrow/>
+            public void Run() { L = 1; }
+        }
+        """, new[] { "IsEven(System.Int32)", "IsOdd(System.Int32)" }, TestName = "Pure methods that call each other")]
+    [TestCase("""
+        /// <invariant condition="Value &gt;= 0"/>
+        public class Good
+        {
+            private int L;
+
+            /// <nothrow/>
+            private int Other => L;
+
+            /// <nothrow/>
+            /// <postcondition condition="result == Other"/>
+            private int Value => L;
+
+            /// <nothrow/>
+            public void Run() { L = 1; }
+        }
+        """, new[] { "get_Value", "get_Other" }, TestName = "A getter whose postcondition uses another getter")]
+    public void TestGuardedFunctions(string source, string[] functions)
+    {
+        string Content = TranslateAll(CreateCompilation(source), "My.Good");
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Content, Does.Contain($"lemma {{:axiom}} {Names.Get(IdentifierKind.InvariantAxiom, "T:My.Good")}("));
+
+        foreach (string Function in functions)
+            Assert.That(Content, Does.Match($@"function {Names.Get(IdentifierKind.Method, Function)}\(.*\): .+\n        reads "));
+    }
+
+    [Test]
+    public void TestUnguardedMethod()
+    {
+        const string Source = """
+            /// <invariant condition="IsValid()"/>
+            public class Bad
+            {
+                public int L;
+
+                /// <nothrow/>
+                private bool IsValid() => L >= 0;
+            }
+            """;
+
+        Assert.That(Translate(CreateCompilation(Source), "My.Bad").UnsupportedFeature.Message, Is.EqualTo("CAWD6006: The condition IsValid() of the invariant tag of My.Bad reads mutable state through IsValid()."));
+    }
+
     [Test]
     public void TestUnverifiedMember()
     {
