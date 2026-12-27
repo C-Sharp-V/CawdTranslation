@@ -103,23 +103,28 @@ internal static class GuardRules
     /// object for ThrowIfNull, string for the string helpers, and a type that the comparison helpers accept, the same for both values.
     /// </remarks>
     public static bool IsGuardPolyfill(IMethodSymbol method)
-    {
-        if (method is not { IsStatic: true, ContainingType: { IsExtension: true, ExtensionParameter: IParameterSymbol Receiver } } || Receiver.Name.Length > 0 || method.DeclaringSyntaxReferences.IsEmpty)
-            return false;
+        => method is { IsStatic: true, ContainingType: { IsExtension: true, ExtensionParameter: IParameterSymbol { Name.Length: 0 } } } &&
+           !method.DeclaringSyntaxReferences.IsEmpty &&
+           HasArgumentExpressionParameter(method) &&
+           method.Name switch
+           {
+               ThrowIfNullName => IsSingleValueGuard(method, ArgumentNullExceptionName, SpecialType.System_Object),
+               ThrowIfNullOrEmptyName or ThrowIfNullOrWhiteSpaceName => IsSingleValueGuard(method, TypeRules.ArgumentExceptionName, SpecialType.System_String),
+               _ => IsComparisonGuard(method),
+           };
 
-        string ClassName = AttributeRules.GetFullName(GetGuardClass(method));
+    private static bool HasArgumentExpressionParameter(IMethodSymbol method)
+        => method.Parameters.LastOrDefault() is IParameterSymbol { Type.SpecialType: SpecialType.System_String } Last &&
+           Last.GetAttributes().Any(p => p.AttributeClass is INamedTypeSymbol Class && AttributeRules.GetFullName(Class) == CallerArgumentExpressionName);
+
+    private static bool IsSingleValueGuard(IMethodSymbol method, string className, SpecialType valueType)
+        => AttributeRules.GetFullName(GetGuardClass(method)) == className && method.Parameters.Length == 2 && method.Parameters[0].Type.SpecialType == valueType;
+
+    private static bool IsComparisonGuard(IMethodSymbol method)
+    {
         ImmutableArray<IParameterSymbol> ParameterList = method.Parameters;
 
-        if (ParameterList.IsEmpty || ParameterList[^1].Type.SpecialType != SpecialType.System_String || !ParameterList[^1].GetAttributes().Any(p => p.AttributeClass is INamedTypeSymbol Class && AttributeRules.GetFullName(Class) == CallerArgumentExpressionName))
-            return false;
-
-        if (method.Name == ThrowIfNullName)
-            return ClassName == ArgumentNullExceptionName && ParameterList.Length == 2 && ParameterList[0].Type.SpecialType == SpecialType.System_Object;
-
-        if (method.Name is ThrowIfNullOrEmptyName or ThrowIfNullOrWhiteSpaceName)
-            return ClassName == TypeRules.ArgumentExceptionName && ParameterList.Length == 2 && ParameterList[0].Type.SpecialType == SpecialType.System_String;
-
-        if (ClassName != ArgumentOutOfRangeExceptionName || !ComparisonGuardTable.TryGetValue(method.Name, out (string Operator, string? Constant) Guard))
+        if (AttributeRules.GetFullName(GetGuardClass(method)) != ArgumentOutOfRangeExceptionName || !ComparisonGuardTable.TryGetValue(method.Name, out (string Operator, string? Constant) Guard))
             return false;
 
         bool IsOrdered = Guard.Operator is not ("==" or "!=") || Guard.Constant is not null;

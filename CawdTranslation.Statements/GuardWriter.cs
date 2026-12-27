@@ -31,39 +31,18 @@ internal sealed class GuardWriter(FrameworkDescription framework, SourceCompilat
         Location CallLocation = invocation.Syntax.GetLocation();
         Counterpart CallCounterpart = Counterpart.Of(invocation.Syntax);
         IOperation X = OperationRules.StripImplicitConversion(GetArgument(invocation, 0));
-        ITypeSymbol? XType = X.Type;
+        string ClassName = AttributeRules.GetFullName(GuardRules.GetGuardClass(Method));
 
-        if (Method.Name == GuardRules.ThrowIfNullName && AttributeRules.GetFullName(GuardRules.GetGuardClass(Method)) == GuardRules.ArgumentNullExceptionName)
+        if (Method.Name == GuardRules.ThrowIfNullName && ClassName == GuardRules.ArgumentNullExceptionName)
             return WriteNullGuard(context, X, CallCounterpart, CallLocation);
 
-        if (Method.Name is GuardRules.ThrowIfNullOrEmptyName or GuardRules.ThrowIfNullOrWhiteSpaceName && AttributeRules.GetFullName(GuardRules.GetGuardClass(Method)) == TypeRules.ArgumentExceptionName)
+        if (Method.Name is GuardRules.ThrowIfNullOrEmptyName or GuardRules.ThrowIfNullOrWhiteSpaceName && ClassName == TypeRules.ArgumentExceptionName)
         {
             WriteStringGuard(context, X, Method.Name == GuardRules.ThrowIfNullOrEmptyName, CallCounterpart, CallLocation);
             return true;
         }
 
-        if (!GuardRules.ComparisonGuardTable.TryGetValue(Method.Name, out (string Operator, string? Constant) Guard) ||
-            AttributeRules.GetFullName(GuardRules.GetGuardClass(Method)) != GuardRules.ArgumentOutOfRangeExceptionName ||
-            XType is null ||
-            !GuardRules.IsGuardOperandType(XType, isOrdered: Guard.Operator is not ("==" or "!=") || Guard.Constant is not null))
-        {
-            throw UnsupportedException.Create(UnsupportedCode.UnsupportedArgumentGuard, $"The throw helper {GuardRules.GetGuardClass(Method).Name}.{Method.Name} is not supported with these arguments.", CallLocation);
-        }
-
-        DafnyWriter Left = hoister.TranslateValue(context, X);
-        DafnyWriter? Right = Guard.Constant is null ? hoister.TranslateValue(context, OperationRules.StripImplicitConversion(GetArgument(invocation, 1))) : null;
-        DafnyWriter Writer = context.Writer;
-
-        Writer.WriteText("assert (", CallCounterpart);
-        Writer.Append(Left);
-        Writer.WriteText($" {Guard.Operator} ", CallCounterpart);
-
-        if (Right is null)
-            Writer.Write(Guard.Constant ?? string.Empty, CallCounterpart);
-        else
-            Writer.Append(Right);
-
-        Writer.Write(")", CallCounterpart);
+        WriteComparisonGuard(context, invocation, X);
         return true;
     }
 
@@ -77,11 +56,15 @@ internal sealed class GuardWriter(FrameworkDescription framework, SourceCompilat
     /// ThrowIfNull, since the condition never holds.
     /// </remarks>
     public bool IsNeverNullGuard(IfStatementSyntax statement)
-    {
-        if (statement.Else is not null || GuardRules.GetGuardThrow(statement.Statement) is null)
-            return false;
+        => statement.Else is null &&
+           GuardRules.GetGuardThrow(statement.Statement) is not null &&
+           GetNullTestedOperand(statement.Condition) is IOperation Tested &&
+           OperationRules.StripImplicitConversion(Tested) is IOperation Operand and (IParameterReferenceOperation or ILocalReferenceOperation) &&
+           TypeRules.IsNeverNull(OperationRules.GetDeclaredType(Operand));
 
-        IOperation? Tested = sources.GetOperation<IOperation>(statement.Condition) switch
+    // The operand compared with null by a condition, or null for another condition.
+    private IOperation? GetNullTestedOperand(ExpressionSyntax condition)
+        => sources.GetOperation<IOperation>(condition) switch
         {
             IIsPatternOperation { Pattern: IConstantPatternOperation { Value.ConstantValue: { HasValue: true, Value: null } } } IsPattern => IsPattern.Value,
             IBinaryOperation { OperatorKind: BinaryOperatorKind.Equals } Binary when Binary.RightOperand.ConstantValue is { HasValue: true, Value: null } => Binary.LeftOperand,
@@ -89,10 +72,36 @@ internal sealed class GuardWriter(FrameworkDescription framework, SourceCompilat
             _ => null,
         };
 
-        return Tested is not null &&
-               OperationRules.StripImplicitConversion(Tested) is IOperation Operand and (IParameterReferenceOperation or ILocalReferenceOperation) &&
-               TypeRules.IsNeverNull(OperationRules.GetDeclaredType(Operand));
+    // assert (<<x>> <<operator>> <<y>>), where y is the second argument of the call or a constant.
+    private void WriteComparisonGuard(BodyContext context, IInvocationOperation invocation, IOperation x)
+    {
+        IMethodSymbol Method = invocation.TargetMethod;
+        Counterpart CallCounterpart = Counterpart.Of(invocation.Syntax);
+
+        if (!GuardRules.ComparisonGuardTable.TryGetValue(Method.Name, out (string Operator, string? Constant) Guard) || !IsComparisonGuardSupported(Method, x.Type, Guard.Operator, Guard.Constant))
+            throw UnsupportedException.Create(UnsupportedCode.UnsupportedArgumentGuard, $"The throw helper {GuardRules.GetGuardClass(Method).Name}.{Method.Name} is not supported with these arguments.", invocation.Syntax.GetLocation());
+
+        DafnyWriter Left = hoister.TranslateValue(context, x);
+        DafnyWriter Right = new();
+
+        if (Guard.Constant is string Constant)
+            Right.Write(Constant, CallCounterpart);
+        else
+            Right = hoister.TranslateValue(context, OperationRules.StripImplicitConversion(GetArgument(invocation, 1)));
+
+        DafnyWriter Writer = context.Writer;
+
+        Writer.WriteText("assert (", CallCounterpart);
+        Writer.Append(Left);
+        Writer.WriteText($" {Guard.Operator} ", CallCounterpart);
+        Writer.Append(Right);
+        Writer.Write(")", CallCounterpart);
     }
+
+    private static bool IsComparisonGuardSupported(IMethodSymbol method, ITypeSymbol? type, string comparison, string? constant)
+        => AttributeRules.GetFullName(GuardRules.GetGuardClass(method)) == GuardRules.ArgumentOutOfRangeExceptionName &&
+           type is not null &&
+           GuardRules.IsGuardOperandType(type, isOrdered: comparison is not ("==" or "!=") || constant is not null);
 
     private static IOperation GetArgument(IInvocationOperation invocation, int ordinal)
         => invocation.Arguments.First(p => p.Parameter?.Ordinal == ordinal).Value;
@@ -109,25 +118,31 @@ internal sealed class GuardWriter(FrameworkDescription framework, SourceCompilat
 
         bool IsNullableValue = Type?.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T || TypeRules.IsExternalValueType(Type);
 
-        if (Type is null || !(IsNullableValue || TypeRules.IsClosureType(Type) || TypeRules.IsFuncType(Type) || Type.TypeKind is TypeKind.Class or TypeKind.Interface or TypeKind.Array))
+        if (Type is null || !(IsNullableValue || IsReferenceGuardType(Type)))
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedArgumentGuard, $"The argument {x.Syntax} of ThrowIfNull has a type that is not supported.", location);
 
         if (TypeRules.IsFuncType(Type) || (!IsNullableValue && !TypeRules.CanBeNull(Type)))
             return false;
 
+        WriteNotNullAssertion(context, x, Type, IsNullableValue, counterpart, location);
+        return true;
+    }
+
+    private void WriteNotNullAssertion(BodyContext context, IOperation x, ITypeSymbol type, bool isNullableValue, Counterpart counterpart, Location location)
+    {
         DafnyWriter Value = hoister.TranslateValue(context, x);
         DafnyWriter Writer = context.Writer;
 
         Writer.WriteText("assert ", counterpart);
 
-        if (IsNullableValue)
+        if (isNullableValue)
         {
             Writer.Append(Value);
             Writer.WriteText(".HasValue?", counterpart);
         }
-        else if (Type.SpecialType == SpecialType.System_String)
+        else if (type.SpecialType == SpecialType.System_String)
         {
-            equalities.WriteStringFunction(Writer, (INamedTypeSymbol)Type, OperatorRules.InequalityOperatorName, p => p.Append(Value), p => p.Write("null", counterpart), counterpart, location, x.Syntax.ToString());
+            equalities.WriteStringFunction(Writer, (INamedTypeSymbol)type, OperatorRules.InequalityOperatorName, p => p.Append(Value), p => p.Write("null", counterpart), counterpart, location, x.Syntax.ToString());
         }
         else
         {
@@ -135,9 +150,11 @@ internal sealed class GuardWriter(FrameworkDescription framework, SourceCompilat
             Writer.Append(Value);
             Writer.WriteText(" != null)", counterpart);
         }
-
-        return true;
     }
+
+    // Whether a type is not a nullable value type, and is accepted by ThrowIfNull.
+    private static bool IsReferenceGuardType(ITypeSymbol type)
+        => TypeRules.IsClosureType(type) || TypeRules.IsFuncType(type) || type.TypeKind is TypeKind.Class or TypeKind.Interface or TypeKind.Array;
 
     // assert x != null && x.Length > 0, or assert !string.IsNullOrWhiteSpace(x), with the framework functions of System.String.
     private void WriteStringGuard(BodyContext context, IOperation x, bool isNullOrEmpty, Counterpart counterpart, Location location)

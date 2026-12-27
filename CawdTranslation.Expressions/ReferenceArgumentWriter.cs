@@ -58,57 +58,65 @@ internal sealed class ReferenceArgumentWriter(DafnyNames names, MethodAnalysis a
     public void WriteReferenceCallResult(DafnyWriter writer, IInvocationOperation invocation, IMethodSymbol method, DafnyWriter call, List<IArgumentOperation> referenceArguments)
     {
         BodyContext Context = hoister.GetCurrentBody(invocation);
-        Counterpart CallCounterpart = Counterpart.Of(invocation.Syntax);
-        ITypeSymbol? ReturnType = TypeRules.GetResultType(invocation.TargetMethod);
-        DafnyWriter Result = new();
 
-        Context.Checks?.WriteCallCheck(CallCounterpart);
+        Context.Checks?.WriteCallCheck(Counterpart.Of(invocation.Syntax));
 
         if (analysis.CanThrow(method))
-        {
-            CheckReferenceArgumentsInTry(invocation, referenceArguments);
-
-            string Temporary = Context.CreateTemporary();
-
-            BodyText.WriteTemporary(Context, Temporary, p => WriteReferenceOutcome(p, ReturnType, referenceArguments, CallCounterpart), call, CallCounterpart);
-            Context.Writer.WriteText($"if {Temporary}.Thrown?", CallCounterpart);
-            Context.Writer.WriteLine();
-            Context.Writer.Write("{", CallCounterpart);
-            Context.Writer.WriteLine();
-            Context.Writer.Indent();
-            BodyText.WriteExceptionExit(Context, $"{Temporary}.exception", CallCounterpart);
-            Context.Writer.Unindent();
-            Context.Writer.Write("}", CallCounterpart);
-            Context.Writer.WriteLine();
-
-            for (int i = 0; i < referenceArguments.Count; i++)
-                WriteTargetAssignment(Context, referenceArguments[i].Value, $"{Temporary}.value.{(i + 1).ToString(CultureInfo.InvariantCulture)}");
-
-            if (ReturnType is not null)
-                Result.WriteText($"{Temporary}.value.0", CallCounterpart);
-        }
+            WriteThrowingCallResult(writer, Context, invocation, call, referenceArguments);
         else
-        {
-            List<(string Name, ITypeSymbol Type)> TemporaryList = [];
+            WriteDirectCallResult(writer, Context, invocation, call, referenceArguments);
+    }
 
-            if (ReturnType is not null)
-                TemporaryList.Add((Context.CreateTemporary(), ReturnType));
+    // The call of a method that can throw returns a single outcome, whose value is a tuple.
+    private void WriteThrowingCallResult(DafnyWriter writer, BodyContext context, IInvocationOperation invocation, DafnyWriter call, List<IArgumentOperation> referenceArguments)
+    {
+        Counterpart CallCounterpart = Counterpart.Of(invocation.Syntax);
+        ITypeSymbol? ReturnType = TypeRules.GetResultType(invocation.TargetMethod);
 
-            foreach (IArgumentOperation Argument in referenceArguments)
-                TemporaryList.Add((Context.CreateTemporary(), Argument.Parameter?.Type ?? throw new InvalidOperationException($"The argument {Argument.Syntax} has no parameter.")));
+        CheckReferenceArgumentsInTry(invocation, referenceArguments);
 
-            WriteMultipleTemporaries(Context, TemporaryList, call, CallCounterpart, invocation.Syntax.GetLocation());
+        string Temporary = context.CreateTemporary();
 
-            int First = ReturnType is null ? 0 : 1;
+        BodyText.WriteTemporary(context, Temporary, p => WriteReferenceOutcome(p, ReturnType, referenceArguments, CallCounterpart), call, CallCounterpart);
+        context.Writer.WriteText($"if {Temporary}.Thrown?", CallCounterpart);
+        context.Writer.WriteLine();
+        context.Writer.Write("{", CallCounterpart);
+        context.Writer.WriteLine();
+        context.Writer.Indent();
+        BodyText.WriteExceptionExit(context, $"{Temporary}.exception", CallCounterpart);
+        context.Writer.Unindent();
+        context.Writer.Write("}", CallCounterpart);
+        context.Writer.WriteLine();
 
-            for (int i = 0; i < referenceArguments.Count; i++)
-                WriteTargetAssignment(Context, referenceArguments[i].Value, TemporaryList[First + i].Name);
+        for (int i = 0; i < referenceArguments.Count; i++)
+            WriteTargetAssignment(context, referenceArguments[i].Value, $"{Temporary}.value.{(i + 1).ToString(CultureInfo.InvariantCulture)}");
 
-            if (ReturnType is not null)
-                Result.Write(TemporaryList[0].Name, CallCounterpart);
-        }
+        if (ReturnType is not null)
+            writer.WriteText($"{Temporary}.value.0", CallCounterpart);
+    }
 
-        writer.Append(Result);
+    // The call of a method that cannot throw returns the result, if any, and the values of the arguments.
+    private void WriteDirectCallResult(DafnyWriter writer, BodyContext context, IInvocationOperation invocation, DafnyWriter call, List<IArgumentOperation> referenceArguments)
+    {
+        Counterpart CallCounterpart = Counterpart.Of(invocation.Syntax);
+        ITypeSymbol? ReturnType = TypeRules.GetResultType(invocation.TargetMethod);
+        List<(string Name, ITypeSymbol Type)> TemporaryList = [];
+
+        if (ReturnType is not null)
+            TemporaryList.Add((context.CreateTemporary(), ReturnType));
+
+        foreach (IArgumentOperation Argument in referenceArguments)
+            TemporaryList.Add((context.CreateTemporary(), Argument.Parameter?.Type ?? throw new InvalidOperationException($"The argument {Argument.Syntax} has no parameter.")));
+
+        WriteMultipleTemporaries(context, TemporaryList, call, CallCounterpart, invocation.Syntax.GetLocation());
+
+        int First = ReturnType is null ? 0 : 1;
+
+        for (int i = 0; i < referenceArguments.Count; i++)
+            WriteTargetAssignment(context, referenceArguments[i].Value, TemporaryList[First + i].Name);
+
+        if (ReturnType is not null)
+            writer.Write(TemporaryList[0].Name, CallCounterpart);
     }
 
     // When a method throws, its ref and out arguments keep their values in the translation, while C# can have assigned them: in a try block, where the code

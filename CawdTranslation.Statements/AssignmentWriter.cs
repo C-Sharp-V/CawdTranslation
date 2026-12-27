@@ -118,10 +118,8 @@ internal sealed class AssignmentWriter(SourceCompilations sources, ContractCondi
     {
         Counterpart OperatorCounterpart = OperatorRules.GetOperatorCounterpart(compound);
         Location CompoundLocation = compound.Syntax.GetLocation();
-        ITypeSymbol? OperandType = compound.Value.Type;
-        ITypeSymbol? TargetType = compound.Target.Type;
 
-        if (OperandType is null || TargetType is null)
+        if (compound.Value.Type is not ITypeSymbol OperandType || compound.Target.Type is not ITypeSymbol TargetType)
             throw new InvalidOperationException($"The compound assignment {compound.Syntax} has no type.");
 
         if (compound.OperatorMethod is IMethodSymbol ExternalMethod && MemberRules.IsExternalValueMember(ExternalMethod))
@@ -130,41 +128,74 @@ internal sealed class AssignmentWriter(SourceCompilations sources, ContractCondi
             return;
         }
 
-        string? Function = OperatorRules.GetBitwiseFunction(compound.OperatorKind);
-        bool IsShift = compound.OperatorKind is BinaryOperatorKind.LeftShift or BinaryOperatorKind.RightShift or BinaryOperatorKind.UnsignedRightShift;
-        ITypeSymbol OperatorType = IsShift ? GetShiftOperatorType(compound, TargetType) : OperandType;
-        bool IsString = TargetType.SpecialType == SpecialType.System_String && compound.OperatorKind == BinaryOperatorKind.Add;
-        bool IsEnum = TargetType.TypeKind == TypeKind.Enum;
-        bool IsFloat = TypeRules.IsFloatType(TargetType) && TypeRules.IsFloatType(OperandType);
-        string? Operator = null;
-        bool IsSupported = IsString || IsFloat ||
-                           (IsEnum && (compound.OperatorKind is BinaryOperatorKind.Add or BinaryOperatorKind.Subtract || (Function is not null && !IsShift))) ||
-                           (!IsEnum && TypeRules.IsIntegerType(OperatorType) && (Function is not null || OperatorRules.ArithmeticOperatorTable.TryGetValue(compound.OperatorKind, out Operator)));
+        ITypeSymbol OperatorType = IsShift(compound) ? GetShiftOperatorType(compound, TargetType) : OperandType;
 
-        if (!IsSupported || (compound.OperatorMethod is not null && !IsString))
-            throw UnsupportedException.Create(UnsupportedCode.UnsupportedOperator, $"The operator of the compound assignment {compound.Syntax} is not supported.", CompoundLocation);
-
-        if (Operator is not null)
-            OperatorRules.CheckDivision(compound.OperatorKind, OperatorType, CompoundLocation);
-
-        if (IsEnum && Function is not null && !TypeRules.IsFlagsEnum(TargetType))
-            throw UnsupportedException.Create(UnsupportedCode.BitwiseOperator, $"The operator of {compound.Syntax} is applied to the enum {TargetType.ToDisplayString()}, which doesn't have the Flags attribute.", CompoundLocation);
+        CheckCompoundOperator(compound, TargetType, OperandType, OperatorType);
 
         DafnyWriter? Variable = targets.TranslateTarget(context, compound.Target, out DafnyWriter Prefix, out IPropertySymbol? Property);
         DafnyWriter Read = targets.ReadTarget(context, Variable, Prefix, Property, Counterpart.Of(compound.Target.Syntax), CompoundLocation);
         DafnyWriter Value = hoister.TranslateValue(context, compound.Value);
         DafnyWriter NewValue = new();
 
-        if (IsString)
-            equalities.WriteStringFunction(NewValue, (INamedTypeSymbol)TargetType, MethodAnalysis.ConcatName, p => p.Append(Read), p => p.Append(Value), OperatorCounterpart, CompoundLocation, compound.Syntax.ToString());
-        else if (IsFloat)
-            ValueText.WriteFloatCompound(NewValue, compound.OperatorKind, TargetType, compound, Read, p => p.Append(Value));
-        else if (IsEnum)
-            WriteEnumCompound(NewValue, compound, TargetType, Function, Read, Value, OperatorCounterpart);
-        else
-            WriteIntegerCompound(NewValue, TargetType, OperatorType, Function, Operator, Read, Value, OperatorCounterpart, CompoundLocation);
-
+        WriteCompoundValue(NewValue, compound, TargetType, OperatorType, Read, Value);
         targets.WriteStore(context, Variable, Prefix, Property, NewValue, OperatorCounterpart, semicolon);
+    }
+
+    private static void CheckCompoundOperator(ICompoundAssignmentOperation compound, ITypeSymbol targetType, ITypeSymbol operandType, ITypeSymbol operatorType)
+    {
+        if (IsStringCompound(compound, targetType))
+            return;
+
+        Location CompoundLocation = compound.Syntax.GetLocation();
+
+        if (compound.OperatorMethod is not null || !IsCompoundSupported(compound, targetType, operandType, operatorType))
+            throw UnsupportedException.Create(UnsupportedCode.UnsupportedOperator, $"The operator of the compound assignment {compound.Syntax} is not supported.", CompoundLocation);
+
+        bool IsBitwise = OperatorRules.GetBitwiseFunction(compound.OperatorKind) is not null;
+
+        if (targetType.TypeKind == TypeKind.Enum)
+            CheckEnumCompound(compound, targetType, IsBitwise);
+        else if (!IsBitwise && !TypeRules.IsFloatType(targetType))
+            OperatorRules.CheckDivision(compound.OperatorKind, operatorType, CompoundLocation);
+    }
+
+    private static void CheckEnumCompound(ICompoundAssignmentOperation compound, ITypeSymbol targetType, bool isBitwise)
+    {
+        if (isBitwise && !TypeRules.IsFlagsEnum(targetType))
+            throw UnsupportedException.Create(UnsupportedCode.BitwiseOperator, $"The operator of {compound.Syntax} is applied to the enum {targetType.ToDisplayString()}, which doesn't have the Flags attribute.", compound.Syntax.GetLocation());
+    }
+
+    private static bool IsCompoundSupported(ICompoundAssignmentOperation compound, ITypeSymbol targetType, ITypeSymbol operandType, ITypeSymbol operatorType)
+        => (TypeRules.IsFloatType(targetType) && TypeRules.IsFloatType(operandType)) ||
+           (targetType.TypeKind == TypeKind.Enum ? IsEnumCompoundSupported(compound) : IsIntegerCompoundSupported(compound, operatorType));
+
+    private static bool IsShift(ICompoundAssignmentOperation compound)
+        => compound.OperatorKind is BinaryOperatorKind.LeftShift or BinaryOperatorKind.RightShift or BinaryOperatorKind.UnsignedRightShift;
+
+    private static bool IsStringCompound(ICompoundAssignmentOperation compound, ITypeSymbol targetType)
+        => targetType.SpecialType == SpecialType.System_String && compound.OperatorKind == BinaryOperatorKind.Add;
+
+    private static bool IsEnumCompoundSupported(ICompoundAssignmentOperation compound)
+        => compound.OperatorKind is BinaryOperatorKind.Add or BinaryOperatorKind.Subtract || (OperatorRules.GetBitwiseFunction(compound.OperatorKind) is not null && !IsShift(compound));
+
+    private static bool IsIntegerCompoundSupported(ICompoundAssignmentOperation compound, ITypeSymbol operatorType)
+        => TypeRules.IsIntegerType(operatorType) && (OperatorRules.GetBitwiseFunction(compound.OperatorKind) is not null || OperatorRules.ArithmeticOperatorTable.ContainsKey(compound.OperatorKind));
+
+    // The value of a compound assignment whose operator is supported.
+    private void WriteCompoundValue(DafnyWriter writer, ICompoundAssignmentOperation compound, ITypeSymbol targetType, ITypeSymbol operatorType, DafnyWriter read, DafnyWriter value)
+    {
+        Counterpart OperatorCounterpart = OperatorRules.GetOperatorCounterpart(compound);
+        Location CompoundLocation = compound.Syntax.GetLocation();
+        string? Function = OperatorRules.GetBitwiseFunction(compound.OperatorKind);
+
+        if (IsStringCompound(compound, targetType))
+            equalities.WriteStringFunction(writer, (INamedTypeSymbol)targetType, MethodAnalysis.ConcatName, p => p.Append(read), p => p.Append(value), OperatorCounterpart, CompoundLocation, compound.Syntax.ToString());
+        else if (TypeRules.IsFloatType(targetType))
+            ValueText.WriteFloatCompound(writer, compound.OperatorKind, targetType, compound, read, p => p.Append(value));
+        else if (targetType.TypeKind == TypeKind.Enum)
+            WriteEnumCompound(writer, compound, targetType, Function, read, value, OperatorCounterpart);
+        else
+            WriteIntegerCompound(writer, targetType, operatorType, Function, Function is null ? OperatorRules.ArithmeticOperatorTable[compound.OperatorKind] : null, read, value, OperatorCounterpart, CompoundLocation);
     }
 
     // <<target>> := <<target>> + 1; or <<target>> := <<target>> - 1;, for an integer type, char or an enum.

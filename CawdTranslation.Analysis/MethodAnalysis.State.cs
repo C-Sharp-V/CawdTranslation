@@ -31,39 +31,14 @@ internal sealed partial class MethodAnalysis
     /// <returns>The part, or <see langword="null"/> if the expression reads no mutable state.</returns>
     public IOperation? FindStatefulPart(IOperation operation, ISymbol? member, Func<IOperation, bool>? isAllowed = null)
     {
-        if (operation.ConstantValue.HasValue)
+        if (operation.ConstantValue.HasValue || IsStateFreeLeaf(operation))
             return null;
 
-        switch (operation)
-        {
-            // The elements placeholder stands for the elements given to a collection builder, which are checked as the next children of the collection.
-            case IParameterReferenceOperation or IInstanceReferenceOperation or IDelegateCreationOperation or ITypeOfOperation or ICollectionExpressionElementsPlaceholderOperation:
-                return null;
-            case ICoalesceOperation or IBinaryOperation or IIsPatternOperation when IsSequenceParameterReference(operation) || IsSequenceNullTest(operation, out _):
-                return null;
-            case IConversionOperation when OperationRules.IsCollectionStructureConversion(operation):
-                return operation;
-            case ILocalReferenceOperation Local:
-                return member is not null && (IsInPlaceConditionPart(Local) || IsUnchangedLocal(member, Local.Local)) ? null : operation;
-            case IFieldReferenceOperation Field when Field.Field.IsReadOnly || Field.Field.IsConst || MemberRules.IsTupleElement(Field.Field):
-            case IPropertyReferenceOperation Property when IsStateFreeProperty(Property.Property):
-            case IInvocationOperation Invocation when MemberRules.IsFunctionInvoke(Invocation.TargetMethod) || IsStateFreeCall(Invocation.TargetMethod):
-            case IInvocationOperation Linq when LinqRules.IsLinqMethod(Linq.TargetMethod) && IsStateFreeLinqCall(Linq):
-            case ICollectionExpressionOperation { Type.TypeKind: TypeKind.Struct }:
-            case ISpreadOperation Spread when IsStateFreeLinqSource(Spread.Operand):
-            case IBinaryOperation Binary when IsStateFreeOperator(Binary):
-            case IUnaryOperation Unary when IsStateFreeOperatorMethod(Unary.OperatorMethod):
-            case IConversionOperation Conversion when IsStateFreeOperatorMethod(Conversion.OperatorMethod):
-            case IImplicitIndexerReferenceOperation Implicit when IsStateFreeRange(Implicit):
-            case IRangeOperation:
-            case IConversionOperation { Type.Name: nameof(Index), Type.ContainingNamespace.Name: nameof(System), Operand.Type.SpecialType: SpecialType.System_Int32 }:
-            case IConditionalOperation or ICoalesceOperation or IArgumentOperation:
-            case IObjectCreationOperation Creation when TypeRules.IsExternalValueType(Creation.Type) && (MemberRules.IsExternalValueStringCreation(Creation) || (Creation.Constructor is IMethodSymbol Constructor && IsStateFreeCall(Constructor))):
-            case IMemberReferenceOperation or IInvocationOperation when isAllowed?.Invoke(operation) == true:
-                break;
-            default:
-                return operation;
-        }
+        if (operation is ILocalReferenceOperation Local)
+            return member is not null && (IsInPlaceConditionPart(Local) || IsUnchangedLocal(member, Local.Local)) ? null : operation;
+
+        if (OperationRules.IsCollectionStructureConversion(operation) || !IsStateFreeOperation(operation, isAllowed))
+            return operation;
 
         foreach (IOperation Child in operation.ChildOperations.Where(p => !LinqRules.IsIgnoredComparerArgument(p)))
         {
@@ -73,6 +48,49 @@ internal sealed partial class MethodAnalysis
 
         return null;
     }
+
+    // Whether an operation reads no mutable state, whatever its operands. The elements placeholder stands for the elements given to a collection builder, which
+    // are checked as the next children of the collection.
+    private bool IsStateFreeLeaf(IOperation operation)
+        => operation is IParameterReferenceOperation or IInstanceReferenceOperation or IDelegateCreationOperation or ITypeOfOperation or ICollectionExpressionElementsPlaceholderOperation ||
+           (operation is ICoalesceOperation or IBinaryOperation or IIsPatternOperation && (IsSequenceParameterReference(operation) || IsSequenceNullTest(operation, out _)));
+
+    // Whether an operation reads no mutable state, if its operands read none.
+    private bool IsStateFreeOperation(IOperation operation, Func<IOperation, bool>? isAllowed)
+        => operation is IRangeOperation or IConditionalOperation or ICoalesceOperation or IArgumentOperation or ICollectionExpressionOperation { Type.TypeKind: TypeKind.Struct } ||
+           IsStateFreeMember(operation) ||
+           IsStateFreeOperatorUse(operation) ||
+           (operation is IMemberReferenceOperation or IInvocationOperation && isAllowed?.Invoke(operation) == true);
+
+    private bool IsStateFreeMember(IOperation operation)
+        => operation switch
+        {
+            IFieldReferenceOperation Field => Field.Field.IsReadOnly || Field.Field.IsConst || MemberRules.IsTupleElement(Field.Field),
+            IPropertyReferenceOperation Property => IsStateFreeProperty(Property.Property),
+            IInvocationOperation Invocation => IsStateFreeInvocation(Invocation),
+            IObjectCreationOperation Creation => IsStateFreeCreation(Creation),
+            _ => false,
+        };
+
+    private bool IsStateFreeInvocation(IInvocationOperation invocation)
+        => MemberRules.IsFunctionInvoke(invocation.TargetMethod) || IsStateFreeCall(invocation.TargetMethod) || (LinqRules.IsLinqMethod(invocation.TargetMethod) && IsStateFreeLinqCall(invocation));
+
+    private bool IsStateFreeCreation(IObjectCreationOperation creation)
+        => TypeRules.IsExternalValueType(creation.Type) && (MemberRules.IsExternalValueStringCreation(creation) || (creation.Constructor is IMethodSymbol Constructor && IsStateFreeCall(Constructor)));
+
+    private bool IsStateFreeOperatorUse(IOperation operation)
+        => operation switch
+        {
+            ISpreadOperation Spread => IsStateFreeLinqSource(Spread.Operand),
+            IBinaryOperation Binary => IsStateFreeOperator(Binary),
+            IUnaryOperation Unary => IsStateFreeOperatorMethod(Unary.OperatorMethod),
+            IConversionOperation Conversion => IsStateFreeOperatorMethod(Conversion.OperatorMethod) || IsIndexConversion(Conversion),
+            IImplicitIndexerReferenceOperation Implicit => IsStateFreeRange(Implicit),
+            _ => false,
+        };
+
+    private static bool IsIndexConversion(IConversionOperation conversion)
+        => conversion is { Type.Name: nameof(Index), Type.ContainingNamespace.Name: nameof(System), Operand.Type.SpecialType: SpecialType.System_Int32 };
 
     /// <summary>
     /// Gets whether the call of a method reads no mutable state: a framework function that reads none, a bitwise test of a flag, a member of a nullable value type, or a state-free pure method.
@@ -125,9 +143,7 @@ internal sealed partial class MethodAnalysis
         if (Resolved.DeclaringSyntaxReferences.IsEmpty)
             return IsStateFreeExternalGetter(Resolved) || (framework.IsFunction(Resolved, out bool ReadsNoState) && ReadsNoState);
 
-        bool IsOwnRoot = names.GetRootMethod(Resolved).Equals(Resolved, SymbolEqualityComparer.Default);
-
-        if (!IsOwnRoot || Resolved.IsVirtual || Resolved.IsAbstract || Resolved.IsOverride || Resolved.ContainingType.TypeKind == TypeKind.Interface || !IsPureEligible(Resolved))
+        if (IsReplaceableAccessor(Resolved) || !IsPureEligible(Resolved))
             return false;
 
         if (GetPureGetterExpression(Resolved) is not IOperation Expression)
@@ -145,6 +161,10 @@ internal sealed partial class MethodAnalysis
             _ = StateFreeGetterInProgressSet.Remove(Resolved);
         }
     }
+
+    // Whether an accessor implements or overrides another one, or can be implemented or overridden.
+    private bool IsReplaceableAccessor(IMethodSymbol accessor)
+        => !names.GetRootMethod(accessor).Equals(accessor, SymbolEqualityComparer.Default) || accessor.IsVirtual || accessor.IsAbstract || accessor.IsOverride || accessor.ContainingType.TypeKind == TypeKind.Interface;
 
     /// <summary>
     /// Gets whether a lambda is stateful: its body is not a single expression that reads no mutable state and has no effect.

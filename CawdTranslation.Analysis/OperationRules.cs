@@ -121,6 +121,39 @@ internal static class OperationRules
         => operation.ConstantValue.HasValue && operation.ConstantValue.Value is null;
 
     /// <summary>
+    /// Gets whether an operation is the constant <see langword="null"/>, or the default value of a nullable value type, which is <see langword="null"/>.
+    /// </summary>
+    /// <param name="operation">The operation.</param>
+    /// <returns><see langword="true"/> if the operation is such a value; otherwise, <see langword="false"/>.</returns>
+    public static bool IsNullValue(IOperation operation)
+        => IsNullLiteral(operation) || ((operation is IDefaultValueOperation || IsConvertedDefaultValue(operation)) && TypeRules.IsNullableValueType(operation.Type));
+
+    /// <summary>
+    /// Gets whether an operation is the conversion of a default value that gives the default value of the type of the conversion.
+    /// </summary>
+    /// <param name="operation">The operation.</param>
+    /// <returns><see langword="true"/> if the operation is such a conversion; otherwise, <see langword="false"/>.</returns>
+    /// <remarks>
+    /// The conversion of default(int) to int? gives 0, not <see langword="null"/>, and an operator method can give any value.
+    /// </remarks>
+    public static bool IsConvertedDefaultValue(IOperation operation)
+        => operation is IConversionOperation { OperatorMethod: null, Type: ITypeSymbol Destination, Operand: IDefaultValueOperation Default } &&
+           (Default.Type is not ITypeSymbol { IsValueType: true } Source || TypeRules.IsNullableValueType(Source) || TypeRules.IsSameIgnoringTupleNames(Source, Destination));
+
+    /// <summary>
+    /// Gets whether an operation is an operand of a comparison of tuples, or an element, at any depth, of a tuple literal that is such an operand.
+    /// </summary>
+    /// <param name="operation">The operation.</param>
+    /// <returns><see langword="true"/> if the operation is such an operand or element; otherwise, <see langword="false"/>.</returns>
+    public static bool IsInTupleComparison(IOperation operation)
+        => operation.Parent switch
+        {
+            ITupleBinaryOperation => true,
+            ITupleOperation or IConversionOperation { IsImplicit: true } => IsInTupleComparison(operation.Parent),
+            _ => false,
+        };
+
+    /// <summary>
     /// Gets whether an operation uses the current instance.
     /// </summary>
     /// <param name="operation">The operation.</param>

@@ -542,19 +542,25 @@ internal sealed partial class StatementWriter(SourceCompilations sources, DafnyN
         }
 
         if (Value is not null || HasOutcome)
-        {
-            Writer.WriteText("result := ", keyword);
-
-            if (HasOutcome)
-                WriteNormalResult(context, Value, keyword);
-            else if (Value is not null)
-                Writer.Append(Value);
-
-            Writer.Write(";", semicolon);
-            Writer.WriteLine();
-        }
+            WriteReturnedResult(context, Value, HasOutcome, keyword, semicolon);
 
         BodyText.WriteReturnExit(context, keyword, semicolon);
+    }
+
+    // result := <<value>>;, where the value is in an outcome if the method can throw.
+    private void WriteReturnedResult(BodyContext context, DafnyWriter? value, bool hasOutcome, Counterpart keyword, Counterpart semicolon)
+    {
+        DafnyWriter Writer = context.Writer;
+
+        Writer.WriteText("result := ", keyword);
+
+        if (hasOutcome)
+            WriteNormalResult(context, value, keyword);
+        else if (value is not null)
+            Writer.Append(value);
+
+        Writer.Write(";", semicolon);
+        Writer.WriteLine();
     }
 
     // var <<#name>>: Cell<<<type>>> := new Cell<<<type>>>(<<value>>);

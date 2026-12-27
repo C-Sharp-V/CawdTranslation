@@ -71,19 +71,19 @@ internal sealed class ArrayWriter(FrameworkDescription framework, DafnyNames nam
         if (index is null && (Index.Type is not ITypeSymbol IndexType || !TypeRules.IsIntegerType(IndexType)))
             throw UnsupportedException.Create(UnsupportedCode.RangeOrIndexFromEnd, $"The index {Index.Syntax} is a value of type System.Index or System.Range.", Index.Syntax.GetLocation());
 
-        if (array is null)
-            valueWriter.WriteValue(writer, element.ArrayReference);
-        else
-            writer.Append(array);
-
+        WriteTranslated(writer, array, element.ArrayReference);
         writer.Write("[", Open);
-
-        if (index is null)
-            valueWriter.WriteValue(writer, Index);
-        else
-            writer.Append(index);
-
+        WriteTranslated(writer, index, Index);
         writer.Write("]", Close);
+    }
+
+    // A part of an element access that may be translated already.
+    private void WriteTranslated(DafnyWriter writer, DafnyWriter? translated, IOperation operation)
+    {
+        if (translated is null)
+            valueWriter.WriteValue(writer, operation);
+        else
+            writer.Append(translated);
     }
 
     /// <summary>

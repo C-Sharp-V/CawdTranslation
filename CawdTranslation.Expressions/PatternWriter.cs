@@ -219,20 +219,25 @@ internal sealed class PatternWriter(DafnyNames names, MemberResolver members, Me
             return;
         }
 
-        if (pattern is not IDeclarationPatternOperation { DeclaredSymbol: ILocalSymbol Local } Declaration)
-            return;
+        if (pattern is IDeclarationPatternOperation { DeclaredSymbol: ILocalSymbol Local } Declaration)
+            WriteDeclarationBinding(main, Declaration, Local, value, inputType);
+    }
 
-        Counterpart VariableCounterpart = Counterpart.Of(Declaration.Syntax);
+    private void WriteDeclarationBinding(DafnyWriter main, IDeclarationPatternOperation declaration, ILocalSymbol local, DafnyWriter value, ITypeSymbol inputType)
+    {
+        Counterpart VariableCounterpart = Counterpart.Of(declaration.Syntax);
+        INamedTypeSymbol? Matched = declaration.MatchesNull ? null : declaration.MatchedType as INamedTypeSymbol;
+        bool IsNonNullExternal = TypeRules.IsExternalValueType(inputType) && TypeRules.CanBeNull(inputType) && !TypeRules.CanBeNull(local.Type);
 
-        main.Write(names.GetLocalName(Local), VariableCounterpart);
+        main.Write(names.GetLocalName(local), VariableCounterpart);
         main.WriteText(" := ", VariableCounterpart);
 
-        if (TypeRules.IsExternalValueType(inputType) && TypeRules.CanBeNull(inputType) && !TypeRules.CanBeNull(Local.Type))
+        if (IsNonNullExternal)
         {
             main.Append(value);
             main.WriteText(".Value", VariableCounterpart);
         }
-        else if (Declaration.MatchesNull || Declaration.MatchedType is not INamedTypeSymbol Matched || Matched.Equals(inputType, SymbolEqualityComparer.Default) || TypeRules.IsSameOrBase(Matched, inputType))
+        else if (Matched is null || TypeRules.IsSameOrBase(Matched, inputType))
         {
             main.Append(value);
         }
@@ -244,7 +249,7 @@ internal sealed class PatternWriter(DafnyNames names, MemberResolver members, Me
         else
         {
             main.Write("(", VariableCounterpart);
-            conversions.WriteConvertedValue(main, value, Matched, VariableCounterpart, Declaration.Syntax.GetLocation());
+            conversions.WriteConvertedValue(main, value, Matched, VariableCounterpart, declaration.Syntax.GetLocation());
             main.Write(")", VariableCounterpart);
         }
 
@@ -406,67 +411,77 @@ internal sealed class PatternWriter(DafnyNames names, MemberResolver members, Me
     private void WriteTypeCondition(DafnyWriter writer, ITypeSymbol inputType, ITypeSymbol matchedType, DafnyWriter value, Counterpart counterpart, Location location)
     {
         bool CanValueBeNull = TypeRules.CanBeNull(inputType);
+        bool IsSameExternal = TypeRules.IsExternalValueType(inputType) && SymbolEqualityComparer.Default.Equals(inputType.OriginalDefinition, matchedType.OriginalDefinition);
 
-        if (TypeRules.IsExternalValueType(inputType) && SymbolEqualityComparer.Default.Equals(inputType.OriginalDefinition, matchedType.OriginalDefinition))
-        {
-            if (CanValueBeNull)
-            {
-                writer.Append(value);
-                writer.WriteText(".HasValue?", counterpart);
-            }
-            else
-            {
-                writer.Write("true", counterpart);
-            }
-        }
-        else if (TypeRules.IsNullableOf(inputType, matchedType))
+        if ((IsSameExternal && CanValueBeNull) || TypeRules.IsNullableOf(inputType, matchedType))
         {
             writer.Append(value);
             writer.WriteText(".HasValue?", counterpart);
         }
-        else if (matchedType.Equals(inputType, SymbolEqualityComparer.Default) && !CanValueBeNull)
+        else if (IsSameExternal || (matchedType.Equals(inputType, SymbolEqualityComparer.Default) && !CanValueBeNull))
         {
             writer.Write("true", counterpart);
         }
-        else if (matchedType is not INamedTypeSymbol { TypeKind: TypeKind.Class or TypeKind.Interface } Matched)
+        else if (matchedType is INamedTypeSymbol { TypeKind: TypeKind.Class or TypeKind.Interface } Matched)
+        {
+            WriteRelatedTypeCondition(writer, inputType, Matched, value, counterpart, location);
+        }
+        else
         {
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedPattern, $"The type pattern {matchedType.ToDisplayString()} is not supported.", location);
         }
-        else if (TypeRules.IsSameOrBase(Matched, inputType))
-        {
-            conversions.CheckFollowedBase(Matched, inputType, $"The type pattern {matchedType.ToDisplayString()}", location);
+    }
 
-            if (CanValueBeNull)
-            {
-                writer.Write("(", counterpart);
-                writer.Append(value);
-                writer.WriteText(" != null)", counterpart);
-            }
-            else
-            {
-                writer.Write("true", counterpart);
-            }
+    // The condition of a class or an interface, which is a base of the type of the value or derives from it.
+    private void WriteRelatedTypeCondition(DafnyWriter writer, ITypeSymbol inputType, INamedTypeSymbol matchedType, DafnyWriter value, Counterpart counterpart, Location location)
+    {
+        bool CanValueBeNull = TypeRules.CanBeNull(inputType);
+
+        if (TypeRules.IsSameOrBase(matchedType, inputType))
+        {
+            conversions.CheckFollowedBase(matchedType, inputType, $"The type pattern {matchedType.ToDisplayString()}", location);
+            WriteNotNullCondition(writer, value, CanValueBeNull, counterpart);
         }
-        else if (TypeRules.IsSameOrBase(inputType, Matched))
+        else if (TypeRules.IsSameOrBase(inputType, matchedType))
         {
-            conversions.CheckFollowedBase(inputType, Matched, $"The type pattern {matchedType.ToDisplayString()}", location);
-            writer.Write("(", counterpart);
-
-            if (CanValueBeNull)
-            {
-                writer.Append(value);
-                writer.WriteText(" != null && ", counterpart);
-            }
-
-            writer.Append(value);
-            writer.WriteText(" is ", counterpart);
-            conversions.WriteNonNullTypeName(writer, Matched, counterpart, location);
-            writer.Write(")", counterpart);
+            conversions.CheckFollowedBase(inputType, matchedType, $"The type pattern {matchedType.ToDisplayString()}", location);
+            WriteDerivedTypeCondition(writer, value, CanValueBeNull, matchedType, counterpart, location);
         }
         else
         {
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedPattern, $"The type pattern {matchedType.ToDisplayString()} is not related to the type {inputType.ToDisplayString()}.", location);
         }
+    }
+
+    private static void WriteNotNullCondition(DafnyWriter writer, DafnyWriter value, bool canBeNull, Counterpart counterpart)
+    {
+        if (canBeNull)
+        {
+            writer.Write("(", counterpart);
+            writer.Append(value);
+            writer.WriteText(" != null)", counterpart);
+        }
+        else
+        {
+            writer.Write("true", counterpart);
+        }
+    }
+
+    // (<<value>> != null && <<value>> is <<type>>)
+    private void WriteDerivedTypeCondition(DafnyWriter writer, DafnyWriter value, bool canBeNull, INamedTypeSymbol type, Counterpart counterpart, Location location)
+    {
+        writer.Write("(", counterpart);
+
+        if (canBeNull)
+        {
+            writer.Append(value);
+            writer.WriteText(" != null && ", counterpart);
+        }
+
+        writer.Append(value);
+        writer.WriteText(" is ", counterpart);
+        conversions.WriteNonNullTypeName(writer, type, counterpart, location);
+        writer.Write(")", counterpart);
     }
 
     // The value converted to the type of the pattern: (<<value>> as <<type>>) for a derived type, <<value>>.Value for a nullable value type, and the value itself otherwise.

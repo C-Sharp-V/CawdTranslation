@@ -158,8 +158,8 @@ internal sealed class MethodPartWriter(SourceCompilations sources, DafnyNames na
     public void WriteBody(DafnyWriter writer, IMethodSymbol method, BlockSyntax? body, IEnumerable<StatementSyntax> bodyStatements, ArrowExpressionClauseSyntax? expressionBody, Counterpart nameCounterpart, bool isThrowing, Action<BodyContext>? prologue = null, IEnumerable<SyntaxNode>? prologueNodes = null, bool isFirstBody = false)
     {
         List<IParameterSymbol> ReferenceParameters = method.MethodKind == MethodKind.Constructor ? [] : DeclarationRules.GetReferenceParameters(method);
-        bool ReturnsVoid = method.MethodKind == MethodKind.Constructor ? method.ReturnsVoid : TypeRules.GetResultType(method) is null;
-        Counterpart OpenCounterpart = body is not null ? Counterpart.Of(body.OpenBraceToken) : expressionBody is not null ? Counterpart.Of(expressionBody.ArrowToken) : nameCounterpart;
+        bool HasNormalResult = isThrowing && ReturnsNoValue(method);
+        Counterpart OpenCounterpart = GetOpenCounterpart(body, expressionBody, nameCounterpart);
         Counterpart CloseCounterpart = body is not null ? Counterpart.Of(body.CloseBraceToken) : OpenCounterpart;
 
         progress.Report();
@@ -170,15 +170,12 @@ internal sealed class MethodPartWriter(SourceCompilations sources, DafnyNames na
 
         BodyContext Context = new(writer, method, isThrowing, ReferenceParameters);
         List<StatementSyntax> StatementList = [.. bodyStatements];
-        List<SyntaxNode> NodeList = [.. prologueNodes ?? [], .. StatementList];
-
-        if (expressionBody is not null)
-            NodeList.Add(expressionBody);
+        List<SyntaxNode> NodeList = GetTranslatedNodes(prologueNodes, StatementList, expressionBody);
 
         mutableInvariants.StartBody(Context, HasThis(method), NodeList, nameCounterpart, isFirstBody);
         WritePrologue(Context, prologue);
 
-        if (isThrowing && ReturnsVoid && ReferenceParameters.Count == 0)
+        if (HasNormalResult && ReferenceParameters.Count == 0)
         {
             writer.WriteText("result := Normal(());", nameCounterpart);
             writer.WriteLine();
@@ -186,21 +183,7 @@ internal sealed class MethodPartWriter(SourceCompilations sources, DafnyNames na
 
         statements.WriteBodyStatements(Context, body is null ? null : StatementList, expressionBody);
         Context.Checks?.WriteExitCheck();
-
-        // A constructor of a structure builds the value of the structure from the local variables of its fields.
-        if (Context.StructureValue is string StructureValue)
-        {
-            writer.WriteText($"result := {StructureValue};", CloseCounterpart);
-            writer.WriteLine();
-        }
-
-        // With out and ref parameters, the normal result of a void method is assigned when the body completes, since it includes their final values.
-        if (isThrowing && ReturnsVoid && ReferenceParameters.Count > 0)
-        {
-            writer.WriteText($"result := Normal(((), {string.Join(", ", ReferenceParameters.Select(names.GetParameterName))}));", CloseCounterpart);
-            writer.WriteLine();
-        }
-
+        WriteFinalResult(Context, HasNormalResult ? ReferenceParameters : [], CloseCounterpart);
         writer.Unindent();
         writer.Write("}", CloseCounterpart);
         writer.WriteLine();
@@ -208,6 +191,44 @@ internal sealed class MethodPartWriter(SourceCompilations sources, DafnyNames na
         // The local functions declared in the body are methods of the same type, written after the member.
         foreach (LocalFunctionStatementSyntax LocalFunction in Context.LocalFunctionList)
             WriteLocalFunction(writer, LocalFunction);
+    }
+
+    private static bool ReturnsNoValue(IMethodSymbol method)
+        => method.MethodKind == MethodKind.Constructor ? method.ReturnsVoid : TypeRules.GetResultType(method) is null;
+
+    private static List<SyntaxNode> GetTranslatedNodes(IEnumerable<SyntaxNode>? prologueNodes, List<StatementSyntax> statementList, ArrowExpressionClauseSyntax? expressionBody)
+    {
+        List<SyntaxNode> NodeList = [.. prologueNodes ?? [], .. statementList];
+
+        if (expressionBody is not null)
+            NodeList.Add(expressionBody);
+
+        return NodeList;
+    }
+
+    private static Counterpart GetOpenCounterpart(BlockSyntax? body, ArrowExpressionClauseSyntax? expressionBody, Counterpart nameCounterpart)
+        => body is not null ? Counterpart.Of(body.OpenBraceToken) :
+           expressionBody is not null ? Counterpart.Of(expressionBody.ArrowToken) :
+           nameCounterpart;
+
+    // The results that depend on the end of the body.
+    private void WriteFinalResult(BodyContext context, List<IParameterSymbol> finalParameters, Counterpart counterpart)
+    {
+        DafnyWriter Writer = context.Writer;
+
+        // A constructor of a structure builds the value of the structure from the local variables of its fields.
+        if (context.StructureValue is string StructureValue)
+        {
+            Writer.WriteText($"result := {StructureValue};", counterpart);
+            Writer.WriteLine();
+        }
+
+        // With out and ref parameters, the normal result of a void method is assigned when the body completes, since it includes their final values.
+        if (finalParameters.Count > 0)
+        {
+            Writer.WriteText($"result := Normal(((), {string.Join(", ", finalParameters.Select(names.GetParameterName))}));", counterpart);
+            Writer.WriteLine();
+        }
     }
 
     /// <summary>

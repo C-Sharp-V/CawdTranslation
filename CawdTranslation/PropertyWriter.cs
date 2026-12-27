@@ -140,15 +140,17 @@ internal sealed class PropertyWriter(DafnyNames names, ContractConditions condit
         if (property.RefKind != RefKind.None)
             throw UnsupportedException.Create(UnsupportedCode.RefReturnOrLocal, $"The ref return of {property.ToDisplayString()} is not supported.", syntax.Type.GetLocation());
 
+        CheckAccessors(property, syntax);
+        CheckAccessorBodies(property, syntax);
+    }
+
+    private void CheckAccessors(IPropertySymbol property, PropertyDeclarationSyntax syntax)
+    {
         // An accessor cannot have a dispatcher with the types of the accessor it overrides or implements: their types must be the same.
         foreach (IMethodSymbol Accessor in new[] { property.GetMethod, property.SetMethod }.OfType<IMethodSymbol>())
             _ = annotationSignatures.GetAnnotationSignature(Accessor);
 
-        IEnumerable<AccessorDeclarationSyntax> Accessors = syntax.AccessorList?.Accessors ?? default;
-        bool IsAbstract = property.IsAbstract || syntax.Parent is InterfaceDeclarationSyntax;
-        int WithBodyCount = Accessors.Count(p => p.Body is not null || p.ExpressionBody is not null);
-
-        foreach (AccessorDeclarationSyntax Accessor in Accessors)
+        foreach (AccessorDeclarationSyntax Accessor in GetAccessors(syntax))
             SupportRules.CheckMemberModifiers(Accessor.Modifiers, [], property);
 
         // An init accessor, or the set accessor of a property of the guarded state, has no method, and its preconditions are translated only where an assignment
@@ -156,22 +158,47 @@ internal sealed class PropertyWriter(DafnyNames names, ContractConditions condit
         if (property.SetMethod is IMethodSymbol Bypassed && (Bypassed.IsInitOnly || mutableInvariants.FindGuardedType(property) is not null))
             foreach (BoundCondition Condition in conditions.GetPreconditions(Bypassed))
                 ContractWriter.CheckBypassedPrecondition(Condition);
+    }
 
-        if (Accessors.FirstOrDefault(p => p.IsKind(SyntaxKind.InitAccessorDeclaration) && (p.Body is not null || p.ExpressionBody is not null)) is AccessorDeclarationSyntax InitWithBody)
+    private void CheckAccessorBodies(IPropertySymbol property, PropertyDeclarationSyntax syntax)
+    {
+        Location NameLocation = syntax.Identifier.GetLocation();
+        SyntaxList<AccessorDeclarationSyntax> Accessors = GetAccessors(syntax);
+        List<AccessorDeclarationSyntax> WithBodyList = [.. Accessors.Where(p => p.Body is not null || p.ExpressionBody is not null)];
+
+        if (WithBodyList.FirstOrDefault(p => p.IsKind(SyntaxKind.InitAccessorDeclaration)) is AccessorDeclarationSyntax InitWithBody)
         {
-            if (!DeclarationRules.IsNormalizingInit(InitWithBody) || WithBodyCount > 1)
-                throw UnsupportedException.Create(UnsupportedCode.InitAccessorWithBody, $"The init accessor of {property.ToDisplayString()} has a body that is not a normalization.", NameLocation);
-
-            normalizations.CheckNormalization(property, NameLocation);
+            CheckInitAccessor(property, InitWithBody, WithBodyList.Count > 1, NameLocation);
             return;
         }
 
-        if (!IsAbstract && WithBodyCount > 0 && WithBodyCount < Accessors.Count())
+        CheckAutoAccessors(property, syntax, WithBodyList.Count, Accessors.Count);
+    }
+
+    // An init accessor with a body is a normalization, and is the only accessor with a body.
+    private void CheckInitAccessor(IPropertySymbol property, AccessorDeclarationSyntax accessor, bool hasOtherBody, Location location)
+    {
+        if (!DeclarationRules.IsNormalizingInit(accessor) || hasOtherBody)
+            throw UnsupportedException.Create(UnsupportedCode.InitAccessorWithBody, $"The init accessor of {property.ToDisplayString()} has a body that is not a normalization.", location);
+
+        normalizations.CheckNormalization(property, location);
+    }
+
+    // Either all accessors have a body, or none has one, and only an auto-property has an initializer.
+    private static void CheckAutoAccessors(IPropertySymbol property, PropertyDeclarationSyntax syntax, int withBodyCount, int accessorCount)
+    {
+        Location NameLocation = syntax.Identifier.GetLocation();
+        bool IsAbstract = property.IsAbstract || syntax.Parent is InterfaceDeclarationSyntax;
+
+        if (!IsAbstract && withBodyCount > 0 && withBodyCount < accessorCount)
             throw UnsupportedException.Create(UnsupportedCode.PropertyWithMixedAccessors, $"The property {property.ToDisplayString()} has accessors with and without body.", NameLocation);
 
         if (syntax.Initializer is not null && !DeclarationRules.IsAutoProperty(syntax))
             throw UnsupportedException.Create(UnsupportedCode.PropertyInitializer, $"The property {property.ToDisplayString()} has an initializer, but is not an auto-property.", NameLocation);
     }
+
+    private static SyntaxList<AccessorDeclarationSyntax> GetAccessors(PropertyDeclarationSyntax syntax)
+        => syntax.AccessorList?.Accessors ?? default;
 
     private void WriteGetter(DafnyWriter writer, IPropertySymbol property, IMethodSymbol getter, PropertyDeclarationSyntax syntax)
     {

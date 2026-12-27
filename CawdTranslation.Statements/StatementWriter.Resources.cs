@@ -26,41 +26,12 @@ internal sealed partial class StatementWriter
     // with the array itself and ArrayLength for an array, and with the span itself, get_Length and get_Item for a span, whose elements are read when reached.
     private void WriteForeach(BodyContext context, CommonForEachStatementSyntax statement)
     {
-        if (statement.AwaitKeyword != default)
-            throw UnsupportedException.Create(UnsupportedCode.AsynchronousCode, "An await foreach statement is not supported.", statement.AwaitKeyword.GetLocation());
-
-        if (statement is ForEachStatementSyntax { Type: RefTypeSyntax RefType })
-            throw UnsupportedException.Create(UnsupportedCode.RefReturnOrLocal, "A ref iteration variable is not supported.", RefType.GetLocation());
-
-        SemanticModel Model = sources.GetSemanticModel(statement.SyntaxTree);
-        ForEachStatementInfo Info = Model.GetForEachStatementInfo(statement);
-        ILocalSymbol? Local = statement is ForEachStatementSyntax Simple ? Model.GetDeclaredSymbol(Simple) : null;
-        IOperation Collection = sources.GetOperation<IOperation>(statement.Expression);
-        ITypeSymbol CollectionType = OperationRules.GetDeclaredType(Collection);
-        ITypeSymbol ElementType = Info.ElementType ?? throw new InvalidOperationException($"The foreach statement {statement} has no element type.");
-        bool IsArray = CollectionType is IArrayTypeSymbol { Rank: 1 };
-        bool IsSpanCollection = TypeRules.IsSpan(CollectionType);
-        bool IsIndexed = IsArray || IsSpanCollection;
-        bool IsChain = LinqRules.IsLinqChain(OperationRules.StripImplicitConversion(Collection)) || analysis.IsSequenceParameterReference(Collection);
-        Location CollectionLocation = statement.Expression.GetLocation();
-
-        if (!IsArray && !IsChain && !sequences.IsFrameworkCollection(CollectionType))
-            throw UnsupportedException.Create(UnsupportedCode.UnsupportedCollection, $"The collection {statement.Expression} of type {CollectionType.ToDisplayString()} is not an array, a framework collection or a LINQ chain.", CollectionLocation);
-
-        if (IsChain && OperationRules.StripImplicitConversion(Collection) is IInvocationOperation StatefulChain && analysis.IsStatefulLinqCall(StatefulChain))
-            throw UnsupportedException.Create(UnsupportedCode.UnsupportedLinqCall, $"The LINQ chain {statement.Expression} has a lambda that reads mutable state or has effects, and is the collection of a foreach statement.", CollectionLocation);
-
-        if (!Info.ElementConversion.IsImplicit)
-            throw UnsupportedException.Create(UnsupportedCode.ForeachExplicitConversion, $"The iteration variable {Local?.Name} needs an explicit conversion from {ElementType.ToDisplayString()}.", statement.GetLocation());
-
+        ForeachLoop Checked = CreateForeachLoop(statement);
         DafnyWriter Writer = context.Writer;
         Counterpart ForeachCounterpart = Counterpart.Of(statement.ForEachKeyword);
-        Counterpart CollectionCounterpart = Counterpart.Of(statement.Expression);
-        Counterpart InCounterpart = Counterpart.Of(statement.InKeyword);
         int Number = ++context.ForeachCount;
         string Suffix = Number.ToString(CultureInfo.InvariantCulture);
-        string Sequence = $"q_{Suffix}";
-        string Index = $"j_{Suffix}";
+        ForeachLoop Loop = Checked with { Sequence = $"q_{Suffix}", Index = $"j_{Suffix}" };
         List<StatementSyntax> BodyList = GetLoopStatements(statement.Statement, isDo: false, out List<InvocationExpressionSyntax> InvariantList);
 
         context.ForeachNumberTable[statement] = Number;
@@ -68,69 +39,17 @@ internal sealed partial class StatementWriter
         Writer.Write("{", ForeachCounterpart);
         Writer.WriteLine();
         Writer.Indent();
+        WriteForeachVariables(context, Loop);
 
-        // The sequence of a chain is evaluated once, before the loop, as the elements of a framework collection.
-        DafnyWriter Value = IsChain
-            ? hoister.TranslateValue(context, Collection, write: p => _ = sequences.TryWriteSequence(p, Collection, CollectionCounterpart))
-            : hoister.TranslateValue(context, Collection, isDirect: IsIndexed);
-
-        Writer.WriteText($"var {Sequence}: ", CollectionCounterpart);
-
-        if (IsIndexed)
-            types.WriteType(Writer, CollectionType, CollectionCounterpart, CollectionLocation);
-        else
-            types.WriteSequenceType(Writer, ElementType, CollectionCounterpart, CollectionLocation);
-
-        Writer.WriteText(" := ", CollectionCounterpart);
-        Writer.Append(Value);
-
-        if (!IsIndexed && !IsChain)
-            Writer.WriteText($".{SequenceWriter.ElementsName}()", CollectionCounterpart);
-
-        Writer.Write(";", CollectionCounterpart);
-        Writer.WriteLine();
-        Writer.WriteText($"var {Index}: int := 0;", CollectionCounterpart);
-        Writer.WriteLine();
-        string Length = IsArray ? $"ArrayLength({Sequence}) as int" :
-                        IsSpanCollection ? $"{Sequence}.{arrays.GetIndexedFunctionName((INamedTypeSymbol)CollectionType, ArrayWriter.LengthGetterName, 0, CollectionLocation)}() as int" :
-                        $"|{Sequence}|";
+        string Length = GetForeachLength(Loop);
 
         context.Checks?.WriteLoopCheck(ForeachCounterpart);
-        Writer.WriteText($"while {Index} < {Length}", ForeachCounterpart);
+        Writer.WriteText($"while {Loop.Index} < {Length}", ForeachCounterpart);
         Writer.WriteLine();
-        WriteInvariantClauses(context, statement, InvariantList, HasPositionBounds(statement, InvariantList) ? $"0 <= {Index} <= {Length}" : null, ForeachCounterpart);
+        WriteInvariantClauses(context, statement, InvariantList, HasPositionBounds(statement, InvariantList) ? $"0 <= {Loop.Index} <= {Length}" : null, ForeachCounterpart);
         BodyText.WriteInBlock(Writer, ForeachCounterpart, () =>
         {
-            DafnyWriter Element = new();
-
-            Element.WriteText(IsSpanCollection ? $"{Sequence}.{arrays.GetIndexedFunctionName((INamedTypeSymbol)CollectionType, ArrayWriter.ItemGetterName, 1, CollectionLocation)}({Index} as int32)" : $"{Sequence}[{Index}]", InCounterpart);
-
-            if (Local is not null && statement is ForEachStatementSyntax Declared)
-            {
-                Counterpart NameCounterpart = Counterpart.Of(Declared.Identifier);
-
-                Writer.Write("var", NameCounterpart);
-                Writer.WriteSpace();
-                Writer.Write(names.GetLocalName(Local), NameCounterpart);
-                Writer.WriteText(": ", NameCounterpart);
-                types.WriteType(Writer, Local.Type, NameCounterpart, Declared.Identifier.GetLocation());
-                Writer.WriteText(" := ", NameCounterpart);
-                WriteElementConversion(Writer, Element, Info.ElementConversion, ElementType, Local.Type, InCounterpart, Declared.Identifier.GetLocation());
-                Writer.Write(";", NameCounterpart);
-                Writer.WriteLine();
-                Writer.WriteText($"{Index} := {Index} + 1;", ForeachCounterpart);
-                Writer.WriteLine();
-            }
-            else if (statement is ForEachVariableStatementSyntax Deconstructed)
-            {
-                // The iteration variable is a temporary variable, deconstructed at the beginning of each iteration.
-                DafnyWriter Item = hoister.WriteValueTemporary(context, Element, ElementType, InCounterpart, statement.GetLocation());
-
-                Writer.WriteText($"{Index} := {Index} + 1;", ForeachCounterpart);
-                Writer.WriteLine();
-                tuples.WriteDeconstructionTargets(context, OperationRules.GetTargetTuple(sources.GetOperation<IOperation>(Deconstructed.Variable)), Item, ElementType);
-            }
-
+            WriteIterationVariable(context, Loop);
             context.Checks?.WriteThisFacts(ForeachCounterpart);
             BodyText.WriteJumpTargetBody(context, new JumpTarget(JumpTargetKind.Loop, 0, HasHoistedCondition: false), () => WriteStatements(context, BodyList));
             context.Checks?.WriteLoopCheck(ForeachCounterpart);
@@ -139,6 +58,119 @@ internal sealed partial class StatementWriter
         Writer.Unindent();
         Writer.Write("}", ForeachCounterpart);
         Writer.WriteLine();
+    }
+
+    private ForeachLoop CreateForeachLoop(CommonForEachStatementSyntax statement)
+    {
+        if (statement.AwaitKeyword != default)
+            throw UnsupportedException.Create(UnsupportedCode.AsynchronousCode, "An await foreach statement is not supported.", statement.AwaitKeyword.GetLocation());
+
+        if (statement is ForEachStatementSyntax { Type: RefTypeSyntax RefType })
+            throw UnsupportedException.Create(UnsupportedCode.RefReturnOrLocal, "A ref iteration variable is not supported.", RefType.GetLocation());
+
+        ForEachStatementInfo Info = sources.GetSemanticModel(statement.SyntaxTree).GetForEachStatementInfo(statement);
+        IOperation Collection = sources.GetOperation<IOperation>(statement.Expression);
+        ITypeSymbol CollectionType = OperationRules.GetDeclaredType(Collection);
+        ITypeSymbol ElementType = Info.ElementType ?? throw new InvalidOperationException($"The foreach statement {statement} has no element type.");
+        ForeachLoop Result = new(statement, Info, Collection, CollectionType, ElementType)
+        {
+            IsArray = CollectionType is IArrayTypeSymbol { Rank: 1 },
+            IsSpan = TypeRules.IsSpan(CollectionType),
+            IsChain = LinqRules.IsLinqChain(OperationRules.StripImplicitConversion(Collection)) || analysis.IsSequenceParameterReference(Collection),
+        };
+
+        CheckForeachCollection(Result);
+        return Result;
+    }
+
+    private void CheckForeachCollection(ForeachLoop loop)
+    {
+        ExpressionSyntax Expression = loop.Statement.Expression;
+
+        if (!loop.IsArray && !loop.IsChain && !sequences.IsFrameworkCollection(loop.CollectionType))
+            throw UnsupportedException.Create(UnsupportedCode.UnsupportedCollection, $"The collection {Expression} of type {loop.CollectionType.ToDisplayString()} is not an array, a framework collection or a LINQ chain.", Expression.GetLocation());
+
+        if (loop.IsChain && OperationRules.StripImplicitConversion(loop.Collection) is IInvocationOperation StatefulChain && analysis.IsStatefulLinqCall(StatefulChain))
+            throw UnsupportedException.Create(UnsupportedCode.UnsupportedLinqCall, $"The LINQ chain {Expression} has a lambda that reads mutable state or has effects, and is the collection of a foreach statement.", Expression.GetLocation());
+
+        if (!loop.Info.ElementConversion.IsImplicit)
+            throw UnsupportedException.Create(UnsupportedCode.ForeachExplicitConversion, $"The iteration variable {GetIterationVariable(loop.Statement)?.Name} needs an explicit conversion from {loop.ElementType.ToDisplayString()}.", loop.Statement.GetLocation());
+    }
+
+    private ILocalSymbol? GetIterationVariable(CommonForEachStatementSyntax statement)
+        => statement is ForEachStatementSyntax Simple ? sources.GetSemanticModel(statement.SyntaxTree).GetDeclaredSymbol(Simple) : null;
+
+    // var q_k: <<type>> := <<collection>>; var j_k: int := 0;
+    private void WriteForeachVariables(BodyContext context, ForeachLoop loop)
+    {
+        DafnyWriter Writer = context.Writer;
+        Counterpart CollectionCounterpart = Counterpart.Of(loop.Statement.Expression);
+        Location CollectionLocation = loop.Statement.Expression.GetLocation();
+
+        // The sequence of a chain is evaluated once, before the loop, as the elements of a framework collection.
+        DafnyWriter Value = loop.IsChain
+            ? hoister.TranslateValue(context, loop.Collection, write: p => _ = sequences.TryWriteSequence(p, loop.Collection, CollectionCounterpart))
+            : hoister.TranslateValue(context, loop.Collection, isDirect: loop.IsIndexed);
+
+        Writer.WriteText($"var {loop.Sequence}: ", CollectionCounterpart);
+
+        if (loop.IsIndexed)
+            types.WriteType(Writer, loop.CollectionType, CollectionCounterpart, CollectionLocation);
+        else
+            types.WriteSequenceType(Writer, loop.ElementType, CollectionCounterpart, CollectionLocation);
+
+        Writer.WriteText(" := ", CollectionCounterpart);
+        Writer.Append(Value);
+
+        if (!loop.IsIndexed && !loop.IsChain)
+            Writer.WriteText($".{SequenceWriter.ElementsName}()", CollectionCounterpart);
+
+        Writer.Write(";", CollectionCounterpart);
+        Writer.WriteLine();
+        Writer.WriteText($"var {loop.Index}: int := 0;", CollectionCounterpart);
+        Writer.WriteLine();
+    }
+
+    private string GetForeachLength(ForeachLoop loop)
+        => loop.IsArray ? $"ArrayLength({loop.Sequence}) as int" :
+           loop.IsSpan ? $"{loop.Sequence}.{arrays.GetIndexedFunctionName((INamedTypeSymbol)loop.CollectionType, ArrayWriter.LengthGetterName, 0, loop.Statement.Expression.GetLocation())}() as int" :
+           $"|{loop.Sequence}|";
+
+    // var <<#name>>: <<type>> := q_k[j_k]; j_k := j_k + 1;
+    private void WriteIterationVariable(BodyContext context, ForeachLoop loop)
+    {
+        DafnyWriter Writer = context.Writer;
+        DafnyWriter Element = new();
+        Counterpart ForeachCounterpart = Counterpart.Of(loop.Statement.ForEachKeyword);
+        Counterpart InCounterpart = Counterpart.Of(loop.Statement.InKeyword);
+
+        Element.WriteText(loop.IsSpan ? $"{loop.Sequence}.{arrays.GetIndexedFunctionName((INamedTypeSymbol)loop.CollectionType, ArrayWriter.ItemGetterName, 1, loop.Statement.Expression.GetLocation())}({loop.Index} as int32)" : $"{loop.Sequence}[{loop.Index}]", InCounterpart);
+
+        if (loop.Statement is ForEachStatementSyntax Declared && GetIterationVariable(loop.Statement) is ILocalSymbol Local)
+        {
+            Counterpart NameCounterpart = Counterpart.Of(Declared.Identifier);
+
+            Writer.Write("var", NameCounterpart);
+            Writer.WriteSpace();
+            Writer.Write(names.GetLocalName(Local), NameCounterpart);
+            Writer.WriteText(": ", NameCounterpart);
+            types.WriteType(Writer, Local.Type, NameCounterpart, Declared.Identifier.GetLocation());
+            Writer.WriteText(" := ", NameCounterpart);
+            WriteElementConversion(Writer, Element, loop.Info.ElementConversion, loop.ElementType, Local.Type, InCounterpart, Declared.Identifier.GetLocation());
+            Writer.Write(";", NameCounterpart);
+            Writer.WriteLine();
+            Writer.WriteText($"{loop.Index} := {loop.Index} + 1;", ForeachCounterpart);
+            Writer.WriteLine();
+        }
+        else if (loop.Statement is ForEachVariableStatementSyntax Deconstructed)
+        {
+            // The iteration variable is a temporary variable, deconstructed at the beginning of each iteration.
+            DafnyWriter Item = hoister.WriteValueTemporary(context, Element, loop.ElementType, InCounterpart, loop.Statement.GetLocation());
+
+            Writer.WriteText($"{loop.Index} := {loop.Index} + 1;", ForeachCounterpart);
+            Writer.WriteLine();
+            tuples.WriteDeconstructionTargets(context, OperationRules.GetTargetTuple(sources.GetOperation<IOperation>(Deconstructed.Variable)), Item, loop.ElementType);
+        }
     }
 
     // using (<<declaration>>) <<body>>, or using (<<expression>>) <<body>>.

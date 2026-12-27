@@ -91,8 +91,8 @@ internal sealed class NullableWriter(TypeWriter types, ValueHoister hoister, Def
     {
         IOperation Left = binary.LeftOperand;
         IOperation Right = binary.RightOperand;
-        IOperation? Value = OperationRules.IsNullLiteral(Right) && TypeRules.IsNullableValueType(Left.Type) ? Left :
-                            OperationRules.IsNullLiteral(Left) && TypeRules.IsNullableValueType(Right.Type) ? Right :
+        IOperation? Value = OperationRules.IsNullValue(Right) && TypeRules.IsNullableValueType(Left.Type) ? Left :
+                            OperationRules.IsNullValue(Left) && TypeRules.IsNullableValueType(Right.Type) ? Right :
                             null;
 
         if (Value is null)
@@ -116,17 +116,16 @@ internal sealed class NullableWriter(TypeWriter types, ValueHoister hoister, Def
         ITypeSymbol OperandType = TypeRules.GetNullableUnderlyingType(binary.LeftOperand.Type ?? throw new InvalidOperationException($"The operand of {binary.Syntax} has no type."));
         DafnyWriter Left = new();
         DafnyWriter Right = new();
+        bool IsEquality = binary.OperatorKind is BinaryOperatorKind.Equals or BinaryOperatorKind.NotEquals;
 
-        if (TypeRules.IsFloatType(OperandType))
-            throw UnsupportedException.Create(UnsupportedCode.FloatingPoint, $"The operator of {binary.Syntax} on a nullable floating-point type is not supported.", BinaryLocation);
+        if (IsEquality && TryWriteNullableNullComparison(writer, binary))
+            return;
 
-        if (OperandType.SpecialType == SpecialType.System_Boolean && binary.OperatorKind is BinaryOperatorKind.And or BinaryOperatorKind.Or)
-            throw UnsupportedException.Create(UnsupportedCode.LiftedBooleanLogic, $"The operator of {binary.Syntax} on bool? is not supported.", BinaryLocation);
-
+        CheckLiftedOperand(binary, OperandType);
         valueWriter.WriteValue(Left, binary.LeftOperand);
         valueWriter.WriteValue(Right, binary.RightOperand);
 
-        if (binary.OperatorKind is BinaryOperatorKind.Equals or BinaryOperatorKind.NotEquals)
+        if (IsEquality)
         {
             if (binary.OperatorKind == BinaryOperatorKind.NotEquals)
                 writer.Write("!", OperatorCounterpart);
@@ -135,13 +134,29 @@ internal sealed class NullableWriter(TypeWriter types, ValueHoister hoister, Def
             return;
         }
 
-        Action<DafnyWriter> Operation = operators.GetLiftedOperation(binary, OperandType, Left, Right, OperatorCounterpart);
+        WriteLiftedOperation(writer, binary, OperandType, Left, Right);
+    }
+
+    private static void CheckLiftedOperand(IBinaryOperation binary, ITypeSymbol operandType)
+    {
+        if (TypeRules.IsFloatType(operandType))
+            throw UnsupportedException.Create(UnsupportedCode.FloatingPoint, $"The operator of {binary.Syntax} on a nullable floating-point type is not supported.", binary.Syntax.GetLocation());
+
+        if (operandType.SpecialType == SpecialType.System_Boolean && binary.OperatorKind is BinaryOperatorKind.And or BinaryOperatorKind.Or)
+            throw UnsupportedException.Create(UnsupportedCode.LiftedBooleanLogic, $"The operator of {binary.Syntax} on bool? is not supported.", binary.Syntax.GetLocation());
+    }
+
+    // A comparison is false if an operand has no value, and the result of another operator has no value.
+    private void WriteLiftedOperation(DafnyWriter writer, IBinaryOperation binary, ITypeSymbol operandType, DafnyWriter left, DafnyWriter right)
+    {
+        Counterpart OperatorCounterpart = OperatorRules.GetOperatorCounterpart(binary);
+        Action<DafnyWriter> Operation = operators.GetLiftedOperation(binary, operandType, left, right, OperatorCounterpart);
         bool IsComparison = OperatorRules.ComparisonOperatorTable.ContainsKey(binary.OperatorKind);
 
         writer.WriteText(IsComparison ? "(" : "(if ", OperatorCounterpart);
-        writer.Append(Left);
+        writer.Append(left);
         writer.WriteText(".HasValue? && ", OperatorCounterpart);
-        writer.Append(Right);
+        writer.Append(right);
         writer.WriteText(IsComparison ? ".HasValue? && " : ".HasValue? then HasValue(", OperatorCounterpart);
         Operation(writer);
         writer.WriteText(IsComparison ? ")" : ") else NoValue)", OperatorCounterpart);

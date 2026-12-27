@@ -3,6 +3,7 @@ namespace CSharpV.Cawd.Translation.Analysis;
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Text;
 using CSharpV.Cawd.Translation.Core;
@@ -130,30 +131,42 @@ internal sealed class InvariantConditions(SourceCompilations sources, MethodAnal
 
         foreach (XmlNodeSyntax Node in part.GetLeadingTrivia().Select(p => p.GetStructure()).OfType<DocumentationCommentTriviaSyntax>().SelectMany(p => p.Content))
         {
-            (XmlNameSyntax? Name, SyntaxList<XmlAttributeSyntax> Attributes) = Node switch
-            {
-                XmlElementSyntax Element => (Element.StartTag.Name, Element.StartTag.Attributes),
-                XmlEmptyElementSyntax Empty => (Empty.Name, Empty.Attributes),
-                _ => (null, default),
-            };
-
-            if (Name is null || Name.Prefix is not null || Name.LocalName.ValueText != InvariantTagName)
+            if (!TryGetInvariantTag(Node, out XmlNameSyntax? Name, out SyntaxList<XmlAttributeSyntax> Attributes))
                 continue;
 
-            if (!(type.TypeKind == TypeKind.Struct || (type.TypeKind == TypeKind.Class && !type.IsStatic)))
-                throw UnsupportedException.Create(UnsupportedCode.InvalidContractTag, $"The invariant tag of {type.ToDisplayString()} is not supported: only classes that are not static and structures have invariants.", Name.GetLocation());
-
-            if (Attributes.FirstOrDefault(p => p.Name.Prefix is not null || p.Name.LocalName.ValueText != ContractConditions.ConditionAttributeName) is XmlAttributeSyntax Other)
-                throw UnsupportedException.Create(UnsupportedCode.InvalidContractTag, $"The invariant tag of {type.ToDisplayString()} has the attribute {Other.Name}, which is not valid.", Other.GetLocation());
-
-            if (Attributes.OfType<XmlTextAttributeSyntax>().FirstOrDefault() is not XmlTextAttributeSyntax Condition)
-                throw UnsupportedException.Create(UnsupportedCode.InvalidContractTag, $"The invariant tag of {type.ToDisplayString()} is malformed: it has no condition attribute.", Name.GetLocation());
+            XmlTextAttributeSyntax Condition = GetInvariantAttribute(type, Name, Attributes);
 
             ContractConditions.ReadAttributeText(Condition, out string Text, out ImmutableArray<int> PositionList);
             TagList.Add((Condition, Text, PositionList));
         }
 
         return TagList;
+    }
+
+    private static bool TryGetInvariantTag(XmlNodeSyntax node, [NotNullWhen(true)] out XmlNameSyntax? name, out SyntaxList<XmlAttributeSyntax> attributes)
+    {
+        (name, attributes) = node switch
+        {
+            XmlElementSyntax Element => (Element.StartTag.Name, Element.StartTag.Attributes),
+            XmlEmptyElementSyntax Empty => (Empty.Name, Empty.Attributes),
+            _ => (null, default),
+        };
+
+        return name is { Prefix: null } && name.LocalName.ValueText == InvariantTagName;
+    }
+
+    // The condition attribute of an invariant tag, which is its only attribute.
+    private static XmlTextAttributeSyntax GetInvariantAttribute(INamedTypeSymbol type, XmlNameSyntax name, SyntaxList<XmlAttributeSyntax> attributes)
+    {
+        if (!(type.TypeKind == TypeKind.Struct || (type.TypeKind == TypeKind.Class && !type.IsStatic)))
+            throw UnsupportedException.Create(UnsupportedCode.InvalidContractTag, $"The invariant tag of {type.ToDisplayString()} is not supported: only classes that are not static and structures have invariants.", name.GetLocation());
+
+        if (attributes.FirstOrDefault(p => p.Name.Prefix is not null || p.Name.LocalName.ValueText != ContractConditions.ConditionAttributeName) is XmlAttributeSyntax Other)
+            throw UnsupportedException.Create(UnsupportedCode.InvalidContractTag, $"The invariant tag of {type.ToDisplayString()} has the attribute {Other.Name}, which is not valid.", Other.GetLocation());
+
+        XmlTextAttributeSyntax? Condition = attributes.OfType<XmlTextAttributeSyntax>().FirstOrDefault();
+
+        return Condition ?? throw UnsupportedException.Create(UnsupportedCode.InvalidContractTag, $"The invariant tag of {type.ToDisplayString()} is malformed: it has no condition attribute.", name.GetLocation());
     }
 
     private List<BoundInvariant> BindInvariants(INamedTypeSymbol type, TypeDeclarationSyntax part, List<(XmlTextAttributeSyntax Attribute, string Text, ImmutableArray<int> PositionList)> tagList)

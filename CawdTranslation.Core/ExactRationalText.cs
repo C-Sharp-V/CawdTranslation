@@ -52,17 +52,8 @@ internal static class ExactRationalText
         if (!TryParseNatural(IsNegative ? NumeratorText[1..] : NumeratorText, numberBase, out BigInteger Magnitude, out reason))
             return false;
 
-        if (PartList.Length == 2)
-        {
-            if (!TryParseNatural(PartList[1], numberBase, out denominator, out reason))
-                return false;
-
-            if (denominator.IsZero)
-            {
-                reason = "the denominator is zero";
-                return false;
-            }
-        }
+        if (PartList.Length == 2 && !TryParseDenominator(PartList[1], numberBase, out denominator, out reason))
+            return false;
 
         numerator = IsNegative ? -Magnitude : Magnitude;
 
@@ -71,6 +62,17 @@ internal static class ExactRationalText
         numerator /= Divisor;
         denominator /= Divisor;
         return true;
+    }
+
+    private static bool TryParseDenominator(string text, int numberBase, out BigInteger denominator, out string reason)
+    {
+        if (!TryParseNatural(text, numberBase, out denominator, out reason))
+            return false;
+
+        if (denominator.IsZero)
+            reason = "the denominator is zero";
+
+        return !denominator.IsZero;
     }
 
     // Digits of the base, with the prefix of the base if it is 0.

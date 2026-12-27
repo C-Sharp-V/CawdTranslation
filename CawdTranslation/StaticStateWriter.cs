@@ -87,7 +87,7 @@ internal sealed class StaticStateWriter(DafnyNames names, MethodAnalysis analysi
     public void WriteStaticInitializer(DafnyWriter writer, INamedTypeSymbol type, List<InstanceField> staticFields, Counterpart nameCounterpart, Location location)
     {
         IMethodSymbol? StaticConstructor = type.StaticConstructors.FirstOrDefault(p => !p.IsImplicitlyDeclared);
-        ConstructorDeclarationSyntax? Syntax = StaticConstructor?.DeclaringSyntaxReferences.Select(p => p.GetSyntax()).OfType<ConstructorDeclarationSyntax>().FirstOrDefault();
+        ConstructorDeclarationSyntax? Syntax = GetConstructorSyntax(StaticConstructor);
 
         if (Syntax is null && staticFields.All(p => p.Initializer is null))
             return;
@@ -116,7 +116,16 @@ internal sealed class StaticStateWriter(DafnyNames names, MethodAnalysis analysi
             return;
         }
 
-        writer.Write("{", MethodCounterpart);
+        WriteInitializerBody(writer, type, staticFields, InitializerList, MethodCounterpart);
+    }
+
+    private static ConstructorDeclarationSyntax? GetConstructorSyntax(IMethodSymbol? constructor)
+        => constructor?.DeclaringSyntaxReferences.Select(p => p.GetSyntax()).OfType<ConstructorDeclarationSyntax>().FirstOrDefault();
+
+    // The body of the static initializer method of a type without static constructor.
+    private void WriteInitializerBody(DafnyWriter writer, INamedTypeSymbol type, List<InstanceField> staticFields, List<SyntaxNode> initializerList, Counterpart methodCounterpart)
+    {
+        writer.Write("{", methodCounterpart);
         writer.WriteLine();
         writer.Indent();
 
@@ -125,7 +134,7 @@ internal sealed class StaticStateWriter(DafnyNames names, MethodAnalysis analysi
         {
             BodyContext Context = new(writer, ImplicitConstructor, isThrowing: false, []);
 
-            mutableInvariants.StartBody(Context, hasThis: false, InitializerList, MethodCounterpart);
+            mutableInvariants.StartBody(Context, hasThis: false, initializerList, methodCounterpart);
             methodParts.WritePrologue(Context, _ => staticFields.ForEach(p => WriteStaticFieldInitialization(writer, p)));
             Context.Checks?.WriteExitCheck();
         }
@@ -136,7 +145,7 @@ internal sealed class StaticStateWriter(DafnyNames names, MethodAnalysis analysi
 
         writer.Unindent();
 
-        writer.Write("}", MethodCounterpart);
+        writer.Write("}", methodCounterpart);
         writer.WriteLine();
     }
 

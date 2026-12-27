@@ -42,7 +42,7 @@ internal sealed class WithWriter(SourceCompilations sources, ExternalTypes exter
         INamedTypeSymbol Type = sources.ToSourceType(OperationRules.GetDeclaredType(with.Operand) as INamedTypeSymbol ?? throw new InvalidOperationException($"The with expression {with.Syntax} has no type."));
         List<ISimpleAssignmentOperation> AssignmentList = [.. with.Initializer.Initializers.OfType<ISimpleAssignmentOperation>()];
 
-        if (AssignmentList.Count != with.Initializer.Initializers.Length || AssignmentList.Any(p => p.Target is not IMemberReferenceOperation { Member: IFieldSymbol or IPropertySymbol }))
+        if (!AreMemberAssignments(with, AssignmentList))
             throw UnsupportedException.Create(UnsupportedCode.NestedInitializer, $"The with expression {with.Syntax} has a member that is not a field or a property.", WithLocation);
 
         if (Type.DeclaringSyntaxReferences.IsEmpty && Type is { IsRecord: true, TypeKind: TypeKind.Class } && externals.IsExternalType(Type.OriginalDefinition))
@@ -51,16 +51,8 @@ internal sealed class WithWriter(SourceCompilations sources, ExternalTypes exter
             return;
         }
 
-        if (Type.DeclaringSyntaxReferences.IsEmpty)
-            throw UnsupportedException.Create(UnsupportedCode.UnsupportedExpression, $"The with expression {with.Syntax} applies to {Type.ToDisplayString()}, which has no source.", WithLocation);
-
-        if (excluded.IsExcludedType(Type))
-            throw UnsupportedException.Create(UnsupportedCode.UnsupportedExpression, $"The with expression {with.Syntax} applies to {Type.ToDisplayString()}, which is not translated.", WithLocation);
-
+        CheckTranslatedType(with, Type);
         dependencies.RequireType(Type);
-
-        // The values are evaluated in the order of the C# expression.
-        Dictionary<ISymbol, DafnyWriter> ValueTable = new(SymbolEqualityComparer.Default);
 
         if (Type.TypeKind == TypeKind.Struct)
         {
@@ -72,7 +64,40 @@ internal sealed class WithWriter(SourceCompilations sources, ExternalTypes exter
         valueWriter.WriteValue(Receiver, with.Operand);
         Receiver = hoister.WriteValueTemporary(hoister.GetCurrentBody(with), Receiver, Type.WithNullableAnnotation(NullableAnnotation.NotAnnotated), Counterpart.Of(with.Operand.Syntax), WithLocation);
 
-        foreach (ISimpleAssignmentOperation Assignment in AssignmentList)
+        Dictionary<ISymbol, DafnyWriter> ValueTable = TranslateAssignedValues(with, AssignmentList);
+        IMethodSymbol CopyConstructor = Type.OriginalDefinition.InstanceConstructors.First(DeclarationRules.IsGeneratedCopyConstructor);
+        DafnyWriter Creation = new();
+
+        Creation.Write("new", WithCounterpart);
+        Creation.WriteSpace();
+        Creation.Write(names.GetTypeName(Type, IdentifierKind.Class, WithLocation), WithCounterpart);
+        types.WriteTypeArguments(Creation, Type, WithCounterpart, WithLocation);
+        Creation.Write(".", WithCounterpart);
+        Creation.Write(names.GetName(IdentifierKind.Constructor, Identifiers.GetMemberId(CopyConstructor), Type.Name, WithLocation), WithCounterpart);
+        Creation.Write("(", WithCounterpart);
+        WriteCopiedFields(Creation, Type, ValueTable, Receiver, WithCounterpart);
+        Creation.Write(")", WithCounterpart);
+        WriteRecordCreation(writer, with, Type, Receiver, Creation, WithCounterpart);
+    }
+
+    private static bool AreMemberAssignments(IWithOperation with, List<ISimpleAssignmentOperation> assignmentList)
+        => assignmentList.Count == with.Initializer.Initializers.Length && assignmentList.All(p => p.Target is IMemberReferenceOperation { Member: IFieldSymbol or IPropertySymbol });
+
+    private void CheckTranslatedType(IWithOperation with, INamedTypeSymbol type)
+    {
+        if (type.DeclaringSyntaxReferences.IsEmpty)
+            throw UnsupportedException.Create(UnsupportedCode.UnsupportedExpression, $"The with expression {with.Syntax} applies to {type.ToDisplayString()}, which has no source.", with.Syntax.GetLocation());
+
+        if (excluded.IsExcludedType(type))
+            throw UnsupportedException.Create(UnsupportedCode.UnsupportedExpression, $"The with expression {with.Syntax} applies to {type.ToDisplayString()}, which is not translated.", with.Syntax.GetLocation());
+    }
+
+    // The values are evaluated in the order of the C# expression.
+    private Dictionary<ISymbol, DafnyWriter> TranslateAssignedValues(IWithOperation with, List<ISimpleAssignmentOperation> assignmentList)
+    {
+        Dictionary<ISymbol, DafnyWriter> ValueTable = new(SymbolEqualityComparer.Default);
+
+        foreach (ISimpleAssignmentOperation Assignment in assignmentList)
         {
             DafnyWriter Argument = new();
             DafnyWriter Value = new();
@@ -84,37 +109,30 @@ internal sealed class WithWriter(SourceCompilations sources, ExternalTypes exter
             ValueTable[Member] = Value;
         }
 
-        IMethodSymbol CopyConstructor = Type.OriginalDefinition.InstanceConstructors.First(DeclarationRules.IsGeneratedCopyConstructor);
-        DafnyWriter Creation = new();
-        List<InstanceField> FieldList = DeclarationRules.GetInstanceFields(Type.OriginalDefinition);
+        return ValueTable;
+    }
 
-        Creation.Write("new", WithCounterpart);
-        Creation.WriteSpace();
-        Creation.Write(names.GetTypeName(Type, IdentifierKind.Class, WithLocation), WithCounterpart);
-        types.WriteTypeArguments(Creation, Type, WithCounterpart, WithLocation);
-        Creation.Write(".", WithCounterpart);
-        Creation.Write(names.GetName(IdentifierKind.Constructor, Identifiers.GetMemberId(CopyConstructor), Type.Name, WithLocation), WithCounterpart);
-        Creation.Write("(", WithCounterpart);
+    // The arguments of the copy constructor: the assigned values, and the fields of the receiver.
+    private void WriteCopiedFields(DafnyWriter writer, INamedTypeSymbol type, Dictionary<ISymbol, DafnyWriter> valueTable, DafnyWriter receiver, Counterpart counterpart)
+    {
+        List<InstanceField> FieldList = DeclarationRules.GetInstanceFields(type.OriginalDefinition);
 
         for (int i = 0; i < FieldList.Count; i++)
         {
             if (i > 0)
-                Creation.WriteText(", ", WithCounterpart);
+                writer.WriteText(", ", counterpart);
 
-            if (ValueTable.TryGetValue(FieldList[i].Member, out DafnyWriter? Value))
+            if (valueTable.TryGetValue(FieldList[i].Member, out DafnyWriter? Value))
             {
-                Creation.Append(Value);
+                writer.Append(Value);
             }
             else
             {
-                Creation.Append(Receiver);
-                Creation.Write(".", WithCounterpart);
-                Creation.Write(names.GetFieldName(FieldList[i].Member), WithCounterpart);
+                writer.Append(receiver);
+                writer.Write(".", counterpart);
+                writer.Write(names.GetFieldName(FieldList[i].Member), counterpart);
             }
         }
-
-        Creation.Write(")", WithCounterpart);
-        WriteRecordCreation(writer, with, Type, Receiver, Creation, WithCounterpart);
     }
 
     // The creation, or, for a record with invariants over mutable state, its temporary variable, followed by the asserts of these invariants, which the values

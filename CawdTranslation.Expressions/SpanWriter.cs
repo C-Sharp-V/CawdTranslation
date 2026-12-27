@@ -161,7 +161,7 @@ internal sealed class SpanWriter(SourceCompilations sources, DafnyNames names, T
         if (Source is INamedTypeSymbol { IsRefLikeType: true } RefStruct && !TypeRules.IsSpan(RefStruct))
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedSymbolKind, $"The structure {RefStruct.ToDisplayString()} is a ref struct.", ConversionLocation, RefStruct);
 
-        if (Source is INamedTypeSymbol WritableSource && TypeRules.IsWritableSpan(WritableSource) && TypeRules.IsReadOnlySpan(Destination) && WritableSource.TypeArguments[0].Equals(Destination.TypeArguments[0], SymbolEqualityComparer.Default))
+        if (IsReadOnlyView(Source, Destination))
         {
             valueWriter.WriteValue(writer, conversion.Operand);
             writer.Write(".", ValueCounterpart);
@@ -170,15 +170,7 @@ internal sealed class SpanWriter(SourceCompilations sources, DafnyNames names, T
             return;
         }
 
-        string FunctionName = Source is IArrayTypeSymbol ? FromArrayName :
-                              Source?.SpecialType == SpecialType.System_String && TypeRules.IsReadOnlySpan(Destination) ? FromStringName :
-                              string.Empty;
-
-        if (FunctionName.Length == 0)
-            throw UnsupportedException.Create(UnsupportedCode.VarianceConversion, $"The value {conversion.Operand.Syntax} is converted from {Source?.ToDisplayString()} to {Destination.ToDisplayString()}, which relies on variance.", ConversionLocation);
-
-        if (Source is IArrayTypeSymbol Array && !Array.ElementType.Equals(Destination.TypeArguments[0], SymbolEqualityComparer.Default))
-            throw UnsupportedException.Create(UnsupportedCode.VarianceConversion, $"The array {conversion.Operand.Syntax} is converted to {Destination.ToDisplayString()}, which relies on array covariance.", ConversionLocation);
+        string FunctionName = GetCreationFunctionName(conversion, Destination);
 
         dependencies.RequireType(Destination);
         writer.Write(names.GetTypeName(Destination, IdentifierKind.Datatype, ConversionLocation), ValueCounterpart);
@@ -188,5 +180,24 @@ internal sealed class SpanWriter(SourceCompilations sources, DafnyNames names, T
         writer.Write("(", ValueCounterpart);
         valueWriter.WriteValue(writer, conversion.Operand);
         writer.Write(")", ValueCounterpart);
+    }
+
+    // Whether a conversion is from a writable span to a read-only span of the same elements.
+    private static bool IsReadOnlyView(ITypeSymbol? source, INamedTypeSymbol destination)
+        => source is INamedTypeSymbol WritableSource && TypeRules.IsWritableSpan(WritableSource) && TypeRules.IsReadOnlySpan(destination) && WritableSource.TypeArguments[0].Equals(destination.TypeArguments[0], SymbolEqualityComparer.Default);
+
+    // The function that creates a span from an array or a string.
+    private static string GetCreationFunctionName(IConversionOperation conversion, INamedTypeSymbol destination)
+    {
+        ITypeSymbol? Source = conversion.Operand.Type;
+
+        if (Source is IArrayTypeSymbol Array && !Array.ElementType.Equals(destination.TypeArguments[0], SymbolEqualityComparer.Default))
+            throw UnsupportedException.Create(UnsupportedCode.VarianceConversion, $"The array {conversion.Operand.Syntax} is converted to {destination.ToDisplayString()}, which relies on array covariance.", conversion.Syntax.GetLocation());
+
+        bool IsString = Source?.SpecialType == SpecialType.System_String && TypeRules.IsReadOnlySpan(destination);
+
+        return Source is IArrayTypeSymbol ? FromArrayName :
+               IsString ? FromStringName :
+               throw UnsupportedException.Create(UnsupportedCode.VarianceConversion, $"The value {conversion.Operand.Syntax} is converted from {Source?.ToDisplayString()} to {destination.ToDisplayString()}, which relies on variance.", conversion.Syntax.GetLocation());
     }
 }

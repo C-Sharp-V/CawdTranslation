@@ -95,24 +95,14 @@ internal static class DeclarationRules
         List<InstanceField> FieldList = [];
         List<TypeDeclarationSyntax> Parts = GetDeclarations<TypeDeclarationSyntax>(type);
 
-        foreach (TypeDeclarationSyntax Part in Parts)
-            foreach (ParameterSyntax Parameter in Part.ParameterList?.Parameters ?? default)
-                if (GetPositionalProperty(type, Parameter) is IPropertySymbol Property)
-                    FieldList.Add(new(Property, Property.Type, Parameter.Identifier, Initializer: null, IsReadOnly: true, Property.IsRequired));
+        AddPositionalFields(type, Parts, FieldList);
 
         foreach (MemberDeclarationSyntax Member in Parts.SelectMany(p => p.Members))
         {
             if (Member is FieldDeclarationSyntax Declaration)
-            {
-                foreach (VariableDeclaratorSyntax Declarator in Declaration.Declaration.Variables)
-                    if (type.GetMembers(Declarator.Identifier.ValueText).OfType<IFieldSymbol>().FirstOrDefault() is IFieldSymbol { IsStatic: false, IsConst: false } Field)
-                        FieldList.Add(new(Field, Field.Type, Declarator.Identifier, Declarator.Initializer, Field.IsReadOnly || type.IsReadOnly, Field.IsRequired));
-            }
-            else if (Member is PropertyDeclarationSyntax PropertySyntax && IsAutoProperty(PropertySyntax) &&
-                     type.GetMembers(PropertySyntax.Identifier.ValueText).OfType<IPropertySymbol>().FirstOrDefault() is IPropertySymbol { IsStatic: false } Property)
-            {
-                FieldList.Add(new(Property, Property.Type, PropertySyntax.Identifier, PropertySyntax.Initializer, Property.SetMethod is null || Property.SetMethod.IsInitOnly, Property.IsRequired));
-            }
+                AddDeclaredFields(type, Declaration, FieldList);
+            else if (Member is PropertyDeclarationSyntax PropertySyntax && IsAutoProperty(PropertySyntax))
+                AddAutoProperty(type, PropertySyntax, FieldList);
         }
 
         foreach ((IParameterSymbol Parameter, ParameterSyntax Syntax) in GetCapturedParameters(type))
@@ -138,9 +128,7 @@ internal static class DeclarationRules
         {
             List<IdentifierNameSyntax> UseList = [.. GetDeclarations<TypeDeclarationSyntax>(type).SelectMany(p => p.DescendantNodes()).OfType<IdentifierNameSyntax>().Where(p => IsUseOf(p, Parameter))];
 
-            foreach (IdentifierNameSyntax Use in UseList)
-                if (IsWrittenUse(Use, Parameter))
-                    throw UnsupportedException.Create(UnsupportedCode.AssignedPrimaryConstructorParameter, $"The parameter {Parameter.Name} of the primary constructor of {type.ToDisplayString()} is assigned.", Use.GetLocation());
+            CheckNotAssigned(type, Parameter, UseList);
 
             if (UseList.Any(p => !IsInitializerUse(p)))
                 CapturedList.Add((Parameter, ParameterList.Parameters[Parameter.Ordinal]));
@@ -377,5 +365,33 @@ internal static class DeclarationRules
         List<SyntaxNode> NestedList = [.. member.DeclaringSyntaxReferences.SelectMany(p => p.GetSyntax().DescendantNodes()).Where(p => p is LocalFunctionStatementSyntax or AnonymousFunctionExpressionSyntax)];
 
         return NestedList.IndexOf(Declaration) + 1;
+    }
+
+    private static void AddPositionalFields(INamedTypeSymbol type, List<TypeDeclarationSyntax> parts, List<InstanceField> fieldList)
+    {
+        foreach (TypeDeclarationSyntax Part in parts)
+            foreach (ParameterSyntax Parameter in Part.ParameterList?.Parameters ?? default)
+                if (GetPositionalProperty(type, Parameter) is IPropertySymbol Property)
+                    fieldList.Add(new(Property, Property.Type, Parameter.Identifier, Initializer: null, IsReadOnly: true, Property.IsRequired));
+    }
+
+    private static void AddDeclaredFields(INamedTypeSymbol type, FieldDeclarationSyntax declaration, List<InstanceField> fieldList)
+    {
+        foreach (VariableDeclaratorSyntax Declarator in declaration.Declaration.Variables)
+            if (type.GetMembers(Declarator.Identifier.ValueText).OfType<IFieldSymbol>().FirstOrDefault() is IFieldSymbol { IsStatic: false, IsConst: false } Field)
+                fieldList.Add(new(Field, Field.Type, Declarator.Identifier, Declarator.Initializer, Field.IsReadOnly || type.IsReadOnly, Field.IsRequired));
+    }
+
+    private static void AddAutoProperty(INamedTypeSymbol type, PropertyDeclarationSyntax syntax, List<InstanceField> fieldList)
+    {
+        if (type.GetMembers(syntax.Identifier.ValueText).OfType<IPropertySymbol>().FirstOrDefault() is IPropertySymbol { IsStatic: false } Property)
+            fieldList.Add(new(Property, Property.Type, syntax.Identifier, syntax.Initializer, Property.SetMethod is null || Property.SetMethod.IsInitOnly, Property.IsRequired));
+    }
+
+    private static void CheckNotAssigned(INamedTypeSymbol type, IParameterSymbol parameter, List<IdentifierNameSyntax> useList)
+    {
+        foreach (IdentifierNameSyntax Use in useList)
+            if (IsWrittenUse(Use, parameter))
+                throw UnsupportedException.Create(UnsupportedCode.AssignedPrimaryConstructorParameter, $"The parameter {parameter.Name} of the primary constructor of {type.ToDisplayString()} is assigned.", Use.GetLocation());
     }
 }

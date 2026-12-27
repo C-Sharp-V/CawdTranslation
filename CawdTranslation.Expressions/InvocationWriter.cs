@@ -51,48 +51,8 @@ internal sealed class InvocationWriter(FrameworkDescription framework, SourceCom
     {
         Location CallLocation = invocation.Syntax.GetLocation();
 
-        if (MemberRules.IsFunctionInvoke(invocation.TargetMethod))
-        {
-            methodCalls.WriteFunctionInvocation(writer, invocation);
+        if (TryWriteSpecialCall(writer, invocation))
             return;
-        }
-
-        if (LinqRules.IsFrozenCreation(invocation.TargetMethod))
-        {
-            frozenCollections.WriteFrozenCreation(writer, invocation);
-            return;
-        }
-
-        if (LinqRules.IsLinqMethod(invocation.TargetMethod))
-        {
-            collections.WriteLinqCall(writer, invocation);
-            return;
-        }
-
-        if (MemberRules.IsHasFlag(invocation.TargetMethod))
-        {
-            operators.WriteHasFlag(writer, invocation);
-            return;
-        }
-
-        if (MemberRules.IsEnumIsDefined(invocation.TargetMethod))
-        {
-            operators.WriteIsDefined(writer, invocation);
-            return;
-        }
-
-        if (MemberRules.IsNullableMember(invocation.TargetMethod))
-        {
-            nullables.WriteGetValueOrDefault(writer, invocation);
-            return;
-        }
-
-        // <<left>>.Equals(<<right>>) of a record is a call of its equality function, as ==.
-        if (MemberRules.IsRecordEqualsCall(invocation.TargetMethod) && invocation.Instance is IOperation Instance)
-        {
-            equalities.WriteEquality(writer, invocation.TargetMethod.ContainingType, p => valueWriter.WriteValue(p, Instance), p => valueWriter.WriteValue(p, invocation.Arguments[0].Value), Counterpart.Of(invocation.Syntax), CallLocation);
-            return;
-        }
 
         SupportRules.CheckTypeParameterReceiver(invocation);
         tasks.CheckTaskCall(invocation);
@@ -128,6 +88,35 @@ internal sealed class InvocationWriter(FrameworkDescription framework, SourceCom
             methodCalls.WriteMethodCallResult(writer, invocation, Method, Call);
     }
 
+    // The calls of the methods that have their own translation.
+    private bool TryWriteSpecialCall(DafnyWriter writer, IInvocationOperation invocation)
+    {
+        IMethodSymbol Method = invocation.TargetMethod;
+
+        if (MemberRules.IsFunctionInvoke(Method))
+            methodCalls.WriteFunctionInvocation(writer, invocation);
+        else if (LinqRules.IsFrozenCreation(Method))
+            frozenCollections.WriteFrozenCreation(writer, invocation);
+        else if (LinqRules.IsLinqMethod(Method))
+            collections.WriteLinqCall(writer, invocation);
+        else if (MemberRules.IsHasFlag(Method))
+            operators.WriteHasFlag(writer, invocation);
+        else if (MemberRules.IsEnumIsDefined(Method))
+            operators.WriteIsDefined(writer, invocation);
+        else if (MemberRules.IsNullableMember(Method))
+            nullables.WriteGetValueOrDefault(writer, invocation);
+        else if (MemberRules.IsRecordEqualsCall(Method) && invocation.Instance is IOperation Instance)
+            WriteRecordEquals(writer, invocation, Instance);
+        else
+            return false;
+
+        return true;
+    }
+
+    // <<left>>.Equals(<<right>>) of a record is a call of its equality function, as ==.
+    private void WriteRecordEquals(DafnyWriter writer, IInvocationOperation invocation, IOperation instance)
+        => equalities.WriteEquality(writer, invocation.TargetMethod.ContainingType, p => valueWriter.WriteValue(p, instance), p => valueWriter.WriteValue(p, invocation.Arguments[0].Value), Counterpart.Of(invocation.Syntax), invocation.Syntax.GetLocation());
+
     /// <summary>
     /// Writes the creation of an object.
     /// </summary>
@@ -152,18 +141,7 @@ internal sealed class InvocationWriter(FrameworkDescription framework, SourceCom
         if (externalValues.TryWriteExternalValueCreation(writer, creation, Type, Constructor))
             return;
 
-        if (Type.DeclaringSyntaxReferences.IsEmpty)
-        {
-            if (!framework.TryGetType(Type.OriginalDefinition, out _) && !externals.IsExternalType(Type.OriginalDefinition))
-                throw externals.CreateUnresolvedTypeException(Type, CreationLocation);
-
-            if (!framework.IsDeclaredMethod(Constructor.OriginalDefinition) && !members.IsDeclaredExternalMethod(Constructor))
-                throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The constructor {Constructor.ToDisplayString()} has no source, and is not declared in the CAWD framework.", CreationLocation, Constructor);
-        }
-
-        // The creation of a structure without a constructor is its default value.
-        if (Type.TypeKind != TypeKind.Struct || !Constructor.IsImplicitlyDeclared)
-            members.CheckDeclaredMember(Constructor, CreationLocation);
+        CheckDeclaredCreation(Type, Constructor, CreationLocation);
 
         if (creation.Initializer is IObjectOrCollectionInitializerOperation Initializer)
         {
@@ -181,29 +159,51 @@ internal sealed class InvocationWriter(FrameworkDescription framework, SourceCom
             return;
         }
 
+        if (Type.TypeKind == TypeKind.Struct && Constructor.IsImplicitlyDeclared)
+        {
+            defaults.WriteStructureDefault(writer, Type, TypeCounterpart);
+            return;
+        }
+
+        WriteConstructorCall(writer, creation, Type, ConstructorName, TypeCounterpart, CreationLocation);
+    }
+
+    private void CheckDeclaredCreation(INamedTypeSymbol type, IMethodSymbol constructor, Location location)
+    {
+        if (type.DeclaringSyntaxReferences.IsEmpty)
+        {
+            if (!framework.TryGetType(type.OriginalDefinition, out _) && !externals.IsExternalType(type.OriginalDefinition))
+                throw externals.CreateUnresolvedTypeException(type, location);
+
+            if (!framework.IsDeclaredMethod(constructor.OriginalDefinition) && !members.IsDeclaredExternalMethod(constructor))
+                throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The constructor {constructor.ToDisplayString()} has no source, and is not declared in the CAWD framework.", location, constructor);
+        }
+
+        // The creation of a structure without a constructor is its default value.
+        if (type.TypeKind != TypeKind.Struct || !constructor.IsImplicitlyDeclared)
+            members.CheckDeclaredMember(constructor, location);
+    }
+
+    // The call of a constructor that is not a framework function, hoisted unless it is in a direct position.
+    private void WriteConstructorCall(DafnyWriter writer, IObjectCreationOperation creation, INamedTypeSymbol type, string constructorName, Counterpart typeCounterpart, Location location)
+    {
         DafnyWriter Creation = new();
 
-        if (Type.TypeKind == TypeKind.Struct)
+        if (type.TypeKind == TypeKind.Struct)
         {
-            if (Constructor.IsImplicitlyDeclared)
-            {
-                defaults.WriteStructureDefault(writer, Type, TypeCounterpart);
-                return;
-            }
-
-            parts.WriteStaticPrefix(Creation, Type, TypeCounterpart, CreationLocation);
+            parts.WriteStaticPrefix(Creation, type, typeCounterpart, location);
         }
         else
         {
             Creation.Write("new", Counterpart.Of(creation.Syntax));
             Creation.WriteSpace();
-            Creation.Write(names.GetTypeName(Type, IdentifierKind.Class, CreationLocation), TypeCounterpart);
-            types.WriteTypeArguments(Creation, Type, TypeCounterpart, CreationLocation);
-            Creation.Write(".", TypeCounterpart);
+            Creation.Write(names.GetTypeName(type, IdentifierKind.Class, location), typeCounterpart);
+            types.WriteTypeArguments(Creation, type, typeCounterpart, location);
+            Creation.Write(".", typeCounterpart);
         }
 
-        Creation.Write(ConstructorName, TypeCounterpart);
-        argumentLists.WriteArguments(Creation, creation.Arguments, TypeCounterpart);
+        Creation.Write(constructorName, typeCounterpart);
+        argumentLists.WriteArguments(Creation, creation.Arguments, typeCounterpart);
 
         BodyContext Context = hoister.GetCurrentBody(creation);
 
@@ -212,7 +212,7 @@ internal sealed class InvocationWriter(FrameworkDescription framework, SourceCom
         if (Context.DirectOperation == creation)
             writer.Append(Creation);
         else
-            writer.Append(hoister.WriteValueTemporary(Context, Creation, Type, Counterpart.Of(creation.Syntax), CreationLocation));
+            writer.Append(hoister.WriteValueTemporary(Context, Creation, type, Counterpart.Of(creation.Syntax), location));
     }
 
     // The other methods that C# generates for a record, such as ToString, and the GetHashCode method that a record declares, are not translated.

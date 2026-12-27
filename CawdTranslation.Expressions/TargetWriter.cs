@@ -204,50 +204,58 @@ internal sealed class TargetWriter(DafnyNames names, MemberResolver members, Met
     /// </remarks>
     public void WriteStore(BodyContext context, DafnyWriter? variable, DafnyWriter prefix, IPropertySymbol? property, DafnyWriter value, Counterpart operatorCounterpart, Counterpart semicolon)
     {
-        DafnyWriter Writer = context.Writer;
-
         if (variable is not null)
         {
             if (GuardedTargetTable.TryGetValue(variable, out INamedTypeSymbol? GuardedType))
                 WriteGuardedAssignment(context, GuardedType, variable, value, operatorCounterpart, semicolon);
             else
-                WriteVariableAssignment(Writer, variable, value, operatorCounterpart, semicolon);
+                WriteVariableAssignment(context.Writer, variable, value, operatorCounterpart, semicolon);
 
             return;
         }
 
         // The assignment of an auto-property whose assignments are checked bypasses its accessor, which has no method.
         if (property is not null && mutableInvariants.FindGuardedType(property) is INamedTypeSymbol PropertyType)
-        {
-            DafnyWriter BackingField = new();
-            ISymbol Member = members.ResolveMember(property.SetMethod ?? throw new InvalidOperationException("The property has no set accessor."), Location.None).AssociatedSymbol ?? property;
+            WriteBackingFieldStore(context, PropertyType, prefix, property, value, operatorCounterpart, semicolon);
+        else if (property is not null && MemberRules.IsWritableSpanElement(property))
+            WriteSpanElementStore(context, prefix, value, operatorCounterpart, semicolon);
+        else
+            WriteSetterCall(context, prefix, property?.SetMethod, value, operatorCounterpart, semicolon);
+    }
 
-            BackingField.Append(prefix);
-            BackingField.Write(names.GetFieldName(Member.OriginalDefinition), operatorCounterpart);
-            contracts.WriteBypassedAsserts(Writer, Member.OriginalDefinition, value);
-            WriteGuardedAssignment(context, PropertyType, BackingField, value, operatorCounterpart, semicolon);
-            return;
-        }
+    private void WriteBackingFieldStore(BodyContext context, INamedTypeSymbol type, DafnyWriter prefix, IPropertySymbol property, DafnyWriter value, Counterpart operatorCounterpart, Counterpart semicolon)
+    {
+        DafnyWriter BackingField = new();
+        ISymbol Member = members.ResolveMember(property.SetMethod ?? throw new InvalidOperationException("The property has no set accessor."), Location.None).AssociatedSymbol ?? property;
 
+        BackingField.Append(prefix);
+        BackingField.Write(names.GetFieldName(Member.OriginalDefinition), operatorCounterpart);
+        contracts.WriteBypassedAsserts(context.Writer, Member.OriginalDefinition, value);
+        WriteGuardedAssignment(context, type, BackingField, value, operatorCounterpart, semicolon);
+    }
+
+    // <<span>>.SetItem(<<index>>, <<value>>), the write through the reference that the indexer of a writable span returns.
+    private void WriteSpanElementStore(BodyContext context, DafnyWriter prefix, DafnyWriter value, Counterpart operatorCounterpart, Counterpart semicolon)
+    {
         DafnyWriter Call = new();
 
-        // <<span>>.SetItem(<<index>>, <<value>>), the write through the reference that the indexer of a writable span returns.
-        if (property is not null && MemberRules.IsWritableSpanElement(property))
-        {
-            Call.Append(prefix);
-            Call.Write(SpanWriter.SetItemName, operatorCounterpart);
-            WriteAccessorArguments(Call, prefix, value, operatorCounterpart);
-            context.Checks?.WriteCallCheck(operatorCounterpart);
-            Writer.Append(Call);
-            BodyText.EndStatement(Writer, semicolon);
-            return;
-        }
+        Call.Append(prefix);
+        Call.Write(SpanWriter.SetItemName, operatorCounterpart);
+        WriteAccessorArguments(Call, prefix, value, operatorCounterpart);
+        context.Checks?.WriteCallCheck(operatorCounterpart);
+        context.Writer.Append(Call);
+        BodyText.EndStatement(context.Writer, semicolon);
+    }
 
-        IMethodSymbol Setter = members.ResolveMember(property?.SetMethod ?? throw new InvalidOperationException("The property has no set accessor."), Location.None);
+    private void WriteSetterCall(BodyContext context, DafnyWriter prefix, IMethodSymbol? setMethod, DafnyWriter value, Counterpart operatorCounterpart, Counterpart semicolon)
+    {
+        DafnyWriter Call = new();
+        IMethodSymbol DeclaredSetter = setMethod ?? throw new InvalidOperationException("The property has no set accessor.");
+        IMethodSymbol Setter = members.ResolveMember(DeclaredSetter, Location.None);
 
         Call.Append(prefix);
         Call.Write(GetAccessorName(Setter, prefix, Location.None), operatorCounterpart);
-        argumentLists.WriteAccessorTypeArguments(Call, property.SetMethod, operatorCounterpart, Location.None);
+        argumentLists.WriteAccessorTypeArguments(Call, DeclaredSetter, operatorCounterpart, Location.None);
         WriteAccessorArguments(Call, prefix, value, operatorCounterpart);
 
         if (analysis.CanThrow(Setter))
@@ -257,8 +265,8 @@ internal sealed class TargetWriter(DafnyNames names, MemberResolver members, Met
         }
 
         context.Checks?.WriteCallCheck(operatorCounterpart);
-        Writer.Append(Call);
-        BodyText.EndStatement(Writer, semicolon);
+        context.Writer.Append(Call);
+        BodyText.EndStatement(context.Writer, semicolon);
     }
 
     private static void WriteVariableAssignment(DafnyWriter writer, DafnyWriter variable, DafnyWriter value, Counterpart operatorCounterpart, Counterpart semicolon)
@@ -285,10 +293,7 @@ internal sealed class TargetWriter(DafnyNames names, MemberResolver members, Met
         IPropertySymbol Property = property.Property;
         DafnyWriter Prefix = new();
 
-        // The indexer of a writable span has no set accessor: it returns a reference to the element, which is written with SetItem.
-        bool IsSpanElement = MemberRules.IsWritableSpanElement(Property);
-
-        if (!IsSpanElement && (Property.SetMethod is null || Property.SetMethod.IsInitOnly))
+        if (!IsAssignableProperty(Property))
             throw UnsupportedException.Create(UnsupportedCode.ReadonlyFieldAssignment, $"The property {Property.Name} is assigned outside the first phase of a constructor.", TargetLocation);
 
         if (DeclarationRules.IsExtensionMember(Property))
@@ -301,27 +306,37 @@ internal sealed class TargetWriter(DafnyNames names, MemberResolver members, Met
             parts.CheckExternalReceiver(property.Instance?.Type, Setter, TargetLocation);
 
         if (Property.IsStatic)
-        {
             parts.WriteStaticPrefix(Prefix, Property.ContainingType, NameCounterpart, TargetLocation);
-        }
-        else if (property.Instance is null or IInstanceReferenceOperation or IParameterReferenceOperation or ILocalReferenceOperation)
-        {
-            argumentLists.WriteReceiver(Prefix, property.Instance, Property.ContainingType, NameCounterpart, out bool IsBase);
-
-            if (IsBase)
-                _ = BasePrefixSet.Add(Prefix);
-        }
         else
-        {
-            Prefix.Append(hoister.WriteValueTemporary(context, hoister.TranslateValue(context, property.Instance, isDirect: true), property.Instance.Type ?? Property.ContainingType, Counterpart.Of(property.Instance.Syntax), TargetLocation));
-            Prefix.Write(".", NameCounterpart);
-        }
+            WriteTargetReceiver(context, Prefix, property, NameCounterpart);
 
         // The index of an element access is evaluated after the collection, and once, as an array index.
         if (Property.IsIndexer)
             IndexerArgumentTable[Prefix] = arrays.TranslateTargetPart(context, property.Arguments[0].Value);
 
         return Prefix;
+    }
+
+    // The indexer of a writable span has no set accessor: it returns a reference to the element, which is written with SetItem.
+    private static bool IsAssignableProperty(IPropertySymbol property)
+        => MemberRules.IsWritableSpanElement(property) || property.SetMethod is { IsInitOnly: false };
+
+    private void WriteTargetReceiver(BodyContext context, DafnyWriter prefix, IPropertyReferenceOperation property, Counterpart nameCounterpart)
+    {
+        INamedTypeSymbol ContainingType = property.Property.ContainingType;
+
+        if (property.Instance is null or IInstanceReferenceOperation or IParameterReferenceOperation or ILocalReferenceOperation)
+        {
+            argumentLists.WriteReceiver(prefix, property.Instance, ContainingType, nameCounterpart, out bool IsBase);
+
+            if (IsBase)
+                _ = BasePrefixSet.Add(prefix);
+        }
+        else
+        {
+            prefix.Append(hoister.WriteValueTemporary(context, hoister.TranslateValue(context, property.Instance, isDirect: true), property.Instance.Type ?? ContainingType, Counterpart.Of(property.Instance.Syntax), property.Syntax.GetLocation()));
+            prefix.Write(".", nameCounterpart);
+        }
     }
 
     // The name of an accessor of a property target: the implementation method of a virtual or overriding accessor accessed through base, and the accessor

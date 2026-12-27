@@ -83,20 +83,38 @@ internal sealed partial class MethodAnalysis(FrameworkDescription framework, Sou
     public bool IsHoistedCall(IOperation operation)
         => operation switch
         {
-            IInvocationOperation Invocation => LinqRules.IsLinqMethod(Invocation.TargetMethod)
-                ? (LinqRules.IsLinqMaterialization(Invocation) && Invocation.Type?.TypeKind != TypeKind.Struct) || IsStatefulLinqCall(Invocation)
-                : !TaskRules.IsTaskMember(Invocation.TargetMethod) && !members.IsFrameworkFunction(Invocation.TargetMethod) && !MemberRules.IsFunctionInvoke(Invocation.TargetMethod) && !MemberRules.IsHasFlag(Invocation.TargetMethod) && !MemberRules.IsEnumIsDefined(Invocation.TargetMethod) && !MemberRules.IsNullableMember(Invocation.TargetMethod) && !MemberRules.IsRecordEqualsCall(Invocation.TargetMethod) && !IsPureMethod(Invocation.TargetMethod),
+            IInvocationOperation Invocation => IsHoistedInvocation(Invocation),
             IAwaitOperation Await => TaskRules.IsHoistedAwait(Await),
             IDelegateCreationOperation Creation => TypeRules.IsClosureType(Creation.Type),
+            IArrayElementReferenceOperation Element => Element.Indices[0] is IRangeOperation,
+            IPropertyReferenceOperation Property => IsHoistedPropertyRead(Property),
+            _ => IsHoistedCreation(operation),
+        };
+
+    private bool IsHoistedInvocation(IInvocationOperation invocation)
+        => LinqRules.IsLinqMethod(invocation.TargetMethod)
+            ? (LinqRules.IsLinqMaterialization(invocation) && invocation.Type?.TypeKind != TypeKind.Struct) || IsStatefulLinqCall(invocation)
+            : !TaskRules.IsTaskMember(invocation.TargetMethod) && !members.IsFrameworkFunction(invocation.TargetMethod) && !IsExpressionMethod(invocation.TargetMethod) && !IsPureMethod(invocation.TargetMethod);
+
+    // Whether a call of a method has its own translation to an expression.
+    private static bool IsExpressionMethod(IMethodSymbol method)
+        => MemberRules.IsFunctionInvoke(method) || MemberRules.IsHasFlag(method) || MemberRules.IsEnumIsDefined(method) || MemberRules.IsNullableMember(method) || MemberRules.IsRecordEqualsCall(method);
+
+    private bool IsHoistedCreation(IOperation operation)
+        => operation switch
+        {
             IObjectCreationOperation Creation => (Creation.Constructor is not IMethodSymbol Constructor || !members.IsFrameworkFunction(Constructor)) && !MemberRules.IsExternalValueStringCreation(Creation),
             IArrayCreationOperation => true,
             ICollectionExpressionOperation Collection => Collection.Type?.TypeKind != TypeKind.Struct || TypeRules.IsWritableSpan(Collection.Type),
             IWithOperation With => With.Type?.TypeKind != TypeKind.Struct || conditions.HasBypassedPreconditions(With),
-            IArrayElementReferenceOperation Element => Element.Indices[0] is IRangeOperation,
-            IOperation StackAlloc when OperationRules.IsStackAlloc(StackAlloc) => true,
-            IPropertyReferenceOperation { Property.GetMethod: IMethodSymbol Getter } Property => !LoopInvariantRules.IsPositionProperty(Property.Property) && !TaskRules.IsTaskMember(Property.Property) && !MemberRules.IsArrayMember(Property.Property) && !MemberRules.IsNullableMember(Property.Property) && !Property.Property.IsIndexer && !IsPureGetterRead(Getter) && !IsAssignmentTarget(Property),
-            _ => false,
+            _ => OperationRules.IsStackAlloc(operation),
         };
+
+    private bool IsHoistedPropertyRead(IPropertyReferenceOperation property)
+        => property.Property.GetMethod is IMethodSymbol Getter && !IsExpressionProperty(property.Property) && !IsPureGetterRead(Getter) && !IsAssignmentTarget(property);
+
+    private static bool IsExpressionProperty(IPropertySymbol property)
+        => LoopInvariantRules.IsPositionProperty(property) || TaskRules.IsTaskMember(property) || MemberRules.IsArrayMember(property) || MemberRules.IsNullableMember(property) || property.IsIndexer;
 
     private bool IsFunctionExcludedPart(IOperation operation)
         => operation is IAssignmentOperation or IIncrementOrDecrementOperation ||

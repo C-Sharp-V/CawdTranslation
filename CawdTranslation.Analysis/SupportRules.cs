@@ -135,15 +135,16 @@ internal static class SupportRules
             CheckAttributes(Receiver, AttributeTarget.Parameter);
 
         foreach (ISymbol Member in extension.GetMembers().Where(p => !p.IsImplicitlyDeclared))
-        {
-            Location MemberLocation = DeclarationRules.GetLocation(Member);
+            CheckExtensionMember(Member);
+    }
 
-            if (Member is IMethodSymbol { MethodKind: MethodKind.UserDefinedOperator or MethodKind.Conversion })
-                throw UnsupportedException.Create(UnsupportedCode.UnsupportedExtensionMember, $"The extension operator {Member.Name} is not supported.", MemberLocation);
+    private static void CheckExtensionMember(ISymbol member)
+    {
+        if (member is IMethodSymbol { MethodKind: MethodKind.UserDefinedOperator or MethodKind.Conversion })
+            throw UnsupportedException.Create(UnsupportedCode.UnsupportedExtensionMember, $"The extension operator {member.Name} is not supported.", DeclarationRules.GetLocation(member));
 
-            if (Member is not (IMethodSymbol or IPropertySymbol))
-                throw UnsupportedException.Create(UnsupportedCode.UnsupportedExtensionMember, $"The extension member {Member.Name} is not a method or a property.", MemberLocation);
-        }
+        if (member is not (IMethodSymbol or IPropertySymbol))
+            throw UnsupportedException.Create(UnsupportedCode.UnsupportedExtensionMember, $"The extension member {member.Name} is not a method or a property.", DeclarationRules.GetLocation(member));
     }
 
     /// <summary>

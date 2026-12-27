@@ -334,7 +334,6 @@ internal sealed partial class SequenceWriter
     private void WriteLastStage(BodyContext context, IInvocationOperation call, bool isQuery, Dictionary<IOperation, string> functionTable, string? contained, string element, ITypeSymbol elementType, string result, Counterpart counterpart)
     {
         DafnyWriter Main = context.Writer;
-        bool HasArgument = isQuery && LinqRules.GetLinqArgument(call, 1) is not null;
 
         if (!isQuery)
         {
@@ -343,10 +342,8 @@ internal sealed partial class SequenceWriter
             return;
         }
 
-        string Name = call.TargetMethod.Name;
-
         // Aggregate assigns the accumulator the result of the function on the accumulator and the element.
-        if (Name == "Aggregate")
+        if (call.TargetMethod.Name == "Aggregate")
         {
             DafnyWriter Folded = ApplyAggregateFunction(context, call, result, element);
 
@@ -358,9 +355,9 @@ internal sealed partial class SequenceWriter
         }
 
         // Sum and MaxBy collect the values, to which their function is applied after the loop.
-        if (Name is "Sum" or "MaxBy")
+        if (call.TargetMethod.Name is "Sum" or "MaxBy")
         {
-            DafnyWriter Collected = Name == "Sum" && HasArgument ? ApplyLinqFunction(context, call, functionTable, element) : Text(element, counterpart);
+            DafnyWriter Collected = call.TargetMethod.Name == "Sum" && LinqRules.GetLinqArgument(call, 1) is not null ? ApplyLinqFunction(context, call, functionTable, element) : Text(element, counterpart);
 
             Main.WriteText($"{result} := {result} + [", counterpart);
             Main.Append(Collected);
@@ -369,58 +366,60 @@ internal sealed partial class SequenceWriter
             return;
         }
 
-        string Step = Name switch
+        WriteConditionalStep(context, call, functionTable, contained, element, elementType, result, counterpart);
+    }
+
+    // The step of a query that applies to the elements that satisfy a condition, or to all elements without condition.
+    private void WriteConditionalStep(BodyContext context, IInvocationOperation call, Dictionary<IOperation, string> functionTable, string? contained, string element, ITypeSymbol elementType, string result, Counterpart counterpart)
+    {
+        DafnyWriter Main = context.Writer;
+        DafnyWriter Condition = new();
+        string Name = call.TargetMethod.Name;
+
+        if (Name == "Contains")
+        {
+            equalities.WriteEquality(Condition, elementType, p => p.WriteText(element, counterpart), p => p.WriteText(contained ?? string.Empty, counterpart), counterpart, call.Syntax.GetLocation());
+        }
+        else if (LinqRules.GetLinqArgument(call, 1) is null)
+        {
+            WriteQueryStep(Main, Name, element, result, counterpart);
+            return;
+        }
+        else
+        {
+            DafnyWriter Applied = ApplyLinqFunction(context, call, functionTable, element);
+
+            if (Name == "All")
+                Condition.WriteText("!(", counterpart);
+
+            Condition.Append(Applied);
+
+            if (Name == "All")
+                Condition.Write(")", counterpart);
+        }
+
+        WriteInLinqBlock(Main, Condition, counterpart, () => WriteQueryStep(Main, Name, element, result, counterpart));
+    }
+
+    // The assignment of the result of a query, followed by break unless the query needs all elements.
+    private static void WriteQueryStep(DafnyWriter writer, string name, string element, string result, Counterpart counterpart)
+    {
+        string Step = name switch
         {
             "Any" or "Contains" => $"{result} := true;",
             "All" => $"{result} := false;",
             "Count" => $"{result} := {result} + 1;",
             _ => $"{result} := {element};",
         };
-        bool IsBreaking = Name != "Count";
 
-        void WriteStep()
+        writer.WriteText(Step, counterpart);
+        writer.WriteLine();
+
+        if (name != "Count")
         {
-            Main.WriteText(Step, counterpart);
-            Main.WriteLine();
-
-            if (IsBreaking)
-            {
-                Main.WriteText("break;", counterpart);
-                Main.WriteLine();
-            }
+            writer.WriteText("break;", counterpart);
+            writer.WriteLine();
         }
-
-        if (Name == "Contains")
-        {
-            DafnyWriter Equal = new();
-
-            equalities.WriteEquality(Equal, elementType, p => p.WriteText(element, counterpart), p => p.WriteText(contained ?? string.Empty, counterpart), counterpart, call.Syntax.GetLocation());
-            WriteInLinqBlock(Main, Equal, counterpart, WriteStep);
-            return;
-        }
-
-        if (!HasArgument)
-        {
-            WriteStep();
-            return;
-        }
-
-        DafnyWriter Applied = ApplyLinqFunction(context, call, functionTable, element);
-        DafnyWriter Condition = new();
-
-        if (Name == "All")
-        {
-            Condition.Write("!", counterpart);
-            Condition.Write("(", counterpart);
-            Condition.Append(Applied);
-            Condition.Write(")", counterpart);
-        }
-        else
-        {
-            Condition.Append(Applied);
-        }
-
-        WriteInLinqBlock(Main, Condition, counterpart, WriteStep);
     }
 
     // A lambda applied to an element: the declaration of its parameter with the element, the hoisted parts of its expression, and the value of the expression.

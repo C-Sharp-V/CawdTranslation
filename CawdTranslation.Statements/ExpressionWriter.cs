@@ -88,140 +88,85 @@ internal sealed class ExpressionWriter(DafnyNames names, MethodAnalysis analysis
     {
         Counterpart ValueCounterpart = Counterpart.Of(operation.Syntax);
 
-        if (operation.ConstantValue.HasValue)
+        if (OperationRules.IsNullLiteral(operation) && TypeRules.IsNullableValueType(operation.Type))
         {
-            writer.WriteText(operation.ConstantValue.Value is null && (TypeRules.IsNullableValueType(operation.Type) || TypeRules.IsExternalValueType(operation.Type)) ? "NoValue" : ValueText.FormatConstant(operation.ConstantValue.Value), ValueCounterpart);
+            defaults.WriteDefaultValue(writer, operation.Type, operation);
             return;
         }
 
+        if (operation.ConstantValue.HasValue)
+        {
+            writer.WriteText(operation.ConstantValue.Value is null && TypeRules.IsExternalValueType(operation.Type) ? "NoValue" : ValueText.FormatConstant(operation.ConstantValue.Value), ValueCounterpart);
+            return;
+        }
+
+        if (!TryWriteReference(writer, operation) && !TryWriteOperator(writer, operation) && !TryWriteCreatedValue(writer, operation))
+            WriteOtherOperation(writer, operation);
+    }
+
+    // The operations that read a variable, a member or an element.
+    private bool TryWriteReference(DafnyWriter writer, IOperation operation)
+    {
         switch (operation)
         {
-            case ILocalReferenceOperation Local when state.LocalSubstitutionTable.TryGetValue(Local.Local, out string? Substitute):
-                writer.WriteText(Substitute, ValueCounterpart);
-                break;
-            case ILocalReferenceOperation Local when TypeRules.IsTaskType(Local.Local.Type):
-                throw TaskRules.CreateNotTaskExpression(operation);
-            case ILocalReferenceOperation Local when boxed.IsBoxed(Local.Local):
-                hoister.WriteRead(writer, Local, p => fields.WriteBoxedVariable(p, Local));
-                break;
             case ILocalReferenceOperation Local:
-                writer.Write(names.GetLocalName(Local.Local), ValueCounterpart);
-                break;
-
-            // A sequence parameter is written as a source by TryWriteSequence, and has no other use.
-            case IParameterReferenceOperation Parameter when analysis.IsSequenceParameter(Parameter.Parameter):
-                throw SequenceWriter.CreateSequenceParameterUse(Parameter);
-            case IParameterReferenceOperation Parameter when state.ParameterSubstitutionTable.TryGetValue(Parameter.Parameter, out DafnyWriter? Substitute):
-                writer.Append(Substitute);
-                break;
-            case IParameterReferenceOperation Parameter when DeclarationRules.IsCapturedParameterUse(Parameter):
-                fields.WriteCapturedParameterRead(writer, Parameter);
+                WriteLocal(writer, Local);
                 break;
             case IParameterReferenceOperation Parameter:
-                writer.Write(names.GetParameterName(Parameter.Parameter), ValueCounterpart);
+                WriteParameter(writer, Parameter);
                 break;
-            case IInstanceReferenceOperation when state.ThisReplacement is string Replacement:
-                writer.WriteText(Replacement, ValueCounterpart);
-                break;
-            case IInstanceReferenceOperation when state.CurrentBody?.StructureValue is string StructureValue:
-                writer.WriteText(StructureValue, ValueCounterpart);
-                break;
-
-            // In a type with invariants, this has the type of the trait or the datatype, which is converted to the subset type.
-            case IInstanceReferenceOperation { Type: INamedTypeSymbol ThisType } when invariants.HasInvariants(ThisType):
-                conversions.WriteInvariantConversion(writer, ThisType, ValueCounterpart, p => p.Write("this", ValueCounterpart));
-                break;
-            case IInstanceReferenceOperation:
-                writer.Write("this", ValueCounterpart);
+            case IInstanceReferenceOperation This:
+                WriteThis(writer, This);
                 break;
             case IFieldReferenceOperation Field:
                 fields.WriteFieldAccess(writer, Field);
                 break;
-            case IUnaryOperation { OperatorKind: UnaryOperatorKind.Hat } or IRangeOperation:
-                throw UnsupportedException.Create(UnsupportedCode.RangeOrIndexFromEnd, $"The index or the range {operation.Syntax} is a value of type System.Index or System.Range.", operation.Syntax.GetLocation());
-            case IUnaryOperation Old when OperatorRules.IsOld(Old.OperatorKind):
-                contracts.WriteOldValue(writer, Old);
-                break;
-            case IUnaryOperation Unary:
-                WriteUnary(writer, Unary);
-                break;
-            case IBinaryOperation or IIsPatternOperation when analysis.IsSequenceNullTest(operation, out bool Result):
-                writer.WriteText(Result ? "true" : "false", ValueCounterpart);
-                break;
-            case IBinaryOperation Binary:
-                WriteBinary(writer, Binary);
-                break;
-            case IConditionalOperation Conditional:
-                WriteConditional(writer, Conditional);
-                break;
-            case IInvocationOperation Invocation:
-                invocations.WriteInvocation(writer, Invocation);
-                break;
-            case IObjectCreationOperation Creation:
-                invocations.WriteCreation(writer, Creation);
-                break;
             case IPropertyReferenceOperation Position when LoopInvariantRules.IsPositionProperty(Position.Property):
-                writer.WriteText(state.LoopPositionTable.TryGetValue(Position.Syntax, out string? PositionText) ? PositionText : throw UnsupportedException.Create(UnsupportedCode.MisplacedLoopPosition, $"The loop position {Position.Syntax} is not in the condition of a loop invariant.", Position.Syntax.GetLocation()), ValueCounterpart);
+                WriteLoopPosition(writer, Position);
                 break;
             case IPropertyReferenceOperation Property:
                 methodCalls.WritePropertyRead(writer, Property);
                 break;
-            case IDefaultValueOperation Default:
-                defaults.WriteDefaultValue(writer, Default.Type, Default);
-                break;
-            case IConversionOperation { IsTryCast: true } As:
-                operators.WriteAs(writer, As);
-                break;
-            case IArrayElementReferenceOperation Element when Element.Indices[0] is IRangeOperation:
-                arrays.WriteArrayIndexOrRange(writer, Element);
-                break;
-            case IArrayElementReferenceOperation Element when OperationRules.IsIndexFromEnd(Element.Indices[0]):
-                hoister.WriteRead(writer, Element, p => arrays.WriteArrayIndexOrRange(p, Element));
+            case IArrayElementReferenceOperation Element:
+                WriteElementRead(writer, Element);
                 break;
             case IImplicitIndexerReferenceOperation Indexer:
                 hoister.WriteRead(writer, Indexer, p => arrays.WriteImplicitIndexer(p, Indexer));
                 break;
-            case IConditionalAccessOperation ConditionalAccess:
-                conditionalAccesses.WriteConditionalAccess(writer, ConditionalAccess);
-                break;
             case IConditionalAccessInstanceOperation ConditionalInstance:
                 conditionalAccesses.WriteConditionalReceiver(writer, ConditionalInstance);
                 break;
-            case IInterpolatedStringOperation Interpolated:
-                interpolatedStrings.WriteInterpolatedString(writer, Interpolated);
+            default:
+                return false;
+        }
+
+        return true;
+    }
+
+    // The operators, the patterns and the conversions.
+    private bool TryWriteOperator(DafnyWriter writer, IOperation operation)
+    {
+        if (analysis.IsSequenceNullTest(operation, out bool Result))
+        {
+            writer.WriteText(Result ? "true" : "false", Counterpart.Of(operation.Syntax));
+            return true;
+        }
+
+        switch (operation)
+        {
+            case IUnaryOperation { OperatorKind: UnaryOperatorKind.Hat } or IRangeOperation:
+                throw UnsupportedException.Create(UnsupportedCode.RangeOrIndexFromEnd, $"The index or the range {operation.Syntax} is a value of type System.Index or System.Range.", operation.Syntax.GetLocation());
+            case IUnaryOperation Unary:
+                WriteUnaryValue(writer, Unary);
                 break;
-            case IWithOperation With:
-                withExpressions.WriteWith(writer, With);
-                break;
-            case IDelegateCreationOperation Creation:
-                lambdas.WriteDelegateCreation(writer, Creation);
-                break;
-            case IArrayElementReferenceOperation Element:
-                hoister.WriteRead(writer, Element, p => arrays.WriteArrayElement(p, Element));
-                break;
-            case IArrayCreationOperation ArrayCreation:
-                arrays.WriteArrayCreation(writer, ArrayCreation);
-                break;
-            case ICollectionExpressionOperation Collection:
-                collections.WriteCollectionExpression(writer, Collection);
-                break;
-            case IConversionOperation { Operand: IDefaultValueOperation } DefaultConversion:
-                defaults.WriteDefaultValue(writer, DefaultConversion.Type, DefaultConversion);
-                break;
-            case IConversionOperation Conversion:
-                WriteConversion(writer, Conversion);
+            case IBinaryOperation Binary:
+                WriteBinary(writer, Binary);
                 break;
             case ICoalesceOperation Coalesce:
                 nullables.WriteCoalesce(writer, Coalesce);
                 break;
-            case ITupleOperation Tuple:
-                tuples.WriteTupleLiteral(writer, Tuple);
-                break;
             case ITupleBinaryOperation TupleBinary:
                 tuples.WriteTupleBinary(writer, TupleBinary);
-                break;
-            case ISwitchExpressionOperation SwitchExpression:
-                switchExpressions.WriteSwitchExpression(writer, SwitchExpression);
                 break;
             case IIsTypeOperation IsType:
                 patterns.WriteIsType(writer, IsType);
@@ -229,8 +174,88 @@ internal sealed class ExpressionWriter(DafnyNames names, MethodAnalysis analysis
             case IIsPatternOperation IsPattern:
                 patterns.WriteIsPattern(writer, IsPattern);
                 break;
+            case IConversionOperation Conversion:
+                WriteConversionValue(writer, Conversion);
+                break;
+            default:
+                return false;
+        }
+
+        return true;
+    }
+
+    private void WriteUnaryValue(DafnyWriter writer, IUnaryOperation unary)
+    {
+        if (OperatorRules.IsOld(unary.OperatorKind))
+            contracts.WriteOldValue(writer, unary);
+        else
+            WriteUnary(writer, unary);
+    }
+
+    private void WriteConversionValue(DafnyWriter writer, IConversionOperation conversion)
+    {
+        if (conversion.IsTryCast)
+            operators.WriteAs(writer, conversion);
+        else if (OperationRules.IsConvertedDefaultValue(conversion))
+            defaults.WriteDefaultValue(writer, conversion.Type, conversion);
+        else
+            WriteConversion(writer, conversion);
+    }
+
+    // The operations that create a value.
+    private bool TryWriteCreatedValue(DafnyWriter writer, IOperation operation)
+    {
+        switch (operation)
+        {
+            case IObjectCreationOperation Creation:
+                invocations.WriteCreation(writer, Creation);
+                break;
+            case IDefaultValueOperation Default:
+                defaults.WriteDefaultValue(writer, Default.Type, Default);
+                break;
+            case IDelegateCreationOperation Creation:
+                lambdas.WriteDelegateCreation(writer, Creation);
+                break;
+            case IArrayCreationOperation ArrayCreation:
+                arrays.WriteArrayCreation(writer, ArrayCreation);
+                break;
+            case ICollectionExpressionOperation Collection:
+                collections.WriteCollectionExpression(writer, Collection);
+                break;
+            case ITupleOperation Tuple:
+                tuples.WriteTupleLiteral(writer, Tuple);
+                break;
+            case IInterpolatedStringOperation Interpolated:
+                interpolatedStrings.WriteInterpolatedString(writer, Interpolated);
+                break;
+            case IWithOperation With:
+                withExpressions.WriteWith(writer, With);
+                break;
             case ITypeOfOperation TypeOf:
                 typeOfs.WriteTypeOf(writer, TypeOf);
+                break;
+            default:
+                return false;
+        }
+
+        return true;
+    }
+
+    private void WriteOtherOperation(DafnyWriter writer, IOperation operation)
+    {
+        switch (operation)
+        {
+            case IConditionalOperation Conditional:
+                WriteConditional(writer, Conditional);
+                break;
+            case IInvocationOperation Invocation:
+                invocations.WriteInvocation(writer, Invocation);
+                break;
+            case IConditionalAccessOperation ConditionalAccess:
+                conditionalAccesses.WriteConditionalAccess(writer, ConditionalAccess);
+                break;
+            case ISwitchExpressionOperation SwitchExpression:
+                switchExpressions.WriteSwitchExpression(writer, SwitchExpression);
                 break;
             case ICoalesceAssignmentOperation:
                 throw UnsupportedException.Create(UnsupportedCode.NullCoalescingAssignment, $"The operator ??= in {operation.Syntax} is not supported.", operation.Syntax.GetLocation());
@@ -245,6 +270,65 @@ internal sealed class ExpressionWriter(DafnyNames names, MethodAnalysis analysis
             default:
                 throw UnsupportedException.Create(UnsupportedCode.UnsupportedExpression, $"The expression {operation.Syntax} is not supported.", operation.Syntax.GetLocation());
         }
+    }
+
+    private void WriteLocal(DafnyWriter writer, ILocalReferenceOperation local)
+    {
+        Counterpart LocalCounterpart = Counterpart.Of(local.Syntax);
+
+        if (state.LocalSubstitutionTable.TryGetValue(local.Local, out string? Substitute))
+            writer.WriteText(Substitute, LocalCounterpart);
+        else if (TypeRules.IsTaskType(local.Local.Type))
+            throw TaskRules.CreateNotTaskExpression(local);
+        else if (boxed.IsBoxed(local.Local))
+            hoister.WriteRead(writer, local, p => fields.WriteBoxedVariable(p, local));
+        else
+            writer.Write(names.GetLocalName(local.Local), LocalCounterpart);
+    }
+
+    private void WriteParameter(DafnyWriter writer, IParameterReferenceOperation parameter)
+    {
+        // A sequence parameter is written as a source by TryWriteSequence, and has no other use.
+        if (analysis.IsSequenceParameter(parameter.Parameter))
+            throw SequenceWriter.CreateSequenceParameterUse(parameter);
+
+        if (state.ParameterSubstitutionTable.TryGetValue(parameter.Parameter, out DafnyWriter? Substitute))
+            writer.Append(Substitute);
+        else if (DeclarationRules.IsCapturedParameterUse(parameter))
+            fields.WriteCapturedParameterRead(writer, parameter);
+        else
+            writer.Write(names.GetParameterName(parameter.Parameter), Counterpart.Of(parameter.Syntax));
+    }
+
+    private void WriteThis(DafnyWriter writer, IInstanceReferenceOperation instance)
+    {
+        Counterpart ThisCounterpart = Counterpart.Of(instance.Syntax);
+
+        // In a type with invariants, this has the type of the trait or the datatype, which is converted to the subset type.
+        if ((state.ThisReplacement ?? state.CurrentBody?.StructureValue) is string Replacement)
+            writer.WriteText(Replacement, ThisCounterpart);
+        else if (instance.Type is INamedTypeSymbol ThisType && invariants.HasInvariants(ThisType))
+            conversions.WriteInvariantConversion(writer, ThisType, ThisCounterpart, p => p.Write("this", ThisCounterpart));
+        else
+            writer.Write("this", ThisCounterpart);
+    }
+
+    private void WriteLoopPosition(DafnyWriter writer, IPropertyReferenceOperation position)
+    {
+        if (!state.LoopPositionTable.TryGetValue(position.Syntax, out string? PositionText))
+            throw UnsupportedException.Create(UnsupportedCode.MisplacedLoopPosition, $"The loop position {position.Syntax} is not in the condition of a loop invariant.", position.Syntax.GetLocation());
+
+        writer.WriteText(PositionText, Counterpart.Of(position.Syntax));
+    }
+
+    private void WriteElementRead(DafnyWriter writer, IArrayElementReferenceOperation element)
+    {
+        if (element.Indices[0] is IRangeOperation)
+            arrays.WriteArrayIndexOrRange(writer, element);
+        else if (OperationRules.IsIndexFromEnd(element.Indices[0]))
+            hoister.WriteRead(writer, element, p => arrays.WriteArrayIndexOrRange(p, element));
+        else
+            hoister.WriteRead(writer, element, p => arrays.WriteArrayElement(p, element));
     }
 
     // Whether the place of a value of mpq_t or mpz_t allows null: true for a variable, a parameter, a field, a property or a return value that can be null, false
@@ -320,10 +404,9 @@ internal sealed class ExpressionWriter(DafnyNames names, MethodAnalysis analysis
 
     private void WriteBinary(DafnyWriter writer, IBinaryOperation binary)
     {
-        Location BinaryLocation = binary.Syntax.GetLocation();
-        ITypeSymbol? Type = binary.LeftOperand.Type;
+        bool IsLogical = binary.OperatorKind is BinaryOperatorKind.ConditionalAnd or BinaryOperatorKind.ConditionalOr || OperatorRules.IsImplies(binary.OperatorKind);
 
-        if ((binary.OperatorKind is BinaryOperatorKind.ConditionalAnd or BinaryOperatorKind.ConditionalOr || OperatorRules.IsImplies(binary.OperatorKind)) && hoister.IsHoistedOperand(binary.RightOperand))
+        if (IsLogical && hoister.IsHoistedOperand(binary.RightOperand))
         {
             blocks.WriteHoistedLogical(writer, binary);
             return;
@@ -335,36 +418,35 @@ internal sealed class ExpressionWriter(DafnyNames names, MethodAnalysis analysis
             return;
         }
 
-        if (floatingPoint.TryWriteFloatBinary(writer, binary))
+        if (floatingPoint.TryWriteFloatBinary(writer, binary) || TryWriteBinaryCall(writer, binary) || operators.TryWriteBitwiseOrEnum(writer, binary))
             return;
 
+        WriteDafnyBinary(writer, binary);
+    }
+
+    // The operators that are translated to calls, and the comparisons with == and !=, which depend on the type of the operands.
+    private bool TryWriteBinaryCall(DafnyWriter writer, IBinaryOperation binary)
+    {
         // The comparisons of mpq_t and mpz_t are their operators, with the order of null of MpfrDotNet, and the overload that C# chooses.
         if (binary.OperatorMethod is IMethodSymbol ExternalMethod && MemberRules.IsExternalValueMember(ExternalMethod))
-        {
             operators.WriteOperatorCall(writer, binary, ExternalMethod, [binary.LeftOperand, binary.RightOperand], OperatorRules.GetOperatorCounterpart(binary));
-            return;
-        }
-
-        if (binary.OperatorKind is BinaryOperatorKind.Equals or BinaryOperatorKind.NotEquals)
-        {
+        else if (binary.OperatorKind is BinaryOperatorKind.Equals or BinaryOperatorKind.NotEquals)
             WriteEqualityOperator(writer, binary);
-            return;
-        }
-
-        if (binary.OperatorKind == BinaryOperatorKind.Add && (IsString(binary.LeftOperand) || IsString(binary.RightOperand)))
-        {
+        else if (binary.OperatorKind == BinaryOperatorKind.Add && (IsString(binary.LeftOperand) || IsString(binary.RightOperand)))
             equalities.WriteStringFunction(writer, binary, MethodAnalysis.ConcatName);
-            return;
-        }
-
-        if (binary.OperatorMethod is IMethodSymbol BinaryMethod)
-        {
+        else if (binary.OperatorMethod is IMethodSymbol BinaryMethod)
             operators.WriteOperatorCall(writer, binary, BinaryMethod, [binary.LeftOperand, binary.RightOperand], OperatorRules.GetOperatorCounterpart(binary));
-            return;
-        }
+        else
+            return false;
 
-        if (operators.TryWriteBitwiseOrEnum(writer, binary))
-            return;
+        return true;
+    }
+
+    // An operator that Dafny also has.
+    private void WriteDafnyBinary(DafnyWriter writer, IBinaryOperation binary)
+    {
+        Location BinaryLocation = binary.Syntax.GetLocation();
+        ITypeSymbol? Type = binary.LeftOperand.Type;
 
         if (OperatorRules.GetDafnyOperator(binary.OperatorKind, Type) is not string Operator)
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedOperator, $"The operator of {binary.Syntax} is not supported.", BinaryLocation);
@@ -451,7 +533,7 @@ internal sealed class ExpressionWriter(DafnyNames names, MethodAnalysis analysis
 
     private static bool IsSameValue(IConversionOperation conversion)
         => conversion.Conversion.IsIdentity ||
-           (conversion is { Operand.Type: ITypeSymbol Source, Type: ITypeSymbol Destination } && IsSameIgnoringTupleNames(Source, Destination));
+           (conversion is { Operand.Type: ITypeSymbol Source, Type: ITypeSymbol Destination } && TypeRules.IsSameIgnoringTupleNames(Source, Destination));
 
     private void CheckNestedAnnotations(IConversionOperation conversion)
     {
@@ -526,23 +608,6 @@ internal sealed class ExpressionWriter(DafnyNames names, MethodAnalysis analysis
     private static UnsupportedException CreateNestedAnnotationException(IConversionOperation conversion, ITypeSymbol source, ITypeSymbol destination)
         => UnsupportedException.Create(UnsupportedCode.NullableAnnotationConversion, $"The value {conversion.Operand.Syntax} is converted from {source.ToDisplayString()} to {destination.ToDisplayString()}, which differ in the nullable annotations of their type arguments or elements.", conversion.Syntax.GetLocation());
 
-    // Whether two types are the same, except for the names of the elements of their tuple types, at any depth, which Dafny tuples don't have: a tuple
-    // literal conversion such as that of (string.Empty, 0), whose first element is named Empty, to (string Name, int Count) only changes the names.
-    private static bool IsSameIgnoringTupleNames(ITypeSymbol source, ITypeSymbol destination)
-        => source.Equals(destination, SymbolEqualityComparer.Default) ||
-           (source, destination) switch
-           {
-               (INamedTypeSymbol { IsTupleType: true } SourceTuple, INamedTypeSymbol { IsTupleType: true } DestinationTuple)
-                   => SourceTuple.TupleElements.Length == DestinationTuple.TupleElements.Length &&
-                      SourceTuple.TupleElements.Zip(DestinationTuple.TupleElements, (p, q) => IsSameIgnoringTupleNames(p.Type, q.Type)).All(p => p),
-               (INamedTypeSymbol { IsGenericType: true } SourceGeneric, INamedTypeSymbol { IsGenericType: true } DestinationGeneric)
-                   => SourceGeneric.OriginalDefinition.Equals(DestinationGeneric.OriginalDefinition, SymbolEqualityComparer.Default) &&
-                      SourceGeneric.TypeArguments.Zip(DestinationGeneric.TypeArguments, IsSameIgnoringTupleNames).All(p => p),
-               (IArrayTypeSymbol SourceArray, IArrayTypeSymbol DestinationArray)
-                   => SourceArray.Rank == DestinationArray.Rank && IsSameIgnoringTupleNames(SourceArray.ElementType, DestinationArray.ElementType),
-               _ => false,
-           };
-
     // A reference conversion to a generic type that the source reaches only with other type arguments relies on the variance of that type.
     private static bool IsVarianceConversion(ITypeSymbol source, ITypeSymbol destination)
         => source is INamedTypeSymbol NamedSource &&
@@ -553,50 +618,57 @@ internal sealed class ExpressionWriter(DafnyNames names, MethodAnalysis analysis
     // == and != compare according to the type of the operands: integers, bool, enums and references directly, strings, records and structures with their equality function.
     private void WriteEqualityOperator(DafnyWriter writer, IBinaryOperation binary)
     {
+        CheckComparedFunctions(binary);
+
+        if (nullables.TryWriteNullableNullComparison(writer, binary) || TryWriteConditionNullComparison(writer, binary))
+            return;
+
+        IOperation Left = OperationRules.StripReferenceConversion(binary.LeftOperand);
+        IOperation Right = OperationRules.StripReferenceConversion(binary.RightOperand);
+
+        if ((binary.OperatorMethod?.Parameters[0].Type ?? Left.Type ?? Right.Type) is not ITypeSymbol Type)
+            throw UnsupportedException.Create(UnsupportedCode.UnsupportedOperator, $"The operator of {binary.Syntax} is not supported.", binary.Syntax.GetLocation());
+
+        if (Type.SpecialType == SpecialType.System_String)
+        {
+            if (IsNullComparison(Left, Right))
+                CheckNullComparison(binary, Left, Right);
+
+            equalities.WriteStringFunction(writer, binary, binary.OperatorKind == BinaryOperatorKind.Equals ? OperatorRules.EqualityOperatorName : OperatorRules.InequalityOperatorName);
+            return;
+        }
+
+        CheckEqualityOperands(binary, Left, Right, Type);
+        WriteTypedEquality(writer, binary, Left, Right, Type);
+    }
+
+    private static void CheckComparedFunctions(IBinaryOperation binary)
+    {
         if (TypeRules.IsFuncType(OperationRules.StripReferenceConversion(binary.LeftOperand).Type) || TypeRules.IsFuncType(OperationRules.StripReferenceConversion(binary.RightOperand).Type))
             throw UnsupportedException.Create(UnsupportedCode.FunctionComparison, $"The operator of {binary.Syntax} compares a Func value.", binary.Syntax.GetLocation());
 
         if (ClosureWriter.IsActionComparison(binary))
             throw UnsupportedException.Create(UnsupportedCode.FunctionComparison, $"The operator of {binary.Syntax} compares two action values.", binary.Syntax.GetLocation());
+    }
 
-        if (nullables.TryWriteNullableNullComparison(writer, binary) || TryWriteConditionNullComparison(writer, binary))
-            return;
-
-        Location BinaryLocation = binary.Syntax.GetLocation();
-        IOperation Left = OperationRules.StripReferenceConversion(binary.LeftOperand);
-        IOperation Right = OperationRules.StripReferenceConversion(binary.RightOperand);
-        ITypeSymbol? Type = binary.OperatorMethod?.Parameters[0].Type ?? Left.Type ?? Right.Type;
+    private void WriteTypedEquality(DafnyWriter writer, IBinaryOperation binary, IOperation left, IOperation right, ITypeSymbol type)
+    {
         bool IsEquals = binary.OperatorKind == BinaryOperatorKind.Equals;
-
-        if (Type?.SpecialType == SpecialType.System_String)
-        {
-            if (IsNullComparison(Left, Right))
-                CheckNullComparison(binary, Left, Right);
-
-            equalities.WriteStringFunction(writer, binary, IsEquals ? OperatorRules.EqualityOperatorName : OperatorRules.InequalityOperatorName);
-            return;
-        }
-
-        if (Type is null)
-            throw UnsupportedException.Create(UnsupportedCode.UnsupportedOperator, $"The operator of {binary.Syntax} is not supported.", BinaryLocation);
-
-        CheckEqualityOperands(binary, Left, Right, Type);
-
-        bool IsDirect = Type is ITypeParameterSymbol or IArrayTypeSymbol || (Type is INamedTypeSymbol Named && (TypeRules.IsSimpleEquality(Named) || equalities.IsReferenceEquality(Named)));
+        bool IsDirect = type is ITypeParameterSymbol or IArrayTypeSymbol || (type is INamedTypeSymbol Named && (TypeRules.IsSimpleEquality(Named) || equalities.IsReferenceEquality(Named)));
 
         if (IsDirect)
         {
-            ValueText.WriteBinaryOperation(writer, binary, p => valueWriter.WriteValue(p, Left), IsEquals ? "==" : "!=", p => valueWriter.WriteValue(p, Right));
+            ValueText.WriteBinaryOperation(writer, binary, p => valueWriter.WriteValue(p, left), IsEquals ? "==" : "!=", p => valueWriter.WriteValue(p, right));
             return;
         }
 
-        if (Type.IsTupleType || Type.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T)
+        if (type.IsTupleType || type.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T)
             throw new InvalidOperationException($"The comparison {binary.Syntax} of tuples or nullable value types is translated before.");
 
         if (!IsEquals)
             writer.Write("!", OperatorRules.GetOperatorCounterpart(binary));
 
-        equalities.WriteEquality(writer, Type, p => valueWriter.WriteValue(p, Left), p => valueWriter.WriteValue(p, Right), OperatorRules.GetOperatorCounterpart(binary), BinaryLocation);
+        equalities.WriteEquality(writer, type, p => valueWriter.WriteValue(p, left), p => valueWriter.WriteValue(p, right), OperatorRules.GetOperatorCounterpart(binary), binary.Syntax.GetLocation());
     }
 
     private static bool IsString(IOperation operand)
@@ -633,15 +705,21 @@ internal sealed class ExpressionWriter(DafnyNames names, MethodAnalysis analysis
 
         if (type is ITypeParameterSymbol TypeParameter)
         {
-            if (!TypeParameter.HasReferenceTypeConstraint || !type.Equals(left.Type, SymbolEqualityComparer.Default) || !type.Equals(right.Type, SymbolEqualityComparer.Default))
+            if (!TypeParameter.HasReferenceTypeConstraint || !HaveSameType(left, right, type))
                 throw UnsupportedException.Create(UnsupportedCode.TypeParameterEquality, $"The operator of {binary.Syntax} compares values of the type parameter {TypeParameter.Name}, which doesn't have the class constraint, or with a value of another type.", BinaryLocation);
 
             return;
         }
 
-        if (!equalities.IsEqualitySupported(type) || left.Type is not ITypeSymbol LeftType || right.Type is not ITypeSymbol RightType || !(TypeRules.IsSameOrBase(LeftType, RightType) || TypeRules.IsSameOrBase(RightType, LeftType)))
+        if (!equalities.IsEqualitySupported(type) || !AreRelatedTypes(left.Type, right.Type))
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedOperator, $"The operator of {binary.Syntax} is not supported.", BinaryLocation);
     }
+
+    private static bool HaveSameType(IOperation left, IOperation right, ITypeSymbol type)
+        => type.Equals(left.Type, SymbolEqualityComparer.Default) && type.Equals(right.Type, SymbolEqualityComparer.Default);
+
+    private static bool AreRelatedTypes(ITypeSymbol? left, ITypeSymbol? right)
+        => left is not null && right is not null && (TypeRules.IsSameOrBase(left, right) || TypeRules.IsSameOrBase(right, left));
 
     // Whether an operand of an equality is the null literal.
     private static bool IsNullComparison(IOperation left, IOperation right)

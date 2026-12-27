@@ -82,9 +82,7 @@ internal sealed class MethodWriter(DafnyNames names, MethodAnalysis analysis, Co
         SupportRules.CheckMemberModifiers(syntax.Modifiers, [SyntaxKind.VirtualKeyword, SyntaxKind.OverrideKeyword, SyntaxKind.SealedKeyword, SyntaxKind.AbstractKeyword, SyntaxKind.StaticKeyword, SyntaxKind.ExternKeyword, SyntaxKind.PartialKeyword], method);
         SupportRules.CheckAttributes(method, AttributeTarget.Other);
 
-        foreach (AttributeData Attribute in method.GetReturnTypeAttributes())
-            if (Attribute.AttributeClass is not INamedTypeSymbol Class || !AttributeRules.IsIgnored(Class, AttributeTarget.Other))
-                throw UnsupportedException.Create(UnsupportedCode.UnsupportedAttribute, $"The attribute {Attribute.AttributeClass?.ToDisplayString()} is not supported.", Attribute.ApplicationSyntaxReference?.GetSyntax().GetLocation() ?? syntax.GetLocation(), Attribute.AttributeClass);
+        CheckReturnTypeAttributes(method, syntax);
 
         if (syntax.ExplicitInterfaceSpecifier is not null)
             throw UnsupportedException.Create(UnsupportedCode.ExplicitInterfaceImplementation, $"The explicit interface implementation {method.ToDisplayString()} is not supported.", syntax.Identifier.GetLocation());
@@ -92,6 +90,18 @@ internal sealed class MethodWriter(DafnyNames names, MethodAnalysis analysis, Co
         if (method.RefKind != RefKind.None)
             throw UnsupportedException.Create(UnsupportedCode.RefReturnOrLocal, $"The ref return of {method.ToDisplayString()} is not supported.", syntax.ReturnType.GetLocation());
 
+        CheckMethodBody(method, syntax);
+    }
+
+    private static void CheckReturnTypeAttributes(IMethodSymbol method, MethodDeclarationSyntax syntax)
+    {
+        foreach (AttributeData Attribute in method.GetReturnTypeAttributes())
+            if (Attribute.AttributeClass is not INamedTypeSymbol Class || !AttributeRules.IsIgnored(Class, AttributeTarget.Other))
+                throw UnsupportedException.Create(UnsupportedCode.UnsupportedAttribute, $"The attribute {Attribute.AttributeClass?.ToDisplayString()} is not supported.", Attribute.ApplicationSyntaxReference?.GetSyntax().GetLocation() ?? syntax.GetLocation(), Attribute.AttributeClass);
+    }
+
+    private static void CheckMethodBody(IMethodSymbol method, MethodDeclarationSyntax syntax)
+    {
         if (method.IsPartialDefinition || method.PartialImplementationPart is not null || method.PartialDefinitionPart is not null)
             throw UnsupportedException.Create(UnsupportedCode.PartialMethod, $"The partial method {method.ToDisplayString()} is not supported.", syntax.Identifier.GetLocation());
 

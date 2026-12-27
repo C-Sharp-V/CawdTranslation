@@ -360,25 +360,15 @@ internal sealed class ContractWriter(DafnyNames names, ContractConditions condit
 
         foreach (IParameterSymbol Parameter in member.Parameters)
         {
-            ImmutableArray<AttributeData> Attributes = Parameter.GetAttributes();
             string Name = GetConditionParameterName(Parameter, ReferenceParameterList, isPostcondition: true, isThrowing);
-            bool IsNullable = CanHoldNull(Parameter.Type);
 
-            if (IsNullable && FindNullableAttribute(Attributes, NotNullAttributeName) is AttributeData NotNull)
-                ClauseList.Add((GetAttributeCounterpart(NotNull), (p, c) => WriteNotNull(p, Name, Parameter.Type, c)));
-
-            if (IsNullable && ReturnsBool && FindNullableAttribute(Attributes, NotNullWhenAttributeName) is AttributeData NotNullWhen && GetBoolArgument(NotNullWhen) is string When)
-                ClauseList.Add((GetAttributeCounterpart(NotNullWhen), (p, c) => WriteWhen(p, ReturnValue, When, c, q => WriteNotNull(q, Name, Parameter.Type, c))));
-
-            if (IsNullable && DeclarationRules.IsReferenceParameter(Parameter) && FindNullableAttribute(Attributes, NotNullIfNotNullAttributeName) is AttributeData IfNotNull &&
-                FindNamedParameter(member, IfNotNull) is IParameterSymbol Source)
+            if (CanHoldNull(Parameter.Type))
             {
-                string SourceName = GetConditionParameterName(Source, ReferenceParameterList, isPostcondition: false, isThrowing: false);
-
-                ClauseList.Add((GetAttributeCounterpart(IfNotNull), (p, c) => WriteIfNotNull(p, Source, SourceName, c, q => WriteNotNull(q, Name, Parameter.Type, c))));
+                AddNotNullClauses(ClauseList, Parameter, Name, ReturnsBool ? ReturnValue : null);
+                AddIfNotNullClause(ClauseList, member, Parameter, Name, ReferenceParameterList);
             }
 
-            if (Parameter.Type.SpecialType == SpecialType.System_Boolean && FindNullableAttribute(Attributes, DoesNotReturnIfAttributeName) is AttributeData DoesNotReturnIf &&
+            if (Parameter.Type.SpecialType == SpecialType.System_Boolean && FindNullableAttribute(Parameter.GetAttributes(), DoesNotReturnIfAttributeName) is AttributeData DoesNotReturnIf &&
                 GetBoolArgument(DoesNotReturnIf) is string Value)
             {
                 ClauseList.Add((GetAttributeCounterpart(DoesNotReturnIf), (p, c) => p.WriteText(Value == "true" ? $"!{Name}" : Name, c)));
@@ -388,6 +378,30 @@ internal sealed class ContractWriter(DafnyNames names, ContractConditions condit
         AddReturnClauses(ClauseList, member, ReturnValue);
         AddMemberClauses(ClauseList, member, ReturnValue, ReturnsBool);
         return ClauseList;
+    }
+
+    // The clauses of NotNull and, in a member that returns a Boolean value, NotNullWhen.
+    private static void AddNotNullClauses(List<(Counterpart Counterpart, Action<DafnyWriter, Counterpart> Write)> clauseList, IParameterSymbol parameter, string name, string? returnedBool)
+    {
+        ImmutableArray<AttributeData> Attributes = parameter.GetAttributes();
+
+        if (FindNullableAttribute(Attributes, NotNullAttributeName) is AttributeData NotNull)
+            clauseList.Add((GetAttributeCounterpart(NotNull), (p, c) => WriteNotNull(p, name, parameter.Type, c)));
+
+        if (returnedBool is not null && FindNullableAttribute(Attributes, NotNullWhenAttributeName) is AttributeData NotNullWhen && GetBoolArgument(NotNullWhen) is string When)
+            clauseList.Add((GetAttributeCounterpart(NotNullWhen), (p, c) => WriteWhen(p, returnedBool, When, c, q => WriteNotNull(q, name, parameter.Type, c))));
+    }
+
+    // The clause of NotNullIfNotNull on an out or ref parameter.
+    private void AddIfNotNullClause(List<(Counterpart Counterpart, Action<DafnyWriter, Counterpart> Write)> clauseList, IMethodSymbol member, IParameterSymbol parameter, string name, List<IParameterSymbol> referenceParameterList)
+    {
+        if (DeclarationRules.IsReferenceParameter(parameter) && FindNullableAttribute(parameter.GetAttributes(), NotNullIfNotNullAttributeName) is AttributeData IfNotNull &&
+            FindNamedParameter(member, IfNotNull) is IParameterSymbol Source)
+        {
+            string SourceName = GetConditionParameterName(Source, referenceParameterList, isPostcondition: false, isThrowing: false);
+
+            clauseList.Add((GetAttributeCounterpart(IfNotNull), (p, c) => WriteIfNotNull(p, Source, SourceName, c, q => WriteNotNull(q, name, parameter.Type, c))));
+        }
     }
 
     // In the operand, a ref parameter is its incoming value.
