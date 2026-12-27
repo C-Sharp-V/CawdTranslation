@@ -165,22 +165,28 @@ internal sealed class OperatorWriter(MethodAnalysis analysis, TypeWriter types, 
             return true;
         }
 
-        if (Left.TypeKind != TypeKind.Enum && Right.TypeKind != TypeKind.Enum)
-            return false;
+        bool IsEnumOperator = Left.TypeKind == TypeKind.Enum || Right.TypeKind == TypeKind.Enum;
 
-        if (Function is not null && binary.OperatorKind is BinaryOperatorKind.And or BinaryOperatorKind.Or or BinaryOperatorKind.ExclusiveOr)
+        return IsEnumOperator && TryWriteEnumOperator(writer, binary, Left, Right, Function);
+    }
+
+    private bool TryWriteEnumOperator(DafnyWriter writer, IBinaryOperation binary, ITypeSymbol left, ITypeSymbol right, string? function)
+    {
+        Counterpart OperatorCounterpart = OperatorRules.GetOperatorCounterpart(binary);
+
+        if (function is not null && binary.OperatorKind is BinaryOperatorKind.And or BinaryOperatorKind.Or or BinaryOperatorKind.ExclusiveOr)
         {
-            if (!TypeRules.IsFlagsEnum(Left))
-                throw UnsupportedException.Create(UnsupportedCode.BitwiseOperator, $"The operator of {binary.Syntax} is applied to the enum {Left.ToDisplayString()}, which doesn't have the Flags attribute.", binary.Syntax.GetLocation());
+            if (!TypeRules.IsFlagsEnum(left))
+                throw UnsupportedException.Create(UnsupportedCode.BitwiseOperator, $"The operator of {binary.Syntax} is applied to the enum {left.ToDisplayString()}, which doesn't have the Flags attribute.", binary.Syntax.GetLocation());
 
-            WriteEnumBitwise(writer, Function, Left, p => valueWriter.WriteValue(p, binary.LeftOperand), p => valueWriter.WriteValue(p, binary.RightOperand), OperatorCounterpart);
+            WriteEnumBitwise(writer, function, left, p => valueWriter.WriteValue(p, binary.LeftOperand), p => valueWriter.WriteValue(p, binary.RightOperand), OperatorCounterpart);
             return true;
         }
 
         if (binary.OperatorKind is not (BinaryOperatorKind.Add or BinaryOperatorKind.Subtract))
             return false;
 
-        WriteEnumArithmetic(writer, binary, Left, Right, OperatorCounterpart);
+        WriteEnumArithmetic(writer, binary, left, right, OperatorCounterpart);
         return true;
     }
 

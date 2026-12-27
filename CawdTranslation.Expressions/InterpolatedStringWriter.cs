@@ -2,6 +2,7 @@ namespace CSharpV.Cawd.Translation.Expressions;
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using CSharpV.Cawd.Translation.Analysis;
 using CSharpV.Cawd.Translation.Core;
 using Microsoft.CodeAnalysis;
@@ -48,18 +49,14 @@ internal sealed class InterpolatedStringWriter(EqualityWriter equalities, ErrorR
             }
 
             // Each hole that is not supported is reported, and the holes are still written.
-            if (Part is not IInterpolationOperation { Alignment: null, FormatString: null } Hole || Hole.Expression.Type is not ITypeSymbol HoleType || !IsSupportedHoleType(HoleType))
+            if (!TryGetSupportedHole(Part, out IOperation? Hole, out ITypeSymbol? HoleType))
             {
                 recovery.WriteSibling(ref IsAbandoned, () => throw UnsupportedException.Create(UnsupportedCode.InterpolatedString, $"The hole {Part.Syntax} of an interpolated string is not a string, a char or an integer, or has an alignment or a format.", Part.Syntax.GetLocation()));
                 continue;
             }
 
-            if (TextOperation is not null)
-                PartList.Add(WriteTextPart(Text, Counterpart.Of(TextOperation.Syntax)));
-
-            Text = string.Empty;
-            TextOperation = null;
-            PartList.Add(p => recovery.WriteSibling(ref IsAbandoned, () => WriteHole(p, Hole.Expression, HoleType)));
+            AddTextPart(PartList, ref Text, ref TextOperation);
+            PartList.Add(p => recovery.WriteSibling(ref IsAbandoned, () => WriteHole(p, Hole, HoleType)));
         }
 
         // The supported holes are still written, for their own unsupported features, but the concatenation lacks the unsupported holes.
@@ -71,8 +68,7 @@ internal sealed class InterpolatedStringWriter(EqualityWriter equalities, ErrorR
             ErrorRecovery.ThrowIfAbandoned(IsAbandoned);
         }
 
-        if (TextOperation is not null)
-            PartList.Add(WriteTextPart(Text, Counterpart.Of(TextOperation.Syntax)));
+        AddTextPart(PartList, ref Text, ref TextOperation);
 
         if (PartList.Count == 1)
             PartList.Insert(0, WriteTextPart(string.Empty, DollarCounterpart));
@@ -84,6 +80,24 @@ internal sealed class InterpolatedStringWriter(EqualityWriter equalities, ErrorR
     // A hole of type string, char, or an integer type other than nint and nuint.
     private static bool IsSupportedHoleType(ITypeSymbol type)
         => type.SpecialType is SpecialType.System_String or SpecialType.System_Char || (TypeRules.IsIntegerType(type) && type.SpecialType is not (SpecialType.System_IntPtr or SpecialType.System_UIntPtr));
+
+    private static bool TryGetSupportedHole(IInterpolatedStringContentOperation part, [NotNullWhen(true)] out IOperation? expression, [NotNullWhen(true)] out ITypeSymbol? type)
+    {
+        expression = (part as IInterpolationOperation)?.Expression;
+        type = expression?.Type;
+
+        return part is IInterpolationOperation { Alignment: null, FormatString: null } && expression is not null && type is not null && IsSupportedHoleType(type);
+    }
+
+    // Adds the text that precedes a hole or the end of the string, if any.
+    private static void AddTextPart(List<Action<DafnyWriter>> partList, ref string text, ref IOperation? textOperation)
+    {
+        if (textOperation is not null)
+            partList.Add(WriteTextPart(text, Counterpart.Of(textOperation.Syntax)));
+
+        text = string.Empty;
+        textOperation = null;
+    }
 
     private static Action<DafnyWriter> WriteTextPart(string text, Counterpart counterpart)
         => p => p.WriteText(ValueText.FormatConstant(text), counterpart);

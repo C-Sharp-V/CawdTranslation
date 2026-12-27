@@ -43,41 +43,11 @@ internal sealed class TypeMemberWriter(FrameworkDescription framework, SourceCom
             SemanticModel Model = sources.GetSemanticModel(Member.SyntaxTree);
 
             if (Member is MethodDeclarationSyntax Method)
-            {
-                IMethodSymbol MethodSymbol = Model.GetDeclaredSymbol(Method) ?? throw SupportRules.UnsupportedKind(type);
-
-                if (DeclarationRules.IsRecordEqualityMember(type, MethodSymbol) || recovery.IsUnsupportedSymbol(MethodSymbol))
-                    continue;
-
-                if (excluded.IsExcludedMember(MethodSymbol))
-                {
-                    WriteGeneratedMember(writer, type, MethodSymbol.PartialDefinitionPart ?? MethodSymbol, GeneratedSet, ref isFirst);
-                    continue;
-                }
-
-                BodyText.WriteSeparator(writer, ref isFirst);
-                _ = recovery.Recover(() => methods.WriteMethod(writer, MethodSymbol, Method));
-            }
+                WriteMethodMember(writer, type, Model.GetDeclaredSymbol(Method) ?? throw SupportRules.UnsupportedKind(type), Method, GeneratedSet, ref isFirst);
             else if (Member is PropertyDeclarationSyntax Property)
-            {
-                IPropertySymbol PropertySymbol = Model.GetDeclaredSymbol(Property) ?? throw SupportRules.UnsupportedKind(type);
-
-                if (recovery.IsUnsupportedSymbol(PropertySymbol))
-                    continue;
-
-                if (excluded.IsExcludedMember(PropertySymbol))
-                {
-                    WriteGeneratedMember(writer, type, PropertySymbol.PartialDefinitionPart ?? PropertySymbol, GeneratedSet, ref isFirst);
-                    continue;
-                }
-
-                BodyText.WriteSeparator(writer, ref isFirst);
-                _ = recovery.Recover(() => properties.WriteProperty(writer, PropertySymbol, Property));
-            }
+                WritePropertyMember(writer, type, Model.GetDeclaredSymbol(Property) ?? throw SupportRules.UnsupportedKind(type), Property, GeneratedSet, ref isFirst);
             else if (Member is ExtensionBlockDeclarationSyntax Block && !(Model.GetDeclaredSymbol(Block) is ISymbol BlockSymbol && recovery.IsUnsupportedSymbol(BlockSymbol)))
-            {
                 extensionBlocks.WriteExtensionBlock(writer, Block, ref isFirst);
-            }
         }
     }
 
@@ -104,6 +74,36 @@ internal sealed class TypeMemberWriter(FrameworkDescription framework, SourceCom
             BodyText.WriteSeparator(writer, ref isFirst);
             generatedDeclarations.WriteGeneratedMethod(writer, Method, Method, isRedeclaration: true);
         }
+    }
+
+    private void WriteMethodMember(DafnyWriter writer, INamedTypeSymbol type, IMethodSymbol method, MethodDeclarationSyntax syntax, HashSet<ISymbol> generatedSet, ref bool isFirst)
+    {
+        if (DeclarationRules.IsRecordEqualityMember(type, method) || recovery.IsUnsupportedSymbol(method))
+            return;
+
+        if (excluded.IsExcludedMember(method))
+        {
+            WriteGeneratedMember(writer, type, method.PartialDefinitionPart ?? method, generatedSet, ref isFirst);
+            return;
+        }
+
+        BodyText.WriteSeparator(writer, ref isFirst);
+        _ = recovery.Recover(() => methods.WriteMethod(writer, method, syntax));
+    }
+
+    private void WritePropertyMember(DafnyWriter writer, INamedTypeSymbol type, IPropertySymbol property, PropertyDeclarationSyntax syntax, HashSet<ISymbol> generatedSet, ref bool isFirst)
+    {
+        if (recovery.IsUnsupportedSymbol(property))
+            return;
+
+        if (excluded.IsExcludedMember(property))
+        {
+            WriteGeneratedMember(writer, type, property.PartialDefinitionPart ?? property, generatedSet, ref isFirst);
+            return;
+        }
+
+        BodyText.WriteSeparator(writer, ref isFirst);
+        _ = recovery.Recover(() => properties.WriteProperty(writer, property, syntax));
     }
 
     // The declaration without body of a generated method, or of the accessors of a generated property, of a type written by hand, once. A member whose

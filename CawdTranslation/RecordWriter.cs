@@ -104,18 +104,8 @@ internal sealed class RecordWriter(DafnyNames names, MethodAnalysis analysis, In
         // The expression of the Equals method that the record declares replaces the comparison of the fields.
         if (DeclaredEquals is not null && EqualityList is not null)
             WriteCustomEquality(writer, DeclaredEquals, EqualityList, Left, Right, nameCounterpart);
-        else if (FieldList.Count == 0)
-            writer.Write("true", nameCounterpart);
-
-        for (int i = 0; EqualityList is null && i < FieldList.Count; i++)
-        {
-            string FieldName = names.GetFieldName(FieldList[i].Member);
-
-            if (i > 0)
-                writer.WriteText(" && ", nameCounterpart);
-
-            equalities.WriteEquality(writer, FieldList[i].Type, p => p.WriteText($"{Left}.{FieldName}", nameCounterpart), p => p.WriteText($"{Right}.{FieldName}", nameCounterpart), nameCounterpart, location);
-        }
+        else
+            WriteFieldEqualities(writer, FieldList, Left, Right, nameCounterpart, location);
 
         if (!IsStructure)
             writer.Write(")", nameCounterpart);
@@ -124,6 +114,23 @@ internal sealed class RecordWriter(DafnyNames names, MethodAnalysis analysis, In
         writer.Unindent();
         writer.Write("}", nameCounterpart);
         writer.WriteLine();
+    }
+
+    // <<left>>.<<field1>> == <<right>>.<<field1>> && ..., or true without fields.
+    private void WriteFieldEqualities(DafnyWriter writer, List<InstanceField> fieldList, string left, string right, Counterpart nameCounterpart, Location location)
+    {
+        if (fieldList.Count == 0)
+            writer.Write("true", nameCounterpart);
+
+        for (int i = 0; i < fieldList.Count; i++)
+        {
+            string FieldName = names.GetFieldName(fieldList[i].Member);
+
+            if (i > 0)
+                writer.WriteText(" && ", nameCounterpart);
+
+            equalities.WriteEquality(writer, fieldList[i].Type, p => p.WriteText($"{left}.{FieldName}", nameCounterpart), p => p.WriteText($"{right}.{FieldName}", nameCounterpart), nameCounterpart, location);
+        }
     }
 
     /// <summary>

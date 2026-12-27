@@ -31,39 +31,18 @@ internal sealed class GuardWriter(FrameworkDescription framework, SourceCompilat
         Location CallLocation = invocation.Syntax.GetLocation();
         Counterpart CallCounterpart = Counterpart.Of(invocation.Syntax);
         IOperation X = OperationRules.StripImplicitConversion(GetArgument(invocation, 0));
-        ITypeSymbol? XType = X.Type;
+        string ClassName = AttributeRules.GetFullName(GuardRules.GetGuardClass(Method));
 
-        if (Method.Name == GuardRules.ThrowIfNullName && AttributeRules.GetFullName(GuardRules.GetGuardClass(Method)) == GuardRules.ArgumentNullExceptionName)
+        if (Method.Name == GuardRules.ThrowIfNullName && ClassName == GuardRules.ArgumentNullExceptionName)
             return WriteNullGuard(context, X, CallCounterpart, CallLocation);
 
-        if (Method.Name is GuardRules.ThrowIfNullOrEmptyName or GuardRules.ThrowIfNullOrWhiteSpaceName && AttributeRules.GetFullName(GuardRules.GetGuardClass(Method)) == TypeRules.ArgumentExceptionName)
+        if (Method.Name is GuardRules.ThrowIfNullOrEmptyName or GuardRules.ThrowIfNullOrWhiteSpaceName && ClassName == TypeRules.ArgumentExceptionName)
         {
             WriteStringGuard(context, X, Method.Name == GuardRules.ThrowIfNullOrEmptyName, CallCounterpart, CallLocation);
             return true;
         }
 
-        if (!GuardRules.ComparisonGuardTable.TryGetValue(Method.Name, out (string Operator, string? Constant) Guard) ||
-            AttributeRules.GetFullName(GuardRules.GetGuardClass(Method)) != GuardRules.ArgumentOutOfRangeExceptionName ||
-            XType is null ||
-            !GuardRules.IsGuardOperandType(XType, isOrdered: Guard.Operator is not ("==" or "!=") || Guard.Constant is not null))
-        {
-            throw UnsupportedException.Create(UnsupportedCode.UnsupportedArgumentGuard, $"The throw helper {GuardRules.GetGuardClass(Method).Name}.{Method.Name} is not supported with these arguments.", CallLocation);
-        }
-
-        DafnyWriter Left = hoister.TranslateValue(context, X);
-        DafnyWriter? Right = Guard.Constant is null ? hoister.TranslateValue(context, OperationRules.StripImplicitConversion(GetArgument(invocation, 1))) : null;
-        DafnyWriter Writer = context.Writer;
-
-        Writer.WriteText("assert (", CallCounterpart);
-        Writer.Append(Left);
-        Writer.WriteText($" {Guard.Operator} ", CallCounterpart);
-
-        if (Right is null)
-            Writer.Write(Guard.Constant ?? string.Empty, CallCounterpart);
-        else
-            Writer.Append(Right);
-
-        Writer.Write(")", CallCounterpart);
+        WriteComparisonGuard(context, invocation, X);
         return true;
     }
 
@@ -92,6 +71,36 @@ internal sealed class GuardWriter(FrameworkDescription framework, SourceCompilat
         return Tested is not null &&
                OperationRules.StripImplicitConversion(Tested) is IOperation Operand and (IParameterReferenceOperation or ILocalReferenceOperation) &&
                TypeRules.IsNeverNull(OperationRules.GetDeclaredType(Operand));
+    }
+
+    // assert (<<x>> <<operator>> <<y>>), where y is the second argument of the call or a constant.
+    private void WriteComparisonGuard(BodyContext context, IInvocationOperation invocation, IOperation x)
+    {
+        IMethodSymbol Method = invocation.TargetMethod;
+        Counterpart CallCounterpart = Counterpart.Of(invocation.Syntax);
+
+        if (!GuardRules.ComparisonGuardTable.TryGetValue(Method.Name, out (string Operator, string? Constant) Guard) ||
+            AttributeRules.GetFullName(GuardRules.GetGuardClass(Method)) != GuardRules.ArgumentOutOfRangeExceptionName ||
+            x.Type is not ITypeSymbol XType ||
+            !GuardRules.IsGuardOperandType(XType, isOrdered: Guard.Operator is not ("==" or "!=") || Guard.Constant is not null))
+        {
+            throw UnsupportedException.Create(UnsupportedCode.UnsupportedArgumentGuard, $"The throw helper {GuardRules.GetGuardClass(Method).Name}.{Method.Name} is not supported with these arguments.", invocation.Syntax.GetLocation());
+        }
+
+        DafnyWriter Left = hoister.TranslateValue(context, x);
+        DafnyWriter? Right = Guard.Constant is null ? hoister.TranslateValue(context, OperationRules.StripImplicitConversion(GetArgument(invocation, 1))) : null;
+        DafnyWriter Writer = context.Writer;
+
+        Writer.WriteText("assert (", CallCounterpart);
+        Writer.Append(Left);
+        Writer.WriteText($" {Guard.Operator} ", CallCounterpart);
+
+        if (Right is null)
+            Writer.Write(Guard.Constant ?? string.Empty, CallCounterpart);
+        else
+            Writer.Append(Right);
+
+        Writer.Write(")", CallCounterpart);
     }
 
     private static IOperation GetArgument(IInvocationOperation invocation, int ordinal)
