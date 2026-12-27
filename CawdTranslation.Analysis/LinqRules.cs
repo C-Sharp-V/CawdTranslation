@@ -259,8 +259,7 @@ internal static class LinqRules
             "Contains" or "SequenceEqual" => ParameterList.Length == 2 || (ParameterList.Length == 3 && HasSupportedComparer(method, invocation)),
             "Skip" or "Take" => ParameterList.Length == 2 && ParameterList[1].Type.SpecialType == SpecialType.System_Int32,
             "Any" or "Count" or "First" or "FirstOrDefault" => ParameterList.Length == 1 || HasFunction,
-            "Sum" => (ParameterList.Length == 1 || HasFunction) && GetLinqIntegerSuffix(invocation.TargetMethod.ReturnType) is not null,
-            "MaxBy" => HasFunction && GetLinqIntegerSuffix(invocation.TargetMethod.TypeArguments[1]) is not null,
+            "Sum" or "MaxBy" => HasIntegerValues(method, invocation, HasFunction),
             "Aggregate" => ParameterList.Length >= 2,
             _ => ParameterList.Length == 1,
         };
@@ -269,6 +268,12 @@ internal static class LinqRules
     // Whether the only argument of a method, after the sequence, is a function of one parameter.
     private static bool HasElementFunction(ImmutableArray<IParameterSymbol> parameterList)
         => parameterList.Length == 2 && TypeRules.IsFuncType(parameterList[1].Type) && ((INamedTypeSymbol)parameterList[1].Type).TypeArguments.Length == 2;
+
+    // Whether Sum or MaxBy applies to integers.
+    private static bool HasIntegerValues(IMethodSymbol method, IInvocationOperation invocation, bool hasFunction)
+        => method.Name == "Sum"
+            ? (method.Parameters.Length == 1 || hasFunction) && GetLinqIntegerSuffix(invocation.TargetMethod.ReturnType) is not null
+            : hasFunction && GetLinqIntegerSuffix(invocation.TargetMethod.TypeArguments[1]) is not null;
 
     // Whether the comparer of Contains or SequenceEqual is the default one.
     private static bool HasSupportedComparer(IMethodSymbol method, IInvocationOperation invocation)

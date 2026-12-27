@@ -56,22 +56,21 @@ internal sealed class GuardWriter(FrameworkDescription framework, SourceCompilat
     /// ThrowIfNull, since the condition never holds.
     /// </remarks>
     public bool IsNeverNullGuard(IfStatementSyntax statement)
-    {
-        if (statement.Else is not null || GuardRules.GetGuardThrow(statement.Statement) is null)
-            return false;
+        => statement.Else is null &&
+           GuardRules.GetGuardThrow(statement.Statement) is not null &&
+           GetNullTestedOperand(statement.Condition) is IOperation Tested &&
+           OperationRules.StripImplicitConversion(Tested) is IOperation Operand and (IParameterReferenceOperation or ILocalReferenceOperation) &&
+           TypeRules.IsNeverNull(OperationRules.GetDeclaredType(Operand));
 
-        IOperation? Tested = sources.GetOperation<IOperation>(statement.Condition) switch
+    // The operand compared with null by a condition, or null for another condition.
+    private IOperation? GetNullTestedOperand(ExpressionSyntax condition)
+        => sources.GetOperation<IOperation>(condition) switch
         {
             IIsPatternOperation { Pattern: IConstantPatternOperation { Value.ConstantValue: { HasValue: true, Value: null } } } IsPattern => IsPattern.Value,
             IBinaryOperation { OperatorKind: BinaryOperatorKind.Equals } Binary when Binary.RightOperand.ConstantValue is { HasValue: true, Value: null } => Binary.LeftOperand,
             IBinaryOperation { OperatorKind: BinaryOperatorKind.Equals } Binary when Binary.LeftOperand.ConstantValue is { HasValue: true, Value: null } => Binary.RightOperand,
             _ => null,
         };
-
-        return Tested is not null &&
-               OperationRules.StripImplicitConversion(Tested) is IOperation Operand and (IParameterReferenceOperation or ILocalReferenceOperation) &&
-               TypeRules.IsNeverNull(OperationRules.GetDeclaredType(Operand));
-    }
 
     // assert (<<x>> <<operator>> <<y>>), where y is the second argument of the call or a constant.
     private void WriteComparisonGuard(BodyContext context, IInvocationOperation invocation, IOperation x)
@@ -118,25 +117,31 @@ internal sealed class GuardWriter(FrameworkDescription framework, SourceCompilat
 
         bool IsNullableValue = Type?.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T || TypeRules.IsExternalValueType(Type);
 
-        if (Type is null || !(IsNullableValue || TypeRules.IsClosureType(Type) || TypeRules.IsFuncType(Type) || Type.TypeKind is TypeKind.Class or TypeKind.Interface or TypeKind.Array))
+        if (Type is null || !(IsNullableValue || IsReferenceGuardType(Type)))
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedArgumentGuard, $"The argument {x.Syntax} of ThrowIfNull has a type that is not supported.", location);
 
         if (TypeRules.IsFuncType(Type) || (!IsNullableValue && !TypeRules.CanBeNull(Type)))
             return false;
 
+        WriteNotNullAssertion(context, x, Type, IsNullableValue, counterpart, location);
+        return true;
+    }
+
+    private void WriteNotNullAssertion(BodyContext context, IOperation x, ITypeSymbol type, bool isNullableValue, Counterpart counterpart, Location location)
+    {
         DafnyWriter Value = hoister.TranslateValue(context, x);
         DafnyWriter Writer = context.Writer;
 
         Writer.WriteText("assert ", counterpart);
 
-        if (IsNullableValue)
+        if (isNullableValue)
         {
             Writer.Append(Value);
             Writer.WriteText(".HasValue?", counterpart);
         }
-        else if (Type.SpecialType == SpecialType.System_String)
+        else if (type.SpecialType == SpecialType.System_String)
         {
-            equalities.WriteStringFunction(Writer, (INamedTypeSymbol)Type, OperatorRules.InequalityOperatorName, p => p.Append(Value), p => p.Write("null", counterpart), counterpart, location, x.Syntax.ToString());
+            equalities.WriteStringFunction(Writer, (INamedTypeSymbol)type, OperatorRules.InequalityOperatorName, p => p.Append(Value), p => p.Write("null", counterpart), counterpart, location, x.Syntax.ToString());
         }
         else
         {
@@ -144,9 +149,11 @@ internal sealed class GuardWriter(FrameworkDescription framework, SourceCompilat
             Writer.Append(Value);
             Writer.WriteText(" != null)", counterpart);
         }
-
-        return true;
     }
+
+    // Whether a type is not a nullable value type, and is accepted by ThrowIfNull.
+    private static bool IsReferenceGuardType(ITypeSymbol type)
+        => TypeRules.IsClosureType(type) || TypeRules.IsFuncType(type) || type.TypeKind is TypeKind.Class or TypeKind.Interface or TypeKind.Array;
 
     // assert x != null && x.Length > 0, or assert !string.IsNullOrWhiteSpace(x), with the framework functions of System.String.
     private void WriteStringGuard(BodyContext context, IOperation x, bool isNullOrEmpty, Counterpart counterpart, Location location)

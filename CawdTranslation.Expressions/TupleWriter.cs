@@ -164,58 +164,74 @@ internal sealed class TupleWriter(SourceCompilations sources, DafnyNames names, 
     public List<(DafnyWriter Element, ITypeSymbol Type)> GetDeconstructedElements(DafnyWriter value, ITypeSymbol type, IOperation targets)
     {
         Counterpart TargetsCounterpart = Counterpart.Of(targets.Syntax);
+
+        return type switch
+        {
+            INamedTypeSymbol { IsTupleType: true } Tuple => GetTupleElements(value, Tuple, TargetsCounterpart),
+            INamedTypeSymbol Pair when AttributeRules.GetFullName(Pair.OriginalDefinition) == KeyValuePairName => GetPairElements(value, Pair, TargetsCounterpart),
+            INamedTypeSymbol { IsRecord: true, DeclaringSyntaxReferences.IsEmpty: false } Record => GetRecordElements(value, Record, TargetsCounterpart),
+            _ => throw UnsupportedException.Create(UnsupportedCode.UnsupportedDeconstruction, $"The deconstruction of {targets.Syntax} calls a Deconstruct method.", targets.Syntax.GetLocation()),
+        };
+    }
+
+    private static List<(DafnyWriter Element, ITypeSymbol Type)> GetTupleElements(DafnyWriter value, INamedTypeSymbol tuple, Counterpart counterpart)
+    {
         List<(DafnyWriter Element, ITypeSymbol Type)> ElementList = [];
 
-        if (type is INamedTypeSymbol { IsTupleType: true } Tuple)
+        for (int i = 0; i < tuple.TupleElements.Length; i++)
         {
-            for (int i = 0; i < Tuple.TupleElements.Length; i++)
-            {
-                DafnyWriter Element = new();
-
-                Element.Append(value);
-                Element.WriteText($".{i.ToString(CultureInfo.InvariantCulture)}", TargetsCounterpart);
-                ElementList.Add((Element, Tuple.TupleElements[i].Type));
-            }
-
-            return ElementList;
-        }
-
-        // KeyValuePair<TKey, TValue>.Deconstruct gives Key and Value, which are framework functions.
-        if (type is INamedTypeSymbol Pair && AttributeRules.GetFullName(Pair.OriginalDefinition) == KeyValuePairName)
-        {
-            foreach (string PropertyName in KeyValuePairPropertyNameList)
-            {
-                IPropertySymbol Property = Pair.GetMembers(PropertyName).OfType<IPropertySymbol>().First();
-                IMethodSymbol Getter = Property.GetMethod ?? throw new InvalidOperationException($"The property {Property.Name} has no get accessor.");
-                DafnyWriter Element = new();
-
-                Element.Append(value);
-                Element.Write(".", TargetsCounterpart);
-                Element.Write(names.GetFrameworkMemberName(Getter), TargetsCounterpart);
-                Element.WriteText("()", TargetsCounterpart);
-                ElementList.Add((Element, Property.Type));
-            }
-
-            return ElementList;
-        }
-
-        if (type is not INamedTypeSymbol { IsRecord: true } Record || Record.DeclaringSyntaxReferences.IsEmpty)
-            throw UnsupportedException.Create(UnsupportedCode.UnsupportedDeconstruction, $"The deconstruction of {targets.Syntax} calls a Deconstruct method.", targets.Syntax.GetLocation());
-
-        foreach (ParameterSyntax Parameter in DeclarationRules.GetDeclarations<TypeDeclarationSyntax>(Record.OriginalDefinition).SelectMany(p => p.ParameterList?.Parameters ?? default))
-        {
-            IPropertySymbol Property = DeclarationRules.GetPositionalProperty(Record.OriginalDefinition, Parameter) ?? throw new InvalidOperationException($"The parameter {Parameter.Identifier} has no property.");
-            IMethodSymbol Getter = Property.GetMethod ?? throw new InvalidOperationException($"The property {Property.Name} has no get accessor.");
             DafnyWriter Element = new();
 
             Element.Append(value);
-            Element.Write(".", TargetsCounterpart);
-            Element.Write(names.GetName(IdentifierKind.Method, Identifiers.GetSignature(names.GetRootMethod(Getter)), Getter.Name, Location.None), TargetsCounterpart);
-            Element.WriteText("()", TargetsCounterpart);
-            ElementList.Add((Element, Record.GetMembers(Property.Name).OfType<IPropertySymbol>().First().Type));
+            Element.WriteText($".{i.ToString(CultureInfo.InvariantCulture)}", counterpart);
+            ElementList.Add((Element, tuple.TupleElements[i].Type));
         }
 
         return ElementList;
+    }
+
+    // KeyValuePair<TKey, TValue>.Deconstruct gives Key and Value, which are framework functions.
+    private List<(DafnyWriter Element, ITypeSymbol Type)> GetPairElements(DafnyWriter value, INamedTypeSymbol pair, Counterpart counterpart)
+    {
+        List<(DafnyWriter Element, ITypeSymbol Type)> ElementList = [];
+
+        foreach (string PropertyName in KeyValuePairPropertyNameList)
+        {
+            IPropertySymbol Property = pair.GetMembers(PropertyName).OfType<IPropertySymbol>().First();
+            IMethodSymbol Getter = Property.GetMethod ?? throw new InvalidOperationException($"The property {Property.Name} has no get accessor.");
+
+            ElementList.Add((GetGetterCall(value, names.GetFrameworkMemberName(Getter), counterpart), Property.Type));
+        }
+
+        return ElementList;
+    }
+
+    // The Deconstruct method of a positional record gives the properties of its parameters.
+    private List<(DafnyWriter Element, ITypeSymbol Type)> GetRecordElements(DafnyWriter value, INamedTypeSymbol record, Counterpart counterpart)
+    {
+        List<(DafnyWriter Element, ITypeSymbol Type)> ElementList = [];
+
+        foreach (ParameterSyntax Parameter in DeclarationRules.GetDeclarations<TypeDeclarationSyntax>(record.OriginalDefinition).SelectMany(p => p.ParameterList?.Parameters ?? default))
+        {
+            IPropertySymbol Property = DeclarationRules.GetPositionalProperty(record.OriginalDefinition, Parameter) ?? throw new InvalidOperationException($"The parameter {Parameter.Identifier} has no property.");
+            IMethodSymbol Getter = Property.GetMethod ?? throw new InvalidOperationException($"The property {Property.Name} has no get accessor.");
+            string GetterName = names.GetName(IdentifierKind.Method, Identifiers.GetSignature(names.GetRootMethod(Getter)), Getter.Name, Location.None);
+
+            ElementList.Add((GetGetterCall(value, GetterName, counterpart), record.GetMembers(Property.Name).OfType<IPropertySymbol>().First().Type));
+        }
+
+        return ElementList;
+    }
+
+    private static DafnyWriter GetGetterCall(DafnyWriter value, string getterName, Counterpart counterpart)
+    {
+        DafnyWriter Call = new();
+
+        Call.Append(value);
+        Call.Write(".", counterpart);
+        Call.Write(getterName, counterpart);
+        Call.WriteText("()", counterpart);
+        return Call;
     }
 
     // Compares two values as C# compares two elements: with their type if it is the same, or after the conversion of each value to the nullable value type or

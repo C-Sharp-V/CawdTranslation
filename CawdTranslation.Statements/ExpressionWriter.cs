@@ -705,15 +705,21 @@ internal sealed class ExpressionWriter(DafnyNames names, MethodAnalysis analysis
 
         if (type is ITypeParameterSymbol TypeParameter)
         {
-            if (!TypeParameter.HasReferenceTypeConstraint || !type.Equals(left.Type, SymbolEqualityComparer.Default) || !type.Equals(right.Type, SymbolEqualityComparer.Default))
+            if (!TypeParameter.HasReferenceTypeConstraint || !HaveSameType(left, right, type))
                 throw UnsupportedException.Create(UnsupportedCode.TypeParameterEquality, $"The operator of {binary.Syntax} compares values of the type parameter {TypeParameter.Name}, which doesn't have the class constraint, or with a value of another type.", BinaryLocation);
 
             return;
         }
 
-        if (!equalities.IsEqualitySupported(type) || left.Type is not ITypeSymbol LeftType || right.Type is not ITypeSymbol RightType || !(TypeRules.IsSameOrBase(LeftType, RightType) || TypeRules.IsSameOrBase(RightType, LeftType)))
+        if (!equalities.IsEqualitySupported(type) || !AreRelatedTypes(left.Type, right.Type))
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedOperator, $"The operator of {binary.Syntax} is not supported.", BinaryLocation);
     }
+
+    private static bool HaveSameType(IOperation left, IOperation right, ITypeSymbol type)
+        => type.Equals(left.Type, SymbolEqualityComparer.Default) && type.Equals(right.Type, SymbolEqualityComparer.Default);
+
+    private static bool AreRelatedTypes(ITypeSymbol? left, ITypeSymbol? right)
+        => left is not null && right is not null && (TypeRules.IsSameOrBase(left, right) || TypeRules.IsSameOrBase(right, left));
 
     // Whether an operand of an equality is the null literal.
     private static bool IsNullComparison(IOperation left, IOperation right)

@@ -51,48 +51,8 @@ internal sealed class InvocationWriter(FrameworkDescription framework, SourceCom
     {
         Location CallLocation = invocation.Syntax.GetLocation();
 
-        if (MemberRules.IsFunctionInvoke(invocation.TargetMethod))
-        {
-            methodCalls.WriteFunctionInvocation(writer, invocation);
+        if (TryWriteSpecialCall(writer, invocation))
             return;
-        }
-
-        if (LinqRules.IsFrozenCreation(invocation.TargetMethod))
-        {
-            frozenCollections.WriteFrozenCreation(writer, invocation);
-            return;
-        }
-
-        if (LinqRules.IsLinqMethod(invocation.TargetMethod))
-        {
-            collections.WriteLinqCall(writer, invocation);
-            return;
-        }
-
-        if (MemberRules.IsHasFlag(invocation.TargetMethod))
-        {
-            operators.WriteHasFlag(writer, invocation);
-            return;
-        }
-
-        if (MemberRules.IsEnumIsDefined(invocation.TargetMethod))
-        {
-            operators.WriteIsDefined(writer, invocation);
-            return;
-        }
-
-        if (MemberRules.IsNullableMember(invocation.TargetMethod))
-        {
-            nullables.WriteGetValueOrDefault(writer, invocation);
-            return;
-        }
-
-        // <<left>>.Equals(<<right>>) of a record is a call of its equality function, as ==.
-        if (MemberRules.IsRecordEqualsCall(invocation.TargetMethod) && invocation.Instance is IOperation Instance)
-        {
-            equalities.WriteEquality(writer, invocation.TargetMethod.ContainingType, p => valueWriter.WriteValue(p, Instance), p => valueWriter.WriteValue(p, invocation.Arguments[0].Value), Counterpart.Of(invocation.Syntax), CallLocation);
-            return;
-        }
 
         SupportRules.CheckTypeParameterReceiver(invocation);
         tasks.CheckTaskCall(invocation);
@@ -127,6 +87,35 @@ internal sealed class InvocationWriter(FrameworkDescription framework, SourceCom
         else
             methodCalls.WriteMethodCallResult(writer, invocation, Method, Call);
     }
+
+    // The calls of the methods that have their own translation.
+    private bool TryWriteSpecialCall(DafnyWriter writer, IInvocationOperation invocation)
+    {
+        IMethodSymbol Method = invocation.TargetMethod;
+
+        if (MemberRules.IsFunctionInvoke(Method))
+            methodCalls.WriteFunctionInvocation(writer, invocation);
+        else if (LinqRules.IsFrozenCreation(Method))
+            frozenCollections.WriteFrozenCreation(writer, invocation);
+        else if (LinqRules.IsLinqMethod(Method))
+            collections.WriteLinqCall(writer, invocation);
+        else if (MemberRules.IsHasFlag(Method))
+            operators.WriteHasFlag(writer, invocation);
+        else if (MemberRules.IsEnumIsDefined(Method))
+            operators.WriteIsDefined(writer, invocation);
+        else if (MemberRules.IsNullableMember(Method))
+            nullables.WriteGetValueOrDefault(writer, invocation);
+        else if (MemberRules.IsRecordEqualsCall(Method) && invocation.Instance is IOperation Instance)
+            WriteRecordEquals(writer, invocation, Instance);
+        else
+            return false;
+
+        return true;
+    }
+
+    // <<left>>.Equals(<<right>>) of a record is a call of its equality function, as ==.
+    private void WriteRecordEquals(DafnyWriter writer, IInvocationOperation invocation, IOperation instance)
+        => equalities.WriteEquality(writer, invocation.TargetMethod.ContainingType, p => valueWriter.WriteValue(p, instance), p => valueWriter.WriteValue(p, invocation.Arguments[0].Value), Counterpart.Of(invocation.Syntax), invocation.Syntax.GetLocation());
 
     /// <summary>
     /// Writes the creation of an object.

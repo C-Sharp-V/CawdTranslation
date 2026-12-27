@@ -176,9 +176,7 @@ internal sealed class OperatorWriter(MethodAnalysis analysis, TypeWriter types, 
 
         if (function is not null && binary.OperatorKind is BinaryOperatorKind.And or BinaryOperatorKind.Or or BinaryOperatorKind.ExclusiveOr)
         {
-            if (!TypeRules.IsFlagsEnum(left))
-                throw UnsupportedException.Create(UnsupportedCode.BitwiseOperator, $"The operator of {binary.Syntax} is applied to the enum {left.ToDisplayString()}, which doesn't have the Flags attribute.", binary.Syntax.GetLocation());
-
+            CheckFlagsEnum(binary, left);
             WriteEnumBitwise(writer, function, left, p => valueWriter.WriteValue(p, binary.LeftOperand), p => valueWriter.WriteValue(p, binary.RightOperand), OperatorCounterpart);
             return true;
         }
@@ -188,6 +186,12 @@ internal sealed class OperatorWriter(MethodAnalysis analysis, TypeWriter types, 
 
         WriteEnumArithmetic(writer, binary, left, right, OperatorCounterpart);
         return true;
+    }
+
+    private static void CheckFlagsEnum(IBinaryOperation binary, ITypeSymbol type)
+    {
+        if (!TypeRules.IsFlagsEnum(type))
+            throw UnsupportedException.Create(UnsupportedCode.BitwiseOperator, $"The operator of {binary.Syntax} is applied to the enum {type.ToDisplayString()}, which doesn't have the Flags attribute.", binary.Syntax.GetLocation());
     }
 
     /// <summary>
@@ -391,29 +395,8 @@ internal sealed class OperatorWriter(MethodAnalysis analysis, TypeWriter types, 
         if (binary.OperatorMethod is IMethodSymbol Method)
             return p => WriteOperatorFunction(p, binary, Method, [LeftValue, RightValue], counterpart);
 
-        if (OperatorRules.GetBitwiseFunction(binary.OperatorKind) is string Function)
-        {
-            if (TypeRules.IsIntegerType(operandType))
-            {
-                string ResultName = types.GetNumericName(TypeRules.GetNullableUnderlyingType(binary.Type ?? throw new InvalidOperationException($"The operation {binary.Syntax} has no type.")));
-
-                return p =>
-                {
-                    p.WriteText($"{Function}_{ResultName}(", counterpart);
-                    LeftValue(p);
-                    p.WriteText(", ", counterpart);
-                    RightValue(p);
-                    p.Write(")", counterpart);
-                };
-            }
-
-            if (operandType.TypeKind == TypeKind.Enum && binary.OperatorKind is BinaryOperatorKind.And or BinaryOperatorKind.Or or BinaryOperatorKind.ExclusiveOr)
-            {
-                return TypeRules.IsFlagsEnum(operandType)
-                    ? p => WriteEnumBitwise(p, Function, operandType, LeftValue, RightValue, counterpart)
-                    : throw UnsupportedException.Create(UnsupportedCode.BitwiseOperator, $"The operator of {binary.Syntax} is applied to the enum {operandType.ToDisplayString()}, which doesn't have the Flags attribute.", BinaryLocation);
-            }
-        }
+        if (GetLiftedBitwise(binary, operandType, LeftValue, RightValue, counterpart) is Action<DafnyWriter> Bitwise)
+            return Bitwise;
 
         if (operandType.TypeKind == TypeKind.Enum && !OperatorRules.ComparisonOperatorTable.ContainsKey(binary.OperatorKind))
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedOperator, $"The lifted operator of {binary.Syntax} on the enum {operandType.ToDisplayString()} is not supported.", BinaryLocation);
@@ -429,6 +412,34 @@ internal sealed class OperatorWriter(MethodAnalysis analysis, TypeWriter types, 
             p.WriteText($" {Operator} ", counterpart);
             RightValue(p);
         };
+    }
+
+    // The call of the function of a bitwise operator on integers or on the values of an enum, or null for another operator.
+    private Action<DafnyWriter>? GetLiftedBitwise(IBinaryOperation binary, ITypeSymbol operandType, Action<DafnyWriter> left, Action<DafnyWriter> right, Counterpart counterpart)
+    {
+        if (OperatorRules.GetBitwiseFunction(binary.OperatorKind) is not string Function)
+            return null;
+
+        if (TypeRules.IsIntegerType(operandType))
+        {
+            string ResultName = types.GetNumericName(TypeRules.GetNullableUnderlyingType(binary.Type ?? throw new InvalidOperationException($"The operation {binary.Syntax} has no type.")));
+
+            return p =>
+            {
+                p.WriteText($"{Function}_{ResultName}(", counterpart);
+                left(p);
+                p.WriteText(", ", counterpart);
+                right(p);
+                p.Write(")", counterpart);
+            };
+        }
+
+        bool IsEnumOperator = operandType.TypeKind == TypeKind.Enum && binary.OperatorKind is BinaryOperatorKind.And or BinaryOperatorKind.Or or BinaryOperatorKind.ExclusiveOr;
+
+        if (IsEnumOperator)
+            CheckFlagsEnum(binary, operandType);
+
+        return IsEnumOperator ? p => WriteEnumBitwise(p, Function, operandType, left, right, counterpart) : null;
     }
 
     /// <summary>
@@ -463,10 +474,7 @@ internal sealed class OperatorWriter(MethodAnalysis analysis, TypeWriter types, 
         if (unary.OperatorKind == UnaryOperatorKind.BitwiseNegation && TypeRules.IsFlagsEnum(operandType))
             return p => WriteEnumBitwise(p, "BitNot", operandType, Value, right: null, counterpart);
 
-        string Operator = unary.OperatorKind == UnaryOperatorKind.Not && operandType.SpecialType == SpecialType.System_Boolean ? "!" :
-                          unary.OperatorKind == UnaryOperatorKind.Minus && operandType.SpecialType is SpecialType.System_Int32 or SpecialType.System_Int64 or SpecialType.System_IntPtr ? "-" :
-                          unary.OperatorKind == UnaryOperatorKind.Plus && TypeRules.IsIntegerType(operandType) ? string.Empty :
-                          throw UnsupportedException.Create(UnsupportedCode.UnsupportedOperator, $"The operator of {unary.Syntax} is not supported.", unary.Syntax.GetLocation());
+        string Operator = GetLiftedUnaryOperator(unary, operandType);
 
         return p =>
         {
@@ -474,6 +482,12 @@ internal sealed class OperatorWriter(MethodAnalysis analysis, TypeWriter types, 
             Value(p);
         };
     }
+
+    private static string GetLiftedUnaryOperator(IUnaryOperation unary, ITypeSymbol operandType)
+        => unary.OperatorKind == UnaryOperatorKind.Not && operandType.SpecialType == SpecialType.System_Boolean ? "!" :
+           unary.OperatorKind == UnaryOperatorKind.Minus && operandType.SpecialType is SpecialType.System_Int32 or SpecialType.System_Int64 or SpecialType.System_IntPtr ? "-" :
+           unary.OperatorKind == UnaryOperatorKind.Plus && TypeRules.IsIntegerType(operandType) ? string.Empty :
+           throw UnsupportedException.Create(UnsupportedCode.UnsupportedOperator, $"The operator of {unary.Syntax} is not supported.", unary.Syntax.GetLocation());
 
     // <<x>>.Value, for a cast from a nullable value type to its underlying type.
     private void WriteNullableCast(DafnyWriter writer, IConversionOperation conversion)

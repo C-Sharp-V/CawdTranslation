@@ -61,11 +61,8 @@ internal sealed class InitializerWriter(SourceCompilations sources, ExcludedCode
 
         bool IsHoistingInitValues = InitList.Any(p => analysis.NeedsHoisting(p.Value));
 
-        if (IsHoistingInitValues && (creation.Arguments.Any(p => analysis.NeedsHoisting(p.Value)) || !IsEffectFreeConstructor(type, constructor)))
-        {
-            foreach (ISimpleAssignmentOperation Assignment in InitList.Where(p => analysis.NeedsHoisting(p.Value)))
-                throw UnsupportedException.Create(UnsupportedCode.InitializerValueWithCall, $"The value of the member {GetMember(Assignment).Name} in the initializer of {creation.Syntax} contains a call.", Assignment.Syntax.GetLocation());
-        }
+        if (IsHoistingInitValues)
+            CheckHoistedInitValues(creation, type, constructor, InitList);
 
         List<ISymbol> InitMembers = InitializerConstructors.OrderMembers(type, InitList.Select(GetMember));
         List<IOperation> InitValues = [.. InitMembers.Select(p => InitList.First(q => GetMember(q).OriginalDefinition.Equals(p, SymbolEqualityComparer.Default)).Value)];
@@ -97,15 +94,31 @@ internal sealed class InitializerWriter(SourceCompilations sources, ExcludedCode
 
         DafnyWriter Temporary = hoister.WriteValueTemporary(Context, Creation, type, CreationCounterpart, CreationLocation);
 
+        WriteRemainingInitializers(Context, Temporary, initializer, InitList);
+        writer.Append(Temporary);
+    }
+
+    // The values can be evaluated before the creation only if neither the arguments nor the constructor have effects.
+    private void CheckHoistedInitValues(IObjectCreationOperation creation, INamedTypeSymbol type, IMethodSymbol constructor, List<ISimpleAssignmentOperation> initList)
+    {
+        if (!creation.Arguments.Any(p => analysis.NeedsHoisting(p.Value)) && IsEffectFreeConstructor(type, constructor))
+            return;
+
+        ISimpleAssignmentOperation Hoisted = initList.First(p => analysis.NeedsHoisting(p.Value));
+
+        throw UnsupportedException.Create(UnsupportedCode.InitializerValueWithCall, $"The value of the member {GetMember(Hoisted).Name} in the initializer of {creation.Syntax} contains a call.", Hoisted.Syntax.GetLocation());
+    }
+
+    // The elements added to a collection, and the assignments of the members that the constructor does not initialize.
+    private void WriteRemainingInitializers(BodyContext context, DafnyWriter instance, IObjectOrCollectionInitializerOperation initializer, List<ISimpleAssignmentOperation> initList)
+    {
         foreach (IOperation Item in initializer.Initializers)
         {
             if (Item is IInvocationOperation Add)
-                WriteAddCall(Context, Temporary, Add);
-            else if (Item is ISimpleAssignmentOperation Assignment && !InitList.Contains(Assignment))
-                WriteMemberAssignment(Context, Temporary, Assignment);
+                WriteAddCall(context, instance, Add);
+            else if (Item is ISimpleAssignmentOperation Assignment && !initList.Contains(Assignment))
+                WriteMemberAssignment(context, instance, Assignment);
         }
-
-        writer.Append(Temporary);
     }
 
     // The structure is created into a temporary variable, and the members of the initializer are assigned with a datatype update, as for a with expression:

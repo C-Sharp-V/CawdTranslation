@@ -229,10 +229,7 @@ internal sealed partial class TypeWriter(TranslatorOptions options, FrameworkDes
         if (type.TypeKind == TypeKind.Error)
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedType, $"The type {type.ToDisplayString()} is not supported.", location, type);
 
-        IdentifierKind Kind = type.TypeKind == TypeKind.Enum ? IdentifierKind.Enum :
-                              type.TypeKind == TypeKind.Interface ? IdentifierKind.Interface :
-                              type.TypeKind == TypeKind.Struct ? IdentifierKind.Datatype :
-                              IdentifierKind.Trait;
+        IdentifierKind Kind = GetDeclaredKind(type);
 
         SupportRules.CheckUnion(type, location);
 
@@ -241,7 +238,7 @@ internal sealed partial class TypeWriter(TranslatorOptions options, FrameworkDes
 
         dependencies.RequireType(type);
 
-        if (!isTrait && Kind is IdentifierKind.Trait or IdentifierKind.Datatype && (invariants.HasInvariants(type) || TypeRules.IsSpan(type)))
+        if (!isTrait && HasSubsetType(type, Kind))
         {
             IdentifierKind SubsetKind = Kind == IdentifierKind.Trait && TypeRules.CanBeNull(type) ? IdentifierKind.NullableInvariantSubset : IdentifierKind.InvariantSubset;
 
@@ -257,6 +254,16 @@ internal sealed partial class TypeWriter(TranslatorOptions options, FrameworkDes
 
         WriteTypeArguments(writer, type, counterpart, location);
     }
+
+    private static IdentifierKind GetDeclaredKind(INamedTypeSymbol type)
+        => type.TypeKind == TypeKind.Enum ? IdentifierKind.Enum :
+           type.TypeKind == TypeKind.Interface ? IdentifierKind.Interface :
+           type.TypeKind == TypeKind.Struct ? IdentifierKind.Datatype :
+           IdentifierKind.Trait;
+
+    // Whether a type is written as the subset type of the instances that satisfy its invariants.
+    private bool HasSubsetType(INamedTypeSymbol type, IdentifierKind kind)
+        => kind is IdentifierKind.Trait or IdentifierKind.Datatype && (invariants.HasInvariants(type) || TypeRules.IsSpan(type));
 
     // A parameter type or a result type that is itself an arrow type is enclosed in parentheses.
     private void WriteArrowOperand(DafnyWriter writer, ITypeSymbol type, Counterpart counterpart, Location location)
