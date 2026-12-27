@@ -187,6 +187,30 @@ internal static class TypeRules
         => inputType is INamedTypeSymbol Nullable && Nullable.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T && Nullable.TypeArguments[0].Equals(underlyingType, SymbolEqualityComparer.Default);
 
     /// <summary>
+    /// Gets whether two types are the same, except for the names of the elements of their tuple types, at any depth, which Dafny tuples don't have.
+    /// </summary>
+    /// <param name="inputType">The type.</param>
+    /// <param name="otherType">The other type.</param>
+    /// <returns><see langword="true"/> if the types only differ in these names, or don't differ; otherwise, <see langword="false"/>.</returns>
+    /// <remarks>
+    /// A tuple literal conversion such as that of (string.Empty, 0), whose first element is named Empty, to (string Name, int Count) only changes the names.
+    /// </remarks>
+    public static bool IsSameIgnoringTupleNames(ITypeSymbol inputType, ITypeSymbol otherType)
+        => inputType.Equals(otherType, SymbolEqualityComparer.Default) ||
+           (inputType, otherType) switch
+           {
+               (INamedTypeSymbol { IsTupleType: true } InputTuple, INamedTypeSymbol { IsTupleType: true } OtherTuple)
+                   => InputTuple.TupleElements.Length == OtherTuple.TupleElements.Length &&
+                      InputTuple.TupleElements.Zip(OtherTuple.TupleElements, (p, q) => IsSameIgnoringTupleNames(p.Type, q.Type)).All(p => p),
+               (INamedTypeSymbol { IsGenericType: true } InputGeneric, INamedTypeSymbol { IsGenericType: true } OtherGeneric)
+                   => InputGeneric.OriginalDefinition.Equals(OtherGeneric.OriginalDefinition, SymbolEqualityComparer.Default) &&
+                      InputGeneric.TypeArguments.Zip(OtherGeneric.TypeArguments, IsSameIgnoringTupleNames).All(p => p),
+               (IArrayTypeSymbol InputArray, IArrayTypeSymbol OtherArray)
+                   => InputArray.Rank == OtherArray.Rank && IsSameIgnoringTupleNames(InputArray.ElementType, OtherArray.ElementType),
+               _ => false,
+           };
+
+    /// <summary>
     /// Gets whether a type is one of the <c>Func</c> delegate types.
     /// </summary>
     /// <param name="type">The type.</param>

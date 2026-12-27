@@ -80,8 +80,6 @@ internal sealed class TupleWriter(SourceCompilations sources, DafnyNames names, 
         // C# converts the operands to a common tuple type, and the translation compares the elements of the operands with their own types.
         IOperation LeftOperand = OperationRules.StripImplicitConversion(binary.LeftOperand);
         IOperation RightOperand = OperationRules.StripImplicitConversion(binary.RightOperand);
-        ITypeSymbol Type = OperationRules.GetDeclaredType(LeftOperand);
-        ITypeSymbol RightType = OperationRules.GetDeclaredType(RightOperand);
         DafnyWriter Left = new();
         DafnyWriter Right = new();
 
@@ -91,10 +89,7 @@ internal sealed class TupleWriter(SourceCompilations sources, DafnyNames names, 
         if (binary.OperatorKind == BinaryOperatorKind.NotEquals)
             writer.Write("!", OperatorCounterpart);
 
-        if (GetTupleUnderlyingType(Type).Equals(GetTupleUnderlyingType(RightType), SymbolEqualityComparer.Default))
-            equalities.WriteEquality(writer, Type, p => p.Append(Left), p => p.Append(Right), OperatorCounterpart, binary.Syntax.GetLocation());
-        else
-            WriteMixedTupleEquality(writer, binary, (INamedTypeSymbol)Type, (INamedTypeSymbol)RightType, Left, Right, OperatorCounterpart);
+        WriteMixedEquality(writer, binary, TupleOperand.Create(LeftOperand, p => p.Append(Left)), TupleOperand.Create(RightOperand, p => p.Append(Right)), OperatorCounterpart);
     }
 
     /// <summary>
@@ -223,80 +218,102 @@ internal sealed class TupleWriter(SourceCompilations sources, DafnyNames names, 
         return ElementList;
     }
 
-    // The element names of a tuple type are not part of its translation.
-    private static ITypeSymbol GetTupleUnderlyingType(ITypeSymbol type)
-        => type is INamedTypeSymbol { TupleUnderlyingType: INamedTypeSymbol Underlying } ? Underlying : type;
-
-    // (<<equality1>> && ... && <<equalityN>>) for tuples whose element types differ, where elements of different integer types are converted to their common
-    // type, as C# does.
-    private void WriteMixedTupleEquality(DafnyWriter writer, ITupleBinaryOperation binary, INamedTypeSymbol leftType, INamedTypeSymbol rightType, DafnyWriter left, DafnyWriter right, Counterpart counterpart)
+    // Compares two values as C# compares two elements: with their type if it is the same, or after the conversion of each value to the nullable value type or
+    // to the common integer type. Nullable values and tuples are compared here even if their type is the same, down to values that are neither.
+    private void WriteMixedEquality(DafnyWriter writer, ITupleBinaryOperation binary, TupleOperand left, TupleOperand right, Counterpart counterpart)
     {
-        Location BinaryLocation = binary.Syntax.GetLocation();
-        Compilation Compilation = sources.GetSemanticModel(binary.Syntax.SyntaxTree).Compilation;
-
-        writer.Write("(", counterpart);
-
-        for (int i = 0; i < leftType.TupleElements.Length; i++)
+        if (left.IsNull || right.IsNull)
         {
-            ITypeSymbol LeftElementType = leftType.TupleElements[i].Type;
-            ITypeSymbol RightElementType = rightType.TupleElements[i].Type;
-            string Index = $".{i.ToString(CultureInfo.InvariantCulture)}";
-
-            if (i > 0)
-                writer.WriteText(" && ", counterpart);
-
-            if (LeftElementType.Equals(RightElementType, SymbolEqualityComparer.Default))
-            {
-                equalities.WriteEquality(writer, LeftElementType, p => WriteTupleElement(p, left, Index, counterpart), p => WriteTupleElement(p, right, Index, counterpart), counterpart, BinaryLocation);
-                continue;
-            }
-
-            if (TypeRules.IsNullableOf(LeftElementType, RightElementType) || TypeRules.IsNullableOf(RightElementType, LeftElementType))
-            {
-                bool IsLeftNullable = TypeRules.IsNullableOf(LeftElementType, RightElementType);
-
-                equalities.WriteEquality(writer,
-                                         IsLeftNullable ? LeftElementType : RightElementType,
-                                         p => WriteTupleElement(p, left, Index, isWrapped: !IsLeftNullable, counterpart),
-                                         p => WriteTupleElement(p, right, Index, isWrapped: IsLeftNullable, counterpart),
-                                         counterpart,
-                                         BinaryLocation);
-                continue;
-            }
-
-            if (!TypeRules.IsNumericSource(LeftElementType) || !TypeRules.IsNumericSource(RightElementType))
-                throw UnsupportedException.Create(UnsupportedCode.UnsupportedOperator, $"The comparison {binary.Syntax} compares tuple elements of types {LeftElementType.ToDisplayString()} and {RightElementType.ToDisplayString()}.", BinaryLocation);
-
-            ITypeSymbol CommonType = Compilation.ClassifyCommonConversion(LeftElementType, RightElementType).IsImplicit ? RightElementType : LeftElementType;
-
-            equalities.WriteEquality(writer,
-                                     CommonType,
-                                     p => conversions.WriteNumericConversion(p, q => WriteTupleElement(q, left, Index, counterpart), LeftElementType, CommonType, counterpart),
-                                     p => conversions.WriteNumericConversion(p, q => WriteTupleElement(q, right, Index, counterpart), RightElementType, CommonType, counterpart),
-                                     counterpart,
-                                     BinaryLocation);
+            WriteNullEquality(writer, binary, left, right, counterpart);
         }
-
-        writer.Write(")", counterpart);
+        else if (left.IsNullable || right.IsNullable)
+        {
+            EqualityWriter.WriteNullableEquality(writer,
+                                                 p => left.WriteNullable(p, counterpart),
+                                                 p => right.WriteNullable(p, counterpart),
+                                                 (p, leftValue, rightValue) => WriteMixedEquality(p, binary, left.GetValue(leftValue), right.GetValue(rightValue), counterpart),
+                                                 counterpart);
+        }
+        else if (left.Length > 0 && left.Length == right.Length)
+        {
+            WriteElementEqualities(writer, binary, left, right, counterpart);
+        }
+        else if (left.Type is ITypeSymbol LeftType && right.Type is ITypeSymbol RightType && TypeRules.IsSameIgnoringTupleNames(LeftType, RightType))
+        {
+            WriteSameTypeEquality(writer, binary, LeftType, left, right, counterpart);
+        }
+        else
+        {
+            WriteNumericEquality(writer, binary, left, right, counterpart);
+        }
     }
 
-    // The element, or HasValue(<<element>>) for an element compared with an element of the nullable value type.
-    private static void WriteTupleElement(DafnyWriter writer, DafnyWriter tuple, string index, bool isWrapped, Counterpart counterpart)
+    // <<x>>.NoValue? for null compared with a value of a nullable value type, and true for null compared with null.
+    private static void WriteNullEquality(DafnyWriter writer, ITupleBinaryOperation binary, TupleOperand left, TupleOperand right, Counterpart counterpart)
     {
-        if (!isWrapped)
+        TupleOperand Other = left.IsNull ? right : left;
+
+        if (Other.IsNull)
         {
-            WriteTupleElement(writer, tuple, index, counterpart);
+            writer.Write("true", counterpart);
             return;
         }
 
-        writer.WriteText("HasValue(", counterpart);
-        WriteTupleElement(writer, tuple, index, counterpart);
+        if (!Other.IsNullable)
+            throw UnsupportedException.Create(UnsupportedCode.UnsupportedOperator, $"The comparison {binary.Syntax} compares a tuple element of type {Other.Type?.ToDisplayString()} with null.", binary.Syntax.GetLocation());
+
+        Other.Write(writer);
+        writer.WriteText(".NoValue?", counterpart);
+    }
+
+    // (<<equality1>> && ... && <<equalityN>>) for tuples whose element types differ.
+    private void WriteElementEqualities(DafnyWriter writer, ITupleBinaryOperation binary, TupleOperand left, TupleOperand right, Counterpart counterpart)
+    {
+        writer.Write("(", counterpart);
+
+        for (int i = 0; i < left.Length; i++)
+        {
+            if (i > 0)
+                writer.WriteText(" && ", counterpart);
+
+            WriteMixedEquality(writer, binary, left.GetElement(i, counterpart), right.GetElement(i, counterpart), counterpart);
+        }
+
         writer.Write(")", counterpart);
     }
 
-    private static void WriteTupleElement(DafnyWriter writer, DafnyWriter tuple, string index, Counterpart counterpart)
+    // The == operator of C# finds that NaN is different from itself, unlike the equality of records, which EqualityWriter writes.
+    private void WriteSameTypeEquality(DafnyWriter writer, ITupleBinaryOperation binary, ITypeSymbol type, TupleOperand left, TupleOperand right, Counterpart counterpart)
     {
-        writer.Append(tuple);
-        writer.WriteText(index, counterpart);
+        if (!TypeRules.IsFloatType(type))
+        {
+            equalities.WriteEquality(writer, type, left.Write, right.Write, counterpart, binary.Syntax.GetLocation());
+            return;
+        }
+
+        writer.WriteText($"{OperatorRules.FloatComparisonTable[BinaryOperatorKind.Equals]}(", counterpart);
+        left.Write(writer);
+        writer.WriteText(", ", counterpart);
+        right.Write(writer);
+        writer.Write(")", counterpart);
+    }
+
+    // Values of different integer types are converted to their common type, as C# does.
+    private void WriteNumericEquality(DafnyWriter writer, ITupleBinaryOperation binary, TupleOperand left, TupleOperand right, Counterpart counterpart)
+    {
+        Location BinaryLocation = binary.Syntax.GetLocation();
+
+        if (left.Type is not ITypeSymbol LeftType || right.Type is not ITypeSymbol RightType || !TypeRules.IsNumericSource(LeftType) || !TypeRules.IsNumericSource(RightType))
+            throw UnsupportedException.Create(UnsupportedCode.UnsupportedOperator, $"The comparison {binary.Syntax} compares tuple elements of types {left.Type?.ToDisplayString()} and {right.Type?.ToDisplayString()}.", BinaryLocation);
+
+        Compilation Compilation = sources.GetSemanticModel(binary.Syntax.SyntaxTree).Compilation;
+        ITypeSymbol CommonType = Compilation.ClassifyCommonConversion(LeftType, RightType).IsImplicit ? RightType : LeftType;
+
+        equalities.WriteEquality(writer,
+                                 CommonType,
+                                 p => conversions.WriteNumericConversion(p, left.Write, LeftType, CommonType, counterpart),
+                                 p => conversions.WriteNumericConversion(p, right.Write, RightType, CommonType, counterpart),
+                                 counterpart,
+                                 BinaryLocation);
     }
 }

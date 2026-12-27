@@ -91,8 +91,8 @@ internal sealed class NullableWriter(TypeWriter types, ValueHoister hoister, Def
     {
         IOperation Left = binary.LeftOperand;
         IOperation Right = binary.RightOperand;
-        IOperation? Value = OperationRules.IsNullLiteral(Right) && TypeRules.IsNullableValueType(Left.Type) ? Left :
-                            OperationRules.IsNullLiteral(Left) && TypeRules.IsNullableValueType(Right.Type) ? Right :
+        IOperation? Value = OperationRules.IsNullValue(Right) && TypeRules.IsNullableValueType(Left.Type) ? Left :
+                            OperationRules.IsNullValue(Left) && TypeRules.IsNullableValueType(Right.Type) ? Right :
                             null;
 
         if (Value is null)
@@ -116,6 +116,9 @@ internal sealed class NullableWriter(TypeWriter types, ValueHoister hoister, Def
         ITypeSymbol OperandType = TypeRules.GetNullableUnderlyingType(binary.LeftOperand.Type ?? throw new InvalidOperationException($"The operand of {binary.Syntax} has no type."));
         DafnyWriter Left = new();
         DafnyWriter Right = new();
+
+        if (binary.OperatorKind is BinaryOperatorKind.Equals or BinaryOperatorKind.NotEquals && TryWriteNullableNullComparison(writer, binary))
+            return;
 
         if (TypeRules.IsFloatType(OperandType))
             throw UnsupportedException.Create(UnsupportedCode.FloatingPoint, $"The operator of {binary.Syntax} on a nullable floating-point type is not supported.", BinaryLocation);

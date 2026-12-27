@@ -35,7 +35,7 @@ internal sealed class EqualityWriter(FrameworkDescription framework, MethodAnaly
         }
         else if (type is INamedTypeSymbol Nullable && Nullable.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T)
         {
-            WriteNullableEquality(writer, Nullable.TypeArguments[0], left, right, counterpart, location);
+            WriteNullableEquality(writer, left, right, (p, leftValue, rightValue) => WriteEquality(p, Nullable.TypeArguments[0], leftValue, rightValue, counterpart, location), counterpart);
         }
         else if (type is INamedTypeSymbol Named && !TypeRules.IsExternalValueType(Named) && analysis.GetEqualityFunction(Named) is IMethodSymbol Function)
         {
@@ -120,6 +120,28 @@ internal sealed class EqualityWriter(FrameworkDescription framework, MethodAnaly
         WriteFunctionEquality(writer, stringType, Function, left, right, counterpart, location);
     }
 
+    /// <summary>
+    /// Writes the comparison of two values of nullable value types: they are equal if both have no value, or both have a value and their values are equal.
+    /// </summary>
+    /// <param name="writer">The writer.</param>
+    /// <param name="left">Writes the left operand.</param>
+    /// <param name="right">Writes the right operand.</param>
+    /// <param name="writeValueEquality">Writes the comparison of the values, from what writes each of them.</param>
+    /// <param name="counterpart">The counterpart of the added tokens.</param>
+    /// <exception cref="UnsupportedException">The comparison of the values is not supported.</exception>
+    public static void WriteNullableEquality(DafnyWriter writer, Action<DafnyWriter> left, Action<DafnyWriter> right, Action<DafnyWriter, Action<DafnyWriter>, Action<DafnyWriter>> writeValueEquality, Counterpart counterpart)
+    {
+        writer.Write("(", counterpart);
+        left(writer);
+        writer.WriteText(".HasValue? == ", counterpart);
+        right(writer);
+        writer.WriteText(".HasValue? && (", counterpart);
+        left(writer);
+        writer.WriteText(".NoValue? || ", counterpart);
+        writeValueEquality(writer, p => WriteValue(p, left, counterpart), p => WriteValue(p, right, counterpart));
+        writer.WriteText("))", counterpart);
+    }
+
     private void WriteTupleEquality(DafnyWriter writer, INamedTypeSymbol tuple, Action<DafnyWriter> left, Action<DafnyWriter> right, Counterpart counterpart, Location location)
     {
         writer.Write("(", counterpart);
@@ -135,20 +157,6 @@ internal sealed class EqualityWriter(FrameworkDescription framework, MethodAnaly
         }
 
         writer.Write(")", counterpart);
-    }
-
-    // Two nullable values are equal if both have no value, or both have a value and their values are equal.
-    private void WriteNullableEquality(DafnyWriter writer, ITypeSymbol underlying, Action<DafnyWriter> left, Action<DafnyWriter> right, Counterpart counterpart, Location location)
-    {
-        writer.Write("(", counterpart);
-        left(writer);
-        writer.WriteText(".HasValue? == ", counterpart);
-        right(writer);
-        writer.WriteText(".HasValue? && (", counterpart);
-        left(writer);
-        writer.WriteText(".NoValue? || ", counterpart);
-        WriteEquality(writer, underlying, p => WriteValue(p, left, counterpart), p => WriteValue(p, right, counterpart), counterpart, location);
-        writer.WriteText("))", counterpart);
     }
 
     private void WriteFunctionEquality(DafnyWriter writer, INamedTypeSymbol type, IMethodSymbol function, Action<DafnyWriter> left, Action<DafnyWriter> right, Counterpart counterpart, Location location)

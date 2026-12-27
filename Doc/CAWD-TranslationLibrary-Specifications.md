@@ -2199,7 +2199,9 @@ A tuple type `(<<type1>>, ..., <<typeN>>)`, including when written `ValueTuple<.
 The following expressions are supported:
 + A tuple literal `(<<element1>>, ..., <<elementN>>)` is translated to `(<<element1>>, ..., <<elementN>>)`. Element names are ignored. Calls and creations in the elements are hoisted, as in any expression.
 + An element access, `<<tuple>>.Item<<i>>` or `<<tuple>>.<<elementName>>`, is translated to `<<tuple>>.<<i - 1>>`: Dafny numbers the elements from 0.
-+ `==` and `!=` with tuple operands compare the elements one by one, as in C#. `<<left>> == <<right>>` is translated to `(<<equality1>> && ... && <<equalityN>>)`, where *equality* is the translation of `<<left>>.Item<<i>> == <<right>>.Item<<i>>` according to the types of the elements, as specified in the [Binary Operators](#binary-operators) section. If the elements have different types, each element is converted as C# converts the operands of `==`: to the common integer type for elements of different integer types (see the [Expressions](#expressions) section), and to the nullable value type for an element compared with an element of a nullable value type of its type, as `HasValue(<<element>>)`. Elements of other different types are not supported. `!=` is translated to `!` followed by the translation of `==`. *left* and *right* are written several times, which is equivalent to evaluating them once, since their calls and creations are hoisted.
++ `==` and `!=` with tuple operands compare the elements one by one, as in C#. `<<left>> == <<right>>` is translated to `(<<equality1>> && ... && <<equalityN>>)`, where *equality* is the translation of `<<left>>.Item<<i>> == <<right>>.Item<<i>>` according to the types of the elements, as specified in the [Binary Operators](#binary-operators) section. Elements of type `float` or `double` are compared with `FloatEqual` (see the [Floating Point](#floating-point) section). If the elements have different types, each element is converted as C# converts the operands of `==`: to the common integer type for elements of different integer types (see the [Expressions](#expressions) section), and to the nullable value type for an element compared with an element of a nullable value type, as `HasValue(<<element>>)`. The values of nullable elements, and the elements of nested tuples, are compared in the same way, whether their types are the same or not. Elements of other different types are not supported. `!=` is translated to `!` followed by the translation of `==`. *left* and *right* are written several times, which is equivalent to evaluating them once, since their calls and creations are hoisted.
++ `==` and `!=` with an operand of a nullable tuple type, such as `(int, int)?`, are translated as for any nullable value type (see the [Nullable Value Types](#nullable-value-types) section), where *equality* is the comparison of the tuples specified above. An operand of a tuple type is translated to `HasValue(<<operand>>)`, whether it is on the left or on the right: `null` is different from any tuple.
++ In a comparison of tuples, an element `null` of a tuple literal to which C# gives no type is compared as `null` with a value of a nullable value type: the comparison is translated to `<<element>>.NoValue?`, where *element* is the other element, or to `true` if the other element is also `null` without type. Any other `null` of a nullable value type, including in a default value, is written with its type, as `Nullable<<<type>>>.NoValue`, since Dafny cannot infer it.
 
 An element of a tuple cannot be assigned: `ValueTuple` is a mutable structure, and mutable structures are not supported (see the [Readonly Structures](#readonly-structures) section).
 
@@ -2250,11 +2252,11 @@ The following expressions are supported. In all of them, operands are written se
 
 | C# | Translation result |
 | -- | ------------------ |
-| `null` converted to `<<type>>?` | `NoValue` |
+| `null`, or the default value of `<<type>>?`, converted to `<<type>>?` | `NoValue` |
 | An implicit conversion of *value* from *type* to `<<type>>?` | `HasValue(<<value>>)` |
 | A cast `(<<type>>)<<x>>` | `<<x>>.Value` |
-| `<<x>>.HasValue`, `<<x>> != null` | `<<x>>.HasValue?` |
-| `<<x>> == null` | `<<x>>.NoValue?` |
+| `<<x>>.HasValue`, `<<x>> != null`, `<<x>> != default` | `<<x>>.HasValue?` |
+| `<<x>> == null`, `<<x>> == default` | `<<x>>.NoValue?` |
 | `<<x>>.Value` | `<<x>>.Value` |
 | `<<x>>.GetValueOrDefault()` | `(if <<x>>.HasValue? then <<x>>.Value else <<default>>)` |
 | `<<x>>.GetValueOrDefault(<<y>>)` | `(if <<x>>.HasValue? then <<x>>.Value else <<y>>)` |
@@ -2275,7 +2277,7 @@ The operators that C# lifts to nullable value types, as given by the semantic mo
 
 Here *equality* is the translation of `<<x>>.Value == <<y>>.Value` for *type*. An operand of type *type* in a lifted operator is first converted to `<<type>>?` by C#, and therefore translated to `HasValue(<<operand>>)`. The lifted `&` and `|` on `bool?`, which have a three-valued logic, are not supported.
 
-The default value of a nullable value type is `NoValue` (see the [Fields](#fields) section).
+The default value of a nullable value type is `NoValue` (see the [Fields](#fields) section). The default value of its underlying type is a value, converted as any other: `default(int)` converted to `int?` is translated to `HasValue(0)`.
 
 The following is informative. Dafny reports an error if it cannot prove that `<<x>>.Value` is applied to a `HasValue` value, where C# throws `InvalidOperationException`.
 

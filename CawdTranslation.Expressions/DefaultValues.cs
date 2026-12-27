@@ -37,6 +37,11 @@ internal sealed class DefaultValues(FrameworkDescription framework, ExternalType
     /// <param name="counterpart">The counterpart of the tokens.</param>
     /// <exception cref="UnsupportedException">A type argument of a structure is not supported.</exception>
     public void WriteDefault(DafnyWriter writer, ITypeSymbol type, Counterpart counterpart)
+        => WriteDefault(writer, type, counterpart, nullLocation: null);
+
+    // With a location, the null value of a nullable value type is written with its type: Dafny cannot infer it in a comparison of tuples, such as from
+    // (NoValue, 0).0.HasValue?.
+    private void WriteDefault(DafnyWriter writer, ITypeSymbol type, Counterpart counterpart, Location? nullLocation)
     {
         if (type is INamedTypeSymbol Structure && HasStructureDefault(Structure))
         {
@@ -54,7 +59,12 @@ internal sealed class DefaultValues(FrameworkDescription framework, ExternalType
         {
             writer.Write("false", counterpart);
         }
-        else if (type.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T || TypeRules.IsExternalValueType(type))
+        else if (nullLocation is not null && TypeRules.IsNullableValueType(type))
+        {
+            types.WriteType(writer, type, counterpart, nullLocation);
+            writer.WriteText(".NoValue", counterpart);
+        }
+        else if (TypeRules.IsNullableValueType(type) || TypeRules.IsExternalValueType(type))
         {
             writer.Write("NoValue", counterpart);
         }
@@ -70,7 +80,7 @@ internal sealed class DefaultValues(FrameworkDescription framework, ExternalType
                     writer.WriteSpace();
                 }
 
-                WriteDefault(writer, Tuple.TupleElements[i].Type, counterpart);
+                WriteDefault(writer, Tuple.TupleElements[i].Type, counterpart, nullLocation);
             }
 
             writer.Write(")", counterpart);
@@ -133,7 +143,7 @@ internal sealed class DefaultValues(FrameworkDescription framework, ExternalType
         if (type is null || !HasDefault(type))
             throw UnsupportedException.Create(UnsupportedCode.StructureWithoutDefault, $"The type {type?.ToDisplayString()} of {operation.Syntax} has no default value.", operation.Syntax.GetLocation());
 
-        WriteDefault(writer, type, Counterpart.Of(operation.Syntax));
+        WriteDefault(writer, type, Counterpart.Of(operation.Syntax), OperationRules.IsInTupleComparison(operation) ? operation.Syntax.GetLocation() : null);
     }
 
     private bool HasStructureDefault(INamedTypeSymbol type)

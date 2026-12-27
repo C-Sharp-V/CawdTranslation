@@ -88,9 +88,15 @@ internal sealed class ExpressionWriter(DafnyNames names, MethodAnalysis analysis
     {
         Counterpart ValueCounterpart = Counterpart.Of(operation.Syntax);
 
+        if (OperationRules.IsNullLiteral(operation) && TypeRules.IsNullableValueType(operation.Type))
+        {
+            defaults.WriteDefaultValue(writer, operation.Type, operation);
+            return;
+        }
+
         if (operation.ConstantValue.HasValue)
         {
-            writer.WriteText(operation.ConstantValue.Value is null && (TypeRules.IsNullableValueType(operation.Type) || TypeRules.IsExternalValueType(operation.Type)) ? "NoValue" : ValueText.FormatConstant(operation.ConstantValue.Value), ValueCounterpart);
+            writer.WriteText(operation.ConstantValue.Value is null && TypeRules.IsExternalValueType(operation.Type) ? "NoValue" : ValueText.FormatConstant(operation.ConstantValue.Value), ValueCounterpart);
             return;
         }
 
@@ -205,7 +211,7 @@ internal sealed class ExpressionWriter(DafnyNames names, MethodAnalysis analysis
             case ICollectionExpressionOperation Collection:
                 collections.WriteCollectionExpression(writer, Collection);
                 break;
-            case IConversionOperation { Operand: IDefaultValueOperation } DefaultConversion:
+            case IConversionOperation DefaultConversion when OperationRules.IsConvertedDefaultValue(DefaultConversion):
                 defaults.WriteDefaultValue(writer, DefaultConversion.Type, DefaultConversion);
                 break;
             case IConversionOperation Conversion:
@@ -451,7 +457,7 @@ internal sealed class ExpressionWriter(DafnyNames names, MethodAnalysis analysis
 
     private static bool IsSameValue(IConversionOperation conversion)
         => conversion.Conversion.IsIdentity ||
-           (conversion is { Operand.Type: ITypeSymbol Source, Type: ITypeSymbol Destination } && IsSameIgnoringTupleNames(Source, Destination));
+           (conversion is { Operand.Type: ITypeSymbol Source, Type: ITypeSymbol Destination } && TypeRules.IsSameIgnoringTupleNames(Source, Destination));
 
     private void CheckNestedAnnotations(IConversionOperation conversion)
     {
@@ -525,23 +531,6 @@ internal sealed class ExpressionWriter(DafnyNames names, MethodAnalysis analysis
 
     private static UnsupportedException CreateNestedAnnotationException(IConversionOperation conversion, ITypeSymbol source, ITypeSymbol destination)
         => UnsupportedException.Create(UnsupportedCode.NullableAnnotationConversion, $"The value {conversion.Operand.Syntax} is converted from {source.ToDisplayString()} to {destination.ToDisplayString()}, which differ in the nullable annotations of their type arguments or elements.", conversion.Syntax.GetLocation());
-
-    // Whether two types are the same, except for the names of the elements of their tuple types, at any depth, which Dafny tuples don't have: a tuple
-    // literal conversion such as that of (string.Empty, 0), whose first element is named Empty, to (string Name, int Count) only changes the names.
-    private static bool IsSameIgnoringTupleNames(ITypeSymbol source, ITypeSymbol destination)
-        => source.Equals(destination, SymbolEqualityComparer.Default) ||
-           (source, destination) switch
-           {
-               (INamedTypeSymbol { IsTupleType: true } SourceTuple, INamedTypeSymbol { IsTupleType: true } DestinationTuple)
-                   => SourceTuple.TupleElements.Length == DestinationTuple.TupleElements.Length &&
-                      SourceTuple.TupleElements.Zip(DestinationTuple.TupleElements, (p, q) => IsSameIgnoringTupleNames(p.Type, q.Type)).All(p => p),
-               (INamedTypeSymbol { IsGenericType: true } SourceGeneric, INamedTypeSymbol { IsGenericType: true } DestinationGeneric)
-                   => SourceGeneric.OriginalDefinition.Equals(DestinationGeneric.OriginalDefinition, SymbolEqualityComparer.Default) &&
-                      SourceGeneric.TypeArguments.Zip(DestinationGeneric.TypeArguments, IsSameIgnoringTupleNames).All(p => p),
-               (IArrayTypeSymbol SourceArray, IArrayTypeSymbol DestinationArray)
-                   => SourceArray.Rank == DestinationArray.Rank && IsSameIgnoringTupleNames(SourceArray.ElementType, DestinationArray.ElementType),
-               _ => false,
-           };
 
     // A reference conversion to a generic type that the source reaches only with other type arguments relies on the variance of that type.
     private static bool IsVarianceConversion(ITypeSymbol source, ITypeSymbol destination)
