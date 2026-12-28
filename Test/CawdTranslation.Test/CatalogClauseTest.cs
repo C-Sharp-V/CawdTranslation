@@ -25,7 +25,7 @@ internal partial class CatalogClauseTest
     private const string CompletedDeclaration = "public class Completed { public int Run(string value) => 0; public int Value { get; set; } }";
 
     [TestCase(ThrowingDeclaration, "new Throwing().Run(1);", "requires (p > 0)", TestName = "A precondition")]
-    [TestCase(CompletedDeclaration, "_ = new Completed().Run(string.Empty);", "requires (p >= 0);ensures result.Normal? ==> ((result.value >= 0))", TestName = "A postcondition, and a null test that always holds")]
+    [TestCase(CompletedDeclaration, "Completed c = new Completed(); c.Value = 1; _ = c.Run(string.Empty);", "requires (p >= 0);ensures result.Normal? ==> ((result.value >= 0))", TestName = "A postcondition, and a null test that always holds")]
     [TestCase(CompletedDeclaration + "public class Completing { public int ReplacePreconditions(string value) => 0; }", "_ = new Completing().ReplacePreconditions(\"a\");", "requires (p.m() > 0);ensures result.Normal? ==> ((result.value >= 0))", TestName = "A property of a parameter")]
     [TestCase("public class Throwing { public virtual void Run(int value) { } } public class Derived : Throwing { public override void Run(int number) { } }", "new Derived().Run(1);", "requires (p > 0)", TestName = "An override")]
     [TestCase("public class Base { public virtual void Run(int number) { } } public class Throwing : Base { public override void Run(int value) { } }", "new Throwing().Run(1);", "", TestName = "A precondition that the overridden method doesn't have")]

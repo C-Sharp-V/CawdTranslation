@@ -239,7 +239,7 @@ internal sealed class StructureWriter(SourceCompilations sources, DafnyNames nam
         else
         {
             parts.WriteStaticPrefix(Creation, type, InitializerCounterpart, InitializerLocation);
-            Creation.Write(names.GetName(IdentifierKind.Constructor, Identifiers.GetMemberId(Call.TargetMethod.OriginalDefinition), type.Name, InitializerLocation), InitializerCounterpart);
+            Creation.Write(names.GetConstructorName(Call.TargetMethod, InitializerLocation), InitializerCounterpart);
             argumentLists.WriteArguments(Creation, Call.Arguments, InitializerCounterpart);
         }
 

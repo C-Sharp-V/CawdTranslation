@@ -83,6 +83,7 @@ internal sealed class InitializerWriter(SourceCompilations sources, ExcludedCode
         }
 
         dependencies.RequireType(type);
+        names.RecordUse(constructor);
         Creation.Write("new", CreationCounterpart);
         Creation.WriteSpace();
         Creation.Write(names.GetTypeName(type, IdentifierKind.Class, CreationLocation), TypeCounterpart);
@@ -153,7 +154,7 @@ internal sealed class InitializerWriter(SourceCompilations sources, ExcludedCode
         else
         {
             parts.WriteStaticPrefix(Creation, type, TypeCounterpart, CreationLocation);
-            Creation.Write(names.GetName(IdentifierKind.Constructor, Identifiers.GetMemberId(constructor.OriginalDefinition), type.Name, CreationLocation), TypeCounterpart);
+            Creation.Write(names.GetConstructorName(constructor, CreationLocation), TypeCounterpart);
             argumentLists.WriteArguments(Creation, creation.Arguments, TypeCounterpart);
             Context.Checks?.WriteCallCheck(CreationCounterpart);
         }

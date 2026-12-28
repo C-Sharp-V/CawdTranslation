@@ -66,7 +66,7 @@ internal sealed class CallParts(FrameworkDescription framework, DafnyNames names
             writer.Write(".", counterpart);
         }
 
-        writer.Write(names.GetName(IdentifierKind.Method, Identifiers.GetSignature(function), function.Name, location), counterpart);
+        writer.Write(names.GetStaticMethodName(function, function.Name, location), counterpart);
         writer.Write("(", counterpart);
 
         for (int i = 0; i < arguments.Length; i++)

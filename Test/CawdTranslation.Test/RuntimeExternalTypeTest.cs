@@ -30,7 +30,7 @@ internal class RuntimeExternalTypeTest
     [Test]
     public void TestClass()
     {
-        TranslationResult Result = Translate(Sample.CreateNetCompilation(CreateSource("return r.Next(10);", "System.Random r")));
+        TranslationResult Result = Translate(Sample.CreateNetCompilation(CreateSource("r.NextBytes(new System.Span<byte>(new byte[2])); return r.Next(10);", "System.Random r")));
         string Random = Names.Get(IdentifierKind.Class, "T:System.Random");
         string Content = Result.DafnyFiles.Single(p => p.Name == $"{Random}.dfy").Content;
 
@@ -39,6 +39,25 @@ internal class RuntimeExternalTypeTest
         Assert.That(Content, Does.Contain(Names.Get(IdentifierKind.Method, "Next(System.Int32)")));
         Assert.That(Content, Does.Contain(Names.Get(IdentifierKind.Method, "NextBytes(System.Span{System.Byte})")), "A member that uses Span<T>, which the framework declares, is declared.");
         Assert.That(Result.DafnyFiles.Select(p => p.Name), Has.None.EqualTo($"{Names.Get(IdentifierKind.Class, "T:System.String")}.dfy"), "A type declared in the framework keeps its declaration.");
+    }
+
+    // The contract of HashData refers to the name of the algorithm, which the translated code doesn't read.
+    [Test]
+    public void TestMemberUsedByContract()
+    {
+        const string Parameters = "System.Security.Cryptography.HashAlgorithmName n";
+        const string TypeId = "T:System.Security.Cryptography.HashAlgorithmName";
+        string GetName = Names.Get(IdentifierKind.Method, "get_Name");
+        TranslationResult Result = Translate(Sample.CreateNetCompilation(CreateSource("_ = System.Security.Cryptography.CryptographicOperations.HashData(n, new byte[1]); return 0;", Parameters)));
+        TranslationResult UnusedResult = Translate(Sample.CreateNetCompilation(CreateSource("return 0;", Parameters)));
+        string FileName = $"{Names.Get(IdentifierKind.Datatype, TypeId)}.dfy";
+        string ClassName = $"{Names.Get(IdentifierKind.Class, "T:System.Security.Cryptography.CryptographicOperations")}.dfy";
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Result.UnsupportedFeatures.Select(p => p.Message), Is.Empty);
+        Assert.That(Result.DafnyFiles.Single(p => p.Name == ClassName).Content, Does.Match($"requires .*{GetName}\\(\\)"));
+        Assert.That(Result.DafnyFiles.Single(p => p.Name == FileName).Content, Does.Contain($" {GetName}(): "), "A member that a clause refers to is declared.");
+        Assert.That(UnusedResult.DafnyFiles.Single(p => p.Name == FileName).Content, Does.Not.Contain(GetName));
     }
 
     [Test]

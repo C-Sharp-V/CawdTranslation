@@ -288,7 +288,7 @@ internal sealed class CollectionWriter(FrameworkDescription framework, DafnyName
         Creation.Write(names.GetTypeName(type, IdentifierKind.Class, CreationLocation), counterpart);
         types.WriteTypeArguments(Creation, type, counterpart, CreationLocation);
         Creation.Write(".", counterpart);
-        Creation.Write(names.GetName(IdentifierKind.Constructor, Identifiers.GetMemberId(Constructor.OriginalDefinition), type.Name, CreationLocation), counterpart);
+        Creation.Write(names.GetConstructorName(Constructor, CreationLocation), counterpart);
         Creation.WriteText("()", counterpart);
         Context.Checks?.WriteCallCheck(counterpart);
 

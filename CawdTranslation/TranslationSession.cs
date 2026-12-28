@@ -112,6 +112,7 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
     #endregion
 
     private readonly List<DafnyFile> FileList = [];
+    private readonly List<INamedTypeSymbol> DeclaredTypeList = [];
     private readonly HashSet<INamedTypeSymbol> HandledSet = new(SymbolEqualityComparer.Default);
     private readonly FrameworkDescription Framework;
     private readonly SourceCompilations Sources;
@@ -249,6 +250,7 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
                 Progress.CompleteType(Listed.OriginalDefinition);
         }
 
+        DeclareTypes();
         Progress.End();
 
         ImmutableArray<Unsupported> Features = Recovery.GetUnsupportedFeatures();
@@ -273,6 +275,9 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
         if (symbol is INamedTypeSymbol ListedType && Excluded.IsExcludedType(ListedType))
             return;
 
+        if (symbol is INamedTypeSymbol External && Externals.IsExternalType(External.OriginalDefinition))
+            ExternalDeclarations.AddListedType(External);
+
         Translate(symbol is INamedTypeSymbol Type ? Type.OriginalDefinition : throw SupportRules.UnsupportedKind(symbol));
     }
 
@@ -284,6 +289,40 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
 
             _ = Recovery.RecoverSymbol(Type, () => Translate(Type));
         }
+    }
+
+    // The external and generated types are declared last, when the members that translated code uses are known. A declaration can use other members and types, in
+    // its signatures and clauses, so all of them are written again until a pass finds nothing new.
+    private void DeclareTypes()
+    {
+        while (true)
+        {
+            int UsedMemberCount = Names.UsedMemberCount;
+            int TypeCount = DeclaredTypeList.Count;
+            int FileCount = FileList.Count;
+
+            foreach (INamedTypeSymbol Type in DeclaredTypeList)
+                _ = Recovery.RecoverSymbol(Type, () => Declare(Type));
+
+            List<DafnyFile> DeclarationList = FileList.GetRange(FileCount, FileList.Count - FileCount);
+
+            FileList.RemoveRange(FileCount, DeclarationList.Count);
+            TranslateDependencies();
+
+            if (Names.UsedMemberCount == UsedMemberCount && DeclaredTypeList.Count == TypeCount)
+            {
+                FileList.AddRange(DeclarationList);
+                return;
+            }
+        }
+    }
+
+    private void Declare(INamedTypeSymbol type)
+    {
+        if (Excluded.IsExcludedType(type))
+            GeneratedTypes.TranslateGeneratedType(type);
+        else
+            ExternalDeclarations.TranslateExternalType(type);
     }
 
     private void Translate(INamedTypeSymbol type)
@@ -316,7 +355,7 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
 
         if (Excluded.IsExcludedType(type))
         {
-            GeneratedTypes.TranslateGeneratedType(type);
+            DeclaredTypeList.Add(type);
             return;
         }
 
@@ -369,7 +408,7 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
         if (!Externals.IsExternalType(type))
             throw Externals.CreateUnresolvedTypeException(type, Location.None);
 
-        ExternalDeclarations.TranslateExternalType(type);
+        DeclaredTypeList.Add(type);
     }
 
     private static void CheckStructure(INamedTypeSymbol type)

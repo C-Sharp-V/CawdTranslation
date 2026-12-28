@@ -62,6 +62,18 @@ internal class ExternalOverrideEndToEndTest
     public void TestStringBuilderAppend()
         => AssertVerifies("System.Text.StringBuilder b = new System.Text.StringBuilder(); _ = b.Append(\"a\").Append('b'); return 0;", []);
 
+    // The declarations of a type with many members only bring in the types of the members that are used.
+    [Test]
+    public void TestFewDeclarations()
+    {
+        ImmutableArray<SyntaxTree> Trees = [CSharpSyntaxTree.ParseText("namespace App { public static class User { public static int Use(System.Text.StringBuilder b) { _ = b.Append('a'); return b.Length; } } }")];
+        TranslationResult Result = EndToEnd.Translate(EndToEnd.CreateNetCompilation("Sample", Trees), Trees);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Result.DafnyFiles, Has.Length.EqualTo(3), "The class, StringBuilder and its interface ISerializable.");
+        Assert.That(EndToEnd.Verify(Result, out string Output), Is.Zero, Output);
+    }
+
     private static void AssertVerifies(string body, ImmutableArray<MetadataReference> references)
     {
         string Source = $$"""

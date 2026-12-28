@@ -34,7 +34,7 @@ internal sealed class GeneratedDeclarationWriter(FrameworkDescription framework,
     private readonly Dictionary<IMethodSymbol, Unsupported?> GeneratedMemberTable = new(SymbolEqualityComparer.Default);
 
     /// <summary>
-    /// Gets the feature that prevents the generation of the declaration of a member. The declaration is generated once, with its dependencies deferred: they are required only if the declaration can be generated, and each of them must be resolved.
+    /// Gets the feature that prevents the generation of the declaration of a member. The declaration is generated once, only to check it and that each of its dependencies is resolved. They are required when the declaration is written.
     /// </summary>
     /// <param name="method">The member.</param>
     /// <returns>The unsupported feature, or <see langword="null"/> if the declaration can be generated.</returns>
@@ -50,7 +50,7 @@ internal sealed class GeneratedDeclarationWriter(FrameworkDescription framework,
 
         try
         {
-            dependencies.RunDeferred(DependencyList, () => recovery.RunTentatively(() => WriteGeneratedMethod(new DafnyWriter(), Method, Identifiers.GetFirstDeclaration(Method, framework), isRedeclaration: false, isSignatureOnly: true)));
+            names.CheckDeclaration(() => dependencies.RunDeferred(DependencyList, () => recovery.RunTentatively(() => WriteGeneratedMethod(new DafnyWriter(), Method, Identifiers.GetFirstDeclaration(Method, framework), isRedeclaration: false, isSignatureOnly: true))));
 
             if (DependencyList.FirstOrDefault(p => !externals.IsResolvedType(p)) is INamedTypeSymbol Unresolved)
                 throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The type {Unresolved.ToDisplayString()} has no source, and is not declared in the CAWD framework.", Location.None);
@@ -59,10 +59,6 @@ internal sealed class GeneratedDeclarationWriter(FrameworkDescription framework,
         {
             Failure = args.Feature;
         }
-
-        if (Failure is null)
-            foreach (INamedTypeSymbol Dependency in DependencyList)
-                dependencies.RequireType(Dependency);
 
         GeneratedMemberTable[Method] = Failure;
         return Failure;

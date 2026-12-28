@@ -298,7 +298,7 @@ internal sealed class MethodCallWriter(DafnyNames names, MemberResolver members,
         SupportRules.CheckStringTypeArguments(member.TypeParameters, member.TypeArguments, location);
 
         parts.WriteStaticPrefix(writer, Implementation.ContainingType, counterpart, location);
-        writer.Write(names.GetName(IdentifierKind.Method, Identifiers.GetSignature(Implementation), member.Name, location), counterpart);
+        writer.Write(names.GetStaticMethodName(Implementation, member.Name, location), counterpart);
 
         if (TypeArgumentList.Count == 0)
             return;

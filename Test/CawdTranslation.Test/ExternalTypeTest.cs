@@ -168,15 +168,81 @@ internal class ExternalTypeTest
         DafnyFile File = Result.DafnyFiles.Single(p => p.Name == $"{Class}.dfy");
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        Assert.That(File.Content, Is.EqualTo(Expected), "A member whose declaration cannot be generated, and a protected member, are not declared.");
+        Assert.That(File.Content, Is.EqualTo(Expected), "The members that are used are declared.");
         Assert.That(File.TokenMap, Is.Empty, "The declaration of an external type has no counterpart.");
         Assert.That(Result.TrustedAssemblies.Select(p => (p.Name, p.Version, p.ContractVersion)), Is.EqualTo([(FakeAssemblyName, new Version(FakeVersion), new Version(FakeVersion))]));
     }
 
     [Test]
+    public void TestUnusedMembers()
+    {
+        TranslationResult Result = Translate("Target t = new Target(1); return t.Value;");
+        string Content = GetContent(Result, IdentifierKind.Class, "T:Fake0123456789.Target");
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Regex(Content, Names.Get(IdentifierKind.Method, "get_Value")), Is.EqualTo(2), "The trait and the class declare the accessor that is read.");
+        Assert.That(Content, Does.Contain(Names.Get(IdentifierKind.Constructor, "M:Fake0123456789.Target.#ctor(System.Int32)")));
+        Assert.That(Content, Does.Not.Contain(Names.Get(IdentifierKind.Method, "set_Value(System.Int32)")));
+        Assert.That(Content, Does.Not.Contain(Names.Get(IdentifierKind.Method, "Run")));
+        Assert.That(Content, Does.Not.Contain(Names.Get(IdentifierKind.Method, "Make(System.Int32)")));
+    }
+
+    // Dafny checks the method of the class against the contract of the interface, even if no code calls it.
+    [Test]
+    public void TestImplementedMember()
+    {
+        TranslationResult Result = Translate("return 0; }\npublic class Own : ITwo { public void Second() { }", nestedTypeName: "Own");
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Result.UnsupportedFeatures.Select(p => p.Message), Is.Empty);
+        Assert.That(GetContent(Result, IdentifierKind.Interface, "T:Fake0123456789.ITwo"), Does.Contain($"method {Names.Get(IdentifierKind.Method, "Second")}()"));
+    }
+
+    // Unused members bring no type: GenericReader<T> is only the base class, and IRead<T> only its interface.
+    [Test]
+    public void TestUnusedInheritedMembers()
+    {
+        TranslationResult Result = Translate("InheritingReader r = new InheritingReader(); return 0;");
+        string Read = Names.Get(IdentifierKind.Method, "Read(`0)");
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Result.DafnyFiles, Has.Length.EqualTo(4));
+        Assert.That(Result.DafnyFiles.Select(p => p.Content), Has.None.Contain(Read));
+    }
+
+    [Test]
+    public void TestListedType()
+    {
+        Compilation Application = CreateApplication("return 0;", CreateFake(FakeAssemblyName, FakeVersion));
+        INamedTypeSymbol Target = Application.GetTypeByMetadataName("Fake0123456789.Target") ?? throw new AssertionException("No type Target.");
+        TranslationResult Result = new Translator(new TranslatorOptions(), TestFramework.CreateDescription()).Translate([Application], [Target]);
+        string Content = GetContent(Result, IdentifierKind.Class, "T:Fake0123456789.Target");
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Content, Does.Contain(Names.Get(IdentifierKind.Method, "Run")), "All the members of a listed type are declared.");
+        Assert.That(Content, Does.Contain(Names.Get(IdentifierKind.Method, "Make(System.Int32)")));
+        Assert.That(Content, Does.Not.Contain(Names.Get(IdentifierKind.Method, "Untranslatable(System.Object)")), "A member whose declaration cannot be generated is not declared.");
+        Assert.That(Content, Does.Not.Contain(Names.Get(IdentifierKind.Method, "Hidden")), "A protected member is not declared.");
+    }
+
+    // The declarations only depend on the code to translate, and the order of the uses doesn't matter.
+    [Test]
+    public void TestSameDeclarations()
+    {
+        const string ClassId = "T:Fake0123456789.Target";
+        TranslationResult First = Translate("Target t = new Target(1); t.Run(); t.Value = 2; return Target.Make(1);");
+        TranslationResult Second = Translate("Target t = new Target(1); t.Run(); t.Value = 2; return Target.Make(1);");
+        TranslationResult Reordered = Translate("int n = Target.Make(1); Target t = new Target(1); t.Value = 2; t.Run(); return n;");
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Second.DafnyFiles.Select(p => (p.Name, p.Content)), Is.EqualTo(First.DafnyFiles.Select(p => (p.Name, p.Content))));
+        Assert.That(GetContent(Reordered, IdentifierKind.Class, ClassId), Is.EqualTo(GetContent(First, IdentifierKind.Class, ClassId)));
+    }
+
+    [Test]
     public void TestExternalGetters()
     {
-        TranslationResult Result = Translate("Contract k = new Contract(1); System.Func<Contract, int> f = p => p.Size; return k.Size + k.Computed + k.Counter + Contract.Limit + f(k);");
+        TranslationResult Result = Translate("Contract k = new Contract(1) { Size = 2 }; System.Func<Contract, int> f = p => p.Size; return k.Size + k.Computed + k.Counter + Contract.Limit + f(k);");
         string Class = Names.Get(IdentifierKind.Class, "T:Fake0123456789.Contract");
         string GetSize = Names.Get(IdentifierKind.Method, "get_Size");
         string GetComputed = Names.Get(IdentifierKind.Method, "get_Computed");
@@ -211,7 +277,7 @@ internal class ExternalTypeTest
     [Test]
     public void TestDerivedClass()
     {
-        TranslationResult Result = Translate("Implementer i = new Implementer(); i.Second(); ITwo two = i; two.Second(); return 0;");
+        TranslationResult Result = Translate("Implementer i = new Implementer(); i.Second(); i.Run(); i.Spread(1); ITwo two = i; two.Second(); return Implementer.Add(1, 2);");
         string Trait = Names.Get(IdentifierKind.Trait, "T:Fake0123456789.Implementer");
         string BaseTrait = Names.Get(IdentifierKind.Trait, "T:Fake0123456789.Target");
         string Interface = Names.Get(IdentifierKind.Interface, "T:Fake0123456789.ITwo");
@@ -233,7 +299,7 @@ internal class ExternalTypeTest
     [TestCase("OverridingReader", 2)]
     public void TestImplementationWithOtherAnnotations(string typeName, int expectedCount)
     {
-        TranslationResult Result = Translate($"{typeName} r = new {typeName}(); string? s = r.Read(1); return 0;");
+        TranslationResult Result = Translate($"{typeName} r = new {typeName}(); string? s = r.Read(1); GenericReader<int> g = r; s = g.Read(2); return 0;");
         string Class = Names.Get(IdentifierKind.Class, $"T:Fake0123456789.{typeName}");
         string Generic = Names.Get(IdentifierKind.Class, "T:Fake0123456789.GenericReader`1");
         string Read = Names.Get(IdentifierKind.Method, "Read(`0)");
@@ -614,7 +680,19 @@ internal class ExternalTypeTest
 
     private static TranslationResult Translate(string body, string assemblyName = FakeAssemblyName, string version = FakeVersion, FrameworkDescription? framework = null, string? nestedTypeName = null)
     {
-        Compilation Fake = Sample.CreateCompilation(assemblyName, $$"""
+        Compilation Application = CreateApplication(body, CreateFake(assemblyName, version));
+
+        INamedTypeSymbol User = GetUser(Application);
+        INamedTypeSymbol[] TypeList = nestedTypeName is null ? [User] : [User, User.GetTypeMembers(nestedTypeName).Single()];
+
+        return new Translator(new TranslatorOptions(), framework ?? TestFramework.CreateDescription()).Translate([Application], TypeList);
+    }
+
+    private static string GetContent(TranslationResult result, IdentifierKind kind, string typeId)
+        => result.DafnyFiles.Single(p => p.Name == $"{Names.Get(kind, typeId)}.dfy").Content;
+
+    private static Microsoft.CodeAnalysis.CSharp.CSharpCompilation CreateFake(string assemblyName, string version)
+        => Sample.CreateCompilation(assemblyName, $$"""
             #nullable enable
             [assembly: System.Reflection.AssemblyVersion("{{version}}")]
             namespace Fake0123456789
@@ -622,13 +700,6 @@ internal class ExternalTypeTest
                 {{FakeTypes}}
             }
             """);
-        Compilation Application = CreateApplication(body, Fake);
-
-        INamedTypeSymbol User = GetUser(Application);
-        INamedTypeSymbol[] TypeList = nestedTypeName is null ? [User] : [User, User.GetTypeMembers(nestedTypeName).Single()];
-
-        return new Translator(new TranslatorOptions(), framework ?? TestFramework.CreateDescription()).Translate([Application], TypeList);
-    }
 
     private static Microsoft.CodeAnalysis.CSharp.CSharpCompilation CreateApplication(string body, Compilation referenced)
         => Sample.CreateCompilation("Sample.Application", $$"""
