@@ -259,10 +259,11 @@ predicate OrdinalContains(s: seq<char16>, p: seq<char16>)
     OrdinalStartsWith(s, p) || (|s| > 0 && OrdinalContains(s[1..], p))
 }
 
-// The first position from start where p occurs in s, or -1.
+// The first position from start where p occurs in s, or -1. The occurrence is entirely in s.
 function OrdinalIndexOf(s: seq<char16>, p: seq<char16>, start: nat): int
     requires start <= |s|
     ensures -1 <= OrdinalIndexOf(s, p, start) <= |s|
+    ensures OrdinalIndexOf(s, p, start) >= 0 ==> start <= OrdinalIndexOf(s, p, start) <= |s| - |p|
     decreases |s| - start
 {
     if start + |p| > |s| then -1
@@ -271,10 +272,11 @@ function OrdinalIndexOf(s: seq<char16>, p: seq<char16>, start: nat): int
     else OrdinalIndexOf(s, p, start + 1)
 }
 
-// The last position before end where p, not empty, occurs in s, or -1.
+// The last position where p, not empty, occurs in s before end, or -1. The occurrence is entirely before end.
 function {:fuel 5} OrdinalLastIndexOf(s: seq<char16>, p: seq<char16>, end: nat): int
     requires end <= |s|
     ensures -1 <= OrdinalLastIndexOf(s, p, end) < |s|
+    ensures OrdinalLastIndexOf(s, p, end) >= 0 ==> OrdinalLastIndexOf(s, p, end) <= end - |p|
     decreases end
 {
     if end < |p| || |p| == 0 then -1
@@ -286,6 +288,7 @@ function {:fuel 5} OrdinalLastIndexOf(s: seq<char16>, p: seq<char16>, end: nat):
 function {:fuel 5} OrdinalIndexOfAny(s: seq<char16>, any: seq<char16>, start: nat): int
     requires start <= |s|
     ensures -1 <= OrdinalIndexOfAny(s, any, start) < |s|
+    ensures OrdinalIndexOfAny(s, any, start) >= 0 ==> start <= OrdinalIndexOfAny(s, any, start)
     decreases |s| - start
 {
     if start == |s| then -1
