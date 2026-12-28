@@ -81,10 +81,11 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
         WithExpressions = new(Sources, Externals, Excluded, Names, Conditions, Members, Types, Hoister, Dependencies, Arrays, Contracts, Normalizations, Targets, MutableInvariants, this);
         ConditionalAccesses = new(Types, Hoister, this);
         Assignments = new(Sources, Conditions, Analysis, Types, Hoister, Conversions, Equalities, Tuples, Guards, Operators, Fields, Contracts, Targets, ConditionalAccesses, State);
-        Statements = new(Sources, Names, Members, Analysis, Invariants, Types, Boxed, Hoister, Conversions, Parts, Recovery, Dependencies, State, Tuples, Patterns, Tasks, Blocks, Sequences, Arrays, Assignments);
+        TimeLimits = new(new TimeLimitRules(framework, Sources, Excluded, Analysis), Names, Parts, State, this);
+        Statements = new(Sources, Names, Members, Analysis, Invariants, Types, Boxed, Hoister, Conversions, Parts, Recovery, Dependencies, State, Tuples, Patterns, Tasks, Blocks, Sequences, Arrays, Assignments, TimeLimits);
         Closures = new(Sources, Names, Members, Analysis, Types, Boxed, Hoister, Parts, Recovery, State, TypeParameters, Assignments, Statements, MutableInvariants, this);
         Lambdas = new(Sources, Names, Analysis, Types, Parts, State, ParameterLists, ArgumentLists, Closures, this);
-        Expressions = new(Names, Analysis, Invariants, Boxed, Hoister, Defaults, Conversions, Equalities, Recovery, State, FloatingPoint, Tuples, Patterns, Tasks, TypeOfs, Blocks, Operators, Nullables, SwitchExpressions, Arrays, Spans, InterpolatedStrings, Fields, Contracts, MethodCalls, Collections, Invocations, WithExpressions, ConditionalAccesses, Lambdas, this);
+        Expressions = new(Names, Analysis, Invariants, Boxed, Hoister, Defaults, Conversions, Equalities, Recovery, State, FloatingPoint, Tuples, Patterns, Tasks, TypeOfs, Blocks, Operators, Nullables, SwitchExpressions, Arrays, Spans, InterpolatedStrings, Fields, Contracts, MethodCalls, Collections, Invocations, WithExpressions, ConditionalAccesses, Lambdas, TimeLimits, this);
         MethodParts = new(Sources, Names, Analysis, Types, State, TypeParameters, Captures, Contracts, ParameterLists, Statements, MutableInvariants, Progress);
         Functions = new(Names, Conditions, Analysis, Types, State, Contracts, Guards, this);
         Dispatchers = new(Names, ParameterLists, MethodParts, Functions);
@@ -176,6 +177,7 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
     private readonly DispatcherWriter Dispatchers;
     private readonly FieldDeclarationWriter FieldDeclarations;
     private readonly CopiedSequenceWriter CopiedSequences;
+    private readonly TimeLimitWriter TimeLimits;
     private readonly StaticStateWriter StaticState;
     private readonly PropertyWriter Properties;
     private readonly MethodWriter Methods;

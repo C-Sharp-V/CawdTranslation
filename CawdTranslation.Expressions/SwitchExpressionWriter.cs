@@ -143,7 +143,7 @@ internal sealed class SwitchExpressionWriter(MethodAnalysis analysis, TypeWriter
         {
             Main.WriteText($"if {Test}", ArmCounterpart);
             Main.WriteLine();
-            BodyText.WriteInBlock(Main, ArmCounterpart, () =>
+            BodyText.WriteInBlock(context, ArmCounterpart, () =>
             {
                 patterns.WritePatternBindings(Main, Arm.Pattern, value, inputType);
 
@@ -162,10 +162,10 @@ internal sealed class SwitchExpressionWriter(MethodAnalysis analysis, TypeWriter
 
         Main.WriteText($"if {Test}", ArmCounterpart);
         Main.WriteLine();
-        BodyText.WriteInBlock(Main, ArmCounterpart, () => WriteArmResult(context, Arm, result, ArmCounterpart));
+        BodyText.WriteInBlock(context, ArmCounterpart, () => WriteArmResult(context, Arm, result, ArmCounterpart));
         Main.Write("else", ArmCounterpart);
         Main.WriteLine();
-        BodyText.WriteInBlock(Main, ArmCounterpart, () => WriteSwitchArms(context, switchExpression, index + 1, value, inputType, result));
+        BodyText.WriteInBlock(context, ArmCounterpart, () => WriteSwitchArms(context, switchExpression, index + 1, value, inputType, result));
     }
 
     private static Counterpart GetSwitchCounterpart(ISwitchExpressionOperation switchExpression)

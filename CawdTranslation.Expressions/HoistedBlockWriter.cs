@@ -64,29 +64,24 @@ internal sealed class HoistedBlockWriter(SourceCompilations sources, TypeWriter 
     /// <exception cref="UnsupportedException">The value is not supported.</exception>
     public void WriteHoistedAssignmentBlock(DafnyWriter main, string temporary, IOperation value, Counterpart counterpart)
     {
-        main.Write("{", counterpart);
-        main.WriteLine();
-        main.Indent();
+        BodyContext Context = hoister.GetCurrentBody(value);
 
-        if (OperationRules.StripImplicitConversion(value) is IThrowOperation Throw)
+        BodyText.WriteInBlock(Context, counterpart, () =>
         {
-            WriteThrowOperation(hoister.GetCurrentBody(value), Throw);
-            main.Unindent();
-            main.Write("}", counterpart);
+            if (OperationRules.StripImplicitConversion(value) is IThrowOperation Throw)
+            {
+                WriteThrowOperation(Context, Throw);
+                return;
+            }
+
+            DafnyWriter Value = new();
+            valueWriter.WriteValue(Value, value);
+
+            main.WriteText($"{temporary} := ", counterpart);
+            main.Append(Value);
+            main.Write(";", counterpart);
             main.WriteLine();
-            return;
-        }
-
-        DafnyWriter Value = new();
-        valueWriter.WriteValue(Value, value);
-
-        main.WriteText($"{temporary} := ", counterpart);
-        main.Append(Value);
-        main.Write(";", counterpart);
-        main.WriteLine();
-        main.Unindent();
-        main.Write("}", counterpart);
-        main.WriteLine();
+        });
     }
 
     /// <summary>

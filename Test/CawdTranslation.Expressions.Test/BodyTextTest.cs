@@ -48,13 +48,28 @@ internal class BodyTextTest
     [Test]
     public void TestFrameAndBlock()
     {
-        DafnyWriter Writer = new();
+        BodyContext Context = CreateContext();
+        DafnyWriter Writer = Context.Writer;
 
         BodyText.WriteFrame(Writer, Counterpart.Approximate);
-        BodyText.WriteInBlock(Writer, Counterpart.Approximate, () => BodyText.EndStatement(Writer, Counterpart.Approximate));
+        BodyText.WriteInBlock(Context, Counterpart.Approximate, () => BodyText.EndStatement(Writer, Counterpart.Approximate));
         Writer.Write("end", Counterpart.Approximate);
 
         Assert.That(Writer.Text, Is.EqualTo("    modifies (iset o: object {:nowarn} | true)\n{\n    ;\n}\nend"));
+    }
+
+    // The first copy of the statements of a loop condition declares the variable in its own block, where the second copy cannot assign it.
+    [Test]
+    public void TestTemporaryInBlock()
+    {
+        BodyContext Context = CreateContext();
+
+        Context.IsReassigning = true;
+        BodyText.WriteInBlock(Context, Counterpart.Approximate, () => BodyText.WriteTemporary(Context, "h_1", p => p.Write("int", Counterpart.Approximate), value: null, Counterpart.Approximate));
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Context.Writer.Text, Is.EqualTo("{\n    var h_1: int;\n}\n"));
+        Assert.That(Context.IsReassigning, Is.True);
     }
 
     [TestCase(false, true, "var h_1: int := 5;\n")]

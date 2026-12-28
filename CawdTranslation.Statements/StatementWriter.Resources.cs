@@ -47,7 +47,7 @@ internal sealed partial class StatementWriter
         Writer.WriteText($"while {Loop.Index} < {Length}", ForeachCounterpart);
         Writer.WriteLine();
         WriteInvariantClauses(context, statement, InvariantList, HasPositionBounds(statement, InvariantList) ? $"0 <= {Loop.Index} <= {Length}" : null, ForeachCounterpart);
-        BodyText.WriteInBlock(Writer, ForeachCounterpart, () =>
+        BodyText.WriteInBlock(context, ForeachCounterpart, () =>
         {
             WriteIterationVariable(context, Loop);
             context.Checks?.WriteThisFacts(ForeachCounterpart);
@@ -194,7 +194,7 @@ internal sealed partial class StatementWriter
             if (analysis.NeedsHoisting(Resource))
                 _ = hoister.WriteValueTemporary(context, hoister.TranslateValue(context, Resource, isDirect: true), Type, UsingCounterpart, statement.GetLocation());
 
-            BodyText.WriteInBlock(context.Writer, UsingCounterpart, () => WriteStatements(context, Body));
+            BodyText.WriteInBlock(context, UsingCounterpart, () => WriteStatements(context, Body));
             return;
         }
 
@@ -319,7 +319,7 @@ internal sealed partial class StatementWriter
             context.Writer.Append(resource);
             context.Writer.WriteText(" != null", counterpart);
             context.Writer.WriteLine();
-            BodyText.WriteInBlock(context.Writer, counterpart, () => WriteCallStatement(context, members.ResolveMember(Dispose, location), Call, counterpart));
+            BodyText.WriteInBlock(context, counterpart, () => WriteCallStatement(context, members.ResolveMember(Dispose, location), Call, counterpart));
         }
         else
         {

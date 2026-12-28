@@ -42,8 +42,9 @@ using Microsoft.CodeAnalysis.Operations;
 /// <param name="withExpressions">Translates with expressions.</param>
 /// <param name="conditionalAccesses">Translates null-conditional operators.</param>
 /// <param name="lambdas">Translates the lambdas and the method groups converted to <c>Func</c> types.</param>
+/// <param name="timeLimits">Translates the loops with a time limit.</param>
 /// <param name="valueWriter">Writes the values of expressions.</param>
-internal sealed class ExpressionWriter(DafnyNames names, MethodAnalysis analysis, InvariantConditions invariants, BoxedVariables boxed, ValueHoister hoister, DefaultValues defaults, ConversionWriter conversions, EqualityWriter equalities, ErrorRecovery recovery, TranslationState state, FloatingPointWriter floatingPoint, TupleWriter tuples, PatternWriter patterns, TaskWriter tasks, TypeOfWriter typeOfs, HoistedBlockWriter blocks, OperatorWriter operators, NullableWriter nullables, SwitchExpressionWriter switchExpressions, ArrayWriter arrays, SpanWriter spans, InterpolatedStringWriter interpolatedStrings, FieldWriter fields, ContractWriter contracts, MethodCallWriter methodCalls, CollectionWriter collections, InvocationWriter invocations, WithWriter withExpressions, ConditionalAccessWriter conditionalAccesses, LambdaWriter lambdas, IValueWriter valueWriter)
+internal sealed class ExpressionWriter(DafnyNames names, MethodAnalysis analysis, InvariantConditions invariants, BoxedVariables boxed, ValueHoister hoister, DefaultValues defaults, ConversionWriter conversions, EqualityWriter equalities, ErrorRecovery recovery, TranslationState state, FloatingPointWriter floatingPoint, TupleWriter tuples, PatternWriter patterns, TaskWriter tasks, TypeOfWriter typeOfs, HoistedBlockWriter blocks, OperatorWriter operators, NullableWriter nullables, SwitchExpressionWriter switchExpressions, ArrayWriter arrays, SpanWriter spans, InterpolatedStringWriter interpolatedStrings, FieldWriter fields, ContractWriter contracts, MethodCallWriter methodCalls, CollectionWriter collections, InvocationWriter invocations, WithWriter withExpressions, ConditionalAccessWriter conditionalAccesses, LambdaWriter lambdas, TimeLimitWriter timeLimits, IValueWriter valueWriter)
 {
     /// <summary>
     /// Writes the value of an expression, in the form expected where it is used.
@@ -54,7 +55,11 @@ internal sealed class ExpressionWriter(DafnyNames names, MethodAnalysis analysis
     public void WriteExpressionValue(DafnyWriter writer, IOperation operation)
     {
         CheckImplicitAnnotationConversion(operation);
+        timeLimits.WriteCheckedValue(writer, operation, p => WriteValueInForm(p, operation));
+    }
 
+    private void WriteValueInForm(DafnyWriter writer, IOperation operation)
+    {
         if (!TryWriteExternalValueForm(writer, operation))
             WriteOperationValue(writer, operation);
     }

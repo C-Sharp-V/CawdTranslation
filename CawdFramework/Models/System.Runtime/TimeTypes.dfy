@@ -137,6 +137,12 @@ datatype x_50b9baa0e255aed1 = y_50b9baa0e255aed1 | TimeSpanValue(TimeSpanTicks: 
         y_50b9baa0e255aed1
     }
 
+    // MaxValue, a static readonly field.
+    static function f_84932114e77466ff(): x_50b9baa0e255aed1
+    {
+        TimeSpanOf(0x7FFF_FFFF_FFFF_FFFF)
+    }
+
     // Add(System.TimeSpan): OverflowException, thrown for a result out of range, is a precondition.
     function m_c03fcc4f29eb7b73(ts: x_50b9baa0e255aed1): x_50b9baa0e255aed1
         requires InInt64Range(TimeSpanTicksOf(this) as int + TimeSpanTicksOf(ts) as int)

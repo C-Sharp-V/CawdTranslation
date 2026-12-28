@@ -2947,7 +2947,7 @@ while <<condition>>
 
 If the loop has invariants, the `while` statement has `invariant` clauses (see the [Loop Invariants](#loop-invariants) section).
 
-The translation has no `decreases` clause. Dafny attempts to guess one, and reports an error if it cannot prove that the loop terminates. This is intended, since the detection of infinite loops is one of the purposes of the toolchain. As a consequence, a loop meant to run forever, such as `while (true)` with a `break`, is reported as an error.
+The translation has no `decreases` clause. Dafny attempts to guess one, and reports an error if it cannot prove that the loop terminates. This is intended, since the detection of infinite loops is one of the purposes of the toolchain. As a consequence, a loop meant to run forever, such as `while (true)` with a `break`, is reported as an error. The exception is a loop that ends when a stopwatch reaches a limit (see the [Loops With a Time Limit](#loops-with-a-time-limit) section).
 
 #### For Statement
 
@@ -3400,6 +3400,71 @@ The resource variable cannot be assigned, as in C#.
 
 Counterparts (see the [Token Mapping](#token-mapping) section): the tokens of the `try` statement and of *disposal* that have no other counterpart have the `using` keyword as their counterpart.
 
+#### Loops With a Time Limit
+
+A loop that waits for something, and gives up when a stopwatch reaches a limit, ends because time passes, which Dafny doesn't know. The translation of such a loop has a ghost variable, the number of times that the limit can still be found not reached. This number exists, since the stopwatch runs and the limit doesn't change, but its value is not known.
+
+An *elapsed check* is an expression of type `bool` that compares `<<watch>>.Elapsed`, the property of `System.Diagnostics.Stopwatch`, with a *limit*, with the operator `>=`, `>`, `<` or `<=`, on either side. It is one of:
++ The comparison.
++ The call of a method whose body is only the comparison, with `!` operators or not, as an expression body or a `return` statement. The method has a source in the compilations of the list, is not virtual, abstract, an override, generated or unverified, and has no argument guard before the `return` statement. In the comparison, *watch* is a parameter, or `<<parameter>> ?? throw <<exception>>`, and the limit is a parameter, or a limit without parameter, local variable or `this`. The *watch* and the *limit* of the check are the arguments, or the receiver of a member of an extension block. The call is translated as any other call.
+
+An elapsed check applies to a `while`, `do` or `for` statement if all of the following are true. Otherwise, the loop is translated as if the check were any other expression.
++ *watch* is a local variable declared before the loop statement, in the same method, local function or lambda, with the initializer `Stopwatch.StartNew()`. In the whole member, the variable is used only to read a property of the stopwatch, or as the *watch* of an elapsed check that is a call, and is not captured by a local function or a lambda. No code can then stop, restart or replace the stopwatch.
++ *limit* doesn't change during the loop. It is one of:
+  * A constant, or a default value.
+  * A static readonly field, or a readonly field of `this`, unless the loop is in a constructor, in an `init` accessor or in the initializer of a field.
+  * A local variable declared before the loop, or a parameter of the method, local function or lambda that contains the loop, other than a `ref`, `out` or `in` parameter, that the loop doesn't assign and that no local function or lambda captures.
+  * A call of a framework function that reads no mutable state, or an operator or a conversion, whose operands satisfy these rules, such as `TimeSpan.FromSeconds(5)`.
++ The framework declares the field `MaxValue` of the type of *limit*.
++ The check is evaluated in every iteration. It is one of:
+  * The condition of the loop, or an operand of `&&` in it, with `!` operators or not, where the loop ends when the limit is reached.
+  * The condition of an `if` statement that is a statement of the body of the loop, or its operand that is evaluated first, through the operators `!`, `&&` and `||`. No `continue` statement that applies to the loop is in the statements before the `if` statement.
+
+The loops of a method or a constructor with elapsed checks are numbered from 1, in the order in which they are written, and *k* is the number of the loop. The following declaration is written before the loop, after the initializers of a `for` statement, and before the label `dw_` of a `do` statement:
+
+```text
+ghost var lc_<<k>>: nat := *;
+```
+
+The `while` statement has a `decreases` clause, after its `invariant` clauses. If no check is in the condition of the loop, it is:
+
+```text
+decreases lc_<<k>>
+```
+
+Otherwise, where *condition* is the translated condition of the `while` statement, it is:
+
+```text
+decreases if <<condition>> then lc_<<k>> + 1 else 0
+```
+
+The value of an elapsed check is a temporary variable, since the read of `Elapsed` is hoisted. The following statement is written after it, each time the check is written, with `!<<temporary>>` if the check is true when the limit is reached, and `<<temporary>>` otherwise:
+
+```text
+if !<<temporary>>
+{
+    assert <<limit>> < <<MaxValue>>;
+    assume {:axiom} lc_<<k>> > 0;
+    lc_<<k>> := lc_<<k>> - 1;
+}
+```
+
+*MaxValue* is the field `MaxValue` of the type of *limit*, and `<` its operator.
+
+The following is informative:
++ The only assumption is that a stopwatch that runs eventually passes any limit less than `TimeSpan.MaxValue`. Since the initial value of `lc_<<k>>` is not known, nothing else can be proved from it: neither the elapsed time after the loop, nor anything about another loop or another stopwatch.
++ The limit `TimeSpan.MaxValue` stands for no limit, and is reported as an error. A method that takes the limit as a parameter can have the precondition `maxWait < TimeSpan.MaxValue`. `Timeout.InfiniteTimeSpan` is a negative duration, and is always reached.
++ Dafny proves the rest: it reports an error if the loop goes on after the limit is reached.
++ The second form of the clause is needed because Dafny checks that the value decreases at the end of every iteration, including the last one, when the limit is reached and `lc_<<k>>` doesn't change.
++ The rule says nothing of the calls in the body: a call that never returns, such as `Thread.Sleep(Timeout.InfiniteTimeSpan)`, is not reported.
++ The `decreases` clause replaces the one that Dafny would guess, also for a loop that ends for another reason, such as `while (i < 3 && !watch.IsTimedOut(limit))`.
++ The other properties, such as `ElapsedMilliseconds`, and a stopwatch in a field are not supported by this rule.
+
+Counterparts (see the [Token Mapping](#token-mapping) section):
++ The tokens of the declaration and of the `decreases` clause have the `while`, `do` or `for` keyword as their counterpart, except *condition*, so that an error on the termination of the loop is reported on the keyword.
++ The tokens of the `assert` statement have the limit as their counterpart.
++ The other tokens have the check as their counterpart.
+
 #### Lock Statement
 
 ```text
@@ -3704,11 +3769,11 @@ When a branch or the right operand is a throw expression, the assignment `<<temp
 
 #### Loop Conditions
 
-The condition of a `while` statement, and of the `while` statement that translates a `for` statement, is evaluated before each iteration. If it contains hoisted calls or creations, the statements of its temporary variables are written before the loop, and again at the end of the loop body, after the incrementors of a `for` statement. In the second copy, the declarations `var <<temporary>>: <<type>> := <<value>>;` become assignments `<<temporary>> := <<value>>;`, and the declarations `var <<temporary>>: <<type>>;` are removed.
+The condition of a `while` statement, and of the `while` statement that translates a `for` statement, is evaluated before each iteration. If it contains hoisted calls or creations, the statements of its temporary variables are written before the loop, and again at the end of the loop body, after the incrementors of a `for` statement. In the second copy, the declarations `var <<temporary>>: <<type>> := <<value>>;` become assignments `<<temporary>> := <<value>>;`, and the declarations `var <<temporary>>: <<type>>;` are removed. This doesn't apply to the temporary variables declared in a nested block, such as that of the right operand of `&&`: each copy of the block declares its own.
 
 The loop body must not contain a `continue` statement that applies to the loop, since it would skip the evaluation of the condition.
 
-The following is informative. Dafny can rarely guess a `decreases` clause for a condition that depends on a temporary variable, so such a loop is usually reported as an error on termination, unless postconditions of the called methods give enough information.
+The following is informative. Dafny can rarely guess a `decreases` clause for a condition that depends on a temporary variable, so such a loop is usually reported as an error on termination, unless postconditions of the called methods give enough information, or the condition compares the time of a stopwatch with a limit (see the [Loops With a Time Limit](#loops-with-a-time-limit) section).
 
 Counterparts (see the [Token Mapping](#token-mapping) section):
 + In the statement of a temporary variable, `var`, *temporary*, `:`, *type*, `:=` and `;` have the hoisted call, creation or field access as their counterpart.

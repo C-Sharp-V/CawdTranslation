@@ -53,7 +53,7 @@ internal sealed class ConditionalAccessWriter(TypeWriter types, ValueHoister hoi
             Main.WriteText("if ", Question);
             Main.Append(Test);
             Main.WriteLine();
-            BodyText.WriteInBlock(Main, Question, () =>
+            BodyText.WriteInBlock(Context, Question, () =>
             {
                 DafnyWriter Value = new();
 
@@ -65,7 +65,7 @@ internal sealed class ConditionalAccessWriter(TypeWriter types, ValueHoister hoi
             });
             Main.Write("else", Question);
             Main.WriteLine();
-            BodyText.WriteInBlock(Main, Question, () =>
+            BodyText.WriteInBlock(Context, Question, () =>
             {
                 Main.WriteText($"{Temporary} := {None};", Question);
                 Main.WriteLine();
@@ -117,7 +117,7 @@ internal sealed class ConditionalAccessWriter(TypeWriter types, ValueHoister hoi
         context.Writer.WriteText("if ", Question);
         context.Writer.Append(Test);
         context.Writer.WriteLine();
-        BodyText.WriteInBlock(context.Writer, Question, WriteAccess);
+        BodyText.WriteInBlock(context, Question, WriteAccess);
     }
 
     /// <summary>

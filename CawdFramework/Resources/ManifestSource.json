@@ -160,6 +160,7 @@
     { "Id": "M:System.TimeSpan.get_Milliseconds", "ReadsNoState": true },
     { "Id": "M:System.TimeSpan.get_TotalMilliseconds", "ReadsNoState": true },
     { "Id": "F:System.TimeSpan.Zero", "ReadsNoState": true },
+    { "Id": "F:System.TimeSpan.MaxValue", "ReadsNoState": true },
     { "Id": "F:System.Threading.Timeout.InfiniteTimeSpan", "ReadsNoState": true },
     { "Id": "M:System.TimeSpan.Add(System.TimeSpan)", "ReadsNoState": true },
     { "Id": "M:System.TimeSpan.Subtract(System.TimeSpan)", "ReadsNoState": true },

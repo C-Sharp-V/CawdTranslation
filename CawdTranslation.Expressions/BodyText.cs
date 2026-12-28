@@ -53,20 +53,33 @@ internal static class BodyText
     }
 
     /// <summary>
-    /// Writes statements in a block.
+    /// Writes statements in a block. The temporary variables that they need are declared in the block, also when the statements of a loop condition are written again.
     /// </summary>
-    /// <param name="writer">The writer.</param>
+    /// <param name="context">The context of the body.</param>
     /// <param name="counterpart">The counterpart of the braces.</param>
     /// <param name="write">Writes the statements.</param>
-    public static void WriteInBlock(DafnyWriter writer, Counterpart counterpart, Action write)
+    public static void WriteInBlock(BodyContext context, Counterpart counterpart, Action write)
     {
-        writer.Write("{", counterpart);
-        writer.WriteLine();
-        writer.Indent();
-        write();
-        writer.Unindent();
-        writer.Write("}", counterpart);
-        writer.WriteLine();
+        DafnyWriter Writer = context.Writer;
+        bool WasReassigning = context.IsReassigning;
+
+        Writer.Write("{", counterpart);
+        Writer.WriteLine();
+        Writer.Indent();
+        context.IsReassigning = false;
+
+        try
+        {
+            write();
+        }
+        finally
+        {
+            context.IsReassigning = WasReassigning;
+        }
+
+        Writer.Unindent();
+        Writer.Write("}", counterpart);
+        Writer.WriteLine();
     }
 
     /// <summary>

@@ -348,7 +348,7 @@ internal sealed class NullableWriter(TypeWriter types, ValueHoister hoister, Def
             Main.Append(Left);
             Main.WriteText(".HasValue?", counterpart);
             Main.WriteLine();
-            BodyText.WriteInBlock(Main, counterpart, () =>
+            BodyText.WriteInBlock(Context, counterpart, () =>
             {
                 Main.WriteText($"{Temporary} := ", counterpart);
                 Main.Append(Taken);

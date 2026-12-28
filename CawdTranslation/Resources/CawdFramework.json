@@ -4035,6 +4035,12 @@
       "HasPrecondition": false
     },
     {
+      "Id": "F:System.TimeSpan.MaxValue",
+      "ReadsNoState": true,
+      "HasBody": true,
+      "HasPrecondition": false
+    },
+    {
       "Id": "F:System.TimeSpan.Zero",
       "ReadsNoState": true,
       "HasBody": true,

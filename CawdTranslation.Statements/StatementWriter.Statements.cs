@@ -35,7 +35,8 @@ using Microsoft.CodeAnalysis.Operations;
 /// <param name="sequences">Translates sequences and LINQ calls.</param>
 /// <param name="arrays">Translates arrays, indices and ranges.</param>
 /// <param name="assignments">Translates expression statements.</param>
-internal sealed partial class StatementWriter(SourceCompilations sources, DafnyNames names, MemberResolver members, MethodAnalysis analysis, InvariantConditions invariants, TypeWriter types, BoxedVariables boxed, ValueHoister hoister, ConversionWriter conversions, CallParts parts, ErrorRecovery recovery, DependencyTracker dependencies, TranslationState state, TupleWriter tuples, PatternWriter patterns, TaskWriter tasks, HoistedBlockWriter blocks, SequenceWriter sequences, ArrayWriter arrays, AssignmentWriter assignments)
+/// <param name="timeLimits">Translates the loops with a time limit.</param>
+internal sealed partial class StatementWriter(SourceCompilations sources, DafnyNames names, MemberResolver members, MethodAnalysis analysis, InvariantConditions invariants, TypeWriter types, BoxedVariables boxed, ValueHoister hoister, ConversionWriter conversions, CallParts parts, ErrorRecovery recovery, DependencyTracker dependencies, TranslationState state, TupleWriter tuples, PatternWriter patterns, TaskWriter tasks, HoistedBlockWriter blocks, SequenceWriter sequences, ArrayWriter arrays, AssignmentWriter assignments, TimeLimitWriter timeLimits)
 {
     private const string CellName = "Cell";
 
@@ -249,11 +250,12 @@ internal sealed partial class StatementWriter(SourceCompilations sources, DafnyN
         context.Checks?.WriteThisFacts(close);
     }
 
-    // while <<condition>> { <<body>> }, without a decreases clause.
+    // while <<condition>> { <<body>> }, without a decreases clause, unless the loop has a time limit.
     private void WriteWhile(BodyContext context, WhileStatementSyntax statement)
     {
         DafnyWriter Writer = context.Writer;
         List<StatementSyntax> BodyList = GetLoopStatements(statement.Statement, isDo: false, out List<InvocationExpressionSyntax> InvariantList);
+        string Counter = timeLimits.WriteCounter(context, statement, statement.Condition, BodyList, Counterpart.Of(statement.WhileKeyword));
         DafnyWriter Condition = TranslateLoopCondition(context, statement.Condition, out int FirstTemporary, out bool IsHoisted);
 
         context.Checks?.WriteLoopCheck(Counterpart.Of(statement.WhileKeyword));
@@ -262,11 +264,13 @@ internal sealed partial class StatementWriter(SourceCompilations sources, DafnyN
         Writer.Append(Condition);
         Writer.WriteLine();
         WriteInvariantClauses(context, statement, InvariantList, bounds: null, Counterpart.Of(statement.WhileKeyword));
+        timeLimits.WriteDecreases(Writer, Counter, Condition, Counterpart.Of(statement.WhileKeyword));
         WriteLoopBody(context, BodyList, new JumpTarget(JumpTargetKind.Loop, 0, IsHoisted), GetOpenCounterpart(statement.Statement), GetCloseCounterpart(statement.Statement), () =>
         {
             if (IsHoisted)
                 WriteConditionAgain(context, statement.Condition, FirstTemporary);
         });
+        timeLimits.Close(Counter);
     }
 
     // The body is translated twice: the first iteration, in the block dc_k of the block dw_k, then the body of a while loop.
@@ -277,6 +281,7 @@ internal sealed partial class StatementWriter(SourceCompilations sources, DafnyN
         int Number = ++context.DoCount;
         string Suffix = Number.ToString(CultureInfo.InvariantCulture);
         List<StatementSyntax> BodyList = GetLoopStatements(statement.Statement, isDo: true, out List<InvocationExpressionSyntax> InvariantList);
+        string Counter = timeLimits.WriteCounter(context, statement, statement.Condition, BodyList, DoCounterpart);
 
         Writer.WriteText($"label dw_{Suffix}:", DoCounterpart);
         Writer.WriteLine();
@@ -295,11 +300,13 @@ internal sealed partial class StatementWriter(SourceCompilations sources, DafnyN
         Writer.Append(Condition);
         Writer.WriteLine();
         WriteInvariantClauses(context, statement, InvariantList, bounds: null, DoCounterpart);
+        timeLimits.WriteDecreases(Writer, Counter, Condition, DoCounterpart);
         WriteLoopBody(context, BodyList, new JumpTarget(JumpTargetKind.Loop, 0, IsHoisted), GetOpenCounterpart(statement.Statement), GetCloseCounterpart(statement.Statement), () =>
         {
             if (IsHoisted)
                 WriteConditionAgain(context, statement.Condition, FirstTemporary);
         });
+        timeLimits.Close(Counter);
         Writer.Unindent();
         Writer.Write("}", DoCounterpart);
         Writer.WriteLine();
@@ -329,6 +336,7 @@ internal sealed partial class StatementWriter(SourceCompilations sources, DafnyN
         foreach (ExpressionSyntax Initializer in statement.Initializers)
             assignments.WriteExpressionStatement(context, sources.GetOperation<IOperation>(Initializer), Counterpart.Of(statement.FirstSemicolonToken));
 
+        string Counter = timeLimits.WriteCounter(context, statement, statement.Condition, BodyList, ForCounterpart);
         DafnyWriter? Condition = statement.Condition is ExpressionSyntax ConditionSyntax ? TranslateLoopCondition(context, ConditionSyntax, out FirstTemporary, out IsHoisted) : null;
 
         context.Checks?.WriteLoopCheck(ForCounterpart);
@@ -342,6 +350,7 @@ internal sealed partial class StatementWriter(SourceCompilations sources, DafnyN
 
         Writer.WriteLine();
         WriteInvariantClauses(context, statement, InvariantList, bounds: null, ForCounterpart);
+        timeLimits.WriteDecreases(Writer, Counter, Condition, ForCounterpart);
         WriteLoopBody(context, BodyList, new JumpTarget(JumpTargetKind.ForLoop, 0, IsHoisted), ForCounterpart, ForCounterpart, () =>
         {
             foreach (ExpressionSyntax Incrementor in statement.Incrementors)
@@ -350,6 +359,7 @@ internal sealed partial class StatementWriter(SourceCompilations sources, DafnyN
             if (IsHoisted && statement.Condition is ExpressionSyntax Again)
                 WriteConditionAgain(context, Again, FirstTemporary);
         });
+        timeLimits.Close(Counter);
         Writer.Unindent();
         Writer.Write("}", ForCounterpart);
         Writer.WriteLine();

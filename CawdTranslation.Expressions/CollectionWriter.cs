@@ -354,7 +354,7 @@ internal sealed class CollectionWriter(FrameworkDescription framework, DafnyName
         Writer.WriteLine();
         Writer.WriteText(IsArray ? $"while {Index} < ArrayLength({Sequence}) as int" : $"while {Index} < |{Sequence}|", counterpart);
         Writer.WriteLine();
-        BodyText.WriteInBlock(Writer, counterpart, () =>
+        BodyText.WriteInBlock(context, counterpart, () =>
         {
             string Item = context.CreateTemporary();
             DafnyWriter ItemValue = new();
