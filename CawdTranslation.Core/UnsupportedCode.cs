@@ -549,7 +549,7 @@ public enum UnsupportedCode
     LambdaWithState = 5021,
 
     /// <summary>
-    /// Not supported: a comparison of a <c>Func</c> value with <c>null</c> or with another <c>Func</c> value.
+    /// Not supported: a comparison of a <c>Func</c> value with <c>null</c> or with another <c>Func</c> value, or of two values of another delegate type, including as elements of tuples or of collections.
     /// </summary>
     FunctionComparison = 5022,
 

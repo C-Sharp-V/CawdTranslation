@@ -63,6 +63,14 @@ internal partial class TupleEqualityTest
         Assert.That(Feature.Message, Is.EqualTo(expected));
     }
 
+    [TestCase("(System.Action, int) a, (System.Action, int) b", "a == b", "System.Action")]
+    [TestCase("(System.Action, int)? a, (System.Action, int) b", "a != b", "System.Action")]
+    [TestCase("(int, (System.Action, int)) a, (int, (System.Action, int)) b", "a == b", "System.Action")]
+    [TestCase("(System.Func<int>, int) a, (System.Func<int>, int) b", "a == b", "System.Func<int>")]
+    [TestCase("System.Action? a, int b", "(a, b) == (null, b)", "System.Action?")]
+    public void TestDelegateElements(string parameters, string expression, string type)
+        => Assert.That(Translate(parameters, expression).UnsupportedFeature.Message, Is.EqualTo($"CAWD5022: Values of the delegate type {type} are compared."));
+
     [GeneratedRegex(@"function m_\w+\((p_\w+): .*, (p_\w+): .*\): bool[^{]*\{\s*(.*?)\s*\n\s*\}")]
     private static partial Regex FunctionRegex();
 

@@ -654,7 +654,9 @@ internal sealed class ExpressionWriter(DafnyNames names, MethodAnalysis analysis
     private void WriteTypedEquality(DafnyWriter writer, IBinaryOperation binary, IOperation left, IOperation right, ITypeSymbol type)
     {
         bool IsEquals = binary.OperatorKind == BinaryOperatorKind.Equals;
-        bool IsDirect = type is ITypeParameterSymbol or IArrayTypeSymbol || (type is INamedTypeSymbol Named && (TypeRules.IsSimpleEquality(Named) || equalities.IsReferenceEquality(Named)));
+
+        // A closure is only compared with null here: CheckComparedFunctions rejects the other comparisons.
+        bool IsDirect = type is ITypeParameterSymbol or IArrayTypeSymbol || TypeRules.IsClosureType(type) || (type is INamedTypeSymbol Named && (TypeRules.IsSimpleEquality(Named) || equalities.IsReferenceEquality(Named)));
 
         if (IsDirect)
         {

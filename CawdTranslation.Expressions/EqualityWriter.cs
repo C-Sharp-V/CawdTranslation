@@ -26,7 +26,7 @@ internal sealed class EqualityWriter(FrameworkDescription framework, MethodAnaly
     /// <param name="right">Writes the right operand.</param>
     /// <param name="counterpart">The counterpart of the added tokens.</param>
     /// <param name="location">The location reported if the comparison is not supported.</param>
-    /// <exception cref="UnsupportedException">The type is a generated or unverified record, or has an element whose comparison is not supported.</exception>
+    /// <exception cref="UnsupportedException">The type is a generated or unverified record or a delegate type, or has an element whose comparison is not supported.</exception>
     public void WriteEquality(DafnyWriter writer, ITypeSymbol type, Action<DafnyWriter> left, Action<DafnyWriter> right, Counterpart counterpart, Location location)
     {
         if (type is INamedTypeSymbol { IsTupleType: true } Tuple)
@@ -43,6 +43,11 @@ internal sealed class EqualityWriter(FrameworkDescription framework, MethodAnaly
                 throw UnsupportedException.Create(UnsupportedCode.UserDefinedOperator, $"The equality of the record {Named.ToDisplayString()}, which is not translated, is not supported.", location);
 
             WriteFunctionEquality(writer, Named, Function, left, right, counterpart, location);
+        }
+        else if (type.TypeKind == TypeKind.Delegate)
+        {
+            // C# compares the targets and the methods of delegates, not their references.
+            throw UnsupportedException.Create(UnsupportedCode.FunctionComparison, $"Values of the delegate type {type.ToDisplayString()} are compared.", location);
         }
         else
         {
