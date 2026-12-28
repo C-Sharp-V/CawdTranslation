@@ -244,19 +244,23 @@ internal sealed class ValueHoister(SourceCompilations sources, DafnyNames names,
         if (!Constant.HasValue)
             return false;
 
-        // A constant converted to float or double, such as 1 in double d = 1;, has the value of the converted type. The float is boxed as a float, rather than
-        // as the double that a conditional expression of a float and a double would give.
         ITypeSymbol? ConvertedType = model.GetTypeInfo(expression).ConvertedType;
 
         // The conversion of a constant to a nullable value type is written as for any other value.
         if (ConvertedType?.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T)
             return false;
 
-        object? Value = Constant.Value is not null and not string and not bool && ConvertedType?.SpecialType is SpecialType.System_Single or SpecialType.System_Double
-            ? (ConvertedType.SpecialType == SpecialType.System_Single ? (object)Convert.ToSingle(Constant.Value, CultureInfo.InvariantCulture) : Convert.ToDouble(Constant.Value, CultureInfo.InvariantCulture))
-            : Constant.Value;
+        object? Value = ConvertConstant(Constant.Value, ConvertedType);
 
         writer.WriteText(Value is null && TypeRules.IsExternalValueType(ConvertedType) ? "NoValue" : ValueText.FormatConstant(Value), counterpart);
         return true;
     }
+
+    // A constant converted to float or double, such as 1 in double d = 1;, has the value of the converted type. The float is boxed as a float, rather than
+    // as the double that a conditional expression of a float and a double would give.
+    private static object? ConvertConstant(object? value, ITypeSymbol? convertedType)
+        => value is null or string or bool ? value :
+           convertedType?.SpecialType == SpecialType.System_Single ? Convert.ToSingle(value, CultureInfo.InvariantCulture) :
+           convertedType?.SpecialType == SpecialType.System_Double ? Convert.ToDouble(value, CultureInfo.InvariantCulture) :
+           value;
 }

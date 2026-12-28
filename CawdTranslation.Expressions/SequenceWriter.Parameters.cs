@@ -79,20 +79,25 @@ internal sealed partial class SequenceWriter
             throw CreateMutableArgument(argument, parameter, "has a lambda that reads mutable state or has effects.");
 
         GetCall(argument, out IMethodSymbol Method, out ImmutableArray<IArgumentOperation> Arguments);
+        CheckLaterValues(argument, parameter, Method, Arguments);
 
+        // The elements of a view, or of a collection of the compilations, can depend on a field.
+        if (readOnlyMethods.FindCause(Method, isAssigningFields: SourceList.All(p => TypeRules.IsContainer(OperationRules.GetDeclaredType(p)) || analysis.IsStateFreeLinqSource(p))) is string Cause)
+            throw CreateMutableArgument(argument, parameter, $"can change during the call: {Cause}.");
+    }
+
+    // A value evaluated after the argument, and before the call, can change its elements.
+    private void CheckLaterValues(IOperation argument, IParameterSymbol parameter, IMethodSymbol method, ImmutableArray<IArgumentOperation> arguments)
+    {
         // The arguments are in the order of evaluation. A receiver is not one of them, and is evaluated first.
-        IEnumerable<IArgumentOperation> LaterArguments = Arguments.Any(p => p.Value == argument) ? Arguments.SkipWhile(p => p.Value != argument).Skip(1) : Arguments;
+        IEnumerable<IArgumentOperation> LaterArguments = arguments.Any(p => p.Value == argument) ? arguments.SkipWhile(p => p.Value != argument).Skip(1) : arguments;
 
         if (LaterArguments.FirstOrDefault(p => analysis.FindHoistedPart(p.Value, isEffectChecked: true) is not null) is IArgumentOperation Later)
             throw CreateMutableArgument(argument, parameter, $"can change before the call: {Later.Value.Syntax} is evaluated after it.");
 
         // An initializer runs after the constructor, but the translation can evaluate its values before.
-        if (Method.MethodKind == MethodKind.Constructor && GetInitializer(argument) is IOperation Initializer && analysis.NeedsHoisting(Initializer))
+        if (method.MethodKind == MethodKind.Constructor && GetInitializer(argument) is IOperation Initializer && analysis.NeedsHoisting(Initializer))
             throw CreateMutableArgument(argument, parameter, $"can change before the call: {Initializer.Syntax} is evaluated after it.");
-
-        // The elements of a view, or of a collection of the compilations, can depend on a field.
-        if (readOnlyMethods.FindCause(Method, isAssigningFields: SourceList.All(p => TypeRules.IsContainer(OperationRules.GetDeclaredType(p)) || analysis.IsStateFreeLinqSource(p))) is string Cause)
-            throw CreateMutableArgument(argument, parameter, $"can change during the call: {Cause}.");
     }
 
     private static UnsupportedException CreateMutableArgument(IOperation argument, IParameterSymbol parameter, string reason)

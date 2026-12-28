@@ -35,14 +35,10 @@ internal sealed partial class MethodAnalysis
         if (operation.ConstantValue.HasValue || IsStateFreeLeaf(operation))
             return null;
 
-        // The elements that a sequence parameter receives are read at the call. The literal null, which has no type, is rejected when the argument is written.
-        if (GetSequenceArgument(operation) is IOperation Sequence && StripSequenceNullCheck(Sequence) is IOperation Source && !OperationRules.IsNullLiteral(Source) && !IsStateFreeLinqSource(Source))
+        if (GetSequenceArgument(operation) is IOperation Sequence && IsMutableSequence(Sequence))
             return Sequence;
 
-        if (operation is ILocalReferenceOperation Local)
-            return member is not null && (IsInPlaceConditionPart(Local) || IsUnchangedLocal(member, Local.Local)) ? null : operation;
-
-        if (OperationRules.IsCollectionStructureConversion(operation) || !IsStateFreeOperation(operation, isAllowed))
+        if (operation is ILocalReferenceOperation Local ? !IsReadableLocal(Local, member) : IsStatefulOperation(operation, isAllowed))
             return operation;
 
         foreach (IOperation Child in GuardRules.GetEvaluatedChildren(operation, isFunction).Where(p => !LinqRules.IsIgnoredComparerArgument(p)))
@@ -53,6 +49,20 @@ internal sealed partial class MethodAnalysis
 
         return null;
     }
+
+    // The elements that a sequence parameter receives are read at the call. The literal null, which has no type, is rejected when the argument is written.
+    private bool IsMutableSequence(IOperation sequence)
+    {
+        IOperation Source = StripSequenceNullCheck(sequence);
+
+        return !OperationRules.IsNullLiteral(Source) && !IsStateFreeLinqSource(Source);
+    }
+
+    private bool IsReadableLocal(ILocalReferenceOperation local, ISymbol? member)
+        => member is not null && (IsInPlaceConditionPart(local) || IsUnchangedLocal(member, local.Local));
+
+    private bool IsStatefulOperation(IOperation operation, Func<IOperation, bool>? isAllowed)
+        => OperationRules.IsCollectionStructureConversion(operation) || !IsStateFreeOperation(operation, isAllowed);
 
     // The value given to a sequence parameter, by an argument or by the receiver of a member of an extension block.
     private IOperation? GetSequenceArgument(IOperation operation)

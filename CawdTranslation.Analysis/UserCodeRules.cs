@@ -62,7 +62,7 @@ internal sealed class UserCodeRules
         if (type is IArrayTypeSymbol || type.TypeKind is TypeKind.Enum or TypeKind.Delegate)
             return true;
 
-        if (type is not INamedTypeSymbol Named || (!Named.IsSealed && !Named.IsValueType && !(Named.IsRecord && !Named.DeclaringSyntaxReferences.IsEmpty)))
+        if (type is not INamedTypeSymbol Named || !HasNoDerivedType(Named))
             return false;
 
         if (!InProgressSet.Add(Named))
@@ -77,6 +77,10 @@ internal sealed class UserCodeRules
             _ = InProgressSet.Remove(Named);
         }
     }
+
+    // A record of the compilations has no derived record, which is not supported.
+    private static bool HasNoDerivedType(INamedTypeSymbol type)
+        => type.IsSealed || type.IsValueType || (type.IsRecord && !type.DeclaringSyntaxReferences.IsEmpty);
 
     // The types of the values that a member receives as objects.
     private static IEnumerable<ITypeSymbol> GetObjectTypes(INamedTypeSymbol type, IOperation? receiver, IEnumerable<IArgumentOperation> arguments)

@@ -65,6 +65,12 @@ internal sealed class ReadOnlyBodyRules(FrameworkDescription framework,
             IInterpolationOperation Interpolation => FindTextCause(Interpolation, Interpolation.Expression),
             IArgumentOperation { Parameter.RefKind: RefKind.Ref or RefKind.Out } Argument => FindTargetCause(Argument.Value),
             IForEachLoopOperation Loop => FindLoopCause(Loop),
+            _ => FindOtherCause(operation),
+        };
+
+    private string? FindOtherCause(IOperation operation)
+        => operation switch
+        {
             IMethodReferenceOperation Reference => analysis.IsPureMethod(Reference.Method) || members.IsFrameworkFunction(Reference.Method) ? null : $"uses the method {Reference.Syntax}",
             IWithOperation With => With.Type is INamedTypeSymbol { IsRecord: true, DeclaringSyntaxReferences.IsEmpty: false } Record && !excluded.IsExcludedType(Record.OriginalDefinition) ? null : Describe("creates", With),
             IVariableDeclaratorOperation { Symbol.IsRef: true } or IReturnOperation { Kind: not OperationKind.Return } => Describe("contains", operation),

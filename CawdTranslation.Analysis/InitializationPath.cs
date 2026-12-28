@@ -238,18 +238,7 @@ internal sealed class InitializationPath(SourceCompilations sources, INamedTypeS
             return true;
 
         AddConditions(constructor);
-
-        foreach (EqualsValueClauseSyntax Initializer in DeclarationRules.GetDeclarations<TypeDeclarationSyntax>(constructor.ContainingType).SelectMany(p => GetInitializers(p, isStatic: false)))
-            AddCode(Initializer);
-
-        foreach (SyntaxNode Declaration in constructor.DeclaringSyntaxReferences.Select(p => p.GetSyntax()))
-        {
-            if (Declaration is ConstructorDeclarationSyntax)
-                AddCode(Declaration);
-            else if (Declaration is TypeDeclarationSyntax { BaseList: BaseListSyntax BaseList })
-                foreach (PrimaryConstructorBaseTypeSyntax Base in BaseList.Types.OfType<PrimaryConstructorBaseTypeSyntax>())
-                    AddCode(Base);
-        }
+        AddConstructorCode(constructor);
 
         if (constructor.ContainingType.BaseType is not { SpecialType: not SpecialType.System_Object and not SpecialType.System_ValueType } BaseType)
             return true;
@@ -261,6 +250,22 @@ internal sealed class InitializationPath(SourceCompilations sources, INamedTypeS
 
         AddStaticInitializers(SourceType);
         return SourceType.InstanceConstructors.All(TryFollowConstructor);
+    }
+
+    // The initializers of the instance members, and the body of the constructor or the arguments of the base class.
+    private void AddConstructorCode(IMethodSymbol constructor)
+    {
+        foreach (EqualsValueClauseSyntax Initializer in DeclarationRules.GetDeclarations<TypeDeclarationSyntax>(constructor.ContainingType).SelectMany(p => GetInitializers(p, isStatic: false)))
+            AddCode(Initializer);
+
+        foreach (SyntaxNode Declaration in constructor.DeclaringSyntaxReferences.Select(p => p.GetSyntax()))
+        {
+            if (Declaration is ConstructorDeclarationSyntax)
+                AddCode(Declaration);
+            else if (Declaration is TypeDeclarationSyntax { BaseList: BaseListSyntax BaseList })
+                foreach (PrimaryConstructorBaseTypeSyntax Base in BaseList.Types.OfType<PrimaryConstructorBaseTypeSyntax>())
+                    AddCode(Base);
+        }
     }
 
     private void AddConditions(IMethodSymbol method)

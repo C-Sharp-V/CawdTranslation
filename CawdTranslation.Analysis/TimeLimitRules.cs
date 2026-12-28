@@ -157,24 +157,34 @@ internal sealed class TimeLimitRules(FrameworkDescription framework, SourceCompi
 
         IMethodSymbol Method = sources.ToSourceSymbol(Invocation.TargetMethod.OriginalDefinition);
 
-        if (Method.IsVirtual || Method.IsAbstract || Method.IsOverride || !sources.IsOwnSource(Method) || excluded.IsExcludedMember(Method) || !MethodAnalysis.GetFunctionGuards(Method).IsEmpty || analysis.GetPureGetterExpression(Method) is not IOperation Expression)
+        if (!IsCheckMethod(Method) || analysis.GetPureGetterExpression(Method) is not IOperation Expression)
             return false;
 
-        bool IsNegated = false;
-
-        while (Expression is IUnaryOperation { OperatorKind: UnaryOperatorKind.Not, OperatorMethod: null } Not)
-        {
-            Expression = Not.Operand;
-            IsNegated = !IsNegated;
-        }
-
-        if (!TryGetComparison(Expression, out IOperation? MethodWatch, out IOperation? MethodLimit, out isReachedWhenTrue))
+        if (!TryGetComparison(StripNegations(Expression, out bool IsNegated), out IOperation? MethodWatch, out IOperation? MethodLimit, out isReachedWhenTrue))
             return false;
 
         isReachedWhenTrue ^= IsNegated;
         watch = GetArgument(Invocation, Method, MethodWatch);
         limit = GetArgument(Invocation, Method, MethodLimit) ?? (IsConstantInMethod(MethodLimit) ? MethodLimit : null);
         return watch is not null && limit is not null;
+    }
+
+    private bool IsCheckMethod(IMethodSymbol method)
+        => !method.IsVirtual && !method.IsAbstract && !method.IsOverride && sources.IsOwnSource(method) && !excluded.IsExcludedMember(method) && MethodAnalysis.GetFunctionGuards(method).IsEmpty;
+
+    private static IOperation StripNegations(IOperation expression, out bool isNegated)
+    {
+        IOperation Expression = expression;
+
+        isNegated = false;
+
+        while (Expression is IUnaryOperation { OperatorKind: UnaryOperatorKind.Not, OperatorMethod: null } Not)
+        {
+            Expression = Not.Operand;
+            isNegated = !isNegated;
+        }
+
+        return Expression;
     }
 
     // The argument, or the receiver of a member of an extension block, that a parameter of a method receives, or null for another value.
@@ -219,7 +229,19 @@ internal sealed class TimeLimitRules(FrameworkDescription framework, SourceCompi
             ILocalReferenceOperation Local => loop is not null && IsUnchangedLocal(Local.Local, loop),
             IParameterReferenceOperation Parameter => loop is not null && IsUnchangedParameter(Parameter.Parameter, loop),
             IFieldReferenceOperation Field => IsUnchangedField(Field, loop),
-            IInvocationOperation Invocation => Invocation.TargetMethod.DeclaringSyntaxReferences.IsEmpty && analysis.IsStateFreeCall(Invocation.TargetMethod) && (Invocation.Instance is null || IsUnchanged(Invocation.Instance, loop)) && Invocation.Arguments.All(p => IsUnchanged(p.Value, loop)),
+            IInvocationOperation Invocation => IsUnchangedCall(Invocation, loop),
+            _ => IsUnchangedComputation(limit, loop),
+        };
+
+    private bool IsUnchangedCall(IInvocationOperation invocation, StatementSyntax? loop)
+        => invocation.TargetMethod.DeclaringSyntaxReferences.IsEmpty &&
+           analysis.IsStateFreeCall(invocation.TargetMethod) &&
+           (invocation.Instance is null || IsUnchanged(invocation.Instance, loop)) &&
+           invocation.Arguments.All(p => IsUnchanged(p.Value, loop));
+
+    private bool IsUnchangedComputation(IOperation limit, StatementSyntax? loop)
+        => limit switch
+        {
             IPropertyReferenceOperation { Instance: IOperation Instance, Property: { IsIndexer: false, GetMethod: { DeclaringSyntaxReferences.IsEmpty: true } Getter } } => analysis.IsStateFreeCall(Getter) && IsUnchanged(Instance, loop),
             IBinaryOperation { IsLifted: false } Binary => analysis.IsStateFreeOperatorMethod(Binary.OperatorMethod) && IsUnchanged(Binary.LeftOperand, loop) && IsUnchanged(Binary.RightOperand, loop),
             IUnaryOperation { IsLifted: false } Unary => analysis.IsStateFreeOperatorMethod(Unary.OperatorMethod) && IsUnchanged(Unary.Operand, loop),
