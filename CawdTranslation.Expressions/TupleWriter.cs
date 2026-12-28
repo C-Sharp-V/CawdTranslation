@@ -215,7 +215,7 @@ internal sealed class TupleWriter(SourceCompilations sources, DafnyNames names, 
         {
             IPropertySymbol Property = DeclarationRules.GetPositionalProperty(record.OriginalDefinition, Parameter) ?? throw new InvalidOperationException($"The parameter {Parameter.Identifier} has no property.");
             IMethodSymbol Getter = Property.GetMethod ?? throw new InvalidOperationException($"The property {Property.Name} has no get accessor.");
-            string GetterName = names.GetName(IdentifierKind.Method, Identifiers.GetSignature(names.GetRootMethod(Getter)), Getter.Name, Location.None);
+            string GetterName = names.GetName(IdentifierKind.Method, names.GetMethodSignature(Getter), Getter.Name, Location.None);
 
             ElementList.Add((GetGetterCall(value, GetterName, counterpart), record.GetMembers(Property.Name).OfType<IPropertySymbol>().First().Type));
         }

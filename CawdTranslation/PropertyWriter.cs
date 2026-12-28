@@ -105,7 +105,7 @@ internal sealed class PropertyWriter(DafnyNames names, ContractConditions condit
 
                 PropertyDeclarationSyntax Syntax = Property.DeclaringSyntaxReferences.Select(p => p.GetSyntax()).OfType<PropertyDeclarationSyntax>().First();
                 Location NameLocation = Syntax.Identifier.GetLocation();
-                string Name = names.GetName(IdentifierKind.Method, Identifiers.GetSignature(names.GetRootMethod(Getter)), Getter.Name, NameLocation);
+                string Name = names.GetName(IdentifierKind.Method, names.GetMethodSignature(Getter), Getter.Name, NameLocation);
 
                 if (!WrittenSet.Add(Name))
                     continue;
@@ -204,7 +204,7 @@ internal sealed class PropertyWriter(DafnyNames names, ContractConditions condit
     {
         Counterpart NameCounterpart = Counterpart.Of(syntax.Identifier);
         Location NameLocation = syntax.Identifier.GetLocation();
-        string Name = names.GetName(IdentifierKind.Method, Identifiers.GetSignature(names.GetRootMethod(getter)), getter.Name, NameLocation);
+        string Name = names.GetName(IdentifierKind.Method, names.GetMethodSignature(getter), getter.Name, NameLocation);
 
         if (!analysis.IsPureGetter(getter))
         {
@@ -264,7 +264,7 @@ internal sealed class PropertyWriter(DafnyNames names, ContractConditions condit
     {
         Counterpart NameCounterpart = Counterpart.Of(syntax.Identifier);
         Location NameLocation = syntax.Identifier.GetLocation();
-        string Name = names.GetName(IdentifierKind.Method, Identifiers.GetSignature(names.GetRootMethod(setter)), setter.Name, NameLocation);
+        string Name = names.GetName(IdentifierKind.Method, names.GetMethodSignature(setter), setter.Name, NameLocation);
         bool IsThrowing = analysis.CanThrow(setter);
 
         if (setter.IsAbstract || property.ContainingType.TypeKind == TypeKind.Interface)
@@ -298,7 +298,7 @@ internal sealed class PropertyWriter(DafnyNames names, ContractConditions condit
     {
         Counterpart NameCounterpart = Counterpart.Of(syntax.Identifier);
         Location NameLocation = syntax.Identifier.GetLocation();
-        string Name = names.GetName(IdentifierKind.Method, Identifiers.GetSignature(names.GetRootMethod(getter)), getter.Name, NameLocation);
+        string Name = names.GetName(IdentifierKind.Method, names.GetMethodSignature(getter), getter.Name, NameLocation);
         bool IsThrowing = analysis.CanThrow(getter);
 
         IMethodSymbol? Signature = annotationSignatures.GetAnnotationSignature(getter);

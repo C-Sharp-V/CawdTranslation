@@ -174,7 +174,7 @@ internal sealed class GuardWriter(FrameworkDescription framework, SourceCompilat
 
         DafnyWriter Value = hoister.TranslateValue(context, x);
         DafnyWriter Writer = context.Writer;
-        string Name = names.GetName(IdentifierKind.Method, Identifiers.GetSignature(names.GetRootMethod(Function)), Function.Name, location);
+        string Name = names.GetName(IdentifierKind.Method, names.GetMethodSignature(Function), Function.Name, location);
 
         Writer.WriteText("assert ", counterpart);
 

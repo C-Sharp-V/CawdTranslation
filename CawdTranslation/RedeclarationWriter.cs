@@ -102,7 +102,7 @@ internal sealed class RedeclarationWriter(FrameworkDescription framework, Source
         if (!IsMethod && !IsFunction)
             return;
 
-        string Name = names.GetName(IdentifierKind.Method, Identifiers.GetSignature(names.GetRootMethod(method.OriginalDefinition)), method.Name, Location.None);
+        string Name = names.GetName(IdentifierKind.Method, names.GetMethodSignature(method.OriginalDefinition), method.Name, Location.None);
 
         if (!writtenSet.Add(Name))
             return;

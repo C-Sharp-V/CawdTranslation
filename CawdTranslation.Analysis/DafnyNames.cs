@@ -122,7 +122,7 @@ internal sealed class DafnyNames(FrameworkDescription framework) : IDisposable
     public string GetFrameworkMemberName(IMethodSymbol method)
         => method.MethodKind == MethodKind.Constructor
             ? GetName(IdentifierKind.Constructor, Identifiers.GetMemberId(method.OriginalDefinition), method.ContainingType.Name, Location.None)
-            : GetName(IdentifierKind.Method, Identifiers.GetSignature(GetRootMethod(method.OriginalDefinition)), method.Name, Location.None);
+            : GetName(IdentifierKind.Method, GetMethodSignature(method.OriginalDefinition), method.Name, Location.None);
 
     /// <summary>
     /// Gets the Dafny names of the declarations of a type declared in the framework, as the translated code refers to them: the trait and the class of a class,
@@ -192,8 +192,16 @@ internal sealed class DafnyNames(FrameworkDescription framework) : IDisposable
     /// <exception cref="UnsupportedException">The type parameter has no single identifier, or the name collides with that of another identifier.</exception>
     public string GetTypeNullableFormName(IMethodSymbol root, ITypeParameterSymbol typeParameter, Location location)
         => Identifiers.TryGetTypeParameterId(typeParameter, framework, out string Id, out Unsupported Feature)
-            ? GetName(IdentifierKind.TypeParameter, $"{Identifiers.GetSignature(root)}/{Id}?", $"{typeParameter.Name}?", location)
+            ? GetName(IdentifierKind.TypeParameter, $"{Identifiers.GetRootSignature(root, framework)}/{Id}?", $"{typeParameter.Name}?", location)
             : throw new UnsupportedException(Feature);
+
+    /// <summary>
+    /// Gets the fully prefixed form of a method or an accessor, which gives its name: the signature of its root method (see <see cref="Identifiers.GetRootSignature"/>).
+    /// </summary>
+    /// <param name="method">The method.</param>
+    /// <exception cref="UnsupportedException">The method has no single root method.</exception>
+    public string GetMethodSignature(IMethodSymbol method)
+        => Identifiers.GetRootSignature(GetRootMethod(method), framework);
 
     /// <summary>
     /// Gets the root method of a method, whose signature gives its name.

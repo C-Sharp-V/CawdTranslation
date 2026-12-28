@@ -310,7 +310,7 @@ internal sealed partial class StatementWriter
 
         Call.Append(resource);
         Call.Write(".", counterpart);
-        Call.Write(names.GetName(IdentifierKind.Method, Identifiers.GetSignature(names.GetRootMethod(Dispose.OriginalDefinition)), Dispose.Name, location), counterpart);
+        Call.Write(names.GetName(IdentifierKind.Method, names.GetMethodSignature(Dispose.OriginalDefinition), Dispose.Name, location), counterpart);
         Call.WriteText("()", counterpart);
 
         if (TypeRules.CanBeNull(type))
@@ -345,7 +345,7 @@ internal sealed partial class StatementWriter
             parts.WriteStaticPrefix(Call, methodType, counterpart, location);
         }
 
-        Call.Write(names.GetName(IdentifierKind.Method, Identifiers.GetSignature(names.GetRootMethod(Resolved.OriginalDefinition)), name, location), counterpart);
+        Call.Write(names.GetName(IdentifierKind.Method, names.GetMethodSignature(Resolved.OriginalDefinition), name, location), counterpart);
         Call.Write("(", counterpart);
 
         if (!isLock)

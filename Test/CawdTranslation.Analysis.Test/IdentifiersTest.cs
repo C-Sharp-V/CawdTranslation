@@ -96,6 +96,17 @@ internal class IdentifiersTest
         Assert.That(GetMethodId(GetProperty("My.Namespace.Foo", "Count").GetMethod), Is.EqualTo("get_Count"), "An accessor.");
     }
 
+    // A method of an external type that hides an inherited method has a name of its own, and the methods that implement it have the same one.
+    [Test]
+    public void TestHidingMethodIds()
+    {
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(GetMethodId(GetMethod("System.Collections.IEnumerable", "GetEnumerator")), Is.EqualTo("GetEnumerator"), "The hidden method.");
+        Assert.That(GetMethodId(GetMethod("System.Collections.Generic.IEnumerable`1", "GetEnumerator")), Is.EqualTo("M:System.Collections.Generic.IEnumerable`1.GetEnumerator"), "The hiding method.");
+        Assert.That(GetMethodId(GetProperty("System.Collections.Generic.IEnumerator`1", "Current").GetMethod), Is.EqualTo("M:System.Collections.Generic.IEnumerator`1.get_Current"), "An accessor that hides another one.");
+        Assert.That(GetMethodId(GetMethod("System.Collections.IEnumerator", "MoveNext")), Is.EqualTo("MoveNext"), "A method that hides nothing.");
+    }
+
     [Test]
     public void TestSeveralRootMethods()
     {

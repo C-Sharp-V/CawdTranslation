@@ -626,7 +626,7 @@ internal sealed class ContractWriter(DafnyNames names, ContractConditions condit
         else
             writer.WriteText("this.", counterpart);
 
-        writer.Write(names.GetName(IdentifierKind.Method, Identifiers.GetSignature(names.GetRootMethod(Getter)), Getter.Name, MemberLocation), counterpart);
+        writer.Write(names.GetName(IdentifierKind.Method, names.GetMethodSignature(Getter), Getter.Name, MemberLocation), counterpart);
         writer.WriteText("()", counterpart);
     }
 

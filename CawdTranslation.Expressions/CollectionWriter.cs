@@ -425,7 +425,7 @@ internal sealed class CollectionWriter(FrameworkDescription framework, DafnyName
 
         Call.Append(temporary);
         Call.Write(".", counterpart);
-        Call.Write(names.GetName(IdentifierKind.Method, Identifiers.GetSignature(names.GetRootMethod(add.OriginalDefinition)), add.Name, location), counterpart);
+        Call.Write(names.GetName(IdentifierKind.Method, names.GetMethodSignature(add.OriginalDefinition), add.Name, location), counterpart);
         argumentLists.WriteAccessorTypeArguments(Call, add, counterpart, location);
         Call.Write("(", counterpart);
         Call.Append(element);

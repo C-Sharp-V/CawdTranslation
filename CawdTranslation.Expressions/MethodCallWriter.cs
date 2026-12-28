@@ -106,7 +106,7 @@ internal sealed class MethodCallWriter(DafnyNames names, MemberResolver members,
             : annotationSignatures.CallsAnnotationImplementation(method);
         string Name = IsImplementation
             ? names.GetName(IdentifierKind.ImplementationMethod, Identifiers.GetMemberId(method.OriginalDefinition), method.Name, CallLocation)
-            : names.GetName(IdentifierKind.Method, Identifiers.GetSignature(names.GetRootMethod(method.OriginalDefinition)), method.Name, CallLocation);
+            : names.GetName(IdentifierKind.Method, names.GetMethodSignature(method.OriginalDefinition), method.Name, CallLocation);
 
         writer.Write(Name, NameCounterpart);
         SupportRules.CheckStringTypeArguments(method.TypeParameters, method.TypeArguments, CallLocation);

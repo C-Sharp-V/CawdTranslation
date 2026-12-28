@@ -237,7 +237,7 @@ internal sealed class ClosureWriter(SourceCompilations sources, DafnyNames names
         else
             Class.WriteText($"{ReceiverName}.", GroupCounterpart);
 
-        Class.WriteText($"{names.GetName(IdentifierKind.Method, Identifiers.GetSignature(names.GetRootMethod(Method.OriginalDefinition)), Method.Name, GroupLocation)}({string.Join(", ", Invoke.OriginalDefinition.Parameters.Select(names.GetParameterName))});", GroupCounterpart);
+        Class.WriteText($"{names.GetName(IdentifierKind.Method, names.GetMethodSignature(Method.OriginalDefinition), Method.Name, GroupLocation)}({string.Join(", ", Invoke.OriginalDefinition.Parameters.Select(names.GetParameterName))});", GroupCounterpart);
         Class.WriteLine();
         Class.Unindent();
         Class.Write("}", GroupCounterpart);

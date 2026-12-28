@@ -560,7 +560,7 @@ internal sealed class PatternWriter(DafnyNames names, MemberResolver members, Me
             case IPropertyReferenceOperation { Property.GetMethod: IMethodSymbol Getter, Property.IsStatic: false } when members.IsFrameworkFunction(Getter) || analysis.IsPureGetterRead(Getter):
                 Value.Append(Inner);
                 Value.Write(".", MemberCounterpart);
-                Value.Write(names.GetName(IdentifierKind.Method, Identifiers.GetSignature(names.GetRootMethod(Getter.OriginalDefinition)), Getter.Name, member.Syntax.GetLocation()), MemberCounterpart);
+                Value.Write(names.GetName(IdentifierKind.Method, names.GetMethodSignature(Getter.OriginalDefinition), Getter.Name, member.Syntax.GetLocation()), MemberCounterpart);
                 Value.WriteText("()", MemberCounterpart);
                 break;
             default:

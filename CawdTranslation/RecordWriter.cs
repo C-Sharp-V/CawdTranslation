@@ -41,7 +41,7 @@ internal sealed class RecordWriter(DafnyNames names, MethodAnalysis analysis, In
                     continue;
 
                 Counterpart NameCounterpart = Counterpart.Of(Parameter.Identifier);
-                string Name = names.GetName(IdentifierKind.Method, Identifiers.GetSignature(names.GetRootMethod(Getter)), Getter.Name, Parameter.Identifier.GetLocation());
+                string Name = names.GetName(IdentifierKind.Method, names.GetMethodSignature(Getter), Getter.Name, Parameter.Identifier.GetLocation());
                 bool IsOwnRoot = names.GetRootMethod(Getter).Equals(Getter.OriginalDefinition, SymbolEqualityComparer.Default);
 
                 BodyText.WriteSeparator(writer, ref isFirst);
