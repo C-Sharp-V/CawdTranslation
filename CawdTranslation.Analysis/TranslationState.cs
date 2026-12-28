@@ -27,6 +27,11 @@ internal sealed class TranslationState
         => CurrentBody is not null && PureLambdaDepth == 0;
 
     /// <summary>
+    /// Gets or sets a value indicating whether the body of a function is being written, where a throw expression of an argument exception is written as an assertion.
+    /// </summary>
+    public bool IsInFunction { get; set; }
+
+    /// <summary>
     /// Gets or sets the number of bound variables of LINQ translations created so far in the function being written.
     /// </summary>
     public int FunctionBoundCount { get; set; }

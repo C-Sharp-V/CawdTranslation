@@ -16,8 +16,9 @@ using Microsoft.CodeAnalysis.Operations;
 /// <param name="equalities">Writes the comparisons of values.</param>
 /// <param name="blocks">Writes the statements of the hoisted operators that evaluate an operand only under a condition, with their throw expressions.</param>
 /// <param name="operators">Translates casts, the <see langword="as"/> operator, the bitwise and shift operators, the operators on enums, and the operators and conversions that framework types declare.</param>
+/// <param name="state">The state of the translation of a body.</param>
 /// <param name="valueWriter">Writes the values of expressions.</param>
-internal sealed class NullableWriter(TypeWriter types, ValueHoister hoister, DefaultValues defaults, EqualityWriter equalities, HoistedBlockWriter blocks, OperatorWriter operators, IValueWriter valueWriter)
+internal sealed class NullableWriter(TypeWriter types, ValueHoister hoister, DefaultValues defaults, EqualityWriter equalities, HoistedBlockWriter blocks, OperatorWriter operators, TranslationState state, IValueWriter valueWriter)
 {
     private const string HasValueName = "HasValue";
     private const string GetValueOrDefaultName = "GetValueOrDefault";
@@ -217,6 +218,12 @@ internal sealed class NullableWriter(TypeWriter types, ValueHoister hoister, Def
         DafnyWriter Left = new();
         valueWriter.WriteValue(Left, coalesce.Value);
 
+        if (state.IsInFunction && GuardRules.IsArgumentThrow(coalesce.WhenNull))
+        {
+            WriteAssertedValue(writer, Left, " != null", Left, HoistedBlockWriter.GetThrowCounterpart(coalesce.WhenNull));
+            return;
+        }
+
         if (hoister.IsHoistedOperand(coalesce.WhenNull))
         {
             BodyContext Context = hoister.GetCurrentBody(coalesce);
@@ -299,6 +306,16 @@ internal sealed class NullableWriter(TypeWriter types, ValueHoister hoister, Def
         return true;
     }
 
+    // (assert <<x>><<test>>; <<value>>), for x ?? throw e in a function, where e is an argument exception.
+    private static void WriteAssertedValue(DafnyWriter writer, DafnyWriter tested, string test, DafnyWriter value, Counterpart counterpart)
+    {
+        writer.WriteText("(assert ", counterpart);
+        writer.Append(tested);
+        writer.WriteText($"{test}; ", counterpart);
+        writer.Append(value);
+        writer.Write(")", counterpart);
+    }
+
     // (if <<x>>.HasValue? then <<x>>.Value else <<y>>), or <<x>> rather than <<x>>.Value if the result is nullable, hoisted if y contains a hoisted part.
     private void WriteNullableCoalesce(DafnyWriter writer, ICoalesceOperation coalesce, Counterpart counterpart)
     {
@@ -312,6 +329,12 @@ internal sealed class NullableWriter(TypeWriter types, ValueHoister hoister, Def
 
         if (!IsNullableResult)
             Taken.WriteText(".Value", counterpart);
+
+        if (state.IsInFunction && GuardRules.IsArgumentThrow(coalesce.WhenNull))
+        {
+            WriteAssertedValue(writer, Left, ".HasValue?", Taken, HoistedBlockWriter.GetThrowCounterpart(coalesce.WhenNull));
+            return;
+        }
 
         if (hoister.IsHoistedOperand(coalesce.WhenNull))
         {

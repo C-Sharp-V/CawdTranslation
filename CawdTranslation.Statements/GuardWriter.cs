@@ -47,30 +47,32 @@ internal sealed class GuardWriter(FrameworkDescription framework, SourceCompilat
     }
 
     /// <summary>
-    /// Gets whether a statement throws if a parameter or a local variable is <see langword="null"/>, while its type cannot be <see langword="null"/>: its translation is empty, since the condition never holds.
+    /// Writes the assertion of an argument guard in the body of a function: that of a throw helper, or <c>assert !(&lt;&lt;condition&gt;&gt;);</c> for an <see langword="if"/> statement that throws an argument exception.
     /// </summary>
-    /// <param name="statement">The statement.</param>
-    /// <returns><see langword="true"/> if the translation of the statement is empty; otherwise, <see langword="false"/>.</returns>
-    /// <remarks>
-    /// if (x is null) throw e;, or with x == null, where x is a parameter or a local variable whose type cannot be null: the translation is empty, as for
-    /// ThrowIfNull, since the condition never holds.
-    /// </remarks>
-    public bool IsNeverNullGuard(IfStatementSyntax statement)
-        => statement.Else is null &&
-           GuardRules.GetGuardThrow(statement.Statement) is not null &&
-           GetNullTestedOperand(statement.Condition) is IOperation Tested &&
-           OperationRules.StripImplicitConversion(Tested) is IOperation Operand and (IParameterReferenceOperation or ILocalReferenceOperation) &&
-           TypeRules.IsNeverNull(OperationRules.GetDeclaredType(Operand));
+    /// <param name="writer">The writer.</param>
+    /// <param name="member">The accessor or the method of the function.</param>
+    /// <param name="guard">The statement.</param>
+    /// <exception cref="UnsupportedException">The guard is not supported.</exception>
+    public void WriteFunctionGuard(DafnyWriter writer, IMethodSymbol member, StatementSyntax guard)
+    {
+        // Nothing is hoisted from the guards of a function, so the context is only that of the writer.
+        BodyContext Context = new(writer, member, isThrowing: false, []);
 
-    // The operand compared with null by a condition, or null for another condition.
-    private IOperation? GetNullTestedOperand(ExpressionSyntax condition)
-        => sources.GetOperation<IOperation>(condition) switch
+        if (guard is ExpressionStatementSyntax Statement)
         {
-            IIsPatternOperation { Pattern: IConstantPatternOperation { Value.ConstantValue: { HasValue: true, Value: null } } } IsPattern => IsPattern.Value,
-            IBinaryOperation { OperatorKind: BinaryOperatorKind.Equals } Binary when Binary.RightOperand.ConstantValue is { HasValue: true, Value: null } => Binary.LeftOperand,
-            IBinaryOperation { OperatorKind: BinaryOperatorKind.Equals } Binary when Binary.LeftOperand.ConstantValue is { HasValue: true, Value: null } => Binary.RightOperand,
-            _ => null,
-        };
+            if (WriteArgumentGuard(Context, sources.GetOperation<IInvocationOperation>(Statement.Expression)))
+                BodyText.EndStatement(writer, Counterpart.Of(Statement.SemicolonToken));
+        }
+        else if (guard is IfStatementSyntax If && GuardRules.GetGuardThrow(If.Statement) is ThrowStatementSyntax Throw && !GuardRules.IsNeverNullGuard(If, sources))
+        {
+            Counterpart ThrowCounterpart = Counterpart.Of(Throw.ThrowKeyword);
+
+            writer.WriteText("assert !(", ThrowCounterpart);
+            writer.Append(hoister.TranslateValue(Context, sources.GetOperation<IOperation>(If.Condition)));
+            writer.Write(")", ThrowCounterpart);
+            BodyText.EndStatement(writer, Counterpart.Of(Throw.SemicolonToken));
+        }
+    }
 
     // assert (<<x>> <<operator>> <<y>>), where y is the second argument of the call or a constant.
     private void WriteComparisonGuard(BodyContext context, IInvocationOperation invocation, IOperation x)

@@ -7,6 +7,7 @@ using System.Linq;
 using CSharpV.Cawd.Translation.Core;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Operations;
 
 /// <summary>
 /// Recognizes the statements and the methods that check the arguments of a method.
@@ -146,4 +147,100 @@ internal static class GuardRules
             BlockSyntax { Statements: [ThrowStatementSyntax { Expression: not null } Throw] } => Throw,
             _ => null,
         };
+
+    /// <summary>
+    /// Gets whether a statement throws if a parameter or a local variable is <see langword="null"/>, while its type cannot be <see langword="null"/>: its translation is empty, since the condition never holds.
+    /// </summary>
+    /// <param name="statement">The statement.</param>
+    /// <param name="sources">The compilations of the translation.</param>
+    /// <returns><see langword="true"/> if the translation of the statement is empty; otherwise, <see langword="false"/>.</returns>
+    /// <remarks>
+    /// if (x is null) throw e;, or with x == null, where x is a parameter or a local variable whose type cannot be null: the translation is empty, as for
+    /// ThrowIfNull, since the condition never holds.
+    /// </remarks>
+    public static bool IsNeverNullGuard(IfStatementSyntax statement, SourceCompilations sources)
+        => statement.Else is null &&
+           GetGuardThrow(statement.Statement) is not null &&
+           GetNullTestedOperand(sources.GetOperation<IOperation>(statement.Condition)) is IOperation Tested &&
+           OperationRules.StripImplicitConversion(Tested) is IOperation Operand and (IParameterReferenceOperation or ILocalReferenceOperation) &&
+           TypeRules.IsNeverNull(OperationRules.GetDeclaredType(Operand));
+
+    // The operand compared with null by a condition, or null for another condition.
+    private static IOperation? GetNullTestedOperand(IOperation condition)
+        => condition switch
+        {
+            IIsPatternOperation { Pattern: IConstantPatternOperation { Value.ConstantValue: { HasValue: true, Value: null } } } IsPattern => IsPattern.Value,
+            IBinaryOperation { OperatorKind: BinaryOperatorKind.Equals } Binary when Binary.RightOperand.ConstantValue is { HasValue: true, Value: null } => Binary.LeftOperand,
+            IBinaryOperation { OperatorKind: BinaryOperatorKind.Equals } Binary when Binary.LeftOperand.ConstantValue is { HasValue: true, Value: null } => Binary.RightOperand,
+            _ => null,
+        };
+
+    /// <summary>
+    /// Gets whether a statement can precede the <see langword="return"/> statement of a function: a call of a throw helper, or an <see langword="if"/> statement without <see langword="else"/> that throws an argument exception.
+    /// </summary>
+    /// <param name="statement">The statement.</param>
+    /// <param name="model">The semantic model of the statement.</param>
+    /// <returns><see langword="true"/> if the statement is such a guard; otherwise, <see langword="false"/>.</returns>
+    public static bool IsFunctionGuard(StatementSyntax statement, SemanticModel model)
+        => statement switch
+        {
+            ExpressionStatementSyntax { Expression: InvocationExpressionSyntax Invocation } => model.GetSymbolInfo(Invocation).Symbol is IMethodSymbol Method && IsArgumentGuard(Method),
+            IfStatementSyntax { Else: null } If => GetGuardThrow(If.Statement) is { Expression: ExpressionSyntax Exception } && TypeRules.IsArgumentException(model.GetTypeInfo(Exception).Type),
+            _ => false,
+        };
+
+    /// <summary>
+    /// Gets the values that the assertion of a call of a throw helper contains, without their conversion to the type of the parameter.
+    /// </summary>
+    /// <param name="invocation">The call.</param>
+    public static IEnumerable<IOperation> GetGuardValues(IInvocationOperation invocation)
+    {
+        int ValueCount = ComparisonGuardTable.TryGetValue(invocation.TargetMethod.Name, out (string Operator, string? Constant) Guard) && Guard.Constant is null ? 2 : 1;
+
+        return invocation.Arguments.Where(p => p.Parameter?.Ordinal < ValueCount).Select(p => OperationRules.StripImplicitConversion(p.Value));
+    }
+
+    /// <summary>
+    /// Gets whether an operation is a <see langword="throw"/> expression of an argument exception.
+    /// </summary>
+    /// <param name="operation">The operation.</param>
+    /// <returns><see langword="true"/> if the operation is such an expression; otherwise, <see langword="false"/>.</returns>
+    public static bool IsArgumentThrow(IOperation operation)
+        => OperationRules.StripImplicitConversion(operation) is IThrowOperation { Exception: IOperation Exception } && TypeRules.IsArgumentException(OperationRules.StripImplicitConversion(Exception).Type);
+
+    /// <summary>
+    /// Gets the parts of an expression that its translation evaluates, starting with the expression itself: not the right operand of <c>??</c> if the left operand is
+    /// never <see langword="null"/> and, in a function, not the <see langword="throw"/> expressions of argument exceptions, which are assertions.
+    /// </summary>
+    /// <param name="operation">The expression.</param>
+    /// <param name="isFunction">Whether the expression is in the body of a function.</param>
+    public static IEnumerable<IOperation> GetEvaluatedParts(IOperation operation, bool isFunction)
+    {
+        yield return operation;
+
+        // The body of a lambda is not the body of the function that contains it.
+        bool IsChildInFunction = isFunction && operation is not IAnonymousFunctionOperation;
+
+        foreach (IOperation Part in GetEvaluatedChildren(operation, IsChildInFunction).SelectMany(p => GetEvaluatedParts(p, IsChildInFunction)))
+            yield return Part;
+    }
+
+    /// <summary>
+    /// Gets the operands of an expression that its translation evaluates (see <see cref="GetEvaluatedParts"/>).
+    /// </summary>
+    /// <param name="operation">The expression.</param>
+    /// <param name="isFunction">Whether the expression is in the body of a function.</param>
+    public static IEnumerable<IOperation> GetEvaluatedChildren(IOperation operation, bool isFunction)
+        => operation switch
+        {
+            ICoalesceOperation Coalesce when IsNeverNullCoalesce(Coalesce) || (isFunction && IsArgumentThrow(Coalesce.WhenNull)) => [Coalesce.Value],
+            IConditionalOperation when isFunction => operation.ChildOperations.Where(p => !IsArgumentThrow(p)),
+            _ => operation.ChildOperations,
+        };
+
+    // Whether the translation of x ?? y is that of x, since the type of x cannot be null. The values of external value types have their own rules.
+    private static bool IsNeverNullCoalesce(ICoalesceOperation coalesce)
+        => coalesce.Value.Type is { TypeKind: TypeKind.Class or TypeKind.Interface or TypeKind.Array } &&
+           !TypeRules.IsExternalValueType(coalesce.Value.Type) &&
+           TypeRules.IsNeverNull(OperationRules.GetDeclaredType(coalesce.Value));
 }

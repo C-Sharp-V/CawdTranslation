@@ -165,9 +165,12 @@ internal sealed class HoistedBlockWriter(SourceCompilations sources, TypeWriter 
     /// <param name="throwOperation">The throw expression.</param>
     /// <exception cref="UnsupportedException">The exception is not supported.</exception>
     public void WriteThrowOperation(BodyContext context, IThrowOperation throwOperation)
-    {
-        Counterpart Keyword = throwOperation.Syntax is ThrowExpressionSyntax Syntax ? Counterpart.Of(Syntax.ThrowKeyword) : Counterpart.Of(throwOperation.Syntax);
+        => WriteThrow(context, (throwOperation.Syntax as ThrowExpressionSyntax)?.Expression, GetThrowCounterpart(throwOperation));
 
-        WriteThrow(context, (throwOperation.Syntax as ThrowExpressionSyntax)?.Expression, Keyword);
-    }
+    /// <summary>
+    /// Gets the counterpart of the translation of a throw expression, its <see langword="throw"/> keyword.
+    /// </summary>
+    /// <param name="throwOperation">The throw expression, with its implicit conversion if any.</param>
+    public static Counterpart GetThrowCounterpart(IOperation throwOperation)
+        => throwOperation.Syntax is ThrowExpressionSyntax Syntax ? Counterpart.Of(Syntax.ThrowKeyword) : Counterpart.Of(throwOperation.Syntax);
 }

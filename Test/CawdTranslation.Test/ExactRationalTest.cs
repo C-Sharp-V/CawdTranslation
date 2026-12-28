@@ -283,7 +283,7 @@ internal class ExactRationalTest
     [Test]
     public void TestCoalesceThrow()
     {
-        string Translated = TranslateContent("mpq_t", "=> y ?? throw new System.ArgumentNullException(nameof(y));");
+        string Translated = TranslateContent("mpq_t", "{ ; return y ?? throw new System.ArgumentNullException(nameof(y)); }");
 
         Assert.That(Translated, Does.Contain(Expand(string.Join("\n", [
             "var h_1: rational;",
@@ -298,6 +298,10 @@ internal class ExactRationalTest
             "        result := h_1;",
         ]))));
     }
+
+    [Test]
+    public void TestCoalesceThrowInFunction()
+        => Assert.That(TranslateExpression("mpq_t", "y ?? throw new System.ArgumentNullException(nameof(y))"), Is.EqualTo(Expand("(assert {y}.HasValue?; {y}.Value)")));
 
     // The resource of a using statement and the receiver of Dispose are evaluated only if they contain a hoisted call: Make has several statements, so it is
     // not a pure method.
@@ -391,7 +395,7 @@ internal class ExactRationalTest
     [Test]
     public void TestNullGuard()
     {
-        string Translated = TranslateContent("int", "{ System.ArgumentNullException.ThrowIfNull(x); System.ArgumentNullException.ThrowIfNull(y); return y.Sign; }");
+        string Translated = TranslateContent("int", "{ System.ArgumentNullException.ThrowIfNull(x); System.ArgumentNullException.ThrowIfNull(y); ; return y.Sign; }");
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Translated, Does.Contain(Expand("assert {y}.HasValue?;")));

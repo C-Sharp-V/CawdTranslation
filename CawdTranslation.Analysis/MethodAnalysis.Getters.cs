@@ -7,6 +7,7 @@ using System.Linq;
 using CSharpV.Cawd.Translation.Core;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Operations;
 
 /// <content>
 /// Decides which property getters are translated to functions.
@@ -19,13 +20,13 @@ internal sealed partial class MethodAnalysis
     private readonly HashSet<IMethodSymbol> PureEligibleInProgressSet = new(SymbolEqualityComparer.Default);
 
     /// <summary>
-    /// Gets the expression of a <see langword="get"/> accessor or of a method whose body is an expression or a single <see langword="return"/> statement, with its conversion to the return type.
+    /// Gets the expression of a <see langword="get"/> accessor or of a method whose body is an expression, or a <see langword="return"/> statement that only argument guards precede, with its conversion to the return type.
     /// </summary>
     /// <param name="getter">The accessor or the method.</param>
     /// <returns>The expression, or <see langword="null"/> for another accessor or method.</returns>
     /// <remarks>
-    /// The expression of a get accessor, or of a method, with an expression body, or with a body that contains only a return statement with a value, with its
-    /// conversion to the return type, or null for another accessor or method.
+    /// The expression of a get accessor, or of a method, with an expression body, or with a body that contains only a return statement with a value, after argument
+    /// guards if any, with its conversion to the return type, or null for another accessor or method.
     /// </remarks>
     public IOperation? GetPureGetterExpression(IMethodSymbol getter)
     {
@@ -33,14 +34,49 @@ internal sealed partial class MethodAnalysis
         {
             ArrowExpressionClauseSyntax Arrow => Arrow.Expression,
             AccessorDeclarationSyntax { ExpressionBody: ArrowExpressionClauseSyntax Arrow } => Arrow.Expression,
-            AccessorDeclarationSyntax { Body.Statements: [ReturnStatementSyntax { Expression: ExpressionSyntax Returned }] } => Returned,
+            AccessorDeclarationSyntax { Body: BlockSyntax Body } => GetGuardedReturnValue(Body),
             MethodDeclarationSyntax { ExpressionBody: ArrowExpressionClauseSyntax Arrow } => Arrow.Expression,
-            MethodDeclarationSyntax { Body.Statements: [ReturnStatementSyntax { Expression: ExpressionSyntax Returned }] } => Returned,
+            MethodDeclarationSyntax { Body: BlockSyntax Body } => GetGuardedReturnValue(Body),
             _ => null,
         };
 
         return Expression is not null && sources.GetSemanticModel(Expression.SyntaxTree).GetOperation(Expression) is IOperation Operation ? OperationRules.GetConvertedOperation(Operation) : null;
     }
+
+    // The value of the return statement of a body that contains only this statement, after argument guards if any, or null for another body.
+    private ExpressionSyntax? GetGuardedReturnValue(BlockSyntax body)
+        => body.Statements.LastOrDefault() is ReturnStatementSyntax { Expression: ExpressionSyntax Returned } && GetLeadingStatements(body).All(p => GuardRules.IsFunctionGuard(p, sources.GetSemanticModel(p.SyntaxTree)))
+            ? Returned
+            : null;
+
+    private static IEnumerable<StatementSyntax> GetLeadingStatements(BlockSyntax body)
+        => body.Statements.Take(body.Statements.Count - 1);
+
+    /// <summary>
+    /// Gets the argument guards that precede the <see langword="return"/> statement of an accessor or a method that has an expression, as given by <see cref="GetPureGetterExpression"/>.
+    /// </summary>
+    /// <param name="member">The accessor or the method.</param>
+    /// <returns>The statements, or an empty array if there is none.</returns>
+    public static ImmutableArray<StatementSyntax> GetFunctionGuards(IMethodSymbol member)
+        => member.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax() switch
+        {
+            AccessorDeclarationSyntax { Body: BlockSyntax Body } => [.. GetLeadingStatements(Body)],
+            MethodDeclarationSyntax { Body: BlockSyntax Body } => [.. GetLeadingStatements(Body)],
+            _ => [],
+        };
+
+    /// <summary>
+    /// Gets the expressions that the body of the function of a member contains: the values and the conditions of its argument guards, then its expression.
+    /// </summary>
+    /// <param name="member">The accessor or the method.</param>
+    /// <param name="expression">The expression of the member, as given by <see cref="GetPureGetterExpression"/>.</param>
+    public IEnumerable<IOperation> GetFunctionParts(IMethodSymbol member, IOperation expression)
+        => [.. GetFunctionGuards(member).SelectMany(GetGuardParts), expression];
+
+    private IEnumerable<IOperation> GetGuardParts(StatementSyntax guard)
+        => guard is IfStatementSyntax If
+            ? GuardRules.IsNeverNullGuard(If, sources) ? [] : [sources.GetOperation<IOperation>(If.Condition)]
+            : GuardRules.GetGuardValues(sources.GetOperation<IInvocationOperation>(((ExpressionStatementSyntax)guard).Expression));
 
     /// <summary>
     /// Gets whether a <see langword="get"/> accessor is a pure getter, as decided by its root method.
@@ -83,7 +119,7 @@ internal sealed partial class MethodAnalysis
 
         try
         {
-            return !NeedsHoisting(Expression);
+            return GetFunctionParts(getter, Expression).All(p => FindHoistedPart(p, isEffectChecked: false, isFunction: true) is null);
         }
         finally
         {

@@ -243,7 +243,7 @@ internal class LoopInvariantTest
     [TestCase("foreach (int v in values) { Loop.Invariant(v >= 0); }", UnsupportedCode.LoopInvariantOutOfScope, "The loop invariant v >= 0 uses the variable v, which is declared in the loop.")]
     [TestCase("int i = 0; do { int k = i; i = i + 1; Loop.Invariant(k >= 0); } while (i < n);", UnsupportedCode.LoopInvariantOutOfScope, "The loop invariant k >= 0 uses the variable k, which is declared in the loop.")]
     [TestCase("List<int>? l = list; while (l is List<int> s) { Loop.Invariant(s != null); l = null; }", UnsupportedCode.LoopInvariantOutOfScope, "The loop invariant s != null uses the variable s, which is declared in the loop.")]
-    [TestCase("int i = 0; while (i < n) { Loop.Invariant(Check(i)); i = i + 1; }", UnsupportedCode.ConditionNeedsHoisting, "The condition Check(i) of the loop invariant calls My.Shape.Check(int), which is not a pure method: its body is not an expression or a single return statement.")]
+    [TestCase("int i = 0; while (i < n) { Loop.Invariant(Check(i)); i = i + 1; }", UnsupportedCode.ConditionNeedsHoisting, "The condition Check(i) of the loop invariant calls My.Shape.Check(int), which is not a pure method: its body is not an expression or a return statement, which only argument guards can precede.")]
     public void TestUnsupported(string body, UnsupportedCode code, string detail)
         => Assert.That(Translate(Source(body), LoopHelper.Source).UnsupportedFeature.Message, Is.EqualTo($"{Unsupported.GetIdentifier(code)}: {detail}"));
 

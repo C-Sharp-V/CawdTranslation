@@ -30,13 +30,12 @@ using Microsoft.CodeAnalysis.Operations;
 /// <param name="state">The state of the translation of a body.</param>
 /// <param name="tuples">Translates tuples.</param>
 /// <param name="patterns">Translates patterns.</param>
-/// <param name="guards">Translates argument guards.</param>
 /// <param name="tasks">Translates asynchronous code.</param>
 /// <param name="blocks">Writes the statements of hoisted operators.</param>
 /// <param name="sequences">Translates sequences and LINQ calls.</param>
 /// <param name="arrays">Translates arrays, indices and ranges.</param>
 /// <param name="assignments">Translates expression statements.</param>
-internal sealed partial class StatementWriter(SourceCompilations sources, DafnyNames names, MemberResolver members, MethodAnalysis analysis, InvariantConditions invariants, TypeWriter types, BoxedVariables boxed, ValueHoister hoister, ConversionWriter conversions, CallParts parts, ErrorRecovery recovery, DependencyTracker dependencies, TranslationState state, TupleWriter tuples, PatternWriter patterns, GuardWriter guards, TaskWriter tasks, HoistedBlockWriter blocks, SequenceWriter sequences, ArrayWriter arrays, AssignmentWriter assignments)
+internal sealed partial class StatementWriter(SourceCompilations sources, DafnyNames names, MemberResolver members, MethodAnalysis analysis, InvariantConditions invariants, TypeWriter types, BoxedVariables boxed, ValueHoister hoister, ConversionWriter conversions, CallParts parts, ErrorRecovery recovery, DependencyTracker dependencies, TranslationState state, TupleWriter tuples, PatternWriter patterns, TaskWriter tasks, HoistedBlockWriter blocks, SequenceWriter sequences, ArrayWriter arrays, AssignmentWriter assignments)
 {
     private const string CellName = "Cell";
 
@@ -212,7 +211,7 @@ internal sealed partial class StatementWriter(SourceCompilations sources, DafnyN
     // if <<condition>> { <<then>> } else { <<else>> }, where an else if is an else part that contains only an if statement.
     private void WriteIf(BodyContext context, IfStatementSyntax statement)
     {
-        if (guards.IsNeverNullGuard(statement))
+        if (GuardRules.IsNeverNullGuard(statement, sources))
             return;
 
         DafnyWriter Writer = context.Writer;

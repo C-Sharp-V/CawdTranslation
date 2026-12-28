@@ -28,8 +28,9 @@ internal sealed partial class MethodAnalysis
     /// <param name="operation">The expression.</param>
     /// <param name="member">The member whose local variables can be read if they never change, or <see langword="null"/> if no local variable can be read.</param>
     /// <param name="isAllowed">Gets whether a part that reads mutable state is allowed, in which case only its operands are examined, or <see langword="null"/> if none is.</param>
+    /// <param name="isFunction">Whether the expression is in the body of a function, where a throw expression of an argument exception is an assertion.</param>
     /// <returns>The part, or <see langword="null"/> if the expression reads no mutable state.</returns>
-    public IOperation? FindStatefulPart(IOperation operation, ISymbol? member, Func<IOperation, bool>? isAllowed = null)
+    public IOperation? FindStatefulPart(IOperation operation, ISymbol? member, Func<IOperation, bool>? isAllowed = null, bool isFunction = false)
     {
         if (operation.ConstantValue.HasValue || IsStateFreeLeaf(operation))
             return null;
@@ -40,14 +41,24 @@ internal sealed partial class MethodAnalysis
         if (OperationRules.IsCollectionStructureConversion(operation) || !IsStateFreeOperation(operation, isAllowed))
             return operation;
 
-        foreach (IOperation Child in operation.ChildOperations.Where(p => !LinqRules.IsIgnoredComparerArgument(p)))
+        foreach (IOperation Child in GuardRules.GetEvaluatedChildren(operation, isFunction).Where(p => !LinqRules.IsIgnoredComparerArgument(p)))
         {
-            if (FindStatefulPart(Child, member, isAllowed) is IOperation Part)
+            if (FindStatefulPart(Child, member, isAllowed, isFunction) is IOperation Part)
                 return Part;
         }
 
         return null;
     }
+
+    /// <summary>
+    /// Gets the first part of the body of the function of a member that reads mutable state, in its argument guards or in its expression.
+    /// </summary>
+    /// <param name="member">The accessor or the method.</param>
+    /// <param name="expression">The expression of the member, as given by <see cref="GetPureGetterExpression"/>.</param>
+    /// <param name="isAllowed">Gets whether a part that reads mutable state is allowed, or <see langword="null"/> if none is.</param>
+    /// <returns>The part, or <see langword="null"/> if the body reads no mutable state.</returns>
+    public IOperation? FindStatefulFunctionPart(IMethodSymbol member, IOperation expression, Func<IOperation, bool>? isAllowed = null)
+        => GetFunctionParts(member, expression).Select(p => FindStatefulPart(p, member: null, isAllowed, isFunction: true)).FirstOrDefault(p => p is not null);
 
     // Whether an operation reads no mutable state, whatever its operands. The elements placeholder stands for the elements given to a collection builder, which
     // are checked as the next children of the collection.
@@ -154,7 +165,7 @@ internal sealed partial class MethodAnalysis
 
         try
         {
-            return FindStatefulPart(Expression, member: null) is null && FindStatefulContractPart(Resolved) is null;
+            return FindStatefulFunctionPart(Resolved, Expression) is null && FindStatefulContractPart(Resolved) is null;
         }
         finally
         {

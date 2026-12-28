@@ -99,7 +99,7 @@ internal class LambdaTest
 
     [TestCase("System.Func<int, int> u = x => x + L;", UnsupportedCode.LambdaWithState, "The lambda x => x + L contains L, which reads mutable state, has an effect, or is not supported in a lambda.")]
     [TestCase("System.Func<int, int> u = x => P;", UnsupportedCode.LambdaWithState, "The lambda x => P contains P, which reads mutable state, has an effect, or is not supported in a lambda.")]
-    [TestCase("System.Func<int, int> u = x => Get();", UnsupportedCode.LambdaWithState, "The lambda x => Get() calls My.Shape.Get(), which is not a state-free pure method: its body is not an expression or a single return statement.")]
+    [TestCase("System.Func<int, int> u = x => Get();", UnsupportedCode.LambdaWithState, "The lambda x => Get() calls My.Shape.Get(), which is not a state-free pure method: its body is not an expression or a return statement, which only argument guards can precede.")]
     [TestCase("System.Func<int, int> lst = i => list[i];", UnsupportedCode.LambdaWithState, "The lambda i => list[i] contains list[i], which reads mutable state, has an effect, or is not supported in a lambda.")]
     [TestCase("int m = 1; m = 2; System.Func<int> fm = () => m;", UnsupportedCode.LambdaWithState, "The lambda () => m captures the variable m, which is not initialized in its declaration, or is assigned.")]
     [TestCase("int m = 1; int n = 0; (m, n) = (2, 3); System.Func<int> fm = () => m;", UnsupportedCode.LambdaWithState, "The lambda () => m captures the variable m, which is not initialized in its declaration, or is assigned.")]

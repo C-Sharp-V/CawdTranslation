@@ -884,7 +884,7 @@ A method is pure-eligible if all the following hold:
 + It is neither generated nor unverified (see the [Generated Code](#generated-code) and [Unverified Code](#unverified-code) sections), since its body is not translated.
 + It returns a value, is not `async`, and doesn't return a task type (see the [Asynchronous Code](#asynchronous-code) section).
 + It has no `out` or `ref` parameter. An `in` or `ref readonly` parameter is a parameter without modifier (see the [In Parameters](#in-parameters) section).
-+ It has an expression body, or a body that contains only a `return` statement with a value, and that expression has no part that would be hoisted in a statement (see the [Call Hoisting](#call-hoisting) section): no call, no creation, no throw expression, no `switch` expression and no pattern variable, except reads of pure getters, calls of framework functions and calls of pure methods, which are translated to function calls.
++ It has an expression body, or a body that contains only a `return` statement with a value, which function guards can precede, and that expression, and the expressions of the guards, have no part that would be hoisted in a statement (see the [Call Hoisting](#call-hoisting) section): no call, no creation, no throw expression, no `switch` expression and no pattern variable, except the throw expressions of the [Function Guards](#function-guards) section, reads of pure getters, calls of framework functions and calls of pure methods, which are translated to function calls.
 
 Whether a method is pure is decided from its own declaration, never from the code that uses it, so that the translation of a class doesn't depend on other classes. The calls of other methods of the compilation are decided over the call graph: a set of methods that call each other, directly or indirectly, are pure methods if none of them has another reason not to be pure-eligible. A pure-eligible method is a pure method, and a method that is not pure-eligible is translated to a method, as specified in the [Method](#method) section.
 
@@ -894,28 +894,49 @@ A pure method is translated to a function, with the parameters of the method, an
 function <<#name>><<typeParameters>>(<<parameters>>): <<returnType>>
     reads *
 {
+    <<guards>>
     <<expression>>
 }
 ```
 
-Here *name*, *typeParameters*, *parameters* and *returnType* are translated as for the method (see the [Method](#method) section), and *expression* is the expression of the method, translated as specified in the [Expressions](#expressions) section. A static pure method gives a `static function`, in the trait of its class or in the datatype of its structure (see the [Static Methods](#static-methods) section). An instance pure method gives a function in the trait of its class or in the datatype of its structure, where `this` is translated as in the other members of the type.
+Here *name*, *typeParameters*, *parameters* and *returnType* are translated as for the method (see the [Method](#method) section), *guards* are the assertions of the function guards, if any (see the [Function Guards](#function-guards) section), and *expression* is the expression of the method, translated as specified in the [Expressions](#expressions) section. A static pure method gives a `static function`, in the trait of its class or in the datatype of its structure (see the [Static Methods](#static-methods) section). An instance pure method gives a function in the trait of its class or in the datatype of its structure, where `this` is translated as in the other members of the type.
 
-A pure method is state-free if its expression, and the conditions of its preconditions and postconditions, satisfy the rules of the computed expression of a lambda (see the [Lambda Expression](#lambda-expression) section), where `this`, the parameters of the method, the parameters of an extension block and the return value of a postcondition are allowed as parameters are, and where the calls of state-free pure methods are allowed. The conditions are included because the `requires` and `ensures` clauses of a function without the `reads *` clause cannot read mutable state either: Dafny rejects a call of a function that reads mutable state there with the error `insufficient reads clause to invoke function`. As for pure-eligibility, this is decided over the call graph: a set of methods that call each other are state-free if none of them reads mutable state otherwise. A state-free pure method reads only `const` fields, and is translated without the `reads *` clause, so that a lambda can call it.
+A pure method is state-free if its expression, the expressions of its function guards, and the conditions of its preconditions and postconditions, satisfy the rules of the computed expression of a lambda (see the [Lambda Expression](#lambda-expression) section), where `this`, the parameters of the method, the parameters of an extension block and the return value of a postcondition are allowed as parameters are, and where the calls of state-free pure methods are allowed. The conditions are included because the `requires` and `ensures` clauses of a function without the `reads *` clause cannot read mutable state either: Dafny rejects a call of a function that reads mutable state there with the error `insufficient reads clause to invoke function`. As for pure-eligibility, this is decided over the call graph: a set of methods that call each other are state-free if none of them reads mutable state otherwise. A state-free pure method reads only `const` fields, and is translated without the `reads *` clause, so that a lambda can call it.
 
 A pure method has no frame clause, and cannot throw (see the [Throwing Methods](#throwing-methods) section). Its contracts give `requires` and `ensures` clauses, as for a pure getter (see the [Contracts of Pure Getters](#contracts-of-pure-getters) section): each precondition gives a `requires` clause, written before `reads *`, and each postcondition an `ensures` clause, written after it, with the result named `result` if the method has postconditions, and `old <<operand>>` translated to `<<operand>>`.
 
 A call of a pure method is an expression, as a call of a framework function (see the [Framework Function Call](#framework-function-call) section): it has the patterns and translation results of the [Call](#call) section, or of the [Static Methods](#static-methods) section for a static method, and it is translated in place wherever it is, including in a condition of a contract, and is not hoisted. A pure method can read fields, so its calls follow the rule for field accesses in the [Order of Evaluation](#order-of-evaluation) section. A lambda can call a state-free pure method, and the method group of a state-free pure method that is not generic can be converted to a `Func` type, as the method group of a framework function (see the [Function Types](#function-types) section).
 
-When a condition calls a method of the compilation that is not a pure method, or a lambda calls a method that is not a state-free pure method, the message of the unsupported feature (`ConditionNeedsHoisting` or `LambdaWithState`) names the method and the first reason found, in the order of the rules above, such as `it is virtual`, `it has an out or ref parameter`, `its body is not an expression or a single return statement`, `its expression contains <<part>>`, where *part* is the first part of the expression that would be hoisted, or, for a lambda, `it reads mutable state in <<part>>` or `its contract reads mutable state in <<part>>`, where *part* is the first part of the expression, or of a condition of the contract, that reads mutable state.
+When a condition calls a method of the compilation that is not a pure method, or a lambda calls a method that is not a state-free pure method, the message of the unsupported feature (`ConditionNeedsHoisting` or `LambdaWithState`) names the method and the first reason found, in the order of the rules above, such as `it is virtual`, `it has an out or ref parameter`, `its body is not an expression or a return statement, which only argument guards can precede`, `its expression contains <<part>>`, where *part* is the first part of the expression that would be hoisted, or, for a lambda, `it reads mutable state in <<part>>` or `its contract reads mutable state in <<part>>`, where *part* is the first part of the expression, or of a condition of the contract, that reads mutable state.
 
 The following is informative:
-+ A method that checks its arguments, with an argument guard such as `ArgumentNullException.ThrowIfNull` (see the [Argument Guards](#argument-guards) section), has a body with several statements, and is not pure-eligible. The check can stay in a public method that calls a private pure method without it, and conditions call other pure methods, which can call the private one: a condition names only members visible to the callers of its method, but what these members call can be private. A method with a loop can be rewritten as a recursive pure method.
++ A method that checks its arguments before its `return` statement can be a pure method (see the [Function Guards](#function-guards) section). A method that needs other statements can call a private pure method, and conditions call other pure methods, which can call the private one: a condition names only members visible to the callers of its method, but what these members call can be private. A method with a loop can be rewritten as a recursive pure method.
 + No `decreases` clause is generated. The default `decreases` clause of a Dafny function is its `reads` clause, then its parameters, in order. A recursive pure method terminates in Dafny if its first parameter is a counter that decreases at each recursive call and stops the recursion at zero, such as `remaining <= 0 || (... && IsValid(remaining - 1, ...))`, with the length of a string or a span as its first value. This also holds for methods that call each other, and with or without `reads *`. Otherwise, Dafny reports that it cannot prove termination at the recursive call, for example for an index that increases, or a span sliced at each call.
 + A Dafny function cannot allocate: a method whose expression creates an object, such as a `new` expression, a `with` expression on a record class, or a collection expression that creates an array or a `List<T>`, is not pure-eligible. The result of a pure method is a value, a string computed by framework functions, or an object that already exists. A condition that needs objects can use objects created before the call.
 + A pure method that reads a field of an object that can be `null`, or performs an operation that can overflow, is checked by Dafny as any expression, as a pure getter is: such an error is reported in the method.
 + Unlike pure getters, virtual and abstract methods are not pure methods: all their overrides would have to be pure-eligible, and an override that is not would be unsupported, while overrides of a method commonly have statements. A future version can allow it for a closed hierarchy, whose derived types are all known: the function would be declared without body in the trait, and implemented by each override, if all of them are pure-eligible.
 
-Counterparts (see the [Token Mapping](#token-mapping) section): the tokens of the function outside *typeParameters*, *parameters*, *returnType* and *expression*, including `reads *`, have the method name as their counterpart.
+Counterparts (see the [Token Mapping](#token-mapping) section): the tokens of the function outside *typeParameters*, *parameters*, *returnType*, *guards* and *expression*, including `reads *`, have the method name as their counterpart.
+
+#### Function Guards
+
+A pure method and a pure getter can check their arguments. A function guard is one of the following statements, before the `return` statement of the body:
++ A call of a throw helper of the [Argument Guards](#argument-guards) section, including a guard polyfill. It is translated as in the body of a method, to `assert <<condition>>;`, or to nothing if the condition always holds.
++ An `if` statement without `else`, whose branch is a `throw` statement with an exception that derives from `System.ArgumentException`, alone or as the only statement of a block. It is translated to `assert !(<<condition>>);`, or to nothing if it compares with `null` a parameter whose type cannot be `null`, as specified in the [Argument Guards](#argument-guards) section.
+
+The expression of the function, and the expressions of its guards, can also contain a throw expression whose exception derives from `System.ArgumentException`, outside of a lambda, with the following translation results:
+
+| C# expression | Translation result |
+| ------------- | ------------------ |
+| `<<left>> ?? throw <<exception>>` | `(assert <<left>> != null; <<left>>)`, `(assert <<left>>.HasValue?; <<left>>.Value)` for a nullable value type, or *left* if its type cannot be `null` |
+| `<<condition>> ? <<value>> : throw <<exception>>` | `(assert <<condition>>; <<value>>)` |
+| `<<condition>> ? throw <<exception>> : <<value>>` | `(assert !(<<condition>>); <<value>>)` |
+
+The exception is not evaluated, as in the [Throw Statement](#throw-statement) section, so its creation doesn't prevent the member from being pure-eligible. The expressions of the guards that are evaluated, which are the values that the assertion of a throw helper contains and the condition of an `if` statement, follow the same rules as the expression of the function: a guard that calls a method that is not a pure method prevents the member from being pure-eligible, and a guard that reads mutable state prevents it from being state-free. Any other statement, or another exception such as `System.InvalidOperationException`, prevents the member from being pure-eligible.
+
+The following is informative. Dafny proves the assertions from the preconditions of the member, however they are written: the guard doesn't have to match a precondition. If a precondition is missing, the error is reported in the member, on the guard, and not where the member is called. The assertion has no effect on the value of the function, so the callers know the result of a member with guards as that of any other pure method or pure getter.
+
+Counterparts (see the [Token Mapping](#token-mapping) section): the tokens added for an `if` statement or a throw expression, including the parentheses, have the `throw` keyword as their counterpart, and the `;` of the assertion of an `if` statement has the `;` of the `throw` statement.
 
 ### Fields
 
@@ -1169,7 +1190,7 @@ Dafny doesn't allow a method call in an expression that is not in a statement, s
 
 A `get` accessor is pure-eligible if one of the following holds:
 + It belongs to an auto-property.
-+ It has an expression body, or a body that contains only a `return` statement with a value, and that expression has no part that would be hoisted in a statement (see the [Call Hoisting](#call-hoisting) section): no call, no creation, no throw expression, no `switch` expression and no pattern variable, except reads of pure getters and calls of framework functions, which are translated to function calls. A getter whose expression reads itself, directly or indirectly, is pure-eligible if its expression has no other such part.
++ It has an expression body, or a body that contains only a `return` statement with a value, which function guards can precede, and that expression, and the expressions of the guards, have no part that would be hoisted in a statement (see the [Call Hoisting](#call-hoisting) section): no call, no creation, no throw expression, no `switch` expression and no pattern variable, except the throw expressions of the [Function Guards](#function-guards) section, reads of pure getters and calls of framework functions, which are translated to function calls. A getter whose expression reads itself, directly or indirectly, is pure-eligible if its expression has no other such part.
 
 Whether a `get` accessor is a pure getter is decided by its root method (see the [Identifiers](#identifiers) section), so that all the accessors that override or implement one another have the same kind:
 + If the root method is abstract, or declared in an interface, the `get` accessor is a pure getter. Every accessor that overrides or implements it must then be pure-eligible.
@@ -1183,15 +1204,16 @@ A pure getter is translated to a function with no parameter, with the `reads *` 
 function <<#name>>(): <<type>>
     reads *
 {
+    <<guards>>
     <<expression>>
 }
 ```
 
-Here `<<#name>>` is the name the accessor method would have, and *expression* is the expression of the accessor, or the backing field for an auto-property, translated as specified in the [Expressions](#expressions) section.
+Here `<<#name>>` is the name the accessor method would have, *guards* are the assertions of the function guards, if any (see the [Function Guards](#function-guards) section), and *expression* is the expression of the accessor, or the backing field for an auto-property, translated as specified in the [Expressions](#expressions) section.
 
 A pure getter is state-free if it is neither `virtual`, `override`, `sealed override` nor `abstract`, is not declared in an interface, is its own root method, which excludes a getter that implements an interface getter, and one of the following holds:
 + It belongs to an auto-property whose backing field is `readonly`, that is, a property with no `set` accessor.
-+ Its expression, and the conditions of its preconditions and postconditions, satisfy the rules of the computed expression of a lambda (see the [Lambda Expression](#lambda-expression) section), where `this`, the parameters of an extension block (see the [Extension Blocks](#extension-blocks) section) and the return value of a postcondition are allowed as parameters are, for the reason given in the [Pure Methods](#pure-methods) section. The reads of other state-free pure getters that this allows are not followed in a cycle: a getter whose expression reads itself, directly or indirectly, is not state-free.
++ Its expression, the expressions of its function guards, and the conditions of its preconditions and postconditions, satisfy the rules of the computed expression of a lambda (see the [Lambda Expression](#lambda-expression) section), where `this`, the parameters of an extension block (see the [Extension Blocks](#extension-blocks) section) and the return value of a postcondition are allowed as parameters are, for the reason given in the [Pure Methods](#pure-methods) section. The reads of other state-free pure getters that this allows are not followed in a cycle: a getter whose expression reads itself, directly or indirectly, is not state-free.
 
 A state-free pure getter reads only `const` fields, and is translated without the `reads *` clause, so that a lambda can read it (see the [Lambda Expression](#lambda-expression) section). The decision doesn't depend on the code that uses the getter, so that the translation of a class doesn't depend on other classes.
 
@@ -4035,7 +4057,7 @@ Counterparts (see the [Token Mapping](#token-mapping) section): the parentheses 
 
 *left* must have a class, interface, `string` or array type. For a nullable value type, such as `int?`, see the [Nullable Value Types](#nullable-value-types) section.
 
-If the type of *left* cannot be `null` (see the [Types](#types) section), the translation result is *left*, and *right* is ignored: no Dafny code is generated for it. This is the case of a guard clause on a parameter whose type cannot be `null`, such as `name ?? throw new ArgumentNullException(nameof(name))` in a nullable-enabled context. Dafny already knows that *left* is not `null`, so *right* cannot be evaluated, and a comparison of *left* with `null` would give a warning (see the [Binary Operators](#binary-operators) section).
+If the type of *left* cannot be `null` (see the [Types](#types) section), the translation result is *left*, and *right* is ignored: no Dafny code is generated for it, and a call, a creation or a throw expression in it is not hoisted, and is allowed in a condition, in a lambda and in the expression of a function. This is the case of a guard clause on a parameter whose type cannot be `null`, such as `name ?? throw new ArgumentNullException(nameof(name))` in a nullable-enabled context. Dafny already knows that *left* is not `null`, so *right* cannot be evaluated, and a comparison of *left* with `null` would give a warning (see the [Binary Operators](#binary-operators) section).
 
 Otherwise, the translation result is:
 
@@ -4043,7 +4065,7 @@ Otherwise, the translation result is:
 (if <<left>> != null then <<left>> else <<right>>)
 ```
 
-If *right* contains a hoisted call or creation, or is a throw expression, the expression is hoisted instead, as specified in the [Conditional Evaluation](#conditional-evaluation) section.
+If *right* is a throw expression in the body of a function, see the [Function Guards](#function-guards) section. Otherwise, if *right* contains a hoisted call or creation, or is a throw expression, the expression is hoisted instead, as specified in the [Conditional Evaluation](#conditional-evaluation) section.
 
 The following is informative. If *left* is a `string`, `!= null` compares references, as for any class, and not characters: this is the meaning of `??` in C#, and it is not affected by the rules on the `==` and `!=` operators on strings.
 
@@ -4105,7 +4127,7 @@ A throw expression is supported in the following positions, where C# allows it:
 + As the expression body of a method, an accessor or a constructor (see the [Method](#method) section).
 + As the result of an arm of a `switch` expression, which is then hoisted (see the [Switch Expression](#switch-expression) section).
 
-A throw expression in a lambda is not supported, since a supported lambda cannot contain one (see the [Lambda Expression](#lambda-expression) section). A throw expression in the condition of a contract is not supported, since nothing can be hoisted from a condition (see the [Conditions](#conditions) section).
+In the body of a function, only the throw expressions of the [Function Guards](#function-guards) section are supported. A throw expression in a lambda is not supported, since a supported lambda cannot contain one (see the [Lambda Expression](#lambda-expression) section). A throw expression in the condition of a contract is not supported, since nothing can be hoisted from a condition (see the [Conditions](#conditions) section).
 
 In an operator, the operator expression is hoisted, and the throw expression is translated as the `throw` statement `throw <<exception>>;` in the block of its branch (see the [Conditional Evaluation](#conditional-evaluation) section). An expression body is converted to a body with that statement. In both cases, the `throw` statement is translated as specified in the [Throw Statement](#throw-statement) section: to `assert false;` for an `ArgumentException`, and to an exception exit otherwise.
 

@@ -468,6 +468,12 @@ internal sealed class ExpressionWriter(DafnyNames names, MethodAnalysis analysis
 
         Counterpart WholeCounterpart = Counterpart.Of(Syntax);
 
+        if (state.IsInFunction && (GuardRules.IsArgumentThrow(conditional.WhenTrue) || GuardRules.IsArgumentThrow(conditional.WhenFalse)))
+        {
+            WriteAssertedConditional(writer, conditional, conditional.WhenFalse);
+            return;
+        }
+
         if (hoister.IsHoistedOperand(conditional.WhenTrue) || hoister.IsHoistedOperand(conditional.WhenFalse))
         {
             blocks.WriteHoistedConditional(writer, conditional, Syntax);
@@ -487,6 +493,20 @@ internal sealed class ExpressionWriter(DafnyNames names, MethodAnalysis analysis
         writer.WriteSpace();
         valueWriter.WriteValue(writer, conditional.WhenFalse);
         writer.Write(")", WholeCounterpart);
+    }
+
+    // (assert <<condition>>; <<whenTrue>>) or (assert !(<<condition>>); <<whenFalse>>), for a conditional expression in a function whose other branch throws an
+    // argument exception.
+    private void WriteAssertedConditional(DafnyWriter writer, IConditionalOperation conditional, IOperation whenFalse)
+    {
+        bool IsThrownWhenTrue = GuardRules.IsArgumentThrow(conditional.WhenTrue);
+        Counterpart ThrowCounterpart = HoistedBlockWriter.GetThrowCounterpart(IsThrownWhenTrue ? conditional.WhenTrue : whenFalse);
+
+        writer.WriteText(IsThrownWhenTrue ? "(assert !(" : "(assert ", ThrowCounterpart);
+        valueWriter.WriteValue(writer, conditional.Condition);
+        writer.WriteText(IsThrownWhenTrue ? "); " : "; ", ThrowCounterpart);
+        valueWriter.WriteValue(writer, IsThrownWhenTrue ? whenFalse : conditional.WhenTrue);
+        writer.Write(")", ThrowCounterpart);
     }
 
     // An identity or reference conversion adds nothing, and an implicit numeric conversion adds (<<expression>> as <<type>>).

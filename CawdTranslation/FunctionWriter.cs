@@ -5,6 +5,7 @@ using System.Linq;
 using CSharpV.Cawd.Translation.Analysis;
 using CSharpV.Cawd.Translation.Core;
 using CSharpV.Cawd.Translation.Expressions;
+using CSharpV.Cawd.Translation.Statements;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
@@ -17,8 +18,9 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 /// <param name="types">Writes the types.</param>
 /// <param name="state">The state of the translation of a body.</param>
 /// <param name="contracts">Translates contracts to clauses.</param>
+/// <param name="guards">Translates argument guards.</param>
 /// <param name="valueWriter">Writes the values of expressions.</param>
-internal sealed class FunctionWriter(DafnyNames names, ContractConditions conditions, MethodAnalysis analysis, TypeWriter types, TranslationState state, ContractWriter contracts, IValueWriter valueWriter)
+internal sealed class FunctionWriter(DafnyNames names, ContractConditions conditions, MethodAnalysis analysis, TypeWriter types, TranslationState state, ContractWriter contracts, GuardWriter guards, IValueWriter valueWriter)
 {
     /// <summary>
     /// Writes the header of the function of a getter, followed by its clauses.
@@ -100,7 +102,7 @@ internal sealed class FunctionWriter(DafnyNames names, ContractConditions condit
             return;
         }
 
-        WriteFunctionBody(writer, Expression, nameCounterpart);
+        WriteFunctionBody(writer, getter, Expression, nameCounterpart);
     }
 
     /// <summary>
@@ -154,17 +156,30 @@ internal sealed class FunctionWriter(DafnyNames names, ContractConditions condit
         if (analysis.GetPureGetterExpression(method) is not IOperation Expression)
             throw new InvalidOperationException($"The pure method {method.ToDisplayString()} has no expression.");
 
-        WriteFunctionBody(writer, Expression, nameCounterpart);
+        WriteFunctionBody(writer, method, Expression, nameCounterpart);
     }
 
-    // { <<expression>> }, the body of a function.
-    private void WriteFunctionBody(DafnyWriter writer, IOperation expression, Counterpart nameCounterpart)
+    // { <<guards>> <<expression>> }, the body of a function.
+    private void WriteFunctionBody(DafnyWriter writer, IMethodSymbol member, IOperation expression, Counterpart nameCounterpart)
     {
         state.FunctionBoundCount = 0;
         writer.Write("{", nameCounterpart);
         writer.WriteLine();
         writer.Indent();
-        valueWriter.WriteValue(writer, expression);
+        state.IsInFunction = true;
+
+        try
+        {
+            foreach (StatementSyntax Guard in MethodAnalysis.GetFunctionGuards(member))
+                guards.WriteFunctionGuard(writer, member, Guard);
+
+            valueWriter.WriteValue(writer, expression);
+        }
+        finally
+        {
+            state.IsInFunction = false;
+        }
+
         writer.WriteLine();
         writer.Unindent();
         writer.Write("}", nameCounterpart);

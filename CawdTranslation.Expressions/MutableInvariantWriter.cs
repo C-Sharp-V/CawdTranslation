@@ -334,7 +334,8 @@ internal sealed class MutableInvariantWriter(SourceCompilations sources, DafnyNa
                 continue;
 
             if (analysis.GetPureGetterExpression(Function) is IOperation Expression)
-                CollectUsedFunctions(Expression, usedSet);
+                foreach (IOperation FunctionPart in analysis.GetFunctionParts(Function, Expression))
+                    CollectUsedFunctions(FunctionPart, usedSet);
 
             foreach (BoundCondition Condition in conditions.GetBoundConditions(Function))
                 CollectUsedFunctions(Condition.Operation, usedSet);

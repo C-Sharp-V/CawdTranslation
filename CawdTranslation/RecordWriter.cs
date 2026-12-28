@@ -207,7 +207,7 @@ internal sealed class RecordWriter(DafnyNames names, MethodAnalysis analysis, In
         IParameterSymbol Other = method.Parameters[0];
         List<IOperation> OperandList = [];
 
-        if (analysis.GetPureGetterExpression(method) is IOperation Expression)
+        if (MethodAnalysis.GetFunctionGuards(method).IsEmpty && analysis.GetPureGetterExpression(method) is IOperation Expression)
             CollectConditionalAnd(Expression, OperandList);
 
         bool IsStructure = type.TypeKind == TypeKind.Struct;
