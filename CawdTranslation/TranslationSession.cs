@@ -56,7 +56,7 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
         Operators = new(Analysis, Types, Hoister, Conversions, Parts, FloatingPoint, this);
         Nullables = new(Types, Hoister, Defaults, Equalities, Blocks, Operators, State, this);
         SwitchExpressions = new(Analysis, Types, Hoister, Recovery, Patterns, Blocks, this);
-        Sequences = new(framework, Sources, Names, Analysis, Types, Hoister, Defaults, Equalities, State, this);
+        Sequences = new(framework, Sources, Names, Analysis, Types, Hoister, Defaults, Equalities, State, new ReadOnlyMethodRules(framework, Sources, Excluded, Names, Members, Analysis), this);
         Arrays = new(framework, Names, Types, Hoister, Recovery, State, this);
         Spans = new(Sources, Names, Types, Hoister, Dependencies, Arrays, this);
         InterpolatedStrings = new(Equalities, Recovery, this);

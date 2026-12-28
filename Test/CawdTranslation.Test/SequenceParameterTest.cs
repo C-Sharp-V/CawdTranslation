@@ -90,10 +90,43 @@ internal class SequenceParameterTest
         Assert.That(ShapeContent, Does.Contain($"{ToolsTrait}.{AnyAbove}({Items}.Elements(), "), "A lambda can call a state-free pure method with a sequence argument.");
     }
 
-    [TestCase("int[] a = [1]; int t = Tools.Total(a);", "a", "CAWD5030: The argument a of the sequence parameter values is not an immutable collection, a LINQ chain on one or a sequence parameter that reads no mutable state.")]
-    [TestCase("int[] a = [1]; int t = Tools.Total(a.Select(x => x));", "a.Select(x => x)", "CAWD5030: The argument a.Select(x => x) of the sequence parameter values is not an immutable collection, a LINQ chain on one or a sequence parameter that reads no mutable state.")]
-    [TestCase("List<int> a = []; int t = Tools.Total(a);", "a", "CAWD5030: The argument a of the sequence parameter values is not an immutable collection, a LINQ chain on one or a sequence parameter that reads no mutable state.")]
-    [TestCase("int t = Tools.Total(items.Select(x => x + count));", "items.Select(x => x + count)", "CAWD5030: The argument items.Select(x => x + count) of the sequence parameter values is not an immutable collection, a LINQ chain on one or a sequence parameter that reads no mutable state.")]
+    // A method that cannot change the array or the list receives its elements at the call.
+    [TestCase("int[] a = [1]; int t = Tools.Total(a);", "(ArrayElements(<<a>>))")]
+    [TestCase("int[] a = [1]; int t = Tools.Total(a.Select(x => x));", "(LinqSelect(ArrayElements(<<a>>), ")]
+    [TestCase("List<int> a = []; int t = Tools.Total(a);", "(<<a>>.Elements())")]
+    [TestCase("int[] a = [1]; int t = Tools.Count(a);", "(ArrayElements(<<a>>))")]
+    public void TestMutableArgument(string body, string expected)
+    {
+        string Source = $$"""
+            #nullable enable
+            namespace My
+            {
+                using System.Collections.Generic;
+                using System.Linq;
+
+                {{Tools}}
+
+                public class Shape
+                {
+                    /// <nothrow/>
+                    public void Run()
+                    {
+                        {{body}}
+                    }
+                }
+            }
+            """;
+
+        TranslationResult Result = Translate(Source, "My.Shape", "My.Tools");
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Result.Status, Is.EqualTo(TranslationStatus.Success), Result.UnsupportedFeature.Message);
+        Assert.That(GetContent(Result, "T:My.Shape"), Does.Contain(expected.Replace("<<a>>", Names.Get(IdentifierKind.Variable, "M:My.Shape.Run/a"), StringComparison.Ordinal)));
+    }
+
+    [TestCase("int[] a = [1]; int t = Tools.Print(a);", "a", "CAWD5030: The argument a of the sequence parameter values can change during the call: Print calls Show().")]
+    [TestCase("int[] a = [1]; int t = Tools.Sum(a, Tools.Next());", "a", "CAWD5030: The argument a of the sequence parameter values can change before the call: Tools.Next() is evaluated after it.")]
+    [TestCase("int t = Tools.Total(items.Select(x => x + count));", "items.Select(x => x + count)", "CAWD5030: The argument items.Select(x => x + count) of the sequence parameter values has a lambda that reads mutable state or has effects.")]
     [TestCase("ImmutableArray<Derived> d = []; int t = Tools.Size(d);", "d", "CAWD5030: The elements of the argument d of the sequence parameter values need a conversion.")]
     public void TestUnsupportedArgument(string body, string argument, string message)
     {
@@ -116,6 +149,18 @@ internal class SequenceParameterTest
 
                     /// <nothrow/>
                     public static int Size(IEnumerable<Base> values) => values.Count();
+
+                    /// <nothrow/>
+                    public static int Sum(IEnumerable<int> values, int other) => values.Sum() + other;
+
+                    /// <nothrow/>
+                    public static int Next() { int n = 1; return n; }
+
+                    /// <nothrow/>
+                    public static void Show() { }
+
+                    /// <nothrow/>
+                    public static int Print(IEnumerable<int> values) { Show(); return values.Sum(); }
                 }
 
                 public class Shape

@@ -21,9 +21,6 @@ internal sealed class CopiedSequenceWriter(MethodAnalysis analysis, ConversionWr
 {
     private const string MethodText = "List<T>.AddRange";
 
-    // The namespaces of the collections that contain their elements. Those of other namespaces, and the interfaces, can be a view of a list.
-    private static readonly string[] ContainerNamespaces = ["System.Collections.Generic", "System.Collections.Immutable", "System.Collections.Concurrent"];
-
     /// <summary>
     /// Writes the sequence of the parts of a collection expression, <c>&lt;&lt;part1&gt;&gt; + ... + &lt;&lt;partN&gt;&gt;</c>, or <c>[]</c> if there is none.
     /// </summary>
@@ -167,26 +164,12 @@ internal sealed class CopiedSequenceWriter(MethodAnalysis analysis, ConversionWr
         if (LinqRules.GetLinqLambdas(chain).Any(analysis.IsStatefulLambda))
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedLinqCall, $"The LINQ chain {chain.Syntax} is the argument of {MethodText}, and has a lambda that reads mutable state or has effects.", chain.Syntax.GetLocation());
 
-        List<IOperation> ListSources = [.. GetChainSources(chain).Where(p => IsPossibleList(p, elementType))];
+        List<IOperation> ListSources = [.. LinqRules.GetChainSources(chain).Where(p => IsPossibleList(p, elementType))];
 
         // The list and the source are written again in the assertion.
         return ListSources.Count == 0 || (!analysis.NeedsHoisting(GetReceiver(argument)) && !analysis.NeedsHoisting(chain))
             ? ListSources
             : throw UnsupportedException.Create(UnsupportedCode.UnsupportedLinqCall, $"The LINQ chain {chain.Syntax}, given to {MethodText}, reads a list, and the call contains a part that is evaluated before. Assign this part to a variable first.", chain.Syntax.GetLocation());
-    }
-
-    private static IEnumerable<IOperation> GetChainSources(IInvocationOperation chain)
-    {
-        foreach (int Ordinal in chain.TargetMethod.Name == "Concat" ? new[] { 0, 1 } : [0])
-        {
-            IOperation Source = OperationRules.StripImplicitConversion(LinqRules.GetRequiredLinqArgument(chain, Ordinal));
-
-            if (Source is IInvocationOperation Nested && LinqRules.IsLinqChain(Nested))
-                foreach (IOperation NestedSource in GetChainSources(Nested))
-                    yield return NestedSource;
-            else
-                yield return Source;
-        }
     }
 
     // Whether a source can be the list. A source that can be a view of the list, or a list whose type is not known to be different, is not supported.
@@ -212,7 +195,7 @@ internal sealed class CopiedSequenceWriter(MethodAnalysis analysis, ConversionWr
             if (!ContainsTypeParameter(ListElementType) && !ContainsTypeParameter(elementType))
                 return false;
         }
-        else if (Type.TypeKind != TypeKind.Interface && ContainerNamespaces.Contains(Type.ContainingNamespace?.ToDisplayString()))
+        else if (TypeRules.IsContainer(Type))
         {
             return false;
         }

@@ -30,8 +30,12 @@ internal sealed partial class MethodAnalysis
     public bool IsPureMethod(IMethodSymbol method)
         => GetMethodSource(method) is IMethodSymbol Source && GetImpureReason(Source) is null;
 
-    // The declaration of a method with source in a compilation of the list, or null for a method without source.
-    private IMethodSymbol? GetMethodSource(IMethodSymbol method)
+    /// <summary>
+    /// Gets the declaration of a method in the compilation that contains its source.
+    /// </summary>
+    /// <param name="method">The method, as called or declared.</param>
+    /// <returns>The declaration, or <see langword="null"/> if the method has no source in a compilation of the list.</returns>
+    public IMethodSymbol? GetMethodSource(IMethodSymbol method)
     {
         IMethodSymbol Definition = method.OriginalDefinition;
 

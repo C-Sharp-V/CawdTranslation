@@ -35,6 +35,10 @@ internal sealed partial class MethodAnalysis
         if (operation.ConstantValue.HasValue || IsStateFreeLeaf(operation))
             return null;
 
+        // The elements that a sequence parameter receives are read at the call. The literal null, which has no type, is rejected when the argument is written.
+        if (GetSequenceArgument(operation) is IOperation Sequence && StripSequenceNullCheck(Sequence) is IOperation Source && !OperationRules.IsNullLiteral(Source) && !IsStateFreeLinqSource(Source))
+            return Sequence;
+
         if (operation is ILocalReferenceOperation Local)
             return member is not null && (IsInPlaceConditionPart(Local) || IsUnchangedLocal(member, Local.Local)) ? null : operation;
 
@@ -49,6 +53,16 @@ internal sealed partial class MethodAnalysis
 
         return null;
     }
+
+    // The value given to a sequence parameter, by an argument or by the receiver of a member of an extension block.
+    private IOperation? GetSequenceArgument(IOperation operation)
+        => operation switch
+        {
+            IArgumentOperation { Parameter: IParameterSymbol Parameter } Argument when IsSequenceParameter(Parameter.OriginalDefinition) => Argument.Value,
+            IInvocationOperation { Instance: IOperation Instance, TargetMethod.ContainingType: { IsExtension: true, ExtensionParameter: IParameterSymbol Receiver } } when IsSequenceParameter(Receiver.OriginalDefinition) => Instance,
+            IPropertyReferenceOperation { Instance: IOperation Instance, Property.ContainingType: { IsExtension: true, ExtensionParameter: IParameterSymbol Receiver } } when IsSequenceParameter(Receiver.OriginalDefinition) => Instance,
+            _ => null,
+        };
 
     /// <summary>
     /// Gets the first part of the body of the function of a member that reads mutable state, in its argument guards or in its expression.

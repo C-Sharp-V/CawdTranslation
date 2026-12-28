@@ -19,8 +19,9 @@ using Microsoft.CodeAnalysis.Operations;
 /// <param name="defaults">The default values of types.</param>
 /// <param name="equalities">Writes the comparisons of values.</param>
 /// <param name="state">The state of the translation of a body.</param>
+/// <param name="readOnlyMethods">Decides which methods cannot change the collections that they read.</param>
 /// <param name="valueWriter">Writes the values of expressions.</param>
-internal sealed partial class SequenceWriter(FrameworkDescription framework, SourceCompilations sources, DafnyNames names, MethodAnalysis analysis, TypeWriter types, ValueHoister hoister, DefaultValues defaults, EqualityWriter equalities, TranslationState state, IValueWriter valueWriter)
+internal sealed partial class SequenceWriter(FrameworkDescription framework, SourceCompilations sources, DafnyNames names, MethodAnalysis analysis, TypeWriter types, ValueHoister hoister, DefaultValues defaults, EqualityWriter equalities, TranslationState state, ReadOnlyMethodRules readOnlyMethods, IValueWriter valueWriter)
 {
     /// <summary>
     /// The name of the function of the framework that gives the elements of a collection.
@@ -59,8 +60,9 @@ internal sealed partial class SequenceWriter(FrameworkDescription framework, Sou
 
         if (Type is IArrayTypeSymbol { Rank: 1 })
         {
+            writer.WriteText(IsBoundingArrays ? "ArrayElements(" : string.Empty, counterpart);
             valueWriter.WriteValue(writer, Source);
-            writer.WriteText("[..]", counterpart);
+            writer.WriteText(IsBoundingArrays ? ")" : "[..]", counterpart);
             return true;
         }
 
