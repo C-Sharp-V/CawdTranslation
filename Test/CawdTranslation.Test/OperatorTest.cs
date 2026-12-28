@@ -155,6 +155,16 @@ internal class OperatorTest
         Assert.That(Content, Does.Contain($"    {{\n        {Q}\n    }}"));
     }
 
+    [TestCase("bool Run<T>(T x, IFirst y) where T : class => x == y;", UnsupportedCode.TypeParameterEquality, "The operator of x == y compares values of the type parameter T, which doesn't have the class constraint, or with a value of another type.")]
+    [TestCase("bool Run(IFirst x, ISecond y) => x == y;", UnsupportedCode.UnsupportedOperator, "The operator of x == y is not supported.")]
+    [TestCase("void Run(bool x, bool y) { x &= y; }", UnsupportedCode.UnsupportedOperator, "The operator of the compound assignment x &= y is not supported.")]
+    public void TestUnrelatedOperands(string method, UnsupportedCode code, string detail)
+    {
+        string Source = $"namespace My {{ public interface IFirst {{ }} public interface ISecond {{ }} public class Shape {{ public {method} }} }}";
+
+        Assert.That(Translate(Source).UnsupportedFeature.Message, Is.EqualTo($"{Unsupported.GetIdentifier(code)}: {detail}"));
+    }
+
     [Test]
     public void TestTypeParameterWithoutClassConstraint()
     {

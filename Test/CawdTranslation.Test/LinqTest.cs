@@ -171,6 +171,7 @@ internal class LinqTest
     [TestCase("double m = a.Select(x => (double)x).Sum();", UnsupportedCode.UnsupportedLinqCall, "The overload of the LINQ method Sum in a.Select(x => (double)x).Sum() is not supported.")]
     [TestCase("int m = a.MaxBy(x => (short)x);", UnsupportedCode.UnsupportedLinqCall, "The overload of the LINQ method MaxBy in a.MaxBy(x => (short)x) is not supported.")]
     [TestCase("bool b = System.Linq.Enumerable.Any(a);", UnsupportedCode.UnsupportedLinqCall, "The LINQ call System.Linq.Enumerable.Any(a) is not written in its reduced form.")]
+    [TestCase("int m = a.MaxBy(x => x, null);", UnsupportedCode.UnsupportedLinqCall, "The overload of the LINQ method MaxBy in a.MaxBy(x => x, null) is not supported.")]
     [TestCase("int[] r = a.Select((x, i) => x + i).ToArray();", UnsupportedCode.UnsupportedLinqCall, "The overload of the LINQ method Select in a.Select((x, i) => x + i) is not supported.")]
     [TestCase("bool b = a.Take(1..2).Any();", UnsupportedCode.UnsupportedLinqCall, "The overload of the LINQ method Take in a.Take(1..2) is not supported.")]
     [TestCase("int f = a.FirstOrDefault(5);", UnsupportedCode.UnsupportedLinqCall, "The overload of the LINQ method FirstOrDefault in a.FirstOrDefault(5) is not supported.")]

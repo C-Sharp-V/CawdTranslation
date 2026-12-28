@@ -310,6 +310,16 @@ internal class MemberTest
         Assert.That(Translate(Source, "My.Shape").DafnyFiles[0].Content, Does.Contain($"({X}: int32)"));
     }
 
+    [Test]
+    public void TestIgnoredReturnAttribute()
+    {
+        const string Source = "namespace My { public class Shape { [return: System.Diagnostics.CodeAnalysis.NotNull] public string Draw() => \"a\"; } }";
+
+        TranslationResult Result = Translate(Source, "My.Shape");
+
+        Assert.That(Result.Status, Is.EqualTo(TranslationStatus.Success), Result.UnsupportedFeature.Message);
+    }
+
     [TestCase("public void Draw(params System.Collections.Generic.List<int> values) { }", UnsupportedCode.UnsupportedParameterModifier, "The modifier of the parameter values is not supported.")]
     [TestCase("public class MarkAttribute : System.Attribute { } public class Shape { [return: Mark] public int Draw() => 0; }", UnsupportedCode.UnsupportedAttribute, "The attribute My.MarkAttribute is not supported.")]
     [TestCase("public class MarkAttribute : System.Attribute { } public class Shape { public void Draw([Mark] int x) { } }", UnsupportedCode.UnsupportedAttribute, "The attribute My.MarkAttribute is not supported.")]

@@ -139,6 +139,33 @@ internal class SequenceParameterTest
         Assert.That(Result.UnsupportedFeature.Location.SourceTree?.GetText().ToString(Result.UnsupportedFeature.Location.SourceSpan), Is.EqualTo(argument));
     }
 
+    [TestCase("values == null", "false")]
+    [TestCase("values is null", "false")]
+    [TestCase("values != null", "true")]
+    [TestCase("values is not null", "true")]
+    public void TestNullTest(string test, string expected)
+    {
+        string Source = $$"""
+            #nullable enable
+            namespace My
+            {
+                using System.Collections.Generic;
+
+                public static class Tools
+                {
+                    /// <nothrow/>
+                    public static bool Test(IEnumerable<int> values) => {{test}};
+                }
+            }
+            """;
+
+        TranslationResult Result = Translate(Source, "My.Tools");
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Result.Status, Is.EqualTo(TranslationStatus.Success), Result.UnsupportedFeature.Message);
+        Assert.That(GetContent(Result, "T:My.Tools"), Does.Contain($": BoundedSeq<int32>): bool\n    {{\n        {expected}\n    }}\n"), "A sequence parameter is never null.");
+    }
+
     [TestCase("public static IEnumerable<int> Same(IEnumerable<int> values) => values;")]
     [TestCase("public static int Size(IEnumerable<int> values) => Other(values);\n/// <nothrow/>\npublic static int Other<T>(T item) => 0;")]
     [TestCase("public static void Store(IEnumerable<int> values) { IEnumerable<int> copy = values; }")]

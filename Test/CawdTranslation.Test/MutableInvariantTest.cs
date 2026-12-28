@@ -228,23 +228,67 @@ internal class MutableInvariantTest
         Assert.That(Translate(CreateCompilation(Source), "My.Bad").UnsupportedFeature.Message, Is.EqualTo("CAWD6006: The condition IsValid() of the invariant tag of My.Bad reads mutable state through IsValid()."));
     }
 
-    [Test]
-    public void TestUnverifiedMember()
+    [TestCase("public void Run() { }", "Run()")]
+    [TestCase("public int Size => 1;", "Size")]
+    public void TestUnverifiedMember(string declaration, string name)
     {
-        const string Source = """
+        string Source = $$"""
             /// <invariant condition="L &gt;= 0"/>
             public class Bad
             {
                 private int L;
 
                 /// <unverified/>
-                public void Run() { }
+                {{declaration}}
             }
             """;
 
         TranslationResult Result = Translate(CreateCompilation(Source), "My.Bad");
 
-        Assert.That(Result.UnsupportedFeature.Code, Is.EqualTo(UnsupportedCode.UnsupportedUnverifiedMember));
+        Assert.That(Result.UnsupportedFeature.Message, Is.EqualTo($"CAWD6010: The unverified member My.Bad.{name} of My.Bad is not supported, since the type has invariants."));
+    }
+
+    [Test]
+    public void TestChecksInLoopAndCalls()
+    {
+        const string Source = """
+            /// <invariant condition="L &gt;= 0"/>
+            public class Cell
+            {
+                private int L;
+
+                /// <nothrow/>
+                public void Run(int[] items, System.Span<int> span)
+                {
+                    L = 1;
+
+                    foreach (int Item in items)
+                        L = 2;
+
+                    span[0] = 3;
+                    Tools.Get(out int Value);
+                }
+            }
+
+            public static class Tools
+            {
+                /// <nothrow/>
+                public static void Get(out int x) { x = 1; }
+            }
+            """;
+
+        string Content = TranslateAll(CreateCompilation(Source), "My.Cell");
+        string CellAxiom = Names.Get(IdentifierKind.InvariantAxiom, "T:My.Cell");
+        string CellSet = Names.Get(IdentifierKind.UncheckedInstances, "T:My.Cell");
+        string L = Names.Get(IdentifierKind.Field, "F:My.Cell.L");
+        string Check = $"assert forall x <- {CellSet} :: (x.{L} >= 0);";
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Content, Does.Contain($"{Check}\n            {CellSet} := {{}};\n            while j_1 < ArrayLength(q_1) as int\n                invariant {CellSet} == {{}}\n"), "The invariant is checked before the loop.");
+        Assert.That(Content, Does.Contain($"j_1 := j_1 + 1;\n                {CellAxiom}(this, {CellSet});\n"), "The invariant is known at the beginning of an iteration.");
+        Assert.That(Content, Does.Contain($"{Check}\n                {CellSet} := {{}};\n            }}\n            {CellAxiom}(this, {CellSet});\n"), "The invariant is checked at the end of an iteration, and known after the loop.");
+        Assert.That(Content, Does.Match($@"{CellSet} := \{{\}};\n        \w+\.SetItem\(0, 3\);\n"), "The invariant is checked before the call that assigns an element of a span.");
+        Assert.That(Content, Does.Match($@"{CellSet} := \{{\}};\n        var h_1: int32 := "), "The invariant is checked before a call with an out argument.");
     }
 
     [Test]
