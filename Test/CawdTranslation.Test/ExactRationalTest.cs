@@ -424,7 +424,6 @@ internal class ExactRationalTest
                 {
                     public static readonly mpq_t Cent = new(1, 100UL);
                     public static readonly mpq_t Tenth = new("1/10");
-                    // The value of a static field that reads other static fields is not known: C# reads a field that is not initialized yet as null.
                     public static readonly mpq_t Sum = Cent + Tenth;
                     public static readonly mpz_t Ten = mpz_t.Ten;
                     public static readonly mpq_t? Missing = null;
@@ -440,13 +439,14 @@ internal class ExactRationalTest
         string Cent = Names.Get(IdentifierKind.Field, "F:My.Shape.Cent");
         string Tenth = Names.Get(IdentifierKind.Field, "F:My.Shape.Tenth");
         string Sum = Names.Get(IdentifierKind.Field, "F:My.Shape.Sum");
+        string State = Names.Get(IdentifierKind.StaticStateFunction, "T:My.Shape");
         string Ten = Names.Get(IdentifierKind.Field, "F:My.Shape.Ten");
         string Missing = Names.Get(IdentifierKind.Field, "F:My.Shape.Missing");
 
         Assert.That(Content, Does.Contain(Expand(string.Join("\n", [
             $"    const {Cent}: rational := rational.<<QNewFraction>>(1, 100)",
             $"    const {Tenth}: rational := ((1.0 / 10.0) as rational)",
-            $"    const {Sum}: rational",
+            $"    const {Sum}: rational := rational.<<QAdd>>({State}().{Cent}, {State}().{Tenth})",
             $"    const {Ten}: integer := integer.<<ZTen>>()",
             $"    const {Missing}: Nullable<rational> := NoValue",
         ]))));

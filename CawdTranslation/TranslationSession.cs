@@ -70,7 +70,7 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
         AnnotationSignatures = new(framework, Members, Analysis, Conversions, Contracts);
         ParameterLists = new(Names, Analysis, Types, Sequences);
         ArgumentLists = new(Analysis, Types, Hoister, Conversions, Recovery, State, Sequences, this);
-        ExternalValues = new(framework, Sources, Members, Analysis, Types, Hoister);
+        ExternalValues = new(framework, Types);
         MethodCalls = new(Names, Members, Analysis, Types, Hoister, Parts, ReferenceCalls, Nullables, Arrays, Captures, Fields, AnnotationSignatures, ArgumentLists, MutableInvariants, this);
         Targets = new(Names, Members, Analysis, Boxed, Hoister, Parts, Arrays, Fields, AnnotationSignatures, ArgumentLists, Contracts, MutableInvariants, this);
         Collections = new(framework, Names, Members, Analysis, Types, Hoister, Conversions, Parts, Recovery, Dependencies, Sequences, Arrays, Spans, ArgumentLists, this);
@@ -88,12 +88,12 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
         Functions = new(Names, Conditions, Analysis, Types, State, Contracts, Guards, this);
         Dispatchers = new(Names, ParameterLists, MethodParts, Functions);
         FieldDeclarations = new(Names, Types);
-        StaticState = new(Names, Analysis, Types, Hoister, Defaults, Fields, ExternalValues, MethodParts, Functions, MutableInvariants, FieldDeclarations);
+        StaticState = new(Names, Analysis, Types, Hoister, Defaults, Fields, new StaticInitialization(Sources, Conditions, Analysis), MethodParts, Functions, MutableInvariants, FieldDeclarations);
         Properties = new(Names, Conditions, Analysis, Normalizations, AnnotationSignatures, MethodParts, Functions, Dispatchers, MutableInvariants, StaticState);
         Methods = new(Names, Analysis, Contracts, AnnotationSignatures, ParameterLists, MethodParts, Functions, Dispatchers);
         Chains = new(framework, Sources, Defaults);
         Redeclarations = new(framework, Sources, Excluded, Names, Catalog, Types, Recovery, ParameterLists, MethodParts, Chains);
-        Constructors = new(Sources, Names, Types, Hoister, Defaults, Recovery, InvariantClauses, MutableInvariants, Contracts, Normalizations, ParameterLists, InitializerConstructors, Statements, MethodParts, Chains, Redeclarations);
+        Constructors = new(Sources, Names, Types, Hoister, Defaults, Recovery, InvariantClauses, MutableInvariants, Contracts, Normalizations, ParameterLists, InitializerConstructors, Statements, MethodParts, Chains, Redeclarations, FieldDeclarations);
         GeneratedDeclarations = new(framework, Externals, Excluded, Names, Catalog, Analysis, Types, Recovery, Dependencies, Contracts, Sequences, MethodParts, CatalogClauses);
         ExternalDeclarations = new(framework, Externals, Names, Members, Types, FileList, GeneratedDeclarations);
         FrameworkTypes = new(framework, Names, GeneratedDeclarations);

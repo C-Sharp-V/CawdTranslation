@@ -58,4 +58,22 @@ internal sealed class FieldDeclarationWriter(DafnyNames names, TypeWriter types)
         writeValue?.Invoke(writer);
         writer.WriteLine();
     }
+
+    /// <summary>
+    /// Writes the variable of an initializer that is only evaluated: <c>var _</c>, with the type of the field if Dafny cannot infer it from a value that is <see langword="null"/>.
+    /// </summary>
+    /// <param name="writer">The writer.</param>
+    /// <param name="field">The field.</param>
+    /// <param name="counterpart">The counterpart of the variable.</param>
+    /// <exception cref="UnsupportedException">The type of the field is not supported.</exception>
+    public void WriteDiscard(DafnyWriter writer, InstanceField field, Counterpart counterpart)
+    {
+        writer.WriteText("var _", counterpart);
+
+        if (field.Type.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T || (TypeRules.IsExternalValueType(field.Type) && field.Type.NullableAnnotation == NullableAnnotation.Annotated))
+        {
+            writer.WriteText(": ", counterpart);
+            types.WriteType(writer, field.Type, counterpart, field.Identifier.GetLocation());
+        }
+    }
 }

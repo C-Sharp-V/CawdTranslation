@@ -1314,7 +1314,7 @@ function {:axiom} <<#stateFunction>>(): <<#stateName>>
 
 Here `<<#stateName>>` is the hash of the class with the `z_` prefix, and `<<#stateFunction>>` is the same hash with the `s_` prefix.
 
-*staticFields*: each static field is translated as an instance field (see the [Fields](#fields) section): `var` for a field, and `const` for a `readonly` field, without the initializer. The backing field of a static auto-property is translated the same way (see the [Auto-Properties](#auto-properties) section). A static field whose type cannot be `null` must have an initializer.
+*staticFields*: each static field is translated as an instance field (see the [Fields](#fields) section): `var` for a field, and `const` for a `readonly` field, without the initializer unless the value of the field is known (see the [Known Static Values](#known-static-values) section). The backing field of a static auto-property is translated the same way (see the [Auto-Properties](#auto-properties) section). A static field whose type cannot be `null` must have an initializer.
 
 A generic class must not have static fields, other than `const` fields, nor static auto-properties. In C#, each closed type, such as `Box<int>` or `Box<string>`, has its own static fields.
 
@@ -1352,7 +1352,7 @@ A static property cannot be `virtual`, `override` or `abstract`. The `get` acces
 
 #### Static Initialization
 
-C# runs the initializers of static fields and the static constructor of a class once, before the first use of the class, at a time that the code doesn't control. The translated code has no corresponding point. For this reason, Dafny knows nothing of the initial values of static fields, beyond their types: no code assumes that the static constructor has run, or has not run. The only exception is a `static readonly` field of type `mpq_t` or `mpz_t` whose initializer is a constant of the model (see the [Exact Rational Static Fields](#exact-rational-static-fields) section).
+C# runs the initializers of static fields and the static constructor of a class once, before the first use of the class, at a time that the code doesn't control. The translated code has no corresponding point. For this reason, Dafny knows nothing of the initial values of static fields, beyond their types: no code assumes that the static constructor has run, or has not run. The only exception is a `readonly` static field whose value is known (see the [Known Static Values](#known-static-values) section).
 
 To verify the initialization code nonetheless, a class that has static fields or static auto-properties with an initializer, or a static constructor, gets a static initializer method, written after the class in its `DafnyFile`. This method is never called:
 
@@ -1369,7 +1369,7 @@ Here `<<#initializerName>>` is the hash of the class with the `a_` prefix.
 
 *initialization*: for each static field and each backing field of a static auto-property, in the order of declaration, with the order of the parts for a partial class (see the [Partial Classes and Interfaces](#partial-classes-and-interfaces) section):
 + For a field that is not `readonly`, with an initializer: `<<#stateFunction>>().<<#field>> := <<initializer>>;`. Without an initializer, if the field has a default value: `<<#stateFunction>>().<<#field>> := <<default>>;`.
-+ For a `readonly` field with an initializer: `var _ := <<initializer>>;`. A `const` field cannot be assigned, so the initializer is only evaluated, and verified.
++ For a `readonly` field with an initializer: `var _ := <<initializer>>;`. A `const` field cannot be assigned, so the initializer is only evaluated, and verified. If the type of the field is a nullable value type, or `mpq_t?` or `mpz_t?`, the variable is declared with this type, as in `var _: Nullable<int32> := NoValue;`: Dafny cannot infer it from a value that is `null`. The same applies in a constructor to an initializer that is only evaluated.
 
 *body*: the body of the static constructor, translated as the body of a method, except that an assignment of a `readonly` static field, `<<target>> = <<value>>;`, is translated to `var _ := <<value>>;`. A static constructor has the pattern `static <<name>>() { <<body>> }` or `static <<name>>() => <<expressionBody>>;`, converted as for a constructor (see the [Constructors](#constructors) section). If the class has no static constructor, *body* is empty.
 
@@ -1378,6 +1378,42 @@ A static initializer method cannot throw: an exception that would leave it is tr
 The following is informative. The static constructor sees the values that *initialization* assigns to fields that are not `readonly`, as in C#, but not the values of `readonly` fields, which are unknown. This only makes the verification of the static constructor less precise.
 
 Counterparts (see the [Token Mapping](#token-mapping) section): the tokens of the method outside *initialization* and *body* have the name of the static constructor as their counterpart, or the class name if there is none. Each statement of *initialization* has the initializer as its counterpart, or the field name for a default value, except for the translated initializer itself, which follows the usual rules.
+
+#### Known Static Values
+
+The value of a `readonly` static field, or of a static auto-property without a `set` accessor, is known if the field has an initializer that satisfies the three conditions below. The field is then translated to a `const` field of the static state with its value, whatever its type:
+
+```text
+const <<#name>>: <<type>> := <<initializer>>
+```
+
+so that the value is known wherever the field is read, including in a condition of a contract. For example, after `static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(1);`, Dafny knows that `PollInterval` is positive. A precondition of *initializer* that Dafny cannot prove is reported on the field, as well as in the static initializer method.
+
+The conditions are:
++ The initializer is exact: it satisfies the rules of the computed expression of a lambda (see the [Lambda Expression](#lambda-expression) section), it creates no delegate, and no part of it is hoisted. It can therefore call state-free pure methods and framework functions that read no mutable state, and read other `readonly` static fields. The creation of an object or of an array is not exact, except that of `mpq_t` and `mpz_t`, which are translated to numbers.
++ The field is safe: no code can read it before it is set. The other `readonly` static fields that the initializer reads, directly or in the methods that it calls, are safe too, whether or not their value is known.
++ The value doesn't depend on itself, including through the contracts of the methods that it calls, and through the initializers of the fields that these read: Dafny rejects such a constant.
+
+A static field is safe if its type has no static constructor, and if none of the following initializers can lead to code that reads the field: its own initializer, those of the static members declared before it in the same part of the type, and all those of the other parts, since C# doesn't define the order of the parts. A field without an initializer is safe if its type has no static constructor. Any member can have such an initializer, including an event.
+
+An initializer leads to the code of the methods, accessors, operators and constructors that it uses, with the initializers of the instance members and the constructors of the base classes, and to that of the members that these use, directly or indirectly. The use of another type leads to the initializers of all its static members and to its static constructor. An initializer that leads to code that is not known is treated as if it read the field. This is the case of:
++ A call that a derived class, or a type that implements an interface, can replace.
++ The invocation of a delegate. The creation of a delegate runs none of its code, and leads to nothing.
++ The use of a member without a source, if its receiver, an argument or a type argument is neither a constant nor a value of an inert type: `string`, `mpq_t`, `mpz_t`, an enum, a structure without a source whose type arguments are inert types, or an array of inert types. The elements added by the initializer of a new collection have the same condition. A concatenation or an interpolation of strings calls the `ToString` method of its operands, and has this condition too.
++ The creation of an instance of a class that derives from a class without a source, other than `object`.
++ Any statement or expression that this check doesn't list, such as `foreach`, `using`, `lock`, `await` or `with`. `InitializationPath` has the list of those that it follows.
+
+The following is informative. In C#, code that runs during the initialization of a class can read a static field that is not set yet, and gets its default value:
+
+```csharp
+static readonly int Count = Compute();
+static readonly TimeSpan Interval = TimeSpan.FromMilliseconds(1);
+static int Compute() => Interval > TimeSpan.Zero ? 1 : 0;
+```
+
+`Count` is 0, and Dafny would prove that it is 1 if the value of `Interval` was known. When a field is safe, any code that reads it runs after the initialization has set it, or in another thread that waits for it. An initializer that throws an exception makes the class unusable, so no code reads its fields. This is a trusted assumption: a member without a source, when it is given only values of inert types, doesn't call the code of the compilations, for example through a handler registered earlier, or by reflection.
+
+The value of the other fields is unknown, even when the constructor of the object that they contain has postconditions.
 
 ### Contracts
 
@@ -4812,16 +4848,6 @@ A member that the framework doesn't declare is not supported (`RationalMember`),
 + A `using` declaration or statement whose resource has one of these types is translated without the `try` statement and the disposal of the [Using Statement](#using-statement) section: a declaration is translated as a local variable declaration, followed by the rest of the block, and `using (<<resource>>) <<body>>` is translated to the body, in a block, preceded by the evaluation of *resource* into a temporary variable if it contains a hoisted part.
 
 The following is informative. This is a trusted assumption: the code must not use an instance after its disposal, which the translation doesn't check. MpfrDotNet throws `ObjectDisposedException` in this case, and its finalizers release the native memory of the temporaries that an expression creates.
-
-#### Exact Rational Static Fields
-
-A `static readonly` field of type `mpq_t` or `mpz_t` of a class without a static constructor, whose initializer is a constant of the model, is translated to a `const` field of the static state with its value (see the [Static State](#static-state) section):
-
-```text
-const <<#name>>: <<type>> := <<initializer>>
-```
-
-so that its value is known wherever the field is read, such as `Money.Cent` in a condition. A constant of the model is a constant, or a creation, an operator, a conversion or a call of a static framework function that reads no mutable state, whose arguments and operands are constants of the model, such as `new(1, 100UL)`, `new("1/10")` or `mpz_t.Ten`. An initializer that reads a field is not a constant of the model: C# reads a field whose initializer has not run yet as `null`. The other static fields follow the [Static Initialization](#static-initialization) section, and their value is unknown.
 
 ## Future Features
 

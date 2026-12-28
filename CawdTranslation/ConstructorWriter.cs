@@ -31,7 +31,8 @@ using Microsoft.CodeAnalysis.Operations;
 /// <param name="methodParts">Translates the parts of methods: type parameters, return values and bodies, with the methods of the local functions that they declare.</param>
 /// <param name="chains">Finds the constructors that a constructor calls, and the assignments of their first phase.</param>
 /// <param name="redeclarations">Translates the members that classes inherit from the classes of the framework without body, which they redeclare.</param>
-internal sealed class ConstructorWriter(SourceCompilations sources, DafnyNames names, TypeWriter types, ValueHoister hoister, DefaultValues defaults, ErrorRecovery recovery, InvariantWriter invariantClauses, MutableInvariantWriter mutableInvariants, ContractWriter contracts, NormalizationWriter normalizations, ParameterWriter parameterLists, InitializerConstructors initializerConstructors, StatementWriter statements, MethodPartWriter methodParts, ConstructorChains chains, RedeclarationWriter redeclarations)
+/// <param name="fieldDeclarations">Translates the declarations of fields and of the backing fields of auto-properties.</param>
+internal sealed class ConstructorWriter(SourceCompilations sources, DafnyNames names, TypeWriter types, ValueHoister hoister, DefaultValues defaults, ErrorRecovery recovery, InvariantWriter invariantClauses, MutableInvariantWriter mutableInvariants, ContractWriter contracts, NormalizationWriter normalizations, ParameterWriter parameterLists, InitializerConstructors initializerConstructors, StatementWriter statements, MethodPartWriter methodParts, ConstructorChains chains, RedeclarationWriter redeclarations, FieldDeclarationWriter fieldDeclarations)
 {
     /// <summary>
     /// Writes the Dafny constructor of a C# constructor, or the initializer constructor of a C# constructor and members of object initializers, which gets their values.
@@ -390,7 +391,7 @@ internal sealed class ConstructorWriter(SourceCompilations sources, DafnyNames n
         foreach (InstanceField Field in FieldList.Where(p => p.Member is not IParameterSymbol))
         {
             if (Field.Initializer is EqualsValueClauseSyntax Initializer)
-                WriteInitializer(writer, Initializer, initSet.Contains(Field.Member) ? "var _" : names.GetFieldName(Field.Member));
+                WriteInitializer(writer, Field, Initializer, isEvaluatedOnly: initSet.Contains(Field.Member));
             else if (Field.IsReadOnly && !PhaseOneSet.Contains(Field.Member) && !initSet.Contains(Field.Member) && defaults.HasDefault(Field.Type))
                 WriteDefaultAssignment(writer, Field);
         }
@@ -403,16 +404,24 @@ internal sealed class ConstructorWriter(SourceCompilations sources, DafnyNames n
                 WritePhaseOneAssignment(writer, new(Field, Value: null, Captured, Field.Identifier, Field.Identifier.Parent ?? primary));
     }
 
-    private void WriteInitializer(DafnyWriter writer, EqualsValueClauseSyntax initializer, string target)
+    private void WriteInitializer(DafnyWriter writer, InstanceField field, EqualsValueClauseSyntax initializer, bool isEvaluatedOnly)
     {
         Counterpart InitializerCounterpart = Counterpart.Of(initializer);
         DafnyWriter Value = hoister.TranslateExpression(initializer.Value);
 
-        writer.Write(target, InitializerCounterpart);
+        WriteTarget(writer, field, InitializerCounterpart, isEvaluatedOnly);
         writer.WriteText(" := ", InitializerCounterpart);
         writer.Append(Value);
         writer.Write(";", InitializerCounterpart);
         writer.WriteLine();
+    }
+
+    private void WriteTarget(DafnyWriter writer, InstanceField field, Counterpart counterpart, bool isEvaluatedOnly)
+    {
+        if (isEvaluatedOnly)
+            fieldDeclarations.WriteDiscard(writer, field, counterpart);
+        else
+            writer.Write(names.GetFieldName(field.Member), counterpart);
     }
 
     // The parameters of the next constructor are declared as variables, with the arguments of the initializer of the current one: the values of named
@@ -464,7 +473,7 @@ internal sealed class ConstructorWriter(SourceCompilations sources, DafnyNames n
         WriteAssignedValue(Assigned, assignment);
         contracts.WriteBypassedAsserts(writer, assignment.Field.Member, Assigned);
         normalizations.WriteNormalizedValue(Value, assignment.Field.Member, p => p.Append(Assigned));
-        writer.Write(isEvaluatedOnly ? "var _" : names.GetFieldName(assignment.Field.Member), Counterpart.Of(assignment.Target));
+        WriteTarget(writer, assignment.Field, Counterpart.Of(assignment.Target), isEvaluatedOnly);
         writer.WriteText(" := ", StatementCounterpart);
         writer.Append(Value);
         writer.Write(";", StatementCounterpart);
