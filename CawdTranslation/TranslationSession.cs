@@ -69,11 +69,12 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
         Normalizations = new(Sources, Analysis, State, this);
         AnnotationSignatures = new(framework, Members, Analysis, Conversions, Contracts);
         ParameterLists = new(Names, Analysis, Types, Sequences);
-        ArgumentLists = new(Analysis, Types, Hoister, Conversions, Recovery, State, Sequences, this);
+        CopiedSequences = new(Analysis, Conversions, Recovery, Sequences, this);
+        ArgumentLists = new(Analysis, Types, Hoister, Conversions, Recovery, State, Sequences, CopiedSequences, this);
         ExternalValues = new(framework, Types);
         MethodCalls = new(Names, Members, Analysis, Types, Hoister, Parts, ReferenceCalls, Nullables, Arrays, Captures, Fields, AnnotationSignatures, ArgumentLists, MutableInvariants, this);
         Targets = new(Names, Members, Analysis, Boxed, Hoister, Parts, Arrays, Fields, AnnotationSignatures, ArgumentLists, Contracts, MutableInvariants, this);
-        Collections = new(framework, Names, Members, Analysis, Types, Hoister, Conversions, Parts, Recovery, Dependencies, Sequences, Arrays, Spans, ArgumentLists, this);
+        Collections = new(framework, Names, Members, Analysis, Types, Hoister, Parts, Dependencies, Sequences, CopiedSequences, Arrays, Spans, ArgumentLists, this);
         InitializerConstructors = new(Sources, Excluded, Defaults);
         ObjectInitializers = new(Sources, Excluded, Names, Members, Analysis, Types, Hoister, Defaults, Parts, Dependencies, Normalizations, ArgumentLists, MethodCalls, Targets, Collections, InitializerConstructors, this);
         Invocations = new(framework, Sources, Externals, Names, Members, Analysis, Types, Hoister, Defaults, Parts, Equalities, Dependencies, ReferenceCalls, Tasks, Operators, Nullables, FrozenCollections, ArgumentLists, ExternalValues, MethodCalls, Collections, ObjectInitializers, this);
@@ -174,6 +175,7 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
     private readonly FunctionWriter Functions;
     private readonly DispatcherWriter Dispatchers;
     private readonly FieldDeclarationWriter FieldDeclarations;
+    private readonly CopiedSequenceWriter CopiedSequences;
     private readonly StaticStateWriter StaticState;
     private readonly PropertyWriter Properties;
     private readonly MethodWriter Methods;

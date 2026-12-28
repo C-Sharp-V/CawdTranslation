@@ -85,6 +85,8 @@ internal sealed class ParameterWriter(DafnyNames names, MethodAnalysis analysis,
         // A sequence parameter is the sequence of its argument, evaluated at the call.
         if (analysis.IsSequenceParameter(parameter) && type is INamedTypeSymbol { TypeArguments: [ITypeSymbol ElementType] })
             sequences.WriteSequenceParameterType(writer, ElementType, TypeCounterpart, DeclarationRules.GetLocation(parameter));
+        else if (MethodAnalysis.IsCopiedSequenceParameter(parameter) && type is INamedTypeSymbol { TypeArguments: [ITypeSymbol CopiedType] })
+            types.WriteSequenceType(writer, CopiedType, TypeCounterpart, DeclarationRules.GetLocation(parameter));
         else
             types.WriteType(writer, type, TypeCounterpart, DeclarationRules.GetLocation(parameter));
     }

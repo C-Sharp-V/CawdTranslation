@@ -329,6 +329,24 @@ internal sealed partial class MethodAnalysis
            (Type.NullableAnnotation == NullableAnnotation.NotAnnotated || excluded.IsGeneratedMember(parameter.ContainingSymbol));
 
     /// <summary>
+    /// Gets whether a parameter is a copied sequence parameter: that of <c>List&lt;T&gt;.AddRange</c>, which reads all the elements of its argument before it returns.
+    /// </summary>
+    /// <param name="parameter">The parameter.</param>
+    /// <returns><see langword="true"/> if the parameter is a copied sequence parameter; otherwise, <see langword="false"/>.</returns>
+    public static bool IsCopiedSequenceParameter(IParameterSymbol parameter)
+        => parameter.ContainingSymbol is IMethodSymbol { Name: "AddRange", IsStatic: false } Method &&
+           IsList(Method.ContainingType) &&
+           parameter.Type.OriginalDefinition.SpecialType == SpecialType.System_Collections_Generic_IEnumerable_T;
+
+    /// <summary>
+    /// Gets whether a type is <c>System.Collections.Generic.List&lt;T&gt;</c>.
+    /// </summary>
+    /// <param name="type">The type.</param>
+    /// <returns><see langword="true"/> if the type is a list; otherwise, <see langword="false"/>.</returns>
+    public static bool IsList(INamedTypeSymbol type)
+        => type is { Name: "List", Arity: 1, ContainingType: null, DeclaringSyntaxReferences.IsEmpty: true } && type.ContainingNamespace.ToDisplayString() == "System.Collections.Generic";
+
+    /// <summary>
     /// Gets whether an operation is a reference to a sequence parameter, after its implicit conversion and its null check if any.
     /// </summary>
     /// <param name="operation">The operation.</param>

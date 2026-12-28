@@ -4345,7 +4345,7 @@ A boxed variable cannot be passed as an `out` or `ref` argument, and a pattern v
 
 ##### Method Groups
 
-A method group converted to a closure type, `<<receiver>>.<<name>>` or `<<name>>`, gives a closure whose `Invoke` method calls the method with the parameters of `Invoke`, and assigns its result to *result* when `Invoke` returns a value:
+A method group converted to a closure type, `<<receiver>>.<<name>>` or `<<name>>`, gives a closure whose `Invoke` method calls the method with the parameters of `Invoke`, and assigns its result to *result* when `Invoke` returns a value. A method with a sequence parameter or a copied sequence parameter (see the [Sequence Parameters](#sequence-parameters) and [Copied Sequences](#copied-sequences) sections) is not supported:
 
 ```text
 result := Receiver.<<#method>>(<<#arg1>>, ..., <<#argM>>);
@@ -4402,7 +4402,7 @@ A chain is a call of one of the following methods on a source. Its sequence is g
 | `Take(<<n>>)` | `<<s>>[..LinqClamp(<<n>>, \|<<s>>\|)]` |
 | `Reverse()` | `LinqReverse(<<s>>)` |
 
-A chain must be consumed in the expression where it is written: it must be the source of another chain, the source of a query, the source of a materialization, the source of a spread element (see the [Spread Elements](#spread-elements) section), the collection of a `foreach` statement, or the argument of a sequence parameter (see the [Sequence Parameters](#sequence-parameters) section). A chain that is stored, passed as another argument or returned, as a value of type `IEnumerable<T>`, is not supported. The overloads of `Select` and `Where` whose lambda takes the index of the element are not supported.
+A chain must be consumed in the expression where it is written: it must be the source of another chain, the source of a query, the source of a materialization, the source of a spread element (see the [Spread Elements](#spread-elements) section), the collection of a `foreach` statement, the argument of a sequence parameter (see the [Sequence Parameters](#sequence-parameters) section), or the argument of `List<T>.AddRange` (see the [Copied Sequences](#copied-sequences) section). A chain that is stored, passed as another argument or returned, as a value of type `IEnumerable<T>`, is not supported. The overloads of `Select` and `Where` whose lambda takes the index of the element are not supported.
 
 A query is a call of one of the following methods on a source, translated to an expression of the type of its result, where *eq(a, b)* is the translation of `<<a>> == <<b>>` for the element type, as specified in the [Binary Operators](#binary-operators) section, which must be supported, as `EqualityComparer<T>.Default` compares them in C#:
 
@@ -4573,7 +4573,25 @@ At a call, the argument of a sequence parameter, or the receiver of a member of 
 The following is informative:
 + In C#, the method enumerates the argument while it runs, and can stop before the end, as `All` does at the first element that doesn't match. The translation computes all the elements before the call. Both give the same result under the rules above: the elements of the source cannot change during the call, and computing an element has no effect and cannot throw, since the lambdas of the chain read no mutable state (see the [Lambda Expression](#lambda-expression) section). The number of times C# calls these lambdas, and their order, cannot be observed.
 + Without these rules, the evaluation at the call would be unsound: a method that modifies an array would not see the change in a chain on that array, and a sequence produced without end, which C# can stop early, would have no translation (see the [Iterators and Lazy Sequences](#iterators-and-lazy-sequences) section).
-+ Parameters of type `IEnumerable<T>?`, of the other enumeration interfaces, such as `IReadOnlyCollection<T>` or `IReadOnlyList<T>`, of lambdas, and of the members of the framework that take an `IEnumerable<T>`, such as `string.Join` or a constructor of `HashSet<T>`, are not sequence parameters, and are not supported.
++ Parameters of type `IEnumerable<T>?`, of the other enumeration interfaces, such as `IReadOnlyCollection<T>` or `IReadOnlyList<T>`, of lambdas, and of the members of the framework that take an `IEnumerable<T>`, such as `string.Join` or a constructor of `HashSet<T>`, are not sequence parameters, and are not supported. The exception is `List<T>.AddRange` (see the [Copied Sequences](#copied-sequences) section).
+
+##### Copied Sequences
+
+The method `AddRange` of `System.Collections.Generic.List<T>` reads all the elements of its argument before it returns. Its parameter is a copied sequence parameter, translated as a parameter of type `seq<<<elementType>>>`, and its argument is translated to the sequence of the elements of the argument at the time of the call. Unlike the argument of a sequence parameter (see the [Sequence Parameters](#sequence-parameters) section), it can read mutable state. It must be one of the following, and its implicit conversion to `IEnumerable<T>` is not translated:
++ An expression of an array type, a framework collection, a LINQ chain, or a sequence parameter of the calling member, translated to its sequence (see the [LINQ](#linq) section). The type of its elements must be `T`, or convert to `T` by a reference conversion to a base that it follows. The list itself is accepted: `list.AddRange(list)` adds a copy of its elements.
++ A collection expression, translated to `<<part1>> + ... + <<partN>>`, or to `[]` if it is empty, where the parts are those of the [Spread Elements](#spread-elements) section, with the same rules. No collection is created.
+
+The literal `null` and any other argument, such as the result of an iterator, are not supported. If the type of the argument can be `null`, as in `list.AddRange(items!)`, Dafny must prove that it is not.
+
+.NET evaluates a chain while it adds the elements, and throws `InvalidOperationException` if the chain enumerates the list that changes. The following rules apply to a chain:
++ A lambda of the chain that reads mutable state or has effects is not supported, since it could see the elements already added.
++ The sources of the chain are its first source and the arguments of `Concat`, through the nested chains. A source is known to be another object than the list if it is an array, reads no mutable state, is the result of a materialization or the creation of a list, is a `List<U>` where *U* and `T` contain no type parameter and differ by more than the names of tuple elements, or is another class or structure of the namespaces `System.Collections.Generic`, `System.Collections.Immutable` and `System.Collections.Concurrent`.
++ For any other source whose type is `List<T>` or a class derived from it, the argument is `(assert <<list>> != <<source>>; <<sequence>>)`, with an assertion for each such source, so that Dafny must prove that it is not the list. The call is not supported if the list or the chain contains a part that is hoisted (see the [Order of Evaluation](#order-of-evaluation) section), since they are written twice: the part can be assigned to a variable first.
++ Any other source, such as an `IReadOnlyList<T>` or a `ReadOnlyCollection<T>`, can be a view of the list, and is not supported.
+
+The following is informative:
++ As for `Add`, the number of elements of the list is assumed to remain in the range of `int`.
++ As a call of any method, `AddRange` can modify every object for Dafny, which forgets the elements of the other lists and arrays (see the [Frame](#frame) section).
 
 #### Patterns
 
@@ -5108,7 +5126,7 @@ This section is informative only. It lists the unsupported features of the table
 | 2015 | `UnsupportedParameterModifier` | A parameter modifier that is not supported, such as `scoped` on a parameter that is not a span, `params` on a type that is not an array or `ReadOnlySpan<T>`, an `out` or `ref` parameter of a constructor, or a modifier on a primary constructor or lambda parameter | [Parameters](#parameters), [Primary Constructors](#primary-constructors), [Lambda Expression](#lambda-expression) |
 | 2016 | `ParameterAssignment` | An assignment of a parameter that is neither `ref` nor `out` | [Parameters](#parameters) |
 | 2017 | `LocalFunctionCapture` | A local function that uses a variable it cannot capture, or assigns a captured variable | [Local Function Statement](#local-function-statement) |
-| 2018 | `MethodGroupConversion` | A method group converted to a `Func` type, other than that of a framework function that reads no mutable state, or to a closure type when the method doesn't return the type that the delegate returns, has `out` or `ref` parameters or type parameters, or is a local function, an extension member or a method of a structure | [Local Function Statement](#local-function-statement), [Function Types](#function-types), [Method Groups](#method-groups) |
+| 2018 | `MethodGroupConversion` | A method group converted to a `Func` type, other than that of a framework function that reads no mutable state, or to a closure type when the method doesn't return the type that the delegate returns, has `out` or `ref` parameters, type parameters or a sequence parameter, or is a local function, an extension member or a method of a structure | [Local Function Statement](#local-function-statement), [Function Types](#function-types), [Method Groups](#method-groups) |
 | 2019 | `UserDefinedOperator` | A user-defined operator or conversion, declared or used, other than an operator of a framework type that the framework declares as a framework function, or the equality of a generated or unverified record | [Generated Code](#generated-code), [Structure Equality](#structure-equality), [Class](#class), [Binary Operators](#binary-operators) |
 | 2020 | `EventDeclaration` | An event, declared or used | [Function Types](#function-types) |
 | 2021 | `Finalizer` | A finalizer | [Class](#class) |
@@ -5200,7 +5218,7 @@ This section is informative only. It lists the unsupported features of the table
 | 5027 | `RecordGeneratedMemberCall` | A call of a member generated for a record and not translated, such as `ToString()` | [Records](#records) |
 | 5028 | `TypeParameterReceiver` | A member accessed on a type parameter value through a type that is not one of its bounds | [Call](#call), [Field Access](#field-access) |
 | 5029 | `NullCoalescingOperand` | `??` with a left operand of a type that is not supported | [Null-Coalescing Operator](#null-coalescing-operator) |
-| 5030 | `UnsupportedLinqCall` | A LINQ method or overload that is not listed, a chain that is not consumed in the expression where it is written, a source that is not an array, a framework collection, a chain or a sequence parameter, a stateful LINQ call that is not supported, a sequence parameter used other than as a source, or the argument of a sequence parameter that reads mutable state | [LINQ](#linq), [LINQ Calls With Effects](#linq-calls-with-effects), [Sequence Parameters](#sequence-parameters) |
+| 5030 | `UnsupportedLinqCall` | A LINQ method or overload that is not listed, a chain that is not consumed in the expression where it is written, a source that is not an array, a framework collection, a chain or a sequence parameter, a stateful LINQ call that is not supported, a sequence parameter used other than as a source, the argument of a sequence parameter that reads mutable state, or an argument of `List<T>.AddRange` that is not supported | [LINQ](#linq), [LINQ Calls With Effects](#linq-calls-with-effects), [Sequence Parameters](#sequence-parameters), [Copied Sequences](#copied-sequences) |
 | 5031 | `ThrowingClosure` | A lambda converted to a closure type whose body can throw, or a method group converted to a closure type whose method can throw | [Closures](#closures) |
 | 5032 | `UnsupportedCapture` | A local variable that must be boxed and has no initializer, is passed as an `out` or `ref` argument, or is a pattern, iteration, `catch` or `using` variable, or a lambda converted to a closure type that declares or calls a local function | [Lambdas](#lambdas) |
 

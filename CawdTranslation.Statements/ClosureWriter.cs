@@ -440,6 +440,10 @@ internal sealed class ClosureWriter(SourceCompilations sources, DafnyNames names
         if (!HasSameResult || Method.Parameters.Any(DeclarationRules.IsReferenceParameter) || !Method.TypeParameters.IsEmpty || Method.MethodKind == MethodKind.LocalFunction || Method.IsExtensionMethod || Method.ContainingType.IsExtension || Method.ContainingType.TypeKind == TypeKind.Struct)
             throw UnsupportedException.Create(UnsupportedCode.MethodGroupConversion, $"The method {Method.ToDisplayString()} is converted to {actionType.ToDisplayString()}, and returns another type than the delegate, has out or ref parameters or type parameters, or is a local function, an extension member or a method of a structure.", location);
 
+        // The delegate gives a collection, and the method takes the sequence of its elements at the call.
+        if (Method.Parameters.Any(p => analysis.IsSequenceParameter(p.OriginalDefinition) || MethodAnalysis.IsCopiedSequenceParameter(p)))
+            throw UnsupportedException.Create(UnsupportedCode.MethodGroupConversion, $"The method {Method.ToDisplayString()} is converted to {actionType.ToDisplayString()}, and has a sequence parameter.", location);
+
         IMethodSymbol Resolved = members.ResolveMember(Method, location);
 
         return analysis.CanThrow(Resolved)
