@@ -25,6 +25,7 @@ internal class StaticInitializationTest
     [TestCase("static readonly List<int> A = new() { 1, 2 }; public static readonly int F = 5;", "", TestName = "An earlier list with elements.")]
     [TestCase("static readonly List<int> A = [1, 2]; public static readonly int F = 5;", "", TestName = "An earlier collection expression.")]
     [TestCase("static readonly Item A = new(1) { Size = 2 }; public static readonly int F = 5;", "public sealed class Item(int size) { private readonly int Start = size; public int Size { get; set; } }", TestName = "An earlier object whose constructor is followed.")]
+    [TestCase("static readonly Item A = new(1); public static readonly int F = 5;", "public class Item { public Item(int size) { if (size < 0) throw new System.ArgumentOutOfRangeException(nameof(size)); } }", TestName = "An earlier object with an explicit constructor.")]
     [TestCase("static readonly Pair A = new(1); public static readonly int F = A.X;", "public sealed record Pair(int X);", TestName = "A property of an earlier record.")]
     [TestCase("static readonly int A = Loop(3); public static readonly int F = 5; static int Loop(int n) { int Result = 0; for (int i = 0; i < n; i++) Result += i; try { if (Result is > 3 or 1) return -Result; } catch { throw; } return Result; }", "", TestName = "An earlier method with statements.")]
     [TestCase("static readonly string A = \"a\" + int.MaxValue.ToString() + $\"b{1 + int.Parse(\"1\")}\"; public static readonly int F = 5;", "", TestName = "An earlier concatenation of values without a source.")]

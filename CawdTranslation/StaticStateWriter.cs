@@ -24,7 +24,8 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 /// <param name="functions">Translates the parts of the functions of pure getters and pure methods.</param>
 /// <param name="mutableInvariants">Translates the invariants over mutable state.</param>
 /// <param name="fieldDeclarations">Translates the declarations of fields and of the backing fields of auto-properties.</param>
-internal sealed class StaticStateWriter(DafnyNames names, MethodAnalysis analysis, TypeWriter types, ValueHoister hoister, DefaultValues defaults, FieldWriter fields, StaticInitialization initialization, MethodPartWriter methodParts, FunctionWriter functions, MutableInvariantWriter mutableInvariants, FieldDeclarationWriter fieldDeclarations)
+/// <param name="contracts">Translates the contracts.</param>
+internal sealed class StaticStateWriter(DafnyNames names, MethodAnalysis analysis, TypeWriter types, ValueHoister hoister, DefaultValues defaults, FieldWriter fields, StaticInitialization initialization, MethodPartWriter methodParts, FunctionWriter functions, MutableInvariantWriter mutableInvariants, FieldDeclarationWriter fieldDeclarations, ContractWriter contracts)
 {
     /// <summary>
     /// Writes the static state of a type: a trait with the static fields, and the function that returns its single instance.
@@ -67,9 +68,23 @@ internal sealed class StaticStateWriter(DafnyNames names, MethodAnalysis analysi
         writer.WriteLine();
         writer.WriteText("function {:axiom} ", nameCounterpart);
         writer.Write(names.GetTypeName(type, IdentifierKind.StaticStateFunction, location), nameCounterpart);
-        writer.WriteText("(): ", nameCounterpart);
+
+        List<(CreationFacts Facts, string Value)> FactList = [];
+
+        foreach (InstanceField Field in staticFields)
+            if (initialization.GetCreationFacts(type, Field) is CreationFacts Facts)
+                FactList.Add((Facts, $"{ContractConditions.ResultKeyword}.{names.GetFieldName(Field.Member)}"));
+
+        writer.WriteText(FactList.Count > 0 ? $"(): ({ContractConditions.ResultKeyword}: " : "(): ", nameCounterpart);
         writer.Write(StateName, nameCounterpart);
+
+        if (FactList.Count > 0)
+            writer.Write(")", nameCounterpart);
+
         writer.WriteLine();
+
+        foreach ((CreationFacts Facts, string Value) in FactList)
+            contracts.WriteCreationFacts(writer, Facts, Value);
     }
 
     // The value of a static readonly field that is known everywhere: := <<initializer>>.

@@ -65,7 +65,7 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
         InvariantClauses = new(Names, Invariants, Types, Recovery, State, TypeParameters, Captures, this);
         MutableInvariants = new(Sources, Names, Conditions, Analysis, Invariants, Types, State, TypeParameters, InvariantClauses);
         Fields = new(framework, Sources, Members, Names, Types, Hoister, Parts, Dependencies, State, Tuples, MutableInvariants, this);
-        Contracts = new(Names, Conditions, Analysis, Parts, Recovery, Dependencies, State, Fields, InvariantClauses, MutableInvariants, this);
+        Contracts = new(Names, Conditions, Analysis, Parts, Recovery, Dependencies, State, Fields, InvariantClauses, MutableInvariants, Types, this);
         Normalizations = new(Sources, Analysis, State, this);
         AnnotationSignatures = new(framework, Members, Analysis, Conversions, Contracts);
         ParameterLists = new(Names, Analysis, Types, Sequences);
@@ -88,7 +88,7 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
         Functions = new(Names, Conditions, Analysis, Types, State, Contracts, Guards, this);
         Dispatchers = new(Names, ParameterLists, MethodParts, Functions);
         FieldDeclarations = new(Names, Types);
-        StaticState = new(Names, Analysis, Types, Hoister, Defaults, Fields, new StaticInitialization(Sources, Conditions, Analysis), MethodParts, Functions, MutableInvariants, FieldDeclarations);
+        StaticState = new(Names, Analysis, Types, Hoister, Defaults, Fields, new StaticInitialization(Sources, Conditions, Analysis), MethodParts, Functions, MutableInvariants, FieldDeclarations, Contracts);
         Properties = new(Names, Conditions, Analysis, Normalizations, AnnotationSignatures, MethodParts, Functions, Dispatchers, MutableInvariants, StaticState);
         Methods = new(Names, Analysis, Contracts, AnnotationSignatures, ParameterLists, MethodParts, Functions, Dispatchers);
         Chains = new(framework, Sources, Defaults);

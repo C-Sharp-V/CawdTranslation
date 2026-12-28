@@ -42,9 +42,17 @@ internal sealed class InitializationPath(SourceCompilations sources, INamedTypeS
     public void Add(SyntaxNode node)
     {
         AddCode(node);
+        FollowPending();
+    }
 
-        while (PendingStack.Count > 0)
-            Follow(PendingStack.Pop());
+    /// <summary>
+    /// Adds the code that an expression runs.
+    /// </summary>
+    /// <param name="operation">The expression.</param>
+    public void Add(IOperation operation)
+    {
+        PendingStack.Push(operation);
+        FollowPending();
     }
 
     /// <summary>
@@ -63,6 +71,12 @@ internal sealed class InitializationPath(SourceCompilations sources, INamedTypeS
             PropertyDeclarationSyntax { Initializer: EqualsValueClauseSyntax Initializer } => [Initializer],
             _ => [],
         };
+
+    private void FollowPending()
+    {
+        while (PendingStack.Count > 0)
+            Follow(PendingStack.Pop());
+    }
 
     private void AddCode(SyntaxNode node)
     {
@@ -185,8 +199,8 @@ internal sealed class InitializationPath(SourceCompilations sources, INamedTypeS
 
     private bool TryFollowMethod(IMethodSymbol method, IOperation use)
     {
-        // The body of a local function is a part of the body that declares it.
-        if (method.MethodKind == MethodKind.LocalFunction)
+        // The body of a local function is a part of the body that declares it, and the constructor of object, which the others call implicitly, does nothing.
+        if (method.MethodKind == MethodKind.LocalFunction || method is { MethodKind: MethodKind.Constructor, ContainingType.SpecialType: SpecialType.System_Object })
             return true;
 
         IMethodSymbol Source = GetSource(method.ReducedFrom ?? method);
@@ -258,10 +272,10 @@ internal sealed class InitializationPath(SourceCompilations sources, INamedTypeS
             PendingStack.Push(Condition.Operation);
     }
 
-    // The first use of a type runs the initializers of all its static fields, and its static constructor.
+    // The first use of a type runs the initializers of all its static fields, and its static constructor. The translation of a member doesn't depend on them.
     private void AddStaticInitializers(INamedTypeSymbol used)
     {
-        if (used.Equals(type, SymbolEqualityComparer.Default) || !FollowedSet.Add(used))
+        if (conditions is not null || used.Equals(type, SymbolEqualityComparer.Default) || !FollowedSet.Add(used))
             return;
 
         foreach (EqualsValueClauseSyntax Initializer in DeclarationRules.GetDeclarations<TypeDeclarationSyntax>(used).SelectMany(p => GetInitializers(p, isStatic: true)))

@@ -1312,7 +1312,7 @@ trait <<#stateName>> extends object
 function {:axiom} <<#stateFunction>>(): <<#stateName>>
 ```
 
-Here `<<#stateName>>` is the hash of the class with the `z_` prefix, and `<<#stateFunction>>` is the same hash with the `s_` prefix.
+Here `<<#stateName>>` is the hash of the class with the `z_` prefix, and `<<#stateFunction>>` is the same hash with the `s_` prefix. The function has a contract if the class has static fields that contain objects whose state is partly known (see the [Created Static Objects](#created-static-objects) section).
 
 *staticFields*: each static field is translated as an instance field (see the [Fields](#fields) section): `var` for a field, and `const` for a `readonly` field, without the initializer unless the value of the field is known (see the [Known Static Values](#known-static-values) section). The backing field of a static auto-property is translated the same way (see the [Auto-Properties](#auto-properties) section). A static field whose type cannot be `null` must have an initializer.
 
@@ -1413,7 +1413,30 @@ static int Compute() => Interval > TimeSpan.Zero ? 1 : 0;
 
 `Count` is 0, and Dafny would prove that it is 1 if the value of `Interval` was known. When a field is safe, any code that reads it runs after the initialization has set it, or in another thread that waits for it. An initializer that throws an exception makes the class unusable, so no code reads its fields. This is a trusted assumption: a member without a source, when it is given only values of inert types, doesn't call the code of the compilations, for example through a handler registered earlier, or by reflection.
 
-The value of the other fields is unknown, even when the constructor of the object that they contain has postconditions.
+#### Created Static Objects
+
+A safe `readonly` static field whose initializer creates an object has no known value, but the postconditions of the constructor that remain true are known. The function of the static state then names its result, and has one `ensures` clause for each of these postconditions, in the order of the fields and of the tags:
+
+```text
+function {:axiom} <<#stateFunction>>(): (result: <<#stateName>>)
+    ensures <<arguments>>(<<precondition>>) ==> (<<postcondition>>)
+```
+
+*arguments* is `var <<#parameter>>: <<type>> := <<argument>>; ` for each parameter of the constructor that the conditions use. There is one `(<<precondition>>) ==> ` for each precondition of the constructor. The conditions are translated as in the contract of the constructor, with `result.<<#name>>` instead of `this`. For example, after `static readonly Date MinValue = new(1, 1, 1);`, Dafny knows that `MinValue.Year` is 1 if a postcondition of the constructor is `Year == year`.
+
+This applies if all the following is true:
++ The initializer is `new <<type>>(<<arguments>>)` or `new(<<arguments>>)`, without an object initializer, which could change what the constructor ensures. The created type is the type of the field, has a source and is not generic.
++ The field is safe, and so are the other `readonly` static fields that the initializer reads, directly or in the code that it leads to.
++ This code uses no static field of the type that declares the field. Otherwise, the proof of the constructor could rely on the clauses that it must establish.
++ All the preconditions of the constructor can be used. The clauses stop at the first postcondition that cannot be used, since the next ones can be well-formed only because of it.
+
+A condition can be used if it reads no mutable state, if neither it nor the methods that it calls use a static field, in their bodies or in their contracts, and if the arguments of the parameters that it uses are exact (see the [Known Static Values](#known-static-values) section) and use no static field either.
+
+The following is informative. The preconditions are proved by the static initializer method. They are repeated in each clause because a clause without them would be false for a creation that doesn't meet them: Dafny would then prove anything, including these preconditions.
+
+Counterparts (see the [Token Mapping](#token-mapping) section): the tokens of a clause outside *argument* have the `condition` attribute of a condition as their counterpart.
+
+The other static fields have an unknown value: Dafny knows their type only.
 
 ### Contracts
 
