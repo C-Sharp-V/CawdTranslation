@@ -68,7 +68,7 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
         Contracts = new(Names, Conditions, Analysis, Parts, Recovery, Dependencies, State, Fields, InvariantClauses, MutableInvariants, Types, this);
         Normalizations = new(Sources, Analysis, State, this);
         AnnotationSignatures = new(framework, Members, Analysis, Conversions, Contracts);
-        ParameterLists = new(Names, Analysis, Types, Sequences);
+        ParameterLists = new(Names, Analysis, Types);
         CopiedSequences = new(Analysis, Conversions, Recovery, Sequences, this);
         ArgumentLists = new(Analysis, Types, Hoister, Conversions, Recovery, State, Sequences, CopiedSequences, this);
         ExternalValues = new(framework, Types);
@@ -96,7 +96,7 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
         Chains = new(framework, Sources, Defaults);
         Redeclarations = new(framework, Sources, Excluded, Names, Catalog, Types, Recovery, ParameterLists, MethodParts, Chains);
         Constructors = new(Sources, Names, Types, Hoister, Defaults, Recovery, InvariantClauses, MutableInvariants, Contracts, Normalizations, ParameterLists, InitializerConstructors, Statements, MethodParts, Chains, Redeclarations, FieldDeclarations);
-        GeneratedDeclarations = new(framework, Externals, Excluded, Names, Catalog, Analysis, Types, Recovery, Dependencies, Contracts, Sequences, MethodParts, CatalogClauses);
+        GeneratedDeclarations = new(framework, Externals, Excluded, Names, Catalog, Analysis, Types, Recovery, Dependencies, Contracts, MethodParts, CatalogClauses);
         ExternalDeclarations = new(framework, Externals, Names, Members, Types, FileList, GeneratedDeclarations);
         FrameworkTypes = new(framework, Names, GeneratedDeclarations);
         ExtensionBlocks = new(Sources, Excluded, Members, Names, Analysis, Recovery, TypeParameters, Contracts, ParameterLists, MethodParts, Functions, Properties, GeneratedDeclarations);

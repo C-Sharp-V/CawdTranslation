@@ -54,7 +54,7 @@ internal sealed class FieldDeclarationWriter(DafnyNames names, TypeWriter types)
         writer.Write(names.GetFieldName(field.Member), NameCounterpart);
         writer.Write(":", NameCounterpart);
         writer.WriteSpace();
-        types.WriteType(writer, field.Type, TypeSyntax is null ? NameCounterpart : Counterpart.Of(TypeSyntax), NameLocation);
+        types.WriteVariableType(writer, field.Member, field.Type, TypeSyntax is null ? NameCounterpart : Counterpart.Of(TypeSyntax), NameLocation);
         writeValue?.Invoke(writer);
         writer.WriteLine();
     }

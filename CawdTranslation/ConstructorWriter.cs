@@ -51,7 +51,7 @@ internal sealed class ConstructorWriter(SourceCompilations sources, DafnyNames n
         List<ISymbol> InitMembers = initMembers ?? [];
         HashSet<ISymbol> InitSet = new(InitMembers, SymbolEqualityComparer.Default);
         string Id = InitializerConstructors.GetConstructorId(constructor, InitMembers);
-        List<(string Name, ITypeSymbol Type, Counterpart Counterpart)> InitParameterList = [.. InitMembers.Select(p => (names.GetName(IdentifierKind.Parameter, Identifiers.GetLocalId(Id, p.Name), p.Name, DeclarationRules.GetLocation(p)), DeclarationRules.GetMemberType(p), NameCounterpart))];
+        List<(string Name, ISymbol Variable, ITypeSymbol Type, Counterpart Counterpart)> InitParameterList = [.. InitMembers.Select(p => (names.GetName(IdentifierKind.Parameter, Identifiers.GetLocalId(Id, p.Name), p.Name, DeclarationRules.GetLocation(p)), p, DeclarationRules.GetMemberType(p), NameCounterpart))];
 
         CheckChainAssignments(Chain);
 

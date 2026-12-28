@@ -1127,7 +1127,7 @@ A class that is not a record can declare a primary constructor, with a parameter
 
 In C#, the parameters of a primary constructor are in scope in the whole declaration of the class. A parameter must not be the target of an assignment, an increment or a decrement, nor the argument of an `out` or `ref` parameter, anywhere in the class: otherwise the class is not supported. The uses of a parameter are translated as follows:
 + In *baseArguments* and in the initializers of fields and properties, which C# evaluates during the primary constructor, a parameter is translated as a parameter of the constructor.
-+ Anywhere else, such as in a method, an accessor, another constructor or a lambda, the parameter is captured. A captured parameter gives a `const` field in the trait of the class, `const <<#field>>: <<type>>`, where `<<#field>>` is the hash of the parameter, with the `f_` prefix, and *type* its type. The field is assigned from the parameter in the first phase of the primary constructor, before the initializers of the fields of the class: `<<#field>> := <<#parameter>>;`. Each use of the parameter outside the initializers is translated as an access to this field, `this.<<#field>>`.
++ Anywhere else, such as in a method, an accessor, another constructor or a lambda, the parameter is captured. A captured parameter gives a `const` field in the trait of the class, `const <<#field>>: <<type>>`, where `<<#field>>` is the hash of the parameter, with the `f_` prefix, and *type* its type, or `BoundedSeq<<<elementType>>>` for a sequence parameter (see the [Sequence Parameters](#sequence-parameters) section). The field is assigned from the parameter in the first phase of the primary constructor, before the initializers of the fields of the class: `<<#field>> := <<#parameter>>;`. Each use of the parameter outside the initializers is translated as an access to this field, `this.<<#field>>`.
 
 The following is informative. A parameter that is never assigned has the same value in every member, which is the value of a `readonly` field. As a `const` field, it keeps its value across calls (see the [Frame](#frame) section).
 
@@ -3513,7 +3513,7 @@ A local function can use the following variables of the containing member, or of
 
 A local function with the `static` modifier captures nothing. A local function that uses any other variable of the containing member, or that assigns a captured variable, is not supported. The captured variables of a local function also include those of the local functions it calls, so that it can pass them on.
 
-Each captured variable gives a parameter, in the order of declaration of the variables in the containing member. The parameter has the same hash as the variable, so that the body of the local function uses it unchanged.
+Each captured variable gives a parameter, in the order of declaration of the variables in the containing member. The parameter has the same hash as the variable, so that the body of the local function uses it unchanged, and the type of the variable, or `BoundedSeq<<<elementType>>>` for a sequence parameter (see the [Sequence Parameters](#sequence-parameters) section). A captured parameter of a primary constructor gives no parameter: it is a field of `this`, which the local function uses implicitly (see the [Primary Constructors](#primary-constructors) section).
 
 A call of a local function, `<<name>><<typeArguments>>(<<arguments>>)`, is translated as a call of the method (see the [Call](#call) and [Static Methods](#static-methods) sections), with the type parameters of the containing method and of the local functions that contain it, followed by *typeArguments*, and with the captured variables added after *arguments*, as the hashes of the variables. A local function converted to a delegate, as a method group, is not supported.
 
@@ -4397,8 +4397,10 @@ A lambda converted to a closure type has the *modifiers* and the *parameters* of
 
 The captured variables of a lambda are the variables declared outside the lambda that the lambda uses, directly or in a lambda or a local function that it contains, in the order of their declaration, followed by `this` if the lambda uses it, explicitly or implicitly:
 + `this` is held in the `Receiver` field, whose type is the type that contains the lambda, translated without `?`. In *body*, `this` is translated as `Receiver`, and the members of the containing type are accessed through it.
-+ A parameter, or a local variable that is initialized in its declaration and that is not the target of an assignment, an increment or a decrement after it, is copied: its field has its type, and its value is the variable.
++ A parameter, or a local variable that is initialized in its declaration and that is not the target of an assignment, an increment or a decrement after it, is copied: its field has its type, or the type `BoundedSeq<<<elementType>>>` for a sequence parameter (see the [Sequence Parameters](#sequence-parameters) section), and its value is the variable.
 + Another local variable is boxed (see below): its field has the type `Cell<<<type>>>`, and its value is the cell of the variable.
+
+A captured parameter of a primary constructor is not a captured variable of the lambda: it is a field of `this`, which the lambda uses implicitly (see the [Primary Constructors](#primary-constructors) section).
 
 The field of a captured variable has the hash of the variable as its name, so that *body* uses it unchanged.
 
@@ -4639,6 +4641,8 @@ The following is informative:
 + In C#, the method enumerates the argument while it runs, and can stop before the end, as `All` does at the first element that doesn't match. The translation computes all the elements before the call. Both give the same result under the rules above and those of read-only methods: the elements of the source cannot change during the call, and computing an element has no effect and cannot throw, since the lambdas of the chain read no mutable state (see the [Lambda Expression](#lambda-expression) section). The number of times C# calls these lambdas, and their order, cannot be observed.
 + Without these rules, the evaluation at the call would be unsound: a method that modifies an array while it enumerates its parameter would not see the change in a chain on that array, and a sequence produced without end, which C# can stop early, would have no translation (see the [Iterators and Lazy Sequences](#iterators-and-lazy-sequences) section).
 + Parameters of type `IEnumerable<T>?`, of the other enumeration interfaces, such as `IReadOnlyCollection<T>` or `IReadOnlyList<T>`, of lambdas, and of the members of the framework that take an `IEnumerable<T>`, such as `string.Join` or a constructor of `HashSet<T>`, are not sequence parameters, and are not supported. The exception is `List<T>.AddRange` (see the [Copied Sequences](#copied-sequences) section).
+
+A sequence parameter can be captured by a primary constructor, a lambda converted to a closure type or a local function, which keep its sequence (see the [Primary Constructors](#primary-constructors), [Closures](#closures) and [Local Function Statement](#local-function-statement) sections). The elements are those at the call, which is the same as in C#, since the argument reads no mutable state: a method that captures a sequence parameter in this way is not read-only.
 
 ##### Read-Only Methods
 

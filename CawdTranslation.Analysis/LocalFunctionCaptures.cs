@@ -47,7 +47,9 @@ internal sealed class LocalFunctionCaptures(SourceCompilations sources, MethodAn
 
         IOperation Body = GetLocalFunctionOperation(localFunction);
 
+        // A captured parameter of a primary constructor is a field of this.
         return Body.DescendantsAndSelf().Any(p => p is IInstanceReferenceOperation ||
+                                                  (p is IParameterReferenceOperation Parameter && DeclarationRules.IsCapturedParameterUse(Parameter)) ||
                                                   (p is IInvocationOperation { TargetMethod.MethodKind: MethodKind.LocalFunction } Call && UsesThis(Call.TargetMethod.OriginalDefinition, visitedSet)));
     }
 
@@ -61,7 +63,7 @@ internal sealed class LocalFunctionCaptures(SourceCompilations sources, MethodAn
             ISymbol? Variable = Operation switch
             {
                 ILocalReferenceOperation Local => Local.Local,
-                IParameterReferenceOperation Parameter => Parameter.Parameter,
+                IParameterReferenceOperation Parameter when !DeclarationRules.IsCapturedParameterUse(Parameter) => Parameter.Parameter,
                 _ => null,
             };
 

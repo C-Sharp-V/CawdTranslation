@@ -12,8 +12,7 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 /// <param name="names">The names of the translation.</param>
 /// <param name="analysis">The analysis of methods and expressions.</param>
 /// <param name="types">Writes the types.</param>
-/// <param name="sequences">Translates sequences and LINQ calls.</param>
-internal sealed class ParameterWriter(DafnyNames names, MethodAnalysis analysis, TypeWriter types, SequenceWriter sequences)
+internal sealed class ParameterWriter(DafnyNames names, MethodAnalysis analysis, TypeWriter types)
 {
     /// <summary>
     /// Writes the parameters of a method or a constructor, in parentheses. An <see langword="out"/> parameter is left out, and a <see langword="ref"/> parameter is written with the name of its incoming value (see the Reference Parameters section).
@@ -24,7 +23,7 @@ internal sealed class ParameterWriter(DafnyNames names, MethodAnalysis analysis,
     /// <param name="extraParameters">The parameters added after those of the method, such as the members of an initializer constructor, if any.</param>
     /// <param name="typeSource">The method whose parameter types are written instead of those of the method, such as the method that it implements, if any.</param>
     /// <exception cref="UnsupportedException">A parameter has a modifier that is not supported.</exception>
-    public void WriteParameters(DafnyWriter writer, IMethodSymbol method, ParameterListSyntax? syntax, List<(string Name, ITypeSymbol Type, Counterpart Counterpart)>? extraParameters = null, IMethodSymbol? typeSource = null)
+    public void WriteParameters(DafnyWriter writer, IMethodSymbol method, ParameterListSyntax? syntax, List<(string Name, ISymbol Variable, ITypeSymbol Type, Counterpart Counterpart)>? extraParameters = null, IMethodSymbol? typeSource = null)
     {
         Counterpart ListCounterpart = syntax is null ? CounterpartRules.CounterpartOf(method.ContainingType) : Counterpart.Of(syntax.OpenParenToken);
         bool IsFirst = true;
@@ -50,7 +49,7 @@ internal sealed class ParameterWriter(DafnyNames names, MethodAnalysis analysis,
             WriteParameter(writer, Parameter, syntax?.Parameters[i], typeSource?.Parameters[i].Type ?? Parameter.Type);
         }
 
-        foreach ((string Name, ITypeSymbol Type, Counterpart Counterpart) in extraParameters ?? [])
+        foreach ((string Name, ISymbol Variable, ITypeSymbol Type, Counterpart Counterpart) in extraParameters ?? [])
         {
             if (!IsFirst)
                 writer.WriteText(", ", Counterpart);
@@ -58,7 +57,7 @@ internal sealed class ParameterWriter(DafnyNames names, MethodAnalysis analysis,
             IsFirst = false;
             writer.Write(Name, Counterpart);
             writer.WriteText(": ", Counterpart);
-            types.WriteType(writer, Type, Counterpart, Location.None);
+            types.WriteVariableType(writer, Variable, Type, Counterpart, Location.None);
         }
 
         writer.Write(")", syntax is null ? ListCounterpart : Counterpart.Of(syntax.CloseParenToken));
@@ -84,7 +83,7 @@ internal sealed class ParameterWriter(DafnyNames names, MethodAnalysis analysis,
 
         // A sequence parameter is the sequence of its argument, evaluated at the call.
         if (analysis.IsSequenceParameter(parameter) && type is INamedTypeSymbol { TypeArguments: [ITypeSymbol ElementType] })
-            sequences.WriteSequenceParameterType(writer, ElementType, TypeCounterpart, DeclarationRules.GetLocation(parameter));
+            types.WriteSequenceParameterType(writer, ElementType, TypeCounterpart, DeclarationRules.GetLocation(parameter));
         else if (MethodAnalysis.IsCopiedSequenceParameter(parameter) && type is INamedTypeSymbol { TypeArguments: [ITypeSymbol CopiedType] })
             types.WriteSequenceType(writer, CopiedType, TypeCounterpart, DeclarationRules.GetLocation(parameter));
         else

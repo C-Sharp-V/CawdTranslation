@@ -18,25 +18,6 @@ internal sealed partial class SequenceWriter
     private bool IsBoundingArrays;
 
     /// <summary>
-    /// Writes the type of a sequence parameter, <c>BoundedSeq&lt;&lt;&lt;elementType&gt;&gt;&gt;</c>.
-    /// </summary>
-    /// <param name="writer">The writer.</param>
-    /// <param name="elementType">The type of the elements.</param>
-    /// <param name="counterpart">The counterpart of the tokens.</param>
-    /// <param name="location">The location for errors.</param>
-    /// <exception cref="UnsupportedException">The type of the elements is not supported.</exception>
-    /// <remarks>
-    /// BoundedSeq&lt;&lt;&lt;elementType&gt;&gt;&gt;: the length of the sequence of a collection is less than 2^31, as the result of its Elements function, so that Count() can be
-    /// converted to int32.
-    /// </remarks>
-    public void WriteSequenceParameterType(DafnyWriter writer, ITypeSymbol elementType, Counterpart counterpart, Location location)
-    {
-        writer.WriteText("BoundedSeq<", counterpart);
-        types.WriteType(writer, elementType, counterpart, location);
-        writer.Write(">", counterpart);
-    }
-
-    /// <summary>
     /// Creates the exception thrown for a use of a sequence parameter that is not a source.
     /// </summary>
     /// <param name="reference">The use of the parameter.</param>
@@ -137,11 +118,13 @@ internal sealed partial class SequenceWriter
         };
     }
 
-    // A sequence parameter used as a source is the sequence itself. Any other use is written by ValueWriter.WriteValue, which rejects it.
+    // A sequence parameter used as a source is the sequence itself, or the field that keeps it. Any other use is written by ValueWriter.WriteValue, which rejects it.
     private void WriteSequenceParameter(DafnyWriter writer, IParameterReferenceOperation reference)
     {
         if (state.ParameterSubstitutionTable.TryGetValue(reference.Parameter, out DafnyWriter? Substitute))
             writer.Append(Substitute);
+        else if (DeclarationRules.IsCapturedParameterUse(reference))
+            writer.WriteText($"{(state.ThisReplacement is string Replacement ? $"{Replacement}." : string.Empty)}{names.GetFieldName(reference.Parameter)}", Counterpart.Of(reference.Syntax));
         else
             writer.Write(names.GetParameterName(reference.Parameter), Counterpart.Of(reference.Syntax));
     }

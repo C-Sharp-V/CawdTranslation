@@ -81,7 +81,7 @@ internal sealed class StructureWriter(SourceCompilations sources, DafnyNames nam
 
             Writer.Write(names.GetFieldName(FieldList[i].Member), FieldCounterpart);
             Writer.WriteText(": ", FieldCounterpart);
-            types.WriteType(Writer, FieldList[i].Type, FieldCounterpart, FieldList[i].Identifier.GetLocation());
+            types.WriteVariableType(Writer, FieldList[i].Member, FieldList[i].Type, FieldCounterpart, FieldList[i].Identifier.GetLocation());
         }
 
         Writer.Write(")", NameCounterpart);
@@ -194,7 +194,7 @@ internal sealed class StructureWriter(SourceCompilations sources, DafnyNames nam
             Writer.WriteText("var ", FieldCounterpart);
             Writer.Write(names.GetFieldName(Field.Member), FieldCounterpart);
             Writer.WriteText(": ", FieldCounterpart);
-            types.WriteType(Writer, Field.Type, FieldCounterpart, Field.Identifier.GetLocation());
+            types.WriteVariableType(Writer, Field.Member, Field.Type, FieldCounterpart, Field.Identifier.GetLocation());
 
             if (Value is not null)
             {
@@ -260,7 +260,7 @@ internal sealed class StructureWriter(SourceCompilations sources, DafnyNames nam
             Writer.WriteText("var ", InitializerCounterpart);
             Writer.Write(FieldName, FieldCounterpart);
             Writer.WriteText(": ", InitializerCounterpart);
-            types.WriteType(Writer, Field.Type, FieldCounterpart, Field.Identifier.GetLocation());
+            types.WriteVariableType(Writer, Field.Member, Field.Type, FieldCounterpart, Field.Identifier.GetLocation());
             Writer.WriteText($" := {Temporary}.{FieldName};", InitializerCounterpart);
             Writer.WriteLine();
         }

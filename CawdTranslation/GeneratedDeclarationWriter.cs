@@ -23,10 +23,9 @@ using Microsoft.CodeAnalysis;
 /// <param name="recovery">Collects the unsupported features.</param>
 /// <param name="dependencies">Records the types that the translated code depends on.</param>
 /// <param name="contracts">Translates contracts to clauses.</param>
-/// <param name="sequences">Translates sequences.</param>
 /// <param name="methodParts">Translates the parts of methods.</param>
 /// <param name="catalogClauses">Translates the conditions of the catalog to clauses.</param>
-internal sealed class GeneratedDeclarationWriter(FrameworkDescription framework, ExternalTypes externals, ExcludedCode excluded, DafnyNames names, CatalogContracts catalog, MethodAnalysis analysis, TypeWriter types, ErrorRecovery recovery, DependencyTracker dependencies, ContractWriter contracts, SequenceWriter sequences, MethodPartWriter methodParts, CatalogClauseWriter catalogClauses)
+internal sealed class GeneratedDeclarationWriter(FrameworkDescription framework, ExternalTypes externals, ExcludedCode excluded, DafnyNames names, CatalogContracts catalog, MethodAnalysis analysis, TypeWriter types, ErrorRecovery recovery, DependencyTracker dependencies, ContractWriter contracts, MethodPartWriter methodParts, CatalogClauseWriter catalogClauses)
 {
     private const string FrameClauseLine = "modifies (iset o: object {:nowarn} | true)";
 
@@ -414,6 +413,6 @@ internal sealed class GeneratedDeclarationWriter(FrameworkDescription framework,
         if (!analysis.IsSequenceParameter(signature.OriginalDefinition))
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedLinqCall, $"The parameter {parameter.Name} is not a sequence parameter in the method that {parameter.ContainingSymbol.ToDisplayString()} overrides or implements.", Location.None);
 
-        sequences.WriteSequenceParameterType(writer, ElementType, Counterpart.Approximate, Location.None);
+        types.WriteSequenceParameterType(writer, ElementType, Counterpart.Approximate, Location.None);
     }
 }
