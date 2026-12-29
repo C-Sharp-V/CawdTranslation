@@ -65,6 +65,8 @@ internal class MutableSequenceEndToEndTest
             public int Checked { get; set => field = Tools.Log(value); }
 
             public int Counted => Tools.Log(1);
+
+            public virtual int Replaceable { get; set; }
         }
 
         public sealed class Key(int size) : IEquatable<Key>
@@ -72,6 +74,10 @@ internal class MutableSequenceEndToEndTest
             public int Size { get; } = size;
 
             public static Key operator +(Key a, Key b) => new(Tools.Log(1));
+
+            public static Key operator ++(Key key) => new(Tools.Log(1));
+
+            public static Key operator -(Key key) => new(Tools.Log(1));
 
             public static explicit operator int(Key key) => Tools.Log(1);
 
@@ -85,6 +91,52 @@ internal class MutableSequenceEndToEndTest
 
             public override string ToString() => $"{Tools.Log(1)}";
         }
+
+        public struct Point
+        {
+            public int X { get; set; }
+        }
+
+        public sealed class Row
+        {
+            public int Count => 1;
+
+            public int this[int index] { get => index; set => Tools.Log(value); }
+        }
+
+        public readonly struct Meter(int size)
+        {
+            public int Size { get; } = size;
+
+            public static implicit operator Meter(int size) => new(Tools.Log(size));
+        }
+
+        /// <unverified/>
+        public class Generated(int size)
+        {
+            public int Size { get; } = Tools.Log(size);
+        }
+
+        public class Plain(int size)
+        {
+            public int Size { get; } = size;
+        }
+
+        public class Based() : Plain(Tools.Log(1))
+        {
+        }
+
+        public class Rebased() : Coded()
+        {
+        }
+
+        public sealed record Pair(Key First, int Second);
+
+        public class Opened
+        {
+        }
+
+        public sealed record Node(Node? Next, Opened Value);
 
         public sealed class Custom : IEnumerable<int>
         {
@@ -322,12 +374,45 @@ internal class MutableSequenceEndToEndTest
     [TestCase("Func<int> late = () => items.Count();", "Run uses a sequence parameter in () => items.Count()")]
     [TestCase("lock (Shared) { }", "Run contains lock (Shared) { }")]
     [TestCase("Changed += () => { };", "Run contains Changed += () => { }")]
+    [TestCase("Dictionary<int, int> own = new(); _ = own.TryGetValue(1, out Shared[0]);", "Run changes Shared[0]")]
+    [TestCase("Point p = new() { X = 1 }; Point r = p with { X = 2 };", "Run creates p with { X = 2 }")]
+    [TestCase("bool b = new Key(1) is (1, 2);", "Run calls the Deconstruct method in (1, 2)")]
+    [TestCase("int n = new Row()[^1];", "Run reads new Row()[^1]")]
+    [TestCase("Row row = new(); row[0] = 1;", "Run changes row[0]")]
+    [TestCase("bool b = items.Contains(1, SharedComparer);", "Run calls items.Contains(1, SharedComparer)")]
+    [TestCase("HashSet<int> set = new(SharedComparer);", "Run creates new(SharedComparer)")]
+    [TestCase("List<int> own = new(new Custom());", "Run creates new(new Custom())")]
+    [TestCase("string s = \"a\"; s += new Key(1);", "Run calls the ToString method of Sample.Key in s += new Key(1)")]
+    [TestCase("Key k = new Key(1); k += new Key(1);", "Run uses the operator of k += new Key(1)")]
+    [TestCase("Key k = new Key(1); k++;", "Run uses the operator of k++")]
+    [TestCase("Key k = -new Key(1);", "Run uses the operator of -new Key(1)")]
+    [TestCase("foreach (Meter m in items) { }", "Run converts the elements of items")]
+    [TestCase("foreach ((int a, int b) in new Key[] { new(1) }) { }", "Run converts the elements of new Key[] { new(1) }")]
+    [TestCase("SharedList.Capacity = 1;", "Run changes SharedList.Capacity")]
+    [TestCase("Holder h = new(); h.Replaceable = 1;", "Run changes h.Replaceable")]
+    [TestCase("SharedList[^1] = 1;", "Run changes SharedList[^1]")]
+    [TestCase("List<int> own = []; bool b = own.Equals(new Key(1));", "Run calls own.Equals(new Key(1)), which can run a method of System.Collections.Generic.List<int> such as Equals")]
+    [TestCase("int n = new Based().Size;", "Run calls Tools.Log(1)")]
+    [TestCase("int n = new Rebased().Size;", "Run calls the constructor of Coded, which has code")]
+    [TestCase("int[] own = [1]; Span<int> span = own; span.Clear();", "Run calls span.Clear()")]
+    [TestCase("List<int> own = new(SharedList); List<int> alias = own; alias.Add(1);", "Run calls alias.Add(1)")]
+    [TestCase("List<int> own; own = SharedList; own.Add(1);", "Run calls own.Add(1)")]
+    [TestCase("Dictionary<Key, int> own = null!; int n = own[new Key(1)];", "Run calls own[new Key(1)], which can run a method of Sample.Key such as Equals")]
+    [TestCase("Dictionary<Key, int> own = null!; own[new Key(1)] = 1;", "Run changes own[new Key(1)]")]
+    [TestCase("bool b = object.Equals(new Key(1), null);", "Run calls object.Equals(new Key(1), null)")]
+    [TestCase("string? s = new Key(1).ToString();", "Run calls new Key(1).ToString()")]
+    [TestCase("Dictionary<int, Key> own = new(); bool b = own.ContainsValue(new Key(1));", "Run calls own.ContainsValue(new Key(1)), which can run a method of Sample.Key such as Equals")]
+    [TestCase("HashSet<Pair> own = new();", "Run calls new(), which can run a method of Sample.Pair such as Equals")]
+    [TestCase("HashSet<Opened> own = new();", "Run calls new(), which can run a method of Sample.Opened such as Equals")]
+    [TestCase("HashSet<Node> own = new();", "Run calls new(), which can run a method of Sample.Node such as Equals")]
     public void TestRejectedBody(string statements, string cause)
     {
         TranslationResult Result = TranslateCall("Tools.Run(Values);", $$"""
             public static event Action? Changed;
 
             public static Action SharedAction { get; set; } = () => { };
+
+            public static IEqualityComparer<int> SharedComparer { get; } = EqualityComparer<int>.Default;
 
             /// <nothrow/>
             public static void Run(IEnumerable<int> items)
@@ -344,6 +429,8 @@ internal class MutableSequenceEndToEndTest
     [TestCase("public static Func<int> Run(IEnumerable<int> items) => () => items.Count();", "Run uses a sequence parameter in () => items.Count()")]
     [TestCase("public static Func<int> Run(IEnumerable<int> items) => Late(items); public static Func<int> Late(IEnumerable<int> items) => () => items.Count();", "Run calls a method that is not read-only: Late uses a sequence parameter in () => items.Count()")]
     [TestCase("public static void Run(IEnumerable<int> items) { int n = Total(items); } public static int Total(IEnumerable<int> items) { int n = items.Count(); return n; }", "Run calls Total(items)")]
+    [TestCase("public static extern Func<int> Run(IEnumerable<int> items);", "Run has no body")]
+    [TestCase("public static Func<int> Run(IEnumerable<int> items) { int n = Tools.CountLate(items); return () => 1; } public static int CountLate(IEnumerable<int> items) { Shared[0] = 1; return items.Count(); }", "Run calls Tools.CountLate(items)")]
     public void TestRejectedMethod(string method, string cause)
     {
         string Variable = method.Contains("Task Run", StringComparison.Ordinal) ? "Task t = " : method.Contains("void Run", StringComparison.Ordinal) ? string.Empty : "Func<int> f = ";
@@ -359,12 +446,33 @@ internal class MutableSequenceEndToEndTest
     [TestCase("Sized s = new(Values) { Label = Tools.Log(1) };", "Values", "can change before the call: { Label = Tools.Log(1) } is evaluated after it")]
     [TestCase("int Limit = 0; Limit++; int n = Tools.Count(Values.Where(p => p > Limit));", "Values.Where(p => p > Limit)", "has a lambda that reads mutable state or has effects")]
     [TestCase("int n = Tools.Store(Shape.View);", "Shape.View", "can change during the call: Store changes Shape.Total")]
+    [TestCase("Queue<IEnumerable<int>> Queue = new(); int n = Tools.Count(Queue.Peek());", "Queue.Peek()", "is not an array, a framework collection, a LINQ chain or a sequence parameter")]
     public void TestRejectedCall(string statements, string argument, string reason)
     {
         TranslationResult Result = TranslateCall(statements, method: string.Empty, CodeTypes);
 
         Assert.That(GetMessages(Result), Does.Contain($"CAWD5030: The argument {argument} of the sequence parameter items {reason}."));
     }
+
+    [TestCase("public sealed class Made { private readonly int Size = Tools.Log(1); /// <nothrow/>\npublic Made(IEnumerable<int> items) { } }", "calls Tools.Log(1)")]
+    [TestCase("public sealed class Made { /// <nothrow/>\npublic Made(IEnumerable<int> items) : this(Tools.Log(1)) { } /// <nothrow/>\npublic Made(int size) { } }", "calls the constructor of Made, which has code")]
+    [TestCase("public sealed class Made : Coded { /// <nothrow/>\npublic Made(IEnumerable<int> items) { } }", "calls the constructor of Coded, which has code")]
+    [TestCase("public sealed class Made : Plain { /// <nothrow/>\npublic Made(IEnumerable<int> items) : base(Tools.Log(1)) { } }", "calls Tools.Log(1)")]
+    [TestCase("public sealed class Made(IEnumerable<int> items) : Plain(Tools.Log(1)) { public int Total { get; } = items.Count(); }", "calls Tools.Log(1)")]
+    [TestCase("public sealed class Made(IEnumerable<int> items) { public int Total { get; } = Tools.Log(items.Count()); }", "calls Tools.Log(items.Count())")]
+    [TestCase("public sealed class Made : Generated { /// <nothrow/>\npublic Made(IEnumerable<int> items) : base(1) { } }", "calls the constructor of Generated, whose code is not known")]
+    [TestCase("public sealed record Made(IEnumerable<int> Items);", "calls the constructor of Made, which keeps a sequence parameter")]
+    [TestCase("public sealed class Made { /// <nothrow/>\npublic Made(IEnumerable<int> items) => Tools.Shared[0] = 1; }", "changes Tools.Shared[0]")]
+    public void TestRejectedConstructor(string type, string cause)
+        => Assert.That(GetMessages(TranslateConstructor(type)), Does.Contain($"CAWD5030: The argument Values of the sequence parameter {(type.Contains("Items", StringComparison.Ordinal) ? "Items" : "items")} can change during the call: the constructor of Made {cause}."));
+
+    [TestCase("public sealed class Made { private readonly int Size; /// <nothrow/>\npublic Made(IEnumerable<int> items) { Size = items.Count(); } }")]
+    [TestCase("public sealed class Made : Plain { /// <nothrow/>\npublic Made(IEnumerable<int> items) : base(1) { } }")]
+    [TestCase("public sealed class Made(IEnumerable<int> items) : Plain(items.Count()) { public int Total { get; } = items.Count(); }")]
+    [TestCase("public sealed class Made : Endless { /// <nothrow/>\npublic Made(IEnumerable<int> items) { } }")]
+    [TestCase("public sealed class Made : Empty { /// <nothrow/>\npublic Made(IEnumerable<int> items) { } }")]
+    public void TestAcceptedConstructor(string type)
+        => Assert.That(GetMessages(TranslateConstructor(type)), Has.None.StartsWith("CAWD5030"));
 
     // An immutable collection is accepted by any method, and the same method accepts an array if it only assigns a field.
     [TestCase("ImmutableArray<int> Fixed = [1]; int n = Tools.Log(1) + Tools.Later(Fixed);")]
@@ -429,6 +537,61 @@ internal class MutableSequenceEndToEndTest
         Assert.That(Result.Status, Is.EqualTo(TranslationStatus.Success), Result.UnsupportedFeature.Message);
     }
 
+    // Parts that cannot change the collection.
+    [TestCase("Func<int, bool> f = IsPositive; int n = items.Count(IsPositive);")]
+    [TestCase("HashSet<Chain> set = new(); set.Add(new Chain(null, [1])); set.Add(new Chain(null, [2]));")]
+    [TestCase("HashSet<Level> set = new(); set.Add(Level.Low);")]
+    [TestCase("bool b = Level.Low.HasFlag(Level.High) || Enum.IsDefined(Level.Low);")]
+    [TestCase("Chain a = new(null, [1]); bool b = a.Equals(a);")]
+    [TestCase("System.Diagnostics.Debug.Assert(items.Count() >= 0);")]
+    [TestCase("int? maybe = items.Count(); int n = maybe.GetValueOrDefault() + (maybe.HasValue ? maybe.Value : 0);")]
+    [TestCase("string s = \"abc\"; char c = s[^1]; string t = nameof(items);")]
+    [TestCase("int n = Down(items, 2) + Down(items, 3);")]
+    [TestCase("int n = items.Positive;")]
+    [TestCase("int n = items.CountAbove(1);")]
+    [TestCase("int[] own; own = new int[2]; own[0] = 1; own = items.ToArray(); own[0] = 1;")]
+    [TestCase("List<int> own = null!; own = items.ToList(); own.Add(1); own[0] = 2;")]
+    public void TestAcceptedBody(string statements)
+    {
+        TranslationResult Result = TranslateCall("Tools.Run(Values); int n = Values.Positive + Values.CountAbove(2);", $$"""
+            /// <nothrow/>
+            public static void Run(IEnumerable<int> items)
+            {
+                {{statements}}
+            }
+
+            /// <nothrow/>
+            public static bool IsPositive(int value) => value > 0;
+
+            /// <nothrow/>
+            public static int Down(IEnumerable<int> items, int depth) => depth > 0 ? Down(items, depth - 1) : items.Count();
+            """, """
+            public sealed record Chain(Chain? Next, int[] Sizes);
+
+            [Flags]
+            public enum Level
+            {
+                Low = 1,
+                High = 2,
+            }
+
+            public static class Sequences
+            {
+                extension(IEnumerable<int> source)
+                {
+                    /// <nothrow/>
+                    public int Positive => source.Count(p => p > 0);
+
+                    /// <nothrow/>
+                    public int CountAbove(int limit) => source.Count(p => p > limit);
+                }
+            }
+
+            """);
+
+        Assert.That(Result.Status, Is.EqualTo(TranslationStatus.Success), Result.UnsupportedFeature.Message);
+    }
+
     [Test]
     public void TestStateOfCall()
     {
@@ -436,6 +599,9 @@ internal class MutableSequenceEndToEndTest
 
         Assert.That(Result.UnsupportedFeature.Message, Is.EqualTo("CAWD5021: The lambda p => Tools.Count(Values) > p contains Values, which reads mutable state, has an effect, or is not supported in a lambda."));
     }
+
+    private static TranslationResult TranslateConstructor(string type)
+        => TranslateCall("Made m = new(Values);", method: string.Empty, $"{CodeTypes}public class Empty {{ }}\n\npublic class Endless {{ private readonly Endless Next = new(); }}\n\n{type.Replace("/// <nothrow/>", "\n/// <nothrow/>", StringComparison.Ordinal)}\n\n");
 
     // The other features that the rejected methods use can be unsupported too.
     private static string[] GetMessages(TranslationResult result)
