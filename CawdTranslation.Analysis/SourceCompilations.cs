@@ -7,6 +7,8 @@ using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using CSharpV.Cawd.Translation.Core;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 /// <summary>
 /// Finds symbols and semantic models in the compilations of a translation, and in the copies of these compilations where conditions are bound.
@@ -92,9 +94,12 @@ internal sealed class SourceCompilations(ImmutableArray<Compilation> compilation
     /// <param name="node">The syntax node.</param>
     /// <returns>The operation.</returns>
     /// <exception cref="InvalidOperationException">The node has no operation of this kind.</exception>
+    /// <remarks>
+    /// The operation of an expression in parentheses, or with the null-forgiving operator, is that of the expression.
+    /// </remarks>
     public TOperation GetOperation<TOperation>(SyntaxNode node)
         where TOperation : class, IOperation
-        => GetSemanticModel(node.SyntaxTree).GetOperation(node) as TOperation ?? throw new InvalidOperationException($"The node {node} has no operation of the expected kind.");
+        => GetSemanticModel(node.SyntaxTree).GetOperation(StripExpression(node)) as TOperation ?? throw new InvalidOperationException($"The node {node} has no operation of the expected kind.");
 
     /// <summary>
     /// Gets the type with a source that corresponds to a type of the assembly of one of the compilations.
@@ -205,4 +210,13 @@ internal sealed class SourceCompilations(ImmutableArray<Compilation> compilation
            DocumentationCommentId.GetFirstSymbolForDeclarationId(Id, Original) is IMethodSymbol OriginalMethod
             ? OriginalMethod
             : method;
+
+    // Roslyn has no operation for the parentheses and the null-forgiving operator.
+    private static SyntaxNode StripExpression(SyntaxNode node)
+        => node switch
+        {
+            ParenthesizedExpressionSyntax Parenthesized => StripExpression(Parenthesized.Expression),
+            PostfixUnaryExpressionSyntax { RawKind: (int)SyntaxKind.SuppressNullableWarningExpression } Suppressed => StripExpression(Suppressed.Operand),
+            _ => node,
+        };
 }

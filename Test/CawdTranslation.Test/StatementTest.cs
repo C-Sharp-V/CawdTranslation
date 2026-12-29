@@ -272,6 +272,14 @@ internal class StatementTest
     [TestCase("static int Twice(in int v) => v; int c = count; int r = Twice(c);")]
     [TestCase("static T Pick<T>(T v) where T : class => v; Shape s = Pick(this);")]
     [TestCase("string? s = null; bool n = s == null;")]
+    [TestCase("if ((a > 1)) count = 1;")]
+    [TestCase("while (((a > 1))) count = 1;")]
+    [TestCase("do { count = 1; } while ((a > 1));")]
+    [TestCase("for (int i = 0; (i < 3); i++) count = i;")]
+    [TestCase("if (a > 1) throw (new System.InvalidOperationException());")]
+    [TestCase("try { count = 1; } catch (System.Exception) when ((a > 1)) { }")]
+    [TestCase("int[]? t = null; foreach (int v in t!) count = v;")]
+    [TestCase("int[] t = [1]; foreach (int v in (t)) count = v;")]
     public void TestSupportedVariants(string body)
         => Assert.That(TranslateResult("void", body).Status, Is.EqualTo(TranslationStatus.Success), "A ref argument declared in the try block, an in argument that is a local variable, a class type argument and a string that can be null are supported.");
 
