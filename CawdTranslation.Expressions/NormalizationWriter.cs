@@ -79,7 +79,7 @@ internal sealed class NormalizationWriter(SourceCompilations sources, MethodAnal
         if (member is not IPropertySymbol { SetMethod: { IsInitOnly: true } Init } ||
             Init.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax() is not AccessorDeclarationSyntax Accessor ||
             (Accessor.ExpressionBody?.Expression ?? (Accessor.Body?.Statements is [ExpressionStatementSyntax Statement] ? Statement.Expression : null)) is not AssignmentExpressionSyntax { Left: FieldExpressionSyntax } Assignment ||
-            sources.GetSemanticModel(Assignment.SyntaxTree).GetOperation(Assignment.Right) is not IOperation Operation)
+            sources.FindOperation(Assignment.Right) is not IOperation Operation)
         {
             return false;
         }

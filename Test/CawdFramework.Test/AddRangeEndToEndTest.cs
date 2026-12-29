@@ -257,6 +257,31 @@ internal class AddRangeEndToEndTest
         Assert.That(Result.UnsupportedFeature.Message, Is.EqualTo(message));
     }
 
+    [TestCase("public static void Run(List<int> list, Queue<IEnumerable<int>> items) => list.AddRange([.. items.Peek()]);", "CAWD5016: The source items.Peek() of a spread element is not an array, a framework collection or a LINQ chain.")]
+    [TestCase("public static void Run(List<int> list, Queue<IEnumerable<int>> items) => list.AddRange(items.Peek());", "CAWD5030: The argument items.Peek() of List<T>.AddRange is not an array, a framework collection, a LINQ chain, a sequence parameter or a collection expression.")]
+    [TestCase("public static void Run<T>(List<T> list, List<int> items) => list.AddRange(items.Select(p => list[0]));", "CAWD5030: The LINQ chain items.Select(p => list[0]) is the argument of List<T>.AddRange, and has a lambda that reads mutable state or has effects.")]
+    [TestCase("public static void Run<T>(List<T[]> list, List<int[]> items, T[] other) => list.AddRange(items.Select(p => other));", "CAWD5030: The source items of a LINQ chain given to List<T>.AddRange can be a view of the list.")]
+    [TestCase("public static void Run<T>(List<int> list, List<T> items) => list.AddRange(items.Select(p => 1));", "CAWD5030: The source items of a LINQ chain given to List<T>.AddRange can be a view of the list.")]
+    [TestCase("public static void Run<T>(List<int> list, List<List<T>> items) => list.AddRange(items.Select(p => 1));", "CAWD5030: The source items of a LINQ chain given to List<T>.AddRange can be a view of the list.")]
+    public void TestUnsupportedMethod(string method, string message)
+        => Assert.That(TranslateMethod(method).UnsupportedFeatures.Select(p => p.Message), Does.Contain(message));
+
+    [TestCase("public static void Run(List<int> list, List<int> items) => list.AddRange(items.ToList().Skip(1));")]
+    [TestCase("public static void Run(List<int> list, Dictionary<int, string> items) => list.AddRange(items.Keys.Skip(1));")]
+    [TestCase("public static void Run(List<int> list, List<string> items) => list.AddRange(items.Select(p => p.Length));")]
+    [TestCase("public static void Run(List<int> list) => list.AddRange([]);")]
+    [TestCase("public static void Run(List<int> list, int[] items) => list.AddRange([1, .. items, 2]);")]
+    [TestCase("public static void Run(List<List<int>> list, List<Bag> items) => list.AddRange(items);")]
+    [TestCase("public static void Run(List<List<int>> list, Bag[] items) => list.AddRange([.. items]);")]
+    [TestCase("public static void Run(List<int> list, Bag items) => list.AddRange(items.Skip(1));")]
+    [TestCase("public static void Run(List<int> list, int[] items, List<string> others) => list.AddRange(items.Concat(others.Skip(1).Select(p => p.Length)));")]
+    public void TestSupportedMethod(string method)
+    {
+        TranslationResult Result = TranslateMethod(method);
+
+        Assert.That(Result.Status, Is.EqualTo(TranslationStatus.Success), Result.UnsupportedFeature.Message);
+    }
+
     // A class that implements a read-only interface as a view of a list would read it while AddRange changes it.
     [Test]
     public void TestOwnView()
@@ -320,6 +345,28 @@ internal class AddRangeEndToEndTest
         Assert.That(Result.Status, Is.EqualTo(TranslationStatus.Unsupported));
         Assert.That(Result.UnsupportedFeature.Message, Is.EqualTo($"CAWD2018: The method {method} is converted to System.Action<System.Collections.Generic.IEnumerable<int>>, and has a sequence parameter."));
     }
+
+    private static TranslationResult TranslateMethod(string method)
+        => Translate($$"""
+            #nullable enable
+            namespace Sample;
+
+            using System;
+            using System.Collections.Generic;
+            using System.Linq;
+
+            public sealed class Bag : List<int>
+            {
+                /// <nothrow/>
+                public void AddRest(List<int> items) => AddRange(items.Skip(1));
+            }
+
+            public static class Program
+            {
+                /// <nothrow/>
+                {{method}}
+            }
+            """, "SampleAddRangeMethod");
 
     private static TranslationResult Translate(string source, string assemblyName)
     {

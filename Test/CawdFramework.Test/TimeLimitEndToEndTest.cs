@@ -45,6 +45,73 @@ internal class TimeLimitEndToEndTest
 
         """;
 
+    // The types that only the tests of the translation use.
+    private const string CheckTypes = """
+        public sealed class Options
+        {
+            public TimeSpan Timeout { get; set; }
+        }
+
+        public class Checker
+        {
+            public readonly TimeSpan Timeout;
+
+            /// <nothrow/>
+            public virtual bool IsPast(Stopwatch watch, TimeSpan limit) => watch.Elapsed > limit;
+        }
+
+        public static class Tools
+        {
+            public static readonly TimeSpan Fixed = TimeSpan.FromSeconds(4);
+            public static readonly Stopwatch Watch = Stopwatch.StartNew();
+            private static TimeSpan Mutable;
+
+            /// <nothrow/>
+            public static bool IsPast(TimeSpan time, TimeSpan limit) => time > limit;
+
+            /// <nothrow/>
+            public static bool IsPastFixed(Stopwatch watch) => watch.Elapsed > Fixed;
+
+            /// <nothrow/>
+            public static bool IsPastMutable(Stopwatch watch) => watch.Elapsed > Mutable;
+
+            /// <nothrow/>
+            public static bool IsPastSum(Stopwatch watch, TimeSpan limit) => watch.Elapsed > limit + Fixed;
+
+            /// <nothrow/>
+            public static bool IsPastShared(TimeSpan limit) => Watch.Elapsed > limit;
+
+            /// <nothrow/>
+            public static bool IsPastBoth(Stopwatch watch, Stopwatch other) => watch.Elapsed > other.Elapsed;
+
+            /// <nothrow/>
+            public static bool IsKnown(Stopwatch watch) => true;
+
+            /// <nothrow/>
+            public static bool IsWithin(Stopwatch watch, TimeSpan maxWait) => !(watch.Elapsed >= maxWait);
+
+            /// <nothrow/>
+            public static bool IsPastSlowly(Stopwatch watch, TimeSpan limit)
+            {
+                bool Result = watch.Elapsed > limit;
+
+                return Result;
+            }
+
+            /// <precondition cref="ArgumentNullException" condition="watch is not null">The stopwatch is null.</precondition>
+            public static bool IsPastGuarded(Stopwatch watch, TimeSpan limit)
+            {
+                ArgumentNullException.ThrowIfNull(watch);
+
+                return watch.Elapsed > limit;
+            }
+
+            /// <nothrow/>
+            public static void SetMutable(TimeSpan value) => Mutable = value;
+        }
+
+        """;
+
     [Test]
     public void TestLoops()
     {
@@ -188,7 +255,7 @@ internal class TimeLimitEndToEndTest
     [TestCase("while (!Watch.IsTimedOut(Limit)) { } if (!Other.IsTimedOut(Limit)) { int[] Empty = []; Empty[0] = 1; }", "index out of range", TestName = "Nothing is known of another stopwatch.")]
     public void TestNotProved(string statements, string error)
     {
-        int ExitCode = EndToEnd.Verify(TranslateLoop(statements), out string Output);
+        int ExitCode = EndToEnd.Verify(TranslateLoop(statements, types: string.Empty), out string Output);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(ExitCode, Is.EqualTo(4), Output);
@@ -214,10 +281,36 @@ internal class TimeLimitEndToEndTest
     [TestCase("while (true) { if (maxWait == Limit) { if (Watch.IsTimedOut(Limit)) break; } }", TestName = "The check is in a nested statement.")]
     [TestCase("while (maxWait == Limit || !Watch.IsTimedOut(Limit)) { }", TestName = "The condition of the loop skips the check.")]
     [TestCase("while (Watch.IsTimedOut(Limit)) { }", TestName = "The loop goes on after the limit.")]
+    [TestCase("while (true) { if (Watch.ElapsedMilliseconds >= 5) break; }", TestName = "Another property of the stopwatch is compared.")]
+    [TestCase("while (true) { if (Watch.Elapsed == Limit) break; }", TestName = "The time is compared for equality.")]
+    [TestCase("while (true) { if (maxWait > Limit) break; }", TestName = "No stopwatch is compared.")]
+    [TestCase("while (true) { if (Watch.Elapsed > Optional) break; }", TestName = "The limit can be null.")]
+    [TestCase("while (true) { if (Tools.IsPast(Limit, maxWait)) break; }", TestName = "The method compares two limits.")]
+    [TestCase("while (true) { if (Tools.IsPastMutable(Watch)) break; }", TestName = "The method has a limit that can change.")]
+    [TestCase("while (true) { if (Tools.IsPastSum(Watch, Limit)) break; }", TestName = "The method computes its limit from a parameter.")]
+    [TestCase("while (true) { if (Tools.IsPastShared(Limit)) break; }", TestName = "The method has its own stopwatch.")]
+    [TestCase("while (true) { if (Tools.IsKnown(Watch)) break; }", TestName = "The method compares nothing.")]
+    [TestCase("while (true) { if (Tools.IsPastSlowly(Watch, Limit)) break; }", TestName = "The method has several statements.")]
+    [TestCase("while (true) { if (Tools.IsPastGuarded(Watch, Limit)) break; }", TestName = "The method has a guard.")]
+    [TestCase("while (true) { if (new Checker().IsPast(Watch, Limit)) break; }", TestName = "The method can be overridden.")]
+    [TestCase("while (true) { if (Tools.IsPastBoth(Watch, Other)) break; }", TestName = "The method compares two stopwatches.")]
+    [TestCase("while (true) { if (Tools.Watch.IsTimedOut(Limit)) break; }", TestName = "The stopwatch is a field.")]
+    [TestCase("Stopwatch Late; Late = Stopwatch.StartNew(); while (true) { if (Late.IsTimedOut(Limit)) break; }", TestName = "The stopwatch is declared without a value.")]
+    [TestCase("Stopwatch Same = Watch; while (true) { if (Same.IsTimedOut(Limit)) break; }", TestName = "The stopwatch is that of another variable.")]
+    [TestCase("while (true) { if (Watch.IsTimedOut(Limit)) break; Watch.Stop(); }", TestName = "The stopwatch is stopped.")]
+    [TestCase("Action Wait = () => { while (true) { if (Watch.IsTimedOut(Limit)) break; } };", TestName = "The loop is in a lambda, and the stopwatch is not.")]
+    [TestCase("Action Wait = () => { Stopwatch Inner = Stopwatch.StartNew(); while (true) { if (Inner.IsTimedOut(maxWait)) break; } };", TestName = "The loop is in a lambda, and the limit is not.")]
+    [TestCase("while (true) { if (Watch.IsTimedOut(Limits[0])) break; }", TestName = "The limit is an element of an array.")]
+    [TestCase("while (true) { if (Watch.IsTimedOut(new Options().Timeout)) break; }", TestName = "The limit is a property of an object.")]
+    [TestCase("while (true) { if (Watch.IsTimedOut(new Checker().Timeout)) break; }", TestName = "The limit is a field of another object.")]
+    [TestCase("while (true) { if (Watch.IsTimedOut(Mutable + Limit)) break; }", TestName = "The limit is computed from a field that can change.")]
+    [TestCase("while (true) { if (Watch.IsTimedOut(TimeSpan.FromSeconds(Mutable.Seconds))) break; }", TestName = "The limit is converted from a field that can change.")]
+    [TestCase("while (true) { if (Watch.IsTimedOut(maxWait == Limit ? maxWait : Limit)) break; }", TestName = "The limit is a conditional expression.")]
+    [TestCase("while (!(Watch.IsTimedOut(Limit) && maxWait == Limit)) { }", TestName = "The negated condition of the loop skips the check.")]
     public void TestNotApplied(string statements)
     {
-        TranslationResult Result = TranslateLoop(statements);
-        string Content = string.Concat(Result.DafnyFiles.Select(p => p.Content));
+        TranslationResult Result = TranslateLoop(statements, CheckTypes);
+        string Content = GetContent(Result);
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Content, Does.Contain("while "));
@@ -225,10 +318,47 @@ internal class TimeLimitEndToEndTest
         Assert.That(Content, Does.Not.Contain("assume"));
     }
 
+    // The rule applies to a loop with other forms of the limit and of the check.
+    [TestCase("while (true) { if (Watch.IsTimedOut(Limit + Limit)) break; }", TestName = "The limit is a sum.")]
+    [TestCase("while (true) { if (Watch.IsTimedOut(-Limit)) break; }", TestName = "The limit is negated.")]
+    [TestCase("while (true) { if (Watch.IsTimedOut(Limit.Negate())) break; }", TestName = "The limit is the result of a function.")]
+    [TestCase("while (true) { if (Watch.IsTimedOut(TimeSpan.FromSeconds(Limit.Seconds))) break; }", TestName = "The limit is computed from a property.")]
+    [TestCase("while (true) { if (Watch.IsTimedOut(default)) break; }", TestName = "The limit is a default value.")]
+    [TestCase("while (true) { if (Watch.IsTimedOut(Tools.Fixed)) break; }", TestName = "The limit is a readonly field.")]
+    [TestCase("while (true) { if (Watch.IsTimedOut(Limit) || Watch.IsTimedOut(Limit)) break; }", TestName = "The check is the first operand.")]
+    [TestCase("while (true) { if (!Watch.IsTimedOut(Limit) && maxWait == Limit) { } else break; }", TestName = "The check is negated.")]
+    [TestCase("while (!!(maxWait == Limit) && !Watch.IsTimedOut(Limit)) { }", TestName = "The condition has other operands.")]
+    [TestCase("while (true) { int i = 0; while (i < 2) { i++; continue; } if (Watch.IsTimedOut(Limit)) break; }", TestName = "A nested loop has a continue statement.")]
+    [TestCase("while (true) { if (Tools.IsPastFixed(Watch)) break; }", TestName = "The method has a readonly limit.")]
+    [TestCase("while (true) { if (!Tools.IsWithin(maxWait: Limit, watch: Watch)) break; }", TestName = "The arguments of the method are named.")]
+    public void TestApplied(string statements)
+    {
+        string Content = GetContent(TranslateLoop(statements, CheckTypes));
+
+        Assert.That(Content, Does.Contain("ghost var lc_1: nat := *;"));
+    }
+
+    // The loop is in a member of a class that has the limit.
+    [TestCase("public sealed class Poller(TimeSpan timeout) { private readonly TimeSpan Timeout = timeout; /// <nothrow/>\npublic void Wait() { WAIT } }", true, TestName = "The limit is a readonly field of this.")]
+    [TestCase("public sealed class Poller { private readonly TimeSpan Timeout; /// <nothrow/>\npublic Poller(TimeSpan timeout) { Timeout = timeout; WAIT } }", false, TestName = "The limit is a readonly field that the constructor assigns.")]
+    [TestCase("public sealed class Poller { private TimeSpan Timeout; /// <nothrow/>\npublic void Wait() { WAIT } /// <nothrow/>\npublic void Set(TimeSpan timeout) => Timeout = timeout; }", false, TestName = "The limit is a field of this that can change.")]
+    [TestCase("public sealed class Poller(TimeSpan Timeout) { /// <nothrow/>\npublic void Wait() { WAIT } }", false, TestName = "The limit is a parameter of a primary constructor.")]
+    [TestCase("public static class Poller { extension(TimeSpan Timeout) { /// <nothrow/>\npublic void Wait() { WAIT } } }", true, TestName = "The limit is the receiver of an extension block.")]
+    [TestCase("public static class Poller { /// <nothrow/>\npublic static void Wait(ref TimeSpan Timeout) { WAIT } }", false, TestName = "The limit is a parameter passed by reference.")]
+    public void TestLimitOfMember(string type, bool isApplied)
+    {
+        string Type = type.Replace("WAIT", "Stopwatch Watch = Stopwatch.StartNew(); while (true) { if (Watch.IsTimedOut(Timeout)) break; }", StringComparison.Ordinal).Replace("/// <nothrow/>", "\n/// <nothrow/>", StringComparison.Ordinal);
+        TranslationResult Result = Translate(Header + Type, "SampleTimeLimitMember");
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Result.Status, Is.EqualTo(TranslationStatus.Success), Result.UnsupportedFeature.Message);
+        Assert.That(GetContent(Result).Contains("ghost var lc_1: nat := *;", StringComparison.Ordinal), Is.EqualTo(isApplied));
+    }
+
     [Test]
     public void TestTranslation()
     {
-        string Content = string.Concat(TranslateLoop("while (!Watch.IsTimedOut(Limit)) { } while (true) { if (Watch.IsTimedOut(Limit)) break; }").DafnyFiles.Select(p => p.Content));
+        string Content = GetContent(TranslateLoop("while (!Watch.IsTimedOut(Limit)) { } while (true) { if (Watch.IsTimedOut(Limit)) break; }", types: string.Empty));
 
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(Content, Does.Contain("ghost var lc_1: nat := *;"));
@@ -239,10 +369,14 @@ internal class TimeLimitEndToEndTest
         Assert.That(Content, Does.Contain("decreases lc_2"));
     }
 
-    private static TranslationResult TranslateLoop(string statements)
+    private static string GetContent(TranslationResult result)
+        => string.Concat(result.DafnyFiles.Select(p => p.Content));
+
+    private static TranslationResult TranslateLoop(string statements, string types)
     {
         TranslationResult Result = Translate($$"""
             {{Header}}
+            {{types}}
             public static class Program
             {
                 private static TimeSpan Mutable;
@@ -251,6 +385,8 @@ internal class TimeLimitEndToEndTest
                 public static void Run(TimeSpan maxWait)
                 {
                     TimeSpan Limit = TimeSpan.FromSeconds(2);
+                    TimeSpan? Optional = null;
+                    TimeSpan[] Limits = [Limit];
                     Stopwatch Other = Stopwatch.StartNew();
                     Stopwatch Watch = Stopwatch.StartNew();
 

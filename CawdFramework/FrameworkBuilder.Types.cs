@@ -101,19 +101,24 @@ internal sealed partial class FrameworkBuilder
 
             CheckBases(Type, Symbol);
 
-            if (!Type.IsModeled && Symbol.TypeKind is not (TypeKind.Class or TypeKind.Interface))
-                throw new BuilderException($"The manifest source is not valid: the type {Type.Id} is not a class or an interface, and must be modeled.");
-
-            if (Type.ElementsReadsNoState && !Type.IsCollection)
-                throw new BuilderException($"The manifest source is not valid: the type {Type.Id} has an Elements function that reads no mutable state, but is not a collection.");
-
-            if (Type.HasDefault && !(Type.IsModeled && Symbol.TypeKind == TypeKind.Struct && Symbol.IsReadOnly))
-                throw new BuilderException($"The manifest source is not valid: the type {Type.Id} has a default value, but is not a modeled readonly structure.");
-
+            CheckDeclaredType(Type, Symbol);
             TypeList.Add((Type with { Assembly = Symbol.ContainingAssembly.Identity.Name }, Symbol));
         }
 
         return [.. TypeList.OrderBy(p => p.Declared.Id, StringComparer.Ordinal)];
+    }
+
+    // The properties of a declared type must be consistent with each other, and with the type in .NET.
+    private static void CheckDeclaredType(ManifestType type, INamedTypeSymbol symbol)
+    {
+        if (!type.IsModeled && symbol.TypeKind is not (TypeKind.Class or TypeKind.Interface))
+            throw new BuilderException($"The manifest source is not valid: the type {type.Id} is not a class or an interface, and must be modeled.");
+
+        if (type.ElementsReadsNoState && !type.IsCollection)
+            throw new BuilderException($"The manifest source is not valid: the type {type.Id} has an Elements function that reads no mutable state, but is not a collection.");
+
+        if (type.HasDefault && !(type.IsModeled && symbol.TypeKind == TypeKind.Struct && symbol.IsReadOnly))
+            throw new BuilderException($"The manifest source is not valid: the type {type.Id} has a default value, but is not a modeled readonly structure.");
     }
 
     // An accepted type is a known type, listed once, that the framework doesn't declare, including the exception classes, with a reason.

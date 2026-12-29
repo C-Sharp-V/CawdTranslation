@@ -124,7 +124,7 @@ internal sealed class StaticInitialization(SourceCompilations sources, ContractC
     }
 
     private IOperation? GetValue(EqualsValueClauseSyntax initializer)
-        => sources.GetSemanticModel(initializer.SyntaxTree).GetOperation(initializer.Value) is IOperation Operation ? OperationRules.GetConvertedOperation(Operation) : null;
+        => sources.FindOperation(initializer.Value) is IOperation Operation ? OperationRules.GetConvertedOperation(Operation) : null;
 
     private bool IsExactValue(EqualsValueClauseSyntax initializer)
         => GetValue(initializer) is IOperation Value && IsExact(Value);

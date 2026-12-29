@@ -157,7 +157,7 @@ internal sealed class TimeLimitRules(FrameworkDescription framework, SourceCompi
 
         IMethodSymbol Method = sources.ToSourceSymbol(Invocation.TargetMethod.OriginalDefinition);
 
-        if (!IsCheckMethod(Method) || analysis.GetPureGetterExpression(Method) is not IOperation Expression)
+        if (GetCheckExpression(Method) is not IOperation Expression)
             return false;
 
         if (!TryGetComparison(StripNegations(Expression, out bool IsNegated), out IOperation? MethodWatch, out IOperation? MethodLimit, out isReachedWhenTrue))
@@ -165,9 +165,16 @@ internal sealed class TimeLimitRules(FrameworkDescription framework, SourceCompi
 
         isReachedWhenTrue ^= IsNegated;
         watch = GetArgument(Invocation, Method, MethodWatch);
-        limit = GetArgument(Invocation, Method, MethodLimit) ?? (IsConstantInMethod(MethodLimit) ? MethodLimit : null);
+        limit = GetLimit(Invocation, Method, MethodLimit);
         return watch is not null && limit is not null;
     }
+
+    private IOperation? GetCheckExpression(IMethodSymbol method)
+        => IsCheckMethod(method) ? analysis.GetPureGetterExpression(method) : null;
+
+    // The argument given for the limit of the method, or a limit that doesn't depend on the call.
+    private IOperation? GetLimit(IInvocationOperation invocation, IMethodSymbol method, IOperation limit)
+        => GetArgument(invocation, method, limit) ?? (IsConstantInMethod(limit) ? limit : null);
 
     private bool IsCheckMethod(IMethodSymbol method)
         => !method.IsVirtual && !method.IsAbstract && !method.IsOverride && sources.IsOwnSource(method) && !excluded.IsExcludedMember(method) && MethodAnalysis.GetFunctionGuards(method).IsEmpty;

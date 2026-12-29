@@ -272,6 +272,14 @@ internal class StatementTest
     [TestCase("static int Twice(in int v) => v; int c = count; int r = Twice(c);")]
     [TestCase("static T Pick<T>(T v) where T : class => v; Shape s = Pick(this);")]
     [TestCase("string? s = null; bool n = s == null;")]
+    [TestCase("if ((a > 1)) count = 1;")]
+    [TestCase("while (((a > 1))) count = 1;")]
+    [TestCase("do { count = 1; } while ((a > 1));")]
+    [TestCase("for (int i = 0; (i < 3); i++) count = i;")]
+    [TestCase("if (a > 1) throw (new System.InvalidOperationException());")]
+    [TestCase("try { count = 1; } catch (System.Exception) when ((a > 1)) { }")]
+    [TestCase("int[]? t = null; foreach (int v in t!) count = v;")]
+    [TestCase("int[] t = [1]; foreach (int v in (t)) count = v;")]
     public void TestSupportedVariants(string body)
         => Assert.That(TranslateResult("void", body).Status, Is.EqualTo(TranslationStatus.Success), "A ref argument declared in the try block, an in argument that is a local variable, a class type argument and a string that can be null are supported.");
 
@@ -311,6 +319,26 @@ internal class StatementTest
 
     private static string Lines(params IEnumerable<string> lines)
         => string.Concat(lines.Select(p => $"        {p}\n"));
+
+    // The parentheses and the null-forgiving operator don't change the translation.
+    [TestCase("public class Shape(int size) { public int Size { get; } = (size + 1); }", "(size + 1)", "size + 1")]
+    [TestCase("public class Shape(string? name) { public string Name { get; } = (name ?? \"a\")!; }", "(name ?? \"a\")!", "name ?? \"a\"")]
+    [TestCase("public class Shape { public int Size { get; } public Shape(int size) { Size = (size + 1); } }", "(size + 1)", "size + 1")]
+    [TestCase("public static class Shape { /// <nothrow/>\npublic static int Next(int x) => (x + 1); }", "(x + 1)", "x + 1")]
+    [TestCase("public class Shape { private int size; /// <nothrow/>\npublic int Size { get { return (size); } } }", "(size)", "size")]
+    [TestCase("public static class Shape { public static readonly int Limit = (Next(1)); /// <nothrow/>\npublic static int Next(int x) => x + 1; }", "(Next(1))", "Next(1)")]
+    [TestCase("public class Shape { public string Name { get; init => field = (value ?? throw new System.ArgumentNullException(nameof(value))); } = string.Empty; }", "(value ?? throw new System.ArgumentNullException(nameof(value)))", "value ?? throw new System.ArgumentNullException(nameof(value))")]
+    public void TestParentheses(string type, string parenthesized, string plain)
+        => Assert.That(TranslateType(type), Is.EqualTo(TranslateType(type.Replace(parenthesized, plain, StringComparison.Ordinal))));
+
+    private static string TranslateType(string type)
+    {
+        TranslationResult Result = Translate($"#nullable enable\nnamespace My {{ {type.Replace("///", "\n///", StringComparison.Ordinal)} }}");
+
+        Assert.That(Result.Status, Is.EqualTo(TranslationStatus.Success), Result.UnsupportedFeature.Message);
+
+        return Result.DafnyFiles[0].Content;
+    }
 
     // The statements of the body of Run, without the braces of the body.
     private static string TranslateRun(string returnType, string body)

@@ -269,7 +269,7 @@ internal sealed class InitializerWriter(SourceCompilations sources, ExcludedCode
 
     // Whether the operations of a node contain a hoisted part.
     private bool SyntaxNeedsHoisting(SyntaxNode node)
-        => sources.GetSemanticModel(node.SyntaxTree).GetOperation(node) is not IOperation Operation || analysis.FindHoistedPart(Operation, isEffectChecked: false) is not null;
+        => sources.FindOperation(node) is not IOperation Operation || analysis.FindHoistedPart(Operation, isEffectChecked: false) is not null;
 
     // An assignment of a field or an auto-property of this, whose value has no call or creation. The set accessor of another property can have an effect.
     private bool IsOwnMemberAssignment(ExpressionSyntax expression)

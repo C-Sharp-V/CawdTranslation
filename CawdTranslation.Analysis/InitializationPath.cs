@@ -80,7 +80,7 @@ internal sealed class InitializationPath(SourceCompilations sources, INamedTypeS
 
     private void AddCode(SyntaxNode node)
     {
-        if (sources.GetSemanticModel(node.SyntaxTree).GetOperation(node) is IOperation Operation)
+        if (sources.FindOperation(node) is IOperation Operation)
             PendingStack.Push(Operation);
         else
             IsComplete = false;
@@ -307,7 +307,11 @@ internal sealed class InitializationPath(SourceCompilations sources, INamedTypeS
             : Original.GetMembers(Source.Name).OfType<T>().FirstOrDefault(p => Identifiers.GetMemberId(p) == Identifiers.GetMemberId(Source)) ?? Source;
     }
 
+    // Roslyn gives the syntax of a tuple type as its declaration, but a tuple is a type of .NET.
     private bool HasSource(ISymbol symbol)
+        => (symbol as INamedTypeSymbol ?? symbol.ContainingType) is not INamedTypeSymbol { IsTupleType: true } && HasDeclaration(symbol);
+
+    private bool HasDeclaration(ISymbol symbol)
         => !symbol.DeclaringSyntaxReferences.IsEmpty || symbol.ContainingType is INamedTypeSymbol { DeclaringSyntaxReferences.IsEmpty: false } || sources.HasAssembly(symbol.ContainingAssembly.Identity.Name);
 
     // Whether a call can run the code of a derived type.

@@ -202,17 +202,24 @@ internal class ExactRationalPropertyTest
             using mpq_t Value = new($"{X.Numerator}/{X.Denominator}");
 
             foreach (double Other in (double[])[D, double.NaN, double.PositiveInfinity, double.NegativeInfinity])
-            {
-                int Sign = double.IsNaN(Other) ? 1 : double.IsPositiveInfinity(Other) ? -1 : double.IsNegativeInfinity(Other) ? 1 : X.CompareTo(Rational.FromDouble(Other));
-                bool IsOrdered = !double.IsNaN(Other);
-                string Description = $"{X} and {Other.ToString("R", CultureInfo.InvariantCulture)}";
-
-                Assert.That(Math.Sign(Value.CompareTo(Other)), Is.EqualTo(Sign), Description);
-                Assert.That((Value < Other, Value <= Other, Value > Other, Value >= Other, Value == Other, Value != Other), Is.EqualTo((IsOrdered && Sign < 0, IsOrdered && Sign <= 0, IsOrdered && Sign > 0, IsOrdered && Sign >= 0, IsOrdered && Sign == 0, !IsOrdered || Sign != 0)), Description);
-                Assert.That((Other > Value, Other >= Value, Other < Value, Other <= Value, Other == Value, Other != Value), Is.EqualTo((IsOrdered && Sign < 0, IsOrdered && Sign <= 0, IsOrdered && Sign > 0, IsOrdered && Sign >= 0, IsOrdered && Sign == 0, !IsOrdered || Sign != 0)), Description);
-            }
+                AssertComparisons(Value, X, Other);
         }
     }
+
+    private static void AssertComparisons(mpq_t value, Rational exact, double other)
+    {
+        int Sign = GetExpectedSign(exact, other);
+        bool IsOrdered = !double.IsNaN(other);
+        string Description = $"{exact} and {other.ToString("R", CultureInfo.InvariantCulture)}";
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Math.Sign(value.CompareTo(other)), Is.EqualTo(Sign), Description);
+        Assert.That((value < other, value <= other, value > other, value >= other, value == other, value != other), Is.EqualTo((IsOrdered && Sign < 0, IsOrdered && Sign <= 0, IsOrdered && Sign > 0, IsOrdered && Sign >= 0, IsOrdered && Sign == 0, !IsOrdered || Sign != 0)), Description);
+        Assert.That((other > value, other >= value, other < value, other <= value, other == value, other != value), Is.EqualTo((IsOrdered && Sign < 0, IsOrdered && Sign <= 0, IsOrdered && Sign > 0, IsOrdered && Sign >= 0, IsOrdered && Sign == 0, !IsOrdered || Sign != 0)), Description);
+    }
+
+    private static int GetExpectedSign(Rational exact, double other)
+        => double.IsNaN(other) || double.IsNegativeInfinity(other) ? 1 : double.IsPositiveInfinity(other) ? -1 : exact.CompareTo(Rational.FromDouble(other));
 
     private static void AssertDouble(string description, Rational exact, double result, double negated)
     {

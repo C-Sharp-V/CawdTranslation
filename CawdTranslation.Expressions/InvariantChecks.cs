@@ -20,7 +20,7 @@ internal sealed class InvariantChecks(MutableInvariantWriter invariants, DafnyWr
 {
     private const string EmptySet = "{}";
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IInvariantChecks.WriteCallCheck"/>
     public void WriteCallCheck(Counterpart counterpart)
     {
         WriteLoopCheck(counterpart);
@@ -29,11 +29,11 @@ internal sealed class InvariantChecks(MutableInvariantWriter invariants, DafnyWr
             writer.NextLineAction = () => WriteThisFacts(counterpart);
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IInvariantChecks.WriteExitCheck"/>
     public void WriteExitCheck()
         => uncheckedSets.ForEach(WriteAssert);
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IInvariantChecks.WriteLoopCheck"/>
     public void WriteLoopCheck(Counterpart counterpart)
     {
         foreach (UncheckedSet Set in uncheckedSets)
@@ -43,15 +43,15 @@ internal sealed class InvariantChecks(MutableInvariantWriter invariants, DafnyWr
         }
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IInvariantChecks.WriteLoopClauses"/>
     public void WriteLoopClauses(Counterpart counterpart)
         => uncheckedSets.ForEach(p => WriteStatement($"invariant {p.Name} == {EmptySet}", counterpart));
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IInvariantChecks.WriteThisFacts"/>
     public void WriteThisFacts(Counterpart counterpart)
         => thisTypes.ForEach(p => WriteStatement(GetFact(p, thisName), counterpart));
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IInvariantChecks.GetUncheckedSet"/>
     public string GetUncheckedSet(INamedTypeSymbol type)
     {
         // Two constructed types of a generic class can be the same type at run time, so their sets are joined.
@@ -60,7 +60,7 @@ internal sealed class InvariantChecks(MutableInvariantWriter invariants, DafnyWr
         return NameList.Count > 0 ? string.Join(" + ", NameList) : EmptySet;
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IInvariantChecks.WriteAssignment"/>
     public void WriteAssignment(INamedTypeSymbol type, string receiver, Counterpart counterpart, Action writeAssignment)
     {
         ArgumentNullException.ThrowIfNull(writeAssignment);

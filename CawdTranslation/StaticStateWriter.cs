@@ -116,34 +116,37 @@ internal sealed class StaticStateWriter(DafnyNames names, MethodAnalysis analysi
         IMethodSymbol? StaticConstructor = type.StaticConstructors.FirstOrDefault(p => !p.IsImplicitlyDeclared);
         ConstructorDeclarationSyntax? Syntax = GetConstructorSyntax(StaticConstructor);
 
-        if (Syntax is null && staticFields.All(p => p.Initializer is null))
-            return;
-
         List<SyntaxNode> InitializerList = [.. staticFields.Select(p => p.Initializer).OfType<SyntaxNode>()];
-        Counterpart MethodCounterpart = Syntax is null ? nameCounterpart : Counterpart.Of(Syntax.Identifier);
 
-        if (StaticConstructor is not null && Syntax is not null)
+        if (StaticConstructor is null || Syntax is null)
         {
-            SupportRules.CheckMemberModifiers(Syntax.Modifiers, [SyntaxKind.StaticKeyword], StaticConstructor);
-            SupportRules.CheckAttributes(StaticConstructor, AttributeTarget.Other);
+            if (InitializerList.Count > 0)
+            {
+                WriteInitializerSignature(writer, type, nameCounterpart, location);
+                WriteInitializerBody(writer, type, staticFields, InitializerList, nameCounterpart);
+            }
+
+            return;
         }
 
-        writer.WriteLine();
-        writer.Write("method", MethodCounterpart);
-        writer.WriteSpace();
-        writer.Write(names.GetTypeName(type, IdentifierKind.StaticInitializer, location), MethodCounterpart);
-        writer.WriteText("()", MethodCounterpart);
-        writer.WriteLine();
-        BodyText.WriteFrame(writer, MethodCounterpart);
+        SupportRules.CheckMemberModifiers(Syntax.Modifiers, [SyntaxKind.StaticKeyword], StaticConstructor);
+        SupportRules.CheckAttributes(StaticConstructor, AttributeTarget.Other);
 
         // The body of the static constructor follows the initialization of the static fields. The method cannot throw.
-        if (StaticConstructor is not null && Syntax is not null)
-        {
-            methodParts.WriteBody(writer, StaticConstructor, Syntax.Body, Syntax.Body?.Statements ?? [], Syntax.ExpressionBody, MethodCounterpart, isThrowing: false, prologue: p => staticFields.ForEach(q => WriteStaticFieldInitialization(p.Writer, q)), InitializerList);
-            return;
-        }
+        Counterpart MethodCounterpart = Counterpart.Of(Syntax.Identifier);
+        WriteInitializerSignature(writer, type, MethodCounterpart, location);
+        methodParts.WriteBody(writer, StaticConstructor, Syntax.Body, Syntax.Body?.Statements ?? [], Syntax.ExpressionBody, MethodCounterpart, isThrowing: false, prologue: p => staticFields.ForEach(q => WriteStaticFieldInitialization(p.Writer, q)), InitializerList);
+    }
 
-        WriteInitializerBody(writer, type, staticFields, InitializerList, MethodCounterpart);
+    private void WriteInitializerSignature(DafnyWriter writer, INamedTypeSymbol type, Counterpart counterpart, Location location)
+    {
+        writer.WriteLine();
+        writer.Write("method", counterpart);
+        writer.WriteSpace();
+        writer.Write(names.GetTypeName(type, IdentifierKind.StaticInitializer, location), counterpart);
+        writer.WriteText("()", counterpart);
+        writer.WriteLine();
+        BodyText.WriteFrame(writer, counterpart);
     }
 
     private static ConstructorDeclarationSyntax? GetConstructorSyntax(IMethodSymbol? constructor)
