@@ -423,11 +423,11 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
             throw UnsupportedException.Create(UnsupportedCode.MutableStructure, $"The structure {type.ToDisplayString()} is not readonly.", DeclarationRules.GetLocation(type));
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IDeclarationGenerator.GetGenerationFailure"/>
     public Unsupported? GetGenerationFailure(IMethodSymbol method)
         => GeneratedDeclarations.GetDeclarationFailure(method);
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IValueWriter.WriteValue"/>
     public void WriteValue(DafnyWriter writer, IOperation operation)
         => Expressions.WriteExpressionValue(writer, operation);
 }

@@ -175,25 +175,29 @@ internal sealed partial class MethodAnalysis
     {
         IMethodSymbol Resolved = members.ResolveUncheckedMember(getter, Location.None).OriginalDefinition;
 
-        if (Resolved.DeclaringSyntaxReferences.IsEmpty)
-            return IsStateFreeExternalGetter(Resolved) || (framework.IsFunction(Resolved, out bool ReadsNoState) && ReadsNoState);
+        return Resolved.DeclaringSyntaxReferences.IsEmpty
+            ? IsStateFreeExternalGetter(Resolved) || (framework.IsFunction(Resolved, out bool ReadsNoState) && ReadsNoState)
+            : !IsReplaceableAccessor(Resolved) && IsPureEligible(Resolved) && IsStateFreeSourceGetter(Resolved);
+    }
 
-        if (IsReplaceableAccessor(Resolved) || !IsPureEligible(Resolved))
-            return false;
+    private bool IsStateFreeSourceGetter(IMethodSymbol getter)
+        => GetPureGetterExpression(getter) is IOperation Expression
+            ? IsStateFreeGetterExpression(getter, Expression)
+            : getter.AssociatedSymbol is IPropertySymbol { SetMethod: null or { IsInitOnly: true } };
 
-        if (GetPureGetterExpression(Resolved) is not IOperation Expression)
-            return Resolved.AssociatedSymbol is IPropertySymbol { SetMethod: null or { IsInitOnly: true } };
-
-        if (!StateFreeGetterInProgressSet.Add(Resolved))
+    // A getter whose expression reads itself, directly or indirectly, is found in the set.
+    private bool IsStateFreeGetterExpression(IMethodSymbol getter, IOperation expression)
+    {
+        if (!StateFreeGetterInProgressSet.Add(getter))
             return false;
 
         try
         {
-            return FindStatefulFunctionPart(Resolved, Expression) is null && FindStatefulContractPart(Resolved) is null;
+            return FindStatefulFunctionPart(getter, expression) is null && FindStatefulContractPart(getter) is null;
         }
         finally
         {
-            _ = StateFreeGetterInProgressSet.Remove(Resolved);
+            _ = StateFreeGetterInProgressSet.Remove(getter);
         }
     }
 

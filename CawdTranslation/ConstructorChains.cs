@@ -137,14 +137,19 @@ internal sealed class ConstructorChains(FrameworkDescription framework, SourceCo
         if (statement is not ExpressionStatementSyntax { Expression: AssignmentExpressionSyntax { RawKind: (int)SyntaxKind.SimpleAssignmentExpression } Assignment })
             return null;
 
-        bool IsTargetOfThis = Assignment.Left is IdentifierNameSyntax or MemberAccessExpressionSyntax { Expression: ThisExpressionSyntax };
+        InstanceField? Field = FindAssignedField(Assignment.Left, link, model);
 
-        if (!IsTargetOfThis || model.GetSymbolInfo(Assignment.Left).Symbol is not ISymbol { IsStatic: false, Kind: SymbolKind.Field or SymbolKind.Property } Target || FindInstanceField(Target, link.Class) is not InstanceField Field)
-            return null;
+        return Field is not null && !UsesThisOrCalls(Assignment.Right, model) ? new(Field, Assignment.Right, Parameter: null, Assignment.Left.GetLastToken(), statement) : null;
+    }
 
-        bool IsLeading = !IsOverridableProperty(Target) && !UsesThisOrCalls(Assignment.Right, model);
+    // The field that an assignment of a member of this sets directly, or null.
+    private static InstanceField? FindAssignedField(ExpressionSyntax target, ConstructorLink link, SemanticModel model)
+    {
+        bool IsTargetOfThis = target is IdentifierNameSyntax or MemberAccessExpressionSyntax { Expression: ThisExpressionSyntax };
 
-        return IsLeading ? new(Field, Assignment.Right, Parameter: null, Assignment.Left.GetLastToken(), statement) : null;
+        return IsTargetOfThis && model.GetSymbolInfo(target).Symbol is ISymbol { IsStatic: false, Kind: SymbolKind.Field or SymbolKind.Property } Target && !IsOverridableProperty(Target)
+            ? FindInstanceField(Target, link.Class)
+            : null;
     }
 
     // An auto-property is assigned through its backing field only if its set accessor, if any, does nothing else.

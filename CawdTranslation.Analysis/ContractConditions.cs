@@ -326,17 +326,22 @@ internal sealed class ContractConditions(SourceCompilations sources, ErrorRecove
         if (attributes.LastOrDefault(p => GetAttributeName(p) == ConditionAttributeName) is not XmlTextAttributeSyntax TextCondition || (!isPostcondition && !HasCref))
             throw UnsupportedException.Create(UnsupportedCode.InvalidContractTag, $"The {TagName} tag of {member.ToDisplayString()} is malformed: it has no condition{(isPostcondition ? string.Empty : " or no cref")} attribute.", name.GetLocation());
 
-        if (attributes.LastOrDefault(p => GetAttributeName(p) == AccessorAttributeName) is not XmlAttributeSyntax Accessor)
-            return TextCondition;
+        bool IsTagOfMember = attributes.LastOrDefault(p => GetAttributeName(p) == AccessorAttributeName) is not XmlAttributeSyntax Accessor || IsTagOfAccessor(member, TagName, Accessor, property);
 
-        string Value = Accessor is XmlTextAttributeSyntax AccessorText ? string.Concat(AccessorText.TextTokens.Select(p => p.ValueText)) : string.Empty;
+        return IsTagOfMember ? TextCondition : null;
+    }
+
+    // Whether a tag with an accessor attribute applies to a member, which is an accessor of the property.
+    private static bool IsTagOfAccessor(IMethodSymbol member, string tagName, XmlAttributeSyntax accessor, IPropertySymbol? property)
+    {
+        string Value = accessor is XmlTextAttributeSyntax AccessorText ? string.Concat(AccessorText.TextTokens.Select(p => p.ValueText)) : string.Empty;
 
         if (!IsAccessorOf(property, Value))
-            throw UnsupportedException.Create(UnsupportedCode.InvalidContractTag, $"The accessor attribute of the {TagName} tag of {member.ToDisplayString()} is not valid.", Accessor.GetLocation());
+            throw UnsupportedException.Create(UnsupportedCode.InvalidContractTag, $"The accessor attribute of the {tagName} tag of {member.ToDisplayString()} is not valid.", accessor.GetLocation());
 
         bool IsGetter = member.MethodKind == MethodKind.PropertyGet;
 
-        return Value == GetAccessorValue == IsGetter ? TextCondition : null;
+        return Value == GetAccessorValue == IsGetter;
     }
 
     private static string GetAttributeName(XmlAttributeSyntax attribute)

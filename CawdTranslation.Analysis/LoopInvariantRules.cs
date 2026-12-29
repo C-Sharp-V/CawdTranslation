@@ -101,29 +101,15 @@ internal static class LoopInvariantRules
     /// <returns><see langword="true"/> if the expression is a name chain; otherwise, <see langword="false"/>.</returns>
     public static bool TryGetChainSymbols(SemanticModel model, ExpressionSyntax expression, [NotNullWhen(true)] out List<ISymbol>? symbols)
     {
-        symbols = null;
-
-        switch (expression)
+        symbols = expression switch
         {
-            case ThisExpressionSyntax:
-                symbols = [];
-                return true;
-            case NameSyntax Type when model.GetSymbolInfo(Type).Symbol is INamedTypeSymbol NamedType:
-                symbols = [NamedType];
-                return true;
-            case IdentifierNameSyntax Name when model.GetSymbolInfo(Name).Symbol is ISymbol { Kind: SymbolKind.Local or SymbolKind.Parameter or SymbolKind.Field or SymbolKind.Property } Symbol:
-                symbols = [Symbol];
-                return true;
-            case MemberAccessExpressionSyntax { RawKind: (int)SyntaxKind.SimpleMemberAccessExpression } Access when model.GetSymbolInfo(Access).Symbol is INamedTypeSymbol AccessedType:
-                symbols = [AccessedType];
-                return true;
-            case MemberAccessExpressionSyntax { RawKind: (int)SyntaxKind.SimpleMemberAccessExpression } Access when model.GetSymbolInfo(Access.Name).Symbol is ISymbol { Kind: SymbolKind.Field or SymbolKind.Property } Member && TryGetChainSymbols(model, Access.Expression, out List<ISymbol>? Prefix):
-                // The type that qualifies a static member is left out, as this is, so that Shape.Stored and Stored have the same symbols.
-                symbols = Member.IsStatic && Prefix is [INamedTypeSymbol] ? [Member] : [.. Prefix, Member];
-                return true;
-            default:
-                return false;
-        }
+            ThisExpressionSyntax => [],
+            NameSyntax Name => GetNameSymbols(model, Name),
+            MemberAccessExpressionSyntax { RawKind: (int)SyntaxKind.SimpleMemberAccessExpression } Access => GetAccessSymbols(model, Access),
+            _ => null,
+        };
+
+        return symbols is not null;
     }
 
     /// <summary>
@@ -148,5 +134,26 @@ internal static class LoopInvariantRules
         }
 
         return null;
+    }
+
+    // A type, or a variable, a field or a property used by its name alone.
+    private static List<ISymbol>? GetNameSymbols(SemanticModel model, NameSyntax name)
+        => model.GetSymbolInfo(name).Symbol switch
+        {
+            INamedTypeSymbol Type => [Type],
+            ISymbol { Kind: SymbolKind.Local or SymbolKind.Parameter or SymbolKind.Field or SymbolKind.Property } Symbol when name is IdentifierNameSyntax => [Symbol],
+            _ => null,
+        };
+
+    private static List<ISymbol>? GetAccessSymbols(SemanticModel model, MemberAccessExpressionSyntax access)
+    {
+        if (model.GetSymbolInfo(access).Symbol is INamedTypeSymbol Type)
+            return [Type];
+
+        if (model.GetSymbolInfo(access.Name).Symbol is not ISymbol { Kind: SymbolKind.Field or SymbolKind.Property } Member || !TryGetChainSymbols(model, access.Expression, out List<ISymbol>? Prefix))
+            return null;
+
+        // The type that qualifies a static member is left out, as this is, so that Shape.Stored and Stored have the same symbols.
+        return Member.IsStatic && Prefix is [INamedTypeSymbol] ? [Member] : [.. Prefix, Member];
     }
 }

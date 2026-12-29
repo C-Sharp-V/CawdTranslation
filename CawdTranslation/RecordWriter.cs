@@ -77,23 +77,7 @@ internal sealed class RecordWriter(DafnyNames names, MethodAnalysis analysis, In
             throw UnsupportedException.Create(UnsupportedCode.RecordFieldWithoutEquality, $"The field {Field.Member.Name} of {type.ToDisplayString()} has a type whose == is not supported.", Field.Identifier.GetLocation());
 
         BodyText.WriteSeparator(writer, ref isFirst);
-        writer.WriteText("static predicate ", nameCounterpart);
-        writer.Write(names.GetName(IdentifierKind.Method, Identifiers.GetSignature(Operator), Operator.Name, location), nameCounterpart);
-        writer.Write("(", nameCounterpart);
-        WriteEqualityParameter(writer, type, Left, nameCounterpart, location, IsStructure);
-        writer.WriteText(", ", nameCounterpart);
-        WriteEqualityParameter(writer, type, Right, nameCounterpart, location, IsStructure);
-        writer.Write(")", nameCounterpart);
-        writer.WriteLine();
-
-        if (!analysis.IsStateFreeRecordEquality(type))
-        {
-            writer.Indent();
-            writer.WriteText("reads *", nameCounterpart);
-            writer.WriteLine();
-            writer.Unindent();
-        }
-
+        WriteEqualitySignature(writer, type, Operator, nameCounterpart, location);
         writer.Write("{", nameCounterpart);
         writer.WriteLine();
         writer.Indent();
@@ -114,6 +98,29 @@ internal sealed class RecordWriter(DafnyNames names, MethodAnalysis analysis, In
         writer.Unindent();
         writer.Write("}", nameCounterpart);
         writer.WriteLine();
+    }
+
+    // static predicate <<#name>>(<<#left>>: <<#trait>>?, <<#right>>: <<#trait>>?), with a reads clause if a field can change.
+    private void WriteEqualitySignature(DafnyWriter writer, INamedTypeSymbol type, IMethodSymbol equality, Counterpart nameCounterpart, Location location)
+    {
+        bool IsStructure = type.TypeKind == TypeKind.Struct;
+
+        writer.WriteText("static predicate ", nameCounterpart);
+        writer.Write(names.GetName(IdentifierKind.Method, Identifiers.GetSignature(equality), equality.Name, location), nameCounterpart);
+        writer.Write("(", nameCounterpart);
+        WriteEqualityParameter(writer, type, names.GetParameterName(equality.Parameters[0]), nameCounterpart, location, IsStructure);
+        writer.WriteText(", ", nameCounterpart);
+        WriteEqualityParameter(writer, type, names.GetParameterName(equality.Parameters[1]), nameCounterpart, location, IsStructure);
+        writer.Write(")", nameCounterpart);
+        writer.WriteLine();
+
+        if (!analysis.IsStateFreeRecordEquality(type))
+        {
+            writer.Indent();
+            writer.WriteText("reads *", nameCounterpart);
+            writer.WriteLine();
+            writer.Unindent();
+        }
     }
 
     // <<left>>.<<field1>> == <<right>>.<<field1>> && ..., or true without fields.

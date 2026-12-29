@@ -3,6 +3,7 @@ namespace CSharpV.Cawd.Framework.Test;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Numerics;
 using System.Text;
 using CSharpV.Cawd.Translation;
@@ -184,65 +185,65 @@ internal class ExactRationalDifferentialTest
     {
         List<(string Condition, bool IsTrue)> AssertionList = [];
 
-        foreach (string? X in ComparedRationals)
-        {
-            if (X is null)
-                continue;
+        foreach (string X in ComparedRationals.OfType<string>())
+            AddRationalSigns(AssertionList, X);
 
-            using mpq_t Value = new(X);
-
-            foreach (double D in ComparedDoubles)
-                AddSign(AssertionList, $"{RationalSource(X)}.CompareTo({DoubleSource(D)})", Value.CompareTo(D));
-
-            foreach (string? Y in OrderedRationals)
-            {
-                using mpq_t? Other = CreateRational(Y);
-
-                AddSign(AssertionList, $"{RationalSource(X)}.CompareTo({RationalSource(Y)})", Value.CompareTo(Other));
-            }
-
-            foreach (string? Z in OrderedIntegers)
-            {
-                using mpz_t? Other = CreateInteger(Z);
-
-                AddSign(AssertionList, $"{RationalSource(X)}.CompareTo({IntegerSource(Z)})", Value.CompareTo(Other));
-            }
-
-            foreach (long L in (long[])[long.MinValue, -1, 0, long.MaxValue])
-                AddSign(AssertionList, $"{RationalSource(X)}.CompareTo({LongSource(L)})", Value.CompareTo(L));
-
-            foreach (ulong U in (ulong[])[0, 1, ulong.MaxValue])
-                AddSign(AssertionList, $"{RationalSource(X)}.CompareTo({U.ToString(CultureInfo.InvariantCulture)}UL)", Value.CompareTo(U));
-        }
-
-        foreach (string? Z in ComparedIntegers)
-        {
-            if (Z is null)
-                continue;
-
-            using mpz_t Value = new(Z);
-
-            foreach (double D in IntegerComparedDoubles)
-                AddSign(AssertionList, $"{IntegerSource(Z)}.CompareTo({DoubleSource(D)})", Value.CompareTo(D));
-
-            foreach (float F in IntegerComparedSingles)
-                AddSign(AssertionList, $"{IntegerSource(Z)}.CompareTo({SingleSource(F)})", Value.CompareTo(F));
-
-            foreach (string? W in ComparedIntegers)
-            {
-                using mpz_t? Other = CreateInteger(W);
-
-                AddSign(AssertionList, $"{IntegerSource(Z)}.CompareTo({IntegerSource(W)})", Value.CompareTo(Other));
-            }
-
-            foreach (long L in (long[])[long.MinValue, 3, long.MaxValue])
-                AddSign(AssertionList, $"{IntegerSource(Z)}.CompareTo({LongSource(L)})", Value.CompareTo(L));
-
-            foreach (ulong U in (ulong[])[0, 3, ulong.MaxValue])
-                AddSign(AssertionList, $"{IntegerSource(Z)}.CompareTo({U.ToString(CultureInfo.InvariantCulture)}UL)", Value.CompareTo(U));
-        }
+        foreach (string Z in ComparedIntegers.OfType<string>())
+            AddIntegerSigns(AssertionList, Z);
 
         AssertProven(AssertionList);
+    }
+
+    private static void AddRationalSigns(List<(string Condition, bool IsTrue)> assertionList, string x)
+    {
+        using mpq_t Value = new(x);
+
+        foreach (double D in ComparedDoubles)
+            AddSign(assertionList, $"{RationalSource(x)}.CompareTo({DoubleSource(D)})", Value.CompareTo(D));
+
+        foreach (string? Y in OrderedRationals)
+        {
+            using mpq_t? Other = CreateRational(Y);
+
+            AddSign(assertionList, $"{RationalSource(x)}.CompareTo({RationalSource(Y)})", Value.CompareTo(Other));
+        }
+
+        foreach (string? Z in OrderedIntegers)
+        {
+            using mpz_t? Other = CreateInteger(Z);
+
+            AddSign(assertionList, $"{RationalSource(x)}.CompareTo({IntegerSource(Z)})", Value.CompareTo(Other));
+        }
+
+        foreach (long L in (long[])[long.MinValue, -1, 0, long.MaxValue])
+            AddSign(assertionList, $"{RationalSource(x)}.CompareTo({LongSource(L)})", Value.CompareTo(L));
+
+        foreach (ulong U in (ulong[])[0, 1, ulong.MaxValue])
+            AddSign(assertionList, $"{RationalSource(x)}.CompareTo({U.ToString(CultureInfo.InvariantCulture)}UL)", Value.CompareTo(U));
+    }
+
+    private static void AddIntegerSigns(List<(string Condition, bool IsTrue)> assertionList, string z)
+    {
+        using mpz_t Value = new(z);
+
+        foreach (double D in IntegerComparedDoubles)
+            AddSign(assertionList, $"{IntegerSource(z)}.CompareTo({DoubleSource(D)})", Value.CompareTo(D));
+
+        foreach (float F in IntegerComparedSingles)
+            AddSign(assertionList, $"{IntegerSource(z)}.CompareTo({SingleSource(F)})", Value.CompareTo(F));
+
+        foreach (string? W in ComparedIntegers)
+        {
+            using mpz_t? Other = CreateInteger(W);
+
+            AddSign(assertionList, $"{IntegerSource(z)}.CompareTo({IntegerSource(W)})", Value.CompareTo(Other));
+        }
+
+        foreach (long L in (long[])[long.MinValue, 3, long.MaxValue])
+            AddSign(assertionList, $"{IntegerSource(z)}.CompareTo({LongSource(L)})", Value.CompareTo(L));
+
+        foreach (ulong U in (ulong[])[0, 3, ulong.MaxValue])
+            AddSign(assertionList, $"{IntegerSource(z)}.CompareTo({U.ToString(CultureInfo.InvariantCulture)}UL)", Value.CompareTo(U));
     }
 
     // Quotient and Remainder toward negative infinity, with a positive divisor, an mpz_t or a ulong, for dividends of both signs.
