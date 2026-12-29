@@ -9,7 +9,7 @@ using NUnit.Framework;
 
 // These tests translate sequence parameters that a primary constructor, a closure or a local function captures, and verify them with Dafny.
 [TestFixture]
-[Category("Features")]
+[Category("Collections")]
 internal class CapturedSequenceEndToEndTest
 {
     [Test]

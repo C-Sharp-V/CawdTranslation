@@ -10,7 +10,7 @@ using NUnit.Framework;
 
 // These tests translate and verify conversions of ImmutableArray<T> to IReadOnlyList<T> and IReadOnlyCollection<T>.
 [TestFixture]
-[Category("Features")]
+[Category("Collections")]
 internal class CollectionStructureConversionEndToEndTest
 {
     // FirstItem has the two versions of the StrykerTools package.

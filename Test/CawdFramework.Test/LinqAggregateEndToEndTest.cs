@@ -10,7 +10,7 @@ using NUnit.Framework;
 
 // These tests translate the LINQ queries Sum and MaxBy, with and without lambdas that read mutable state or have effects, and verify them with Dafny.
 [TestFixture]
-[Category("Features")]
+[Category("Collections")]
 internal class LinqAggregateEndToEndTest
 {
     [Test]

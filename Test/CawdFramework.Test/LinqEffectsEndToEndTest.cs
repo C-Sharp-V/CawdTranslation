@@ -10,7 +10,7 @@ using NUnit.Framework;
 
 // These tests translate LINQ calls whose lambdas read mutable state or have effects to loops, and verify them with Dafny.
 [TestFixture]
-[Category("Features")]
+[Category("Collections")]
 internal class LinqEffectsEndToEndTest
 {
     [Test]

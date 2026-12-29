@@ -10,7 +10,7 @@ using NUnit.Framework;
 
 // These tests translate calls of List<T>.AddRange, and verify them with Dafny.
 [TestFixture]
-[Category("Features")]
+[Category("Collections")]
 internal class AddRangeEndToEndTest
 {
     [Test]

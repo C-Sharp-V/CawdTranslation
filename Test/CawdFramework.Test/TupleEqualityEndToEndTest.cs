@@ -10,7 +10,7 @@ using NUnit.Framework;
 
 // These tests translate and verify comparisons of tuples with nullable tuples, null, default values and floating-point elements.
 [TestFixture]
-[Category("Features")]
+[Category("Collections")]
 internal class TupleEqualityEndToEndTest
 {
     [TestCase("(int, int)? x = (1, 2); (int, int) y = (1, 2); return Check(x == y) + Check(y == x) + Check(x == (1, 2));", TestName = "A nullable tuple equal to a tuple")]

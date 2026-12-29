@@ -10,7 +10,7 @@ using NUnit.Framework;
 
 // These tests give arrays and lists to IEnumerable<T> parameters, which the translation reads once, at the call, and verify the result with Dafny.
 [TestFixture]
-[Category("Features")]
+[Category("Collections")]
 internal class MutableSequenceEndToEndTest
 {
     private const string Header = """

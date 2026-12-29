@@ -9,7 +9,7 @@ using NUnit.Framework;
 
 // These tests translate methods with IEnumerable<T> parameters, translated as sequences, and verify them with Dafny.
 [TestFixture]
-[Category("Features")]
+[Category("Collections")]
 internal class SequenceParameterEndToEndTest
 {
     [Test]

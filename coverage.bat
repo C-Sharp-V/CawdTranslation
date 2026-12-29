@@ -16,7 +16,7 @@ rem The C#V project compiles its programs with the C#V compiler, which replaces 
 set CSHARPVTESTPROJECTNAME=%PROJECTNAME%.CSharpV.Test
 rem The framework project tests the builder of the framework, and translates programs with the framework it builds. Most of its tests run Dafny, and are in a category.
 set FRAMEWORKTESTPROJECTNAME=CawdFramework.Test
-set "DAFNYFILTER=TestCategory!=Rational&TestCategory!=FloatingPoint&TestCategory!=Builder&TestCategory!=Contracts&TestCategory!=Features"
+set "DAFNYFILTER=TestCategory!=Rational&TestCategory!=FloatingPoint&TestCategory!=Builder&TestCategory!=Contracts&TestCategory!=Collections&TestCategory!=Features"
 set PLATFORM=x64
 set CONFIGURATION=Debug
 set FRAMEWORK=net10.0
