@@ -321,15 +321,20 @@ internal sealed class ContractConditions(SourceCompilations sources, ErrorRecove
         if (attributes.FirstOrDefault(p => !IsValidAttribute(p, isPostcondition)) is XmlAttributeSyntax Invalid)
             throw UnsupportedException.Create(UnsupportedCode.InvalidContractTag, $"The {TagName} tag of {member.ToDisplayString()} has the attribute {Invalid.Name}, which is not valid.", Invalid.GetLocation());
 
-        bool HasCref = attributes.Any(p => GetAttributeName(p) == CrefAttributeName);
-
-        if (attributes.LastOrDefault(p => GetAttributeName(p) == ConditionAttributeName) is not XmlTextAttributeSyntax TextCondition || (!isPostcondition && !HasCref))
+        if (FindCondition(attributes, isPostcondition) is not XmlTextAttributeSyntax TextCondition)
             throw UnsupportedException.Create(UnsupportedCode.InvalidContractTag, $"The {TagName} tag of {member.ToDisplayString()} is malformed: it has no condition{(isPostcondition ? string.Empty : " or no cref")} attribute.", name.GetLocation());
 
-        bool IsTagOfMember = attributes.LastOrDefault(p => GetAttributeName(p) == AccessorAttributeName) is not XmlAttributeSyntax Accessor || IsTagOfAccessor(member, TagName, Accessor, property);
+        bool IsTagOfMember = FindAttribute(attributes, AccessorAttributeName) is not XmlAttributeSyntax Accessor || IsTagOfAccessor(member, TagName, Accessor, property);
 
         return IsTagOfMember ? TextCondition : null;
     }
+
+    // The condition attribute of a tag, or null if it is missing, or if a precondition has no cref attribute.
+    private static XmlTextAttributeSyntax? FindCondition(SyntaxList<XmlAttributeSyntax> attributes, bool isPostcondition)
+        => isPostcondition || FindAttribute(attributes, CrefAttributeName) is not null ? FindAttribute(attributes, ConditionAttributeName) as XmlTextAttributeSyntax : null;
+
+    private static XmlAttributeSyntax? FindAttribute(SyntaxList<XmlAttributeSyntax> attributes, string name)
+        => attributes.LastOrDefault(p => GetAttributeName(p) == name);
 
     // Whether a tag with an accessor attribute applies to a member, which is an accessor of the property.
     private static bool IsTagOfAccessor(IMethodSymbol member, string tagName, XmlAttributeSyntax accessor, IPropertySymbol? property)

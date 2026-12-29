@@ -66,18 +66,24 @@ internal sealed class RecordWriter(DafnyNames names, MethodAnalysis analysis, In
     public void WriteEqualityFunction(DafnyWriter writer, INamedTypeSymbol type, Counterpart nameCounterpart, Location location, ref bool isFirst)
     {
         IMethodSymbol Operator = type.GetMembers(OperatorRules.EqualityOperatorName).OfType<IMethodSymbol>().First();
-        bool IsStructure = type.TypeKind == TypeKind.Struct;
-        string Left = names.GetParameterName(Operator.Parameters[0]);
-        string Right = names.GetParameterName(Operator.Parameters[1]);
-        List<InstanceField> FieldList = DeclarationRules.GetInstanceFields(type);
         IMethodSymbol? DeclaredEquals = DeclarationRules.GetDeclaredEquals(type);
         List<IOperation>? EqualityList = DeclaredEquals is null ? null : GetCustomEquality(type, DeclaredEquals);
 
-        foreach (InstanceField Field in FieldList.Where(p => EqualityList is null && !equalities.IsEqualitySupported(p.Type)))
+        foreach (InstanceField Field in DeclarationRules.GetInstanceFields(type).Where(p => EqualityList is null && !equalities.IsEqualitySupported(p.Type)))
             throw UnsupportedException.Create(UnsupportedCode.RecordFieldWithoutEquality, $"The field {Field.Member.Name} of {type.ToDisplayString()} has a type whose == is not supported.", Field.Identifier.GetLocation());
 
         BodyText.WriteSeparator(writer, ref isFirst);
         WriteEqualitySignature(writer, type, Operator, nameCounterpart, location);
+        WriteEqualityBody(writer, type, Operator, DeclaredEquals, EqualityList, nameCounterpart, location);
+    }
+
+    // The null checks of a record, then the comparison. The expression of the Equals method that the record declares replaces the comparison of the fields.
+    private void WriteEqualityBody(DafnyWriter writer, INamedTypeSymbol type, IMethodSymbol equality, IMethodSymbol? declaredEquals, List<IOperation>? equalityList, Counterpart nameCounterpart, Location location)
+    {
+        bool IsStructure = type.TypeKind == TypeKind.Struct;
+        string Left = names.GetParameterName(equality.Parameters[0]);
+        string Right = names.GetParameterName(equality.Parameters[1]);
+
         writer.Write("{", nameCounterpart);
         writer.WriteLine();
         writer.Indent();
@@ -85,11 +91,10 @@ internal sealed class RecordWriter(DafnyNames names, MethodAnalysis analysis, In
         if (!IsStructure)
             writer.WriteText($"{Left} == {Right} || ({Left} != null && {Right} != null && ", nameCounterpart);
 
-        // The expression of the Equals method that the record declares replaces the comparison of the fields.
-        if (DeclaredEquals is not null && EqualityList is not null)
-            WriteCustomEquality(writer, DeclaredEquals, EqualityList, Left, Right, nameCounterpart);
+        if (declaredEquals is not null && equalityList is not null)
+            WriteCustomEquality(writer, declaredEquals, equalityList, Left, Right, nameCounterpart);
         else
-            WriteFieldEqualities(writer, FieldList, Left, Right, nameCounterpart, location);
+            WriteFieldEqualities(writer, DeclarationRules.GetInstanceFields(type), Left, Right, nameCounterpart, location);
 
         if (!IsStructure)
             writer.Write(")", nameCounterpart);
