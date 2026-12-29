@@ -403,6 +403,7 @@ internal class MutableSequenceEndToEndTest
     [TestCase("string? s = new Key(1).ToString();", "Run calls new Key(1).ToString()")]
     [TestCase("Dictionary<int, Key> own = new(); bool b = own.ContainsValue(new Key(1));", "Run calls own.ContainsValue(new Key(1)), which can run a method of Sample.Key such as Equals")]
     [TestCase("HashSet<Pair> own = new();", "Run calls new(), which can run a method of Sample.Pair such as Equals")]
+    [TestCase("HashSet<(int, Key)> own = new();", "Run calls new(), which can run a method of (int, Sample.Key) such as Equals")]
     [TestCase("HashSet<Opened> own = new();", "Run calls new(), which can run a method of Sample.Opened such as Equals")]
     [TestCase("HashSet<Node> own = new();", "Run calls new(), which can run a method of Sample.Node such as Equals")]
     public void TestRejectedBody(string statements, string cause)
@@ -540,6 +541,7 @@ internal class MutableSequenceEndToEndTest
     // Parts that cannot change the collection.
     [TestCase("Func<int, bool> f = IsPositive; int n = items.Count(IsPositive);")]
     [TestCase("HashSet<Chain> set = new(); set.Add(new Chain(null, [1])); set.Add(new Chain(null, [2]));")]
+    [TestCase("HashSet<(int, string)> set = new(); set.Add((1, \"a\"));")]
     [TestCase("HashSet<Level> set = new(); set.Add(Level.Low);")]
     [TestCase("bool b = Level.Low.HasFlag(Level.High) || Enum.IsDefined(Level.Low);")]
     [TestCase("Chain a = new(null, [1]); bool b = a.Equals(a);")]

@@ -158,7 +158,7 @@ internal sealed class ValueHoister(SourceCompilations sources, DafnyNames names,
     public DafnyWriter TranslateExpression(ExpressionSyntax expression)
     {
         if (state.CurrentBody is BodyContext Context &&
-            sources.GetSemanticModel(expression.SyntaxTree).GetOperation(expression) is IOperation Operation &&
+            sources.FindOperation(expression) is IOperation Operation &&
             OperationRules.GetConvertedOperation(Operation) is IOperation Converted &&
             analysis.NeedsHoisting(Converted))
         {
@@ -186,7 +186,7 @@ internal sealed class ValueHoister(SourceCompilations sources, DafnyNames names,
             return;
         }
 
-        if (Model.GetOperation(expression) is IOperation Operation && OperationRules.GetConvertedOperation(Operation) is IOperation Converted && !analysis.NeedsHoisting(Converted))
+        if (sources.FindOperation(expression) is IOperation Operation && OperationRules.GetConvertedOperation(Operation) is IOperation Converted && !analysis.NeedsHoisting(Converted))
         {
             valueWriter.WriteValue(writer, Converted);
             return;

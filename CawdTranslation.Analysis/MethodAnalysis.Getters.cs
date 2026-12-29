@@ -40,7 +40,7 @@ internal sealed partial class MethodAnalysis
             _ => null,
         };
 
-        return Expression is not null && sources.GetSemanticModel(Expression.SyntaxTree).GetOperation(Expression) is IOperation Operation ? OperationRules.GetConvertedOperation(Operation) : null;
+        return Expression is not null && sources.FindOperation(Expression) is IOperation Operation ? OperationRules.GetConvertedOperation(Operation) : null;
     }
 
     // The value of the return statement of a body that contains only this statement, after argument guards if any, or null for another body.

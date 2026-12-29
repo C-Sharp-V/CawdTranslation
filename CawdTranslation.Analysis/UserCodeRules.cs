@@ -70,7 +70,7 @@ internal sealed class UserCodeRules
 
         try
         {
-            return Named.TypeArguments.All(IsKnownType) && (Named.DeclaringSyntaxReferences.IsEmpty || HasGeneratedMethods(Named));
+            return Named.TypeArguments.All(IsKnownType) && (Named.IsTupleType || Named.DeclaringSyntaxReferences.IsEmpty || HasGeneratedMethods(Named));
         }
         finally
         {

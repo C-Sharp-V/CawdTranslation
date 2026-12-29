@@ -94,12 +94,20 @@ internal sealed class SourceCompilations(ImmutableArray<Compilation> compilation
     /// <param name="node">The syntax node.</param>
     /// <returns>The operation.</returns>
     /// <exception cref="InvalidOperationException">The node has no operation of this kind.</exception>
+    public TOperation GetOperation<TOperation>(SyntaxNode node)
+        where TOperation : class, IOperation
+        => FindOperation(node) as TOperation ?? throw new InvalidOperationException($"The node {node} has no operation of the expected kind.");
+
+    /// <summary>
+    /// Finds the operation of a syntax node of one of the compilations.
+    /// </summary>
+    /// <param name="node">The syntax node.</param>
+    /// <returns>The operation, or <see langword="null"/> if there is none.</returns>
     /// <remarks>
     /// The operation of an expression in parentheses, or with the null-forgiving operator, is that of the expression.
     /// </remarks>
-    public TOperation GetOperation<TOperation>(SyntaxNode node)
-        where TOperation : class, IOperation
-        => GetSemanticModel(node.SyntaxTree).GetOperation(StripExpression(node)) as TOperation ?? throw new InvalidOperationException($"The node {node} has no operation of the expected kind.");
+    public IOperation? FindOperation(SyntaxNode node)
+        => GetSemanticModel(node.SyntaxTree).GetOperation(StripExpression(node));
 
     /// <summary>
     /// Gets the type with a source that corresponds to a type of the assembly of one of the compilations.

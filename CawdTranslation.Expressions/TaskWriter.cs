@@ -176,7 +176,6 @@ internal sealed class TaskWriter(SourceCompilations sources, DafnyNames names, M
     // await Task.WhenAll(<<task1>>, ..., <<taskN>>): the calls create their tasks in order, then the tasks are awaited in order.
     private void WriteWhenAll(BodyContext context, IInvocationOperation whenAll, Counterpart counterpart)
     {
-        SemanticModel Model = sources.GetSemanticModel(whenAll.Syntax.SyntaxTree);
         List<(string Name, IMethodSymbol Method)> TaskList = [];
 
         if (whenAll.Syntax is not InvocationExpressionSyntax { ArgumentList.Arguments: SeparatedSyntaxList<ArgumentSyntax> Arguments })
@@ -184,7 +183,7 @@ internal sealed class TaskWriter(SourceCompilations sources, DafnyNames names, M
 
         foreach (ArgumentSyntax Argument in Arguments)
         {
-            IOperation Task = Model.GetOperation(Argument.Expression) is IOperation Operation ? TaskRules.StripTaskWrappers(Operation) : throw TaskRules.CreateNotTaskExpression(whenAll);
+            IOperation Task = sources.FindOperation(Argument.Expression) is IOperation Operation ? TaskRules.StripTaskWrappers(Operation) : throw TaskRules.CreateNotTaskExpression(whenAll);
 
             if (Task is ILocalReferenceOperation Local && context.TaskVariableTable.TryGetValue(Local.Local, out IMethodSymbol? Method))
             {

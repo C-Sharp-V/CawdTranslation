@@ -44,6 +44,9 @@ internal class StaticInitializationTest
     [TestCase("static readonly Meter A = new Meter(1) + new Meter(2); public static readonly int F = 5;", "public sealed class Meter(int size) { public int Size { get; } = size; public static Meter operator +(Meter a, Meter b) => new(a.Size + b.Size); }", TestName = "An earlier operator with a source.")]
     [TestCase("static readonly string A = new KeyValuePair<int, string>(1, \"a\").ToString(); public static readonly int F = 5;", "", TestName = "An earlier value of a generic structure without a source.")]
     [TestCase("static readonly Item A = new(); static readonly int B = A.Get(); public static readonly int F = 5;", "public class Item { private const int Start = 1; private readonly int Size = 2; public int Get() => Start + Size; }", TestName = "An earlier method that reads a constant and a field of an object.")]
+    [TestCase("static readonly int A = 5; public static readonly int F = (A + 1);", "", TestName = "A value in parentheses.")]
+    [TestCase("static readonly List<(int, int)> A = new() { (1, 2) }; public static readonly int F = 5;", "", TestName = "An earlier list of tuples.")]
+    [TestCase("static readonly (int Low, string High) A = (1, \"a\"); static readonly string B = $\"{A}{A.Low}\"; public static readonly int F = 5;", "", TestName = "An earlier text of a tuple.")]
     public void TestKnown(string members, string types)
         => Assert.That(IsKnown(members, types), Is.True);
 
@@ -88,6 +91,7 @@ internal class StaticInitializationTest
     [TestCase("static readonly List<Item> A = new(); static readonly int B = A.Count; public static readonly int F = 5;", "public class Item { }", TestName = "An earlier property of a list of objects.")]
     [TestCase("static readonly Flag A = new Flag() || new Flag(); public static readonly int F = 5;", "public class Flag { public static Flag operator |(Flag x, Flag y) => x; public static bool operator true(Flag x) => Shape.F > 0; public static bool operator false(Flag x) => false; }", TestName = "An earlier logical operator, the other one, with a source.")]
     [TestCase("static readonly string A = new KeyValuePair<int, Item>(1, new()).ToString(); public static readonly int F = 5;", "public class Item { }", TestName = "An earlier value of a generic structure that contains an object.")]
+    [TestCase("static readonly (int, Item) A = (1, new()); static readonly string B = $\"{A}\"; public static readonly int F = 5;", "public class Item { }", TestName = "An earlier text of a tuple that contains an object.")]
     public void TestUnknown(string members, string types)
         => Assert.That(IsKnown(members, types), Is.False);
 
