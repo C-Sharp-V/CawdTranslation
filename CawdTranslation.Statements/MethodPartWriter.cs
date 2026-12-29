@@ -284,7 +284,7 @@ internal sealed class MethodPartWriter(SourceCompilations sources, DafnyNames na
 
         bool IsThrowing = analysis.CanThrow(LocalFunction);
         List<ITypeParameterSymbol> TypeParameterList = DeclarationRules.GetLocalFunctionTypeParameters(LocalFunction);
-        List<(string Name, ITypeSymbol Type, Counterpart Counterpart)> CapturedList = [.. captures.GetCapturedVariables(LocalFunction).Select(p => (names.GetVariableName(p), GetMemberTypeOfVariable(p), NameCounterpart))];
+        List<(string Name, ISymbol Variable, ITypeSymbol Type, Counterpart Counterpart)> CapturedList = [.. captures.GetCapturedVariables(LocalFunction).Select(p => (names.GetVariableName(p), p, GetMemberTypeOfVariable(p), NameCounterpart))];
 
         writer.WriteLine();
 

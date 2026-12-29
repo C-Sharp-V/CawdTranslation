@@ -54,9 +54,9 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
         TypeOfs = new(framework, Externals, Types, Recovery, Dependencies);
         Blocks = new(Sources, Types, Hoister, Conversions, this);
         Operators = new(Analysis, Types, Hoister, Conversions, Parts, FloatingPoint, this);
-        Nullables = new(Types, Hoister, Defaults, Equalities, Blocks, Operators, this);
+        Nullables = new(Types, Hoister, Defaults, Equalities, Blocks, Operators, State, this);
         SwitchExpressions = new(Analysis, Types, Hoister, Recovery, Patterns, Blocks, this);
-        Sequences = new(framework, Sources, Names, Analysis, Types, Hoister, Defaults, Equalities, State, this);
+        Sequences = new(framework, Sources, Names, Analysis, Types, Hoister, Defaults, Equalities, State, new ReadOnlyMethodRules(framework, Sources, Excluded, Names, Members, Analysis), this);
         Arrays = new(framework, Names, Types, Hoister, Recovery, State, this);
         Spans = new(Sources, Names, Types, Hoister, Dependencies, Arrays, this);
         InterpolatedStrings = new(Equalities, Recovery, this);
@@ -65,36 +65,38 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
         InvariantClauses = new(Names, Invariants, Types, Recovery, State, TypeParameters, Captures, this);
         MutableInvariants = new(Sources, Names, Conditions, Analysis, Invariants, Types, State, TypeParameters, InvariantClauses);
         Fields = new(framework, Sources, Members, Names, Types, Hoister, Parts, Dependencies, State, Tuples, MutableInvariants, this);
-        Contracts = new(Names, Conditions, Analysis, Parts, Recovery, Dependencies, State, Fields, InvariantClauses, MutableInvariants, this);
+        Contracts = new(Names, Conditions, Analysis, Parts, Recovery, Dependencies, State, Fields, InvariantClauses, MutableInvariants, Types, this);
         Normalizations = new(Sources, Analysis, State, this);
         AnnotationSignatures = new(framework, Members, Analysis, Conversions, Contracts);
-        ParameterLists = new(Names, Analysis, Types, Sequences);
-        ArgumentLists = new(Analysis, Types, Hoister, Conversions, Recovery, State, Sequences, this);
-        ExternalValues = new(framework, Sources, Members, Analysis, Types, Hoister);
+        ParameterLists = new(Names, Analysis, Types);
+        CopiedSequences = new(Analysis, Conversions, Recovery, Sequences, this);
+        ArgumentLists = new(Analysis, Types, Hoister, Conversions, Recovery, State, Sequences, CopiedSequences, this);
+        ExternalValues = new(framework, Types);
         MethodCalls = new(Names, Members, Analysis, Types, Hoister, Parts, ReferenceCalls, Nullables, Arrays, Captures, Fields, AnnotationSignatures, ArgumentLists, MutableInvariants, this);
         Targets = new(Names, Members, Analysis, Boxed, Hoister, Parts, Arrays, Fields, AnnotationSignatures, ArgumentLists, Contracts, MutableInvariants, this);
-        Collections = new(framework, Names, Members, Analysis, Types, Hoister, Conversions, Parts, Recovery, Dependencies, Sequences, Arrays, Spans, ArgumentLists, this);
+        Collections = new(framework, Names, Members, Analysis, Types, Hoister, Parts, Dependencies, Sequences, CopiedSequences, Arrays, Spans, ArgumentLists, this);
         InitializerConstructors = new(Sources, Excluded, Defaults);
         ObjectInitializers = new(Sources, Excluded, Names, Members, Analysis, Types, Hoister, Defaults, Parts, Dependencies, Normalizations, ArgumentLists, MethodCalls, Targets, Collections, InitializerConstructors, this);
         Invocations = new(framework, Sources, Externals, Names, Members, Analysis, Types, Hoister, Defaults, Parts, Equalities, Dependencies, ReferenceCalls, Tasks, Operators, Nullables, FrozenCollections, ArgumentLists, ExternalValues, MethodCalls, Collections, ObjectInitializers, this);
         WithExpressions = new(Sources, Externals, Excluded, Names, Conditions, Members, Types, Hoister, Dependencies, Arrays, Contracts, Normalizations, Targets, MutableInvariants, this);
         ConditionalAccesses = new(Types, Hoister, this);
         Assignments = new(Sources, Conditions, Analysis, Types, Hoister, Conversions, Equalities, Tuples, Guards, Operators, Fields, Contracts, Targets, ConditionalAccesses, State);
-        Statements = new(Sources, Names, Members, Analysis, Invariants, Types, Boxed, Hoister, Conversions, Parts, Recovery, Dependencies, State, Tuples, Patterns, Guards, Tasks, Blocks, Sequences, Arrays, Assignments);
+        TimeLimits = new(new TimeLimitRules(framework, Sources, Excluded, Analysis), Names, Parts, State, this);
+        Statements = new(Sources, Names, Members, Analysis, Invariants, Types, Boxed, Hoister, Conversions, Parts, Recovery, Dependencies, State, Tuples, Patterns, Tasks, Blocks, Sequences, Arrays, Assignments, TimeLimits);
         Closures = new(Sources, Names, Members, Analysis, Types, Boxed, Hoister, Parts, Recovery, State, TypeParameters, Assignments, Statements, MutableInvariants, this);
         Lambdas = new(Sources, Names, Analysis, Types, Parts, State, ParameterLists, ArgumentLists, Closures, this);
-        Expressions = new(Names, Analysis, Invariants, Boxed, Hoister, Defaults, Conversions, Equalities, Recovery, State, FloatingPoint, Tuples, Patterns, Tasks, TypeOfs, Blocks, Operators, Nullables, SwitchExpressions, Arrays, Spans, InterpolatedStrings, Fields, Contracts, MethodCalls, Collections, Invocations, WithExpressions, ConditionalAccesses, Lambdas, this);
+        Expressions = new(Names, Analysis, Invariants, Boxed, Hoister, Defaults, Conversions, Equalities, Recovery, State, FloatingPoint, Tuples, Patterns, Tasks, TypeOfs, Blocks, Operators, Nullables, SwitchExpressions, Arrays, Spans, InterpolatedStrings, Fields, Contracts, MethodCalls, Collections, Invocations, WithExpressions, ConditionalAccesses, Lambdas, TimeLimits, this);
         MethodParts = new(Sources, Names, Analysis, Types, State, TypeParameters, Captures, Contracts, ParameterLists, Statements, MutableInvariants, Progress);
-        Functions = new(Names, Conditions, Analysis, Types, State, Contracts, this);
+        Functions = new(Names, Conditions, Analysis, Types, State, Contracts, Guards, this);
         Dispatchers = new(Names, ParameterLists, MethodParts, Functions);
         FieldDeclarations = new(Names, Types);
-        StaticState = new(Names, Analysis, Types, Hoister, Defaults, Fields, ExternalValues, MethodParts, Functions, MutableInvariants, FieldDeclarations);
+        StaticState = new(Names, Analysis, Types, Hoister, Defaults, Fields, new StaticInitialization(Sources, Conditions, Analysis), MethodParts, Functions, MutableInvariants, FieldDeclarations, Contracts);
         Properties = new(Names, Conditions, Analysis, Normalizations, AnnotationSignatures, MethodParts, Functions, Dispatchers, MutableInvariants, StaticState);
         Methods = new(Names, Analysis, Contracts, AnnotationSignatures, ParameterLists, MethodParts, Functions, Dispatchers);
         Chains = new(framework, Sources, Defaults);
         Redeclarations = new(framework, Sources, Excluded, Names, Catalog, Types, Recovery, ParameterLists, MethodParts, Chains);
-        Constructors = new(Sources, Names, Types, Hoister, Defaults, Recovery, InvariantClauses, MutableInvariants, Contracts, Normalizations, ParameterLists, InitializerConstructors, Statements, MethodParts, Chains, Redeclarations);
-        GeneratedDeclarations = new(framework, Externals, Excluded, Names, Catalog, Analysis, Types, Recovery, Dependencies, Contracts, Sequences, MethodParts, CatalogClauses);
+        Constructors = new(Sources, Names, Types, Hoister, Defaults, Recovery, InvariantClauses, MutableInvariants, Contracts, Normalizations, ParameterLists, InitializerConstructors, Statements, MethodParts, Chains, Redeclarations, FieldDeclarations);
+        GeneratedDeclarations = new(framework, Externals, Excluded, Names, Catalog, Analysis, Types, Recovery, Dependencies, Contracts, MethodParts, CatalogClauses);
         ExternalDeclarations = new(framework, Externals, Names, Members, Types, FileList, GeneratedDeclarations);
         FrameworkTypes = new(framework, Names, GeneratedDeclarations);
         ExtensionBlocks = new(Sources, Excluded, Members, Names, Analysis, Recovery, TypeParameters, Contracts, ParameterLists, MethodParts, Functions, Properties, GeneratedDeclarations);
@@ -112,6 +114,7 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
     #endregion
 
     private readonly List<DafnyFile> FileList = [];
+    private readonly List<INamedTypeSymbol> DeclaredTypeList = [];
     private readonly HashSet<INamedTypeSymbol> HandledSet = new(SymbolEqualityComparer.Default);
     private readonly FrameworkDescription Framework;
     private readonly SourceCompilations Sources;
@@ -173,6 +176,8 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
     private readonly FunctionWriter Functions;
     private readonly DispatcherWriter Dispatchers;
     private readonly FieldDeclarationWriter FieldDeclarations;
+    private readonly CopiedSequenceWriter CopiedSequences;
+    private readonly TimeLimitWriter TimeLimits;
     private readonly StaticStateWriter StaticState;
     private readonly PropertyWriter Properties;
     private readonly MethodWriter Methods;
@@ -249,6 +254,7 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
                 Progress.CompleteType(Listed.OriginalDefinition);
         }
 
+        DeclareTypes();
         Progress.End();
 
         ImmutableArray<Unsupported> Features = Recovery.GetUnsupportedFeatures();
@@ -273,6 +279,9 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
         if (symbol is INamedTypeSymbol ListedType && Excluded.IsExcludedType(ListedType))
             return;
 
+        if (symbol is INamedTypeSymbol External && Externals.IsExternalType(External.OriginalDefinition))
+            ExternalDeclarations.AddListedType(External);
+
         Translate(symbol is INamedTypeSymbol Type ? Type.OriginalDefinition : throw SupportRules.UnsupportedKind(symbol));
     }
 
@@ -284,6 +293,40 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
 
             _ = Recovery.RecoverSymbol(Type, () => Translate(Type));
         }
+    }
+
+    // The external and generated types are declared last, when the members that translated code uses are known. A declaration can use other members and types, in
+    // its signatures and clauses, so all of them are written again until a pass finds nothing new.
+    private void DeclareTypes()
+    {
+        while (true)
+        {
+            int UsedMemberCount = Names.UsedMemberCount;
+            int TypeCount = DeclaredTypeList.Count;
+            int FileCount = FileList.Count;
+
+            foreach (INamedTypeSymbol Type in DeclaredTypeList)
+                _ = Recovery.RecoverSymbol(Type, () => Declare(Type));
+
+            List<DafnyFile> DeclarationList = FileList.GetRange(FileCount, FileList.Count - FileCount);
+
+            FileList.RemoveRange(FileCount, DeclarationList.Count);
+            TranslateDependencies();
+
+            if (Names.UsedMemberCount == UsedMemberCount && DeclaredTypeList.Count == TypeCount)
+            {
+                FileList.AddRange(DeclarationList);
+                return;
+            }
+        }
+    }
+
+    private void Declare(INamedTypeSymbol type)
+    {
+        if (Excluded.IsExcludedType(type))
+            GeneratedTypes.TranslateGeneratedType(type);
+        else
+            ExternalDeclarations.TranslateExternalType(type);
     }
 
     private void Translate(INamedTypeSymbol type)
@@ -316,7 +359,7 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
 
         if (Excluded.IsExcludedType(type))
         {
-            GeneratedTypes.TranslateGeneratedType(type);
+            DeclaredTypeList.Add(type);
             return;
         }
 
@@ -369,7 +412,7 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
         if (!Externals.IsExternalType(type))
             throw Externals.CreateUnresolvedTypeException(type, Location.None);
 
-        ExternalDeclarations.TranslateExternalType(type);
+        DeclaredTypeList.Add(type);
     }
 
     private static void CheckStructure(INamedTypeSymbol type)

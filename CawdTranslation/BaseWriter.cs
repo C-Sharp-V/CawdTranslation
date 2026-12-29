@@ -105,7 +105,7 @@ internal sealed class BaseWriter(FrameworkDescription framework, SourceCompilati
             if (!Identifiers.TryGetRootMethod(Method, framework, out IMethodSymbol Root, out Unsupported Feature))
                 throw new UnsupportedException(Feature);
 
-            string Signature = Identifiers.GetSignature(Root);
+            string Signature = Identifiers.GetRootSignature(Root, framework);
 
             if (MethodTable.TryGetValue(Signature, out IMethodSymbol? Existing) && !Existing.Equals(Root, SymbolEqualityComparer.Default))
                 throw UnsupportedException.Create(UnsupportedCode.InheritedSignatureConflict, $"{type.ToDisplayString()} inherits two different methods with the signature {Signature}: {Existing.ToDisplayString()} and {Root.ToDisplayString()}.", location);

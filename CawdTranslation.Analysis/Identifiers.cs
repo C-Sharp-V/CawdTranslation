@@ -103,6 +103,38 @@ internal static class Identifiers
     }
 
     /// <summary>
+    /// Gets the fully prefixed form of a root method: its signature, or its documentation comment ID if it is a method of an external type that hides an inherited method, such as <c>IEnumerable&lt;T&gt;.GetEnumerator</c>, which would otherwise have the name of the method it hides.
+    /// </summary>
+    /// <param name="root">The root method.</param>
+    /// <param name="framework">The description of the framework, which restricts what is followed from its types.</param>
+    /// <returns>The identifier, such as <c>test(System.Int32)</c>.</returns>
+    public static string GetRootSignature(IMethodSymbol root, FrameworkDescription framework)
+        => IsHidingExternalMethod(root, framework) ? GetMemberId(root) : GetSignature(root);
+
+    // The types declared in the framework are left out: their names are those of the declarations already built. In source code, method hiding is not supported.
+    private static bool IsHidingExternalMethod(IMethodSymbol root, FrameworkDescription framework)
+    {
+        INamedTypeSymbol Type = root.ContainingType;
+
+        if (root.IsStatic || root.MethodKind == MethodKind.Constructor || !root.DeclaringSyntaxReferences.IsEmpty || framework.TryGetType(Type, out _))
+            return false;
+
+        string Signature = GetSignature(root);
+
+        return GetInheritedTypes(Type).SelectMany(p => p.GetMembers(root.Name)).OfType<IMethodSymbol>().Any(p =>
+            p is { IsStatic: false, DeclaredAccessibility: Accessibility.Public } && GetSignature(p) == Signature && framework.IsFollowed(Type, p.ContainingType));
+    }
+
+    private static IEnumerable<INamedTypeSymbol> GetInheritedTypes(INamedTypeSymbol type)
+    {
+        for (INamedTypeSymbol? Base = type.BaseType; Base is not null; Base = Base.BaseType)
+            yield return Base;
+
+        foreach (INamedTypeSymbol Interface in type.AllInterfaces)
+            yield return Interface;
+    }
+
+    /// <summary>
     /// Gets the fully prefixed form of a method or an accessor: the signature of its root method.
     /// </summary>
     /// <param name="method">The method.</param>
@@ -117,7 +149,7 @@ internal static class Identifiers
         if (!TryGetRootMethod(method, framework, out IMethodSymbol Root, out unsupported))
             return false;
 
-        methodId = GetSignature(Root);
+        methodId = GetRootSignature(Root, framework);
         return true;
     }
 
@@ -150,7 +182,7 @@ internal static class Identifiers
         if (!TryGetRootMethod(Method, framework, out IMethodSymbol Root, out unsupported))
             return false;
 
-        typeParameterId = GetLocalId(GetSignature(Root), Root.TypeParameters[typeParameter.Ordinal].Name);
+        typeParameterId = GetLocalId(GetRootSignature(Root, framework), Root.TypeParameters[typeParameter.Ordinal].Name);
         return true;
     }
 

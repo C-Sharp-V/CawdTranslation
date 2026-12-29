@@ -113,6 +113,45 @@ internal sealed partial class TypeWriter(TranslatorOptions options, FrameworkDes
     }
 
     /// <summary>
+    /// Writes the type of a sequence parameter, <c>BoundedSeq&lt;&lt;&lt;elementType&gt;&gt;&gt;</c>.
+    /// </summary>
+    /// <param name="writer">The writer.</param>
+    /// <param name="elementType">The type of the elements.</param>
+    /// <param name="counterpart">The counterpart of the tokens.</param>
+    /// <param name="location">The location for errors.</param>
+    /// <exception cref="UnsupportedException">The type of the elements is not supported.</exception>
+    /// <remarks>
+    /// BoundedSeq&lt;&lt;&lt;elementType&gt;&gt;&gt;: the length of the sequence of a collection is less than 2^31, as the result of its Elements function, so that Count() can be
+    /// converted to int32.
+    /// </remarks>
+    public void WriteSequenceParameterType(DafnyWriter writer, ITypeSymbol elementType, Counterpart counterpart, Location location)
+    {
+        writer.WriteText("BoundedSeq<", counterpart);
+        WriteType(writer, elementType, counterpart, location);
+        writer.Write(">", counterpart);
+    }
+
+    /// <summary>
+    /// Writes the type of the field or the parameter that keeps the value of a captured variable: the type of a sequence parameter for a sequence parameter, and otherwise the type of the variable.
+    /// </summary>
+    /// <param name="writer">The writer.</param>
+    /// <param name="variable">The captured variable, or the member whose value a field keeps.</param>
+    /// <param name="type">The type of the variable.</param>
+    /// <param name="counterpart">The counterpart of the tokens.</param>
+    /// <param name="location">The location for errors.</param>
+    /// <exception cref="UnsupportedException">The type is not supported.</exception>
+    /// <remarks>
+    /// BoundedSeq&lt;&lt;&lt;elementType&gt;&gt;&gt; for a sequence parameter, whose value is the sequence of its argument.
+    /// </remarks>
+    public void WriteVariableType(DafnyWriter writer, ISymbol variable, ITypeSymbol type, Counterpart counterpart, Location location)
+    {
+        if (variable is IParameterSymbol Parameter && analysis.IsSequenceParameter(Parameter) && type is INamedTypeSymbol { TypeArguments: [ITypeSymbol ElementType] })
+            WriteSequenceParameterType(writer, ElementType, counterpart, location);
+        else
+            WriteType(writer, type, counterpart, location);
+    }
+
+    /// <summary>
     /// Checks that a closure type is declared in the framework, as the action types, <see cref="Predicate{T}"/> and <see cref="Comparison{T}"/>, or in a compilation of the translation.
     /// </summary>
     /// <param name="type">The closure type.</param>

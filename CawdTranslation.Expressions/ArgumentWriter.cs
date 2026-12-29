@@ -20,8 +20,9 @@ using Microsoft.CodeAnalysis.Operations;
 /// <param name="recovery">Collects the unsupported features.</param>
 /// <param name="state">The state of the translation of a body.</param>
 /// <param name="sequences">Translates sequences and LINQ calls.</param>
+/// <param name="copiedSequences">Translates the elements that a collection copies.</param>
 /// <param name="valueWriter">Writes the values of expressions.</param>
-internal sealed class ArgumentWriter(MethodAnalysis analysis, TypeWriter types, ValueHoister hoister, ConversionWriter conversions, ErrorRecovery recovery, TranslationState state, SequenceWriter sequences, IValueWriter valueWriter)
+internal sealed class ArgumentWriter(MethodAnalysis analysis, TypeWriter types, ValueHoister hoister, ConversionWriter conversions, ErrorRecovery recovery, TranslationState state, SequenceWriter sequences, CopiedSequenceWriter copiedSequences, IValueWriter valueWriter)
 {
     /// <summary>
     /// Writes the receiver of a call, followed by a dot, with the conversion of a receiver of a type parameter type, or nothing for an implicit <c>this</c> and for <see langword="base"/>.
@@ -206,6 +207,8 @@ internal sealed class ArgumentWriter(MethodAnalysis analysis, TypeWriter types, 
             writer.Append(Hoisted);
         else if (argument.Parameter is IParameterSymbol Parameter && analysis.IsSequenceParameter(Parameter.OriginalDefinition))
             sequences.WriteSequenceArgument(writer, argument.Value, Parameter);
+        else if (argument.Parameter is IParameterSymbol Copied && MethodAnalysis.IsCopiedSequenceParameter(Copied))
+            copiedSequences.WriteArgument(writer, argument, Copied);
         else if (analysis.IsWidenedArrayArgument(argument.Value, out IArrayTypeSymbol? Destination))
             WriteWidenedArrayArgument(writer, argument, Destination);
         else

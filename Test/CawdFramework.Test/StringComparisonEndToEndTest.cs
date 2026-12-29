@@ -13,6 +13,30 @@ using NUnit.Framework;
 [Category("Features")]
 internal class StringComparisonEndToEndTest
 {
+    // An occurrence is entirely inside the string, and not before the start index.
+    [TestCase("int n = text.IndexOf('='); return n < 0 ? text : text.Substring(n + 1);")]
+    [TestCase("int n = text.IndexOf('=', System.StringComparison.Ordinal); return n < 0 ? text : text.Substring(n + 1);")]
+    [TestCase("int n = text.IndexOf(\"=>\", System.StringComparison.Ordinal); return n < 0 ? text : text.Substring(n + 2);")]
+    [TestCase("if (text.Length < 3) return text; int n = text.IndexOf(\"=>\", 3, System.StringComparison.Ordinal); return n < 0 ? text : text.Substring(3, n - 3) + text.Substring(n + 2);")]
+    [TestCase("int n = text.LastIndexOf(\"=>\", System.StringComparison.Ordinal); return n < 0 ? text : text.Substring(n + 2);")]
+    public void TestPositionInside(string body)
+        => Assert.That(VerifyPosition(body, out string Output), Is.Zero, Output);
+
+    // A linguistic comparison can find fewer characters than those of the value, so nothing is known of the end of the occurrence.
+    [Test]
+    public void TestLinguisticPosition()
+        => Assert.That(VerifyPosition("int n = text.IndexOf(\"=>\", System.StringComparison.CurrentCulture); return n < 0 ? text : text.Substring(n + 2);", out _), Is.Not.Zero);
+
+    private static int VerifyPosition(string body, out string output)
+    {
+        ImmutableArray<SyntaxTree> Trees = [CSharpSyntaxTree.ParseText($"namespace Sample {{ public static class Texts {{ public static string Cut(string text) {{ {body} }} }} }}")];
+        TranslationResult Result = EndToEnd.Translate(EndToEnd.CreateNetCompilation("Sample.Texts", Trees), Trees);
+
+        Assert.That(Result.UnsupportedFeatures.Select(p => p.Message), Is.Empty);
+
+        return EndToEnd.Verify(Result, out output);
+    }
+
     [Test]
     public void TestOrdinalMembers()
     {

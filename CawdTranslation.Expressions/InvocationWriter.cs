@@ -151,7 +151,7 @@ internal sealed class InvocationWriter(FrameworkDescription framework, SourceCom
 
         dependencies.RequireType(Type);
 
-        string ConstructorName = names.GetName(IdentifierKind.Constructor, Identifiers.GetMemberId(Constructor.OriginalDefinition), Type.Name, CreationLocation);
+        string ConstructorName = names.GetConstructorName(Constructor, CreationLocation);
 
         if (members.IsFrameworkFunction(Constructor))
         {

@@ -301,7 +301,7 @@ internal sealed partial class CatalogClauseWriter(FrameworkDescription framework
 
         if (name == CatalogConditions.ResultParameterName)
         {
-            return analysis.IsExternalGetterAccessor(method) ? $"{names.GetName(IdentifierKind.Method, Identifiers.GetSignature(names.GetRootMethod(method)), method.Name, Location.None)}()" :
+            return analysis.IsExternalGetterAccessor(method) ? $"{names.GetName(IdentifierKind.Method, names.GetMethodSignature(method), method.Name, Location.None)}()" :
                    !isThrowing ? ContractConditions.ResultKeyword :
                    ReferenceParameterList.Count > 0 ? $"{ContractConditions.ResultKeyword}.value.0" :
                    $"{ContractConditions.ResultKeyword}.value";

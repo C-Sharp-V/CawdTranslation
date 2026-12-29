@@ -284,7 +284,7 @@ internal sealed class ArrayWriter(FrameworkDescription framework, DafnyNames nam
                 : type.GetMembers(name).OfType<IMethodSymbol>().FirstOrDefault(p => p.Parameters.Length == parameterCount && p.Parameters.All(q => q.Type.SpecialType == SpecialType.System_Int32));
 
         return Function is not null && framework.IsFunction(Function, out _)
-            ? names.GetName(IdentifierKind.Method, Identifiers.GetSignature(names.GetRootMethod(Function.OriginalDefinition)), Function.Name, location)
+            ? names.GetName(IdentifierKind.Method, names.GetMethodSignature(Function.OriginalDefinition), Function.Name, location)
             : throw UnsupportedException.Create(UnsupportedCode.RangeOrIndexFromEnd, $"The index or the range needs the framework function {name} of {type.ContainingNamespace.ToDisplayString()}.{type.Name}.", location);
     }
 

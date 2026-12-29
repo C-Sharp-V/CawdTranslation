@@ -35,6 +35,12 @@ trait t_e1144ecedee9ca69<T> extends object, i_21d5deb6da6174ae<T>
         modifies (iset o: object {:nowarn} | true)
         ensures Elements() == old(Elements()) + [item]
 
+    // AddRange(System.Collections.Generic.IEnumerable{`0}): the translation gives the elements of the argument at the time of the call (see the Copied
+    // Sequences section of the translation library specification). As for Add, the number of elements is assumed to remain in the range of int.
+    method m_f306276446bc8789(collection: seq<T>)
+        modifies (iset o: object {:nowarn} | true)
+        ensures Elements() == old(Elements()) + collection
+
     // Clear.
     method m_83b12c2216efb4fd()
         modifies (iset o: object {:nowarn} | true)
@@ -111,6 +117,10 @@ class c_e1144ecedee9ca69<T> extends t_e1144ecedee9ca69<T>
     method {:axiom} m_173b62318bdbb4ec(item: T)
         modifies (iset o: object {:nowarn} | true)
         ensures Elements() == old(Elements()) + [item]
+
+    method {:axiom} m_f306276446bc8789(collection: seq<T>)
+        modifies (iset o: object {:nowarn} | true)
+        ensures Elements() == old(Elements()) + collection
 
     method {:axiom} m_83b12c2216efb4fd()
         modifies (iset o: object {:nowarn} | true)

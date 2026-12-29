@@ -182,6 +182,10 @@ internal class SequenceGuardEndToEndTest
         Assert.That(Output, Does.Contain("might be null").Or.Contain("may be null").Or.Contain("could be null"));
     }
 
+    [Test]
+    public void TestNullLiteral()
+        => Assert.That(Translate(CreateCaller(string.Empty, "Take(null!)")).UnsupportedFeatures.Select(p => p.Message), Is.EqualTo(["CAWD5030: The argument null of the sequence parameter items is null."]));
+
     [TestCase("Take(null!)")]
     [TestCase("Take(default!)")]
     [TestCase("Take((IEnumerable<int>)null!)")]

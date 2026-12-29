@@ -237,7 +237,7 @@ internal sealed class ClosureWriter(SourceCompilations sources, DafnyNames names
         else
             Class.WriteText($"{ReceiverName}.", GroupCounterpart);
 
-        Class.WriteText($"{names.GetName(IdentifierKind.Method, Identifiers.GetSignature(names.GetRootMethod(Method.OriginalDefinition)), Method.Name, GroupLocation)}({string.Join(", ", Invoke.OriginalDefinition.Parameters.Select(names.GetParameterName))});", GroupCounterpart);
+        Class.WriteText($"{names.GetName(IdentifierKind.Method, names.GetMethodSignature(Method.OriginalDefinition), Method.Name, GroupLocation)}({string.Join(", ", Invoke.OriginalDefinition.Parameters.Select(names.GetParameterName))});", GroupCounterpart);
         Class.WriteLine();
         Class.Unindent();
         Class.Write("}", GroupCounterpart);
@@ -258,14 +258,14 @@ internal sealed class ClosureWriter(SourceCompilations sources, DafnyNames names
     private static bool IsClosureConversionTarget(IOperation? operation)
         => operation is IAnonymousFunctionOperation or IMethodReferenceOperation && operation.Parent is IDelegateCreationOperation Conversion && TypeRules.IsClosureType(Conversion.Type);
 
-    // The variables declared outside the lambda that it uses, in the order of their declaration.
+    // The variables declared outside the lambda that it uses, in the order of their declaration. A captured parameter of a primary constructor is a field of this.
     private static List<ISymbol> GetCapturedVariables(IAnonymousFunctionOperation lambda)
     {
         TextSpan LambdaSpan = lambda.Syntax.Span;
         IEnumerable<ISymbol> Used = lambda.Descendants().Select(p => p switch
         {
             ILocalReferenceOperation Local => (ISymbol)Local.Local,
-            IParameterReferenceOperation Parameter => Parameter.Parameter,
+            IParameterReferenceOperation Parameter when !DeclarationRules.IsCapturedParameterUse(Parameter) => Parameter.Parameter,
             _ => null,
         }).OfType<ISymbol>();
 
@@ -277,7 +277,7 @@ internal sealed class ClosureWriter(SourceCompilations sources, DafnyNames names
     }
 
     private static bool UsesThis(IAnonymousFunctionOperation lambda)
-        => !lambda.Symbol.IsStatic && lambda.Descendants().Any(p => p is IInstanceReferenceOperation);
+        => !lambda.Symbol.IsStatic && lambda.Descendants().Any(p => p is IInstanceReferenceOperation || (p is IParameterReferenceOperation Parameter && DeclarationRules.IsCapturedParameterUse(Parameter)));
 
     // class <<#closure>><<typeParameters>> extends <<#Action>><<typeArguments>> {, with the bounds of the type parameters.
     private void WriteClosureHeader(DafnyWriter writer, string name, List<ITypeParameterSymbol> typeParameterList, INamedTypeSymbol actionType, Counterpart counterpart)
@@ -440,6 +440,10 @@ internal sealed class ClosureWriter(SourceCompilations sources, DafnyNames names
         if (!HasSameResult || Method.Parameters.Any(DeclarationRules.IsReferenceParameter) || !Method.TypeParameters.IsEmpty || Method.MethodKind == MethodKind.LocalFunction || Method.IsExtensionMethod || Method.ContainingType.IsExtension || Method.ContainingType.TypeKind == TypeKind.Struct)
             throw UnsupportedException.Create(UnsupportedCode.MethodGroupConversion, $"The method {Method.ToDisplayString()} is converted to {actionType.ToDisplayString()}, and returns another type than the delegate, has out or ref parameters or type parameters, or is a local function, an extension member or a method of a structure.", location);
 
+        // The delegate gives a collection, and the method takes the sequence of its elements at the call.
+        if (Method.Parameters.Any(p => analysis.IsSequenceParameter(p.OriginalDefinition) || MethodAnalysis.IsCopiedSequenceParameter(p)))
+            throw UnsupportedException.Create(UnsupportedCode.MethodGroupConversion, $"The method {Method.ToDisplayString()} is converted to {actionType.ToDisplayString()}, and has a sequence parameter.", location);
+
         IMethodSymbol Resolved = members.ResolveMember(Method, location);
 
         return analysis.CanThrow(Resolved)
@@ -469,7 +473,7 @@ internal sealed class ClosureWriter(SourceCompilations sources, DafnyNames names
             return;
         }
 
-        types.WriteType(writer, variable is ILocalSymbol Copied ? Copied.Type : ((IParameterSymbol)variable).Type, counterpart, DeclarationRules.GetLocation(variable));
+        types.WriteVariableType(writer, variable, variable is ILocalSymbol Copied ? Copied.Type : ((IParameterSymbol)variable).Type, counterpart, DeclarationRules.GetLocation(variable));
     }
 
     private static IMethodSymbol GetActionInvoke(INamedTypeSymbol actionType)

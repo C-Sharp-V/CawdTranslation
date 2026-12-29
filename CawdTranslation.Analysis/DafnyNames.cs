@@ -14,6 +14,12 @@ internal sealed class DafnyNames(FrameworkDescription framework) : IDisposable
 {
     private readonly NameTable Table = new();
 
+    // The documentation comment IDs of the members without source whose names are written in translated code.
+    private readonly HashSet<string> UsedMemberSet = new(StringComparer.Ordinal);
+
+    // Whether a declaration is only checked, so that the names it contains are not uses.
+    private bool IsCheckingDeclaration;
+
     // The type parameters of the code member that replace those of the synthetic method of a condition.
     private readonly Dictionary<ITypeParameterSymbol, ITypeParameterSymbol> TypeParameterSubstitutionTable = new(SymbolEqualityComparer.Default);
 
@@ -121,8 +127,8 @@ internal sealed class DafnyNames(FrameworkDescription framework) : IDisposable
     /// <exception cref="UnsupportedException">The member has no single root method, or the name collides with that of another identifier.</exception>
     public string GetFrameworkMemberName(IMethodSymbol method)
         => method.MethodKind == MethodKind.Constructor
-            ? GetName(IdentifierKind.Constructor, Identifiers.GetMemberId(method.OriginalDefinition), method.ContainingType.Name, Location.None)
-            : GetName(IdentifierKind.Method, Identifiers.GetSignature(GetRootMethod(method.OriginalDefinition)), method.Name, Location.None);
+            ? GetConstructorName(method, Location.None)
+            : GetName(IdentifierKind.Method, GetMethodSignature(method.OriginalDefinition), method.Name, Location.None);
 
     /// <summary>
     /// Gets the Dafny names of the declarations of a type declared in the framework, as the translated code refers to them: the trait and the class of a class,
@@ -192,8 +198,95 @@ internal sealed class DafnyNames(FrameworkDescription framework) : IDisposable
     /// <exception cref="UnsupportedException">The type parameter has no single identifier, or the name collides with that of another identifier.</exception>
     public string GetTypeNullableFormName(IMethodSymbol root, ITypeParameterSymbol typeParameter, Location location)
         => Identifiers.TryGetTypeParameterId(typeParameter, framework, out string Id, out Unsupported Feature)
-            ? GetName(IdentifierKind.TypeParameter, $"{Identifiers.GetSignature(root)}/{Id}?", $"{typeParameter.Name}?", location)
+            ? GetName(IdentifierKind.TypeParameter, $"{Identifiers.GetRootSignature(root, framework)}/{Id}?", $"{typeParameter.Name}?", location)
             : throw new UnsupportedException(Feature);
+
+    /// <summary>
+    /// Gets the number of members without source that translated code uses.
+    /// </summary>
+    public int UsedMemberCount
+        => UsedMemberSet.Count;
+
+    /// <summary>
+    /// Gets whether translated code uses a member without source.
+    /// </summary>
+    /// <param name="method">The member.</param>
+    /// <returns><see langword="true"/> if the member is used; otherwise, <see langword="false"/>.</returns>
+    public bool IsUsed(IMethodSymbol method)
+        => UsedMemberSet.Contains(Identifiers.GetMemberId(method));
+
+    /// <summary>
+    /// Records the use of a method, a constructor or an accessor. A member of a type with source also uses the members without source that it overrides or implements, directly or through other members.
+    /// </summary>
+    /// <param name="method">The member.</param>
+    public void RecordUse(IMethodSymbol method)
+    {
+        if (IsCheckingDeclaration)
+            return;
+
+        if (method.ContainingType.DeclaringSyntaxReferences.IsEmpty)
+            _ = UsedMemberSet.Add(Identifiers.GetMemberId(method));
+        else
+            foreach (IMethodSymbol Followed in Identifiers.GetFollowedMethods(method.OriginalDefinition, framework))
+                RecordUse(Followed);
+    }
+
+    /// <summary>
+    /// Checks that a declaration can be generated, without recording the members that it names as used.
+    /// </summary>
+    /// <param name="check">The check.</param>
+    public void CheckDeclaration(Action check)
+    {
+        bool WasCheckingDeclaration = IsCheckingDeclaration;
+        IsCheckingDeclaration = true;
+
+        try
+        {
+            check();
+        }
+        finally
+        {
+            IsCheckingDeclaration = WasCheckingDeclaration;
+        }
+    }
+
+    /// <summary>
+    /// Gets the name of a constructor, and records its use.
+    /// </summary>
+    /// <param name="constructor">The constructor.</param>
+    /// <param name="location">The location of the reference to the constructor.</param>
+    /// <returns>The name.</returns>
+    /// <exception cref="UnsupportedException">The name collides with that of another identifier.</exception>
+    public string GetConstructorName(IMethodSymbol constructor, Location location)
+    {
+        RecordUse(constructor);
+        return GetName(IdentifierKind.Constructor, Identifiers.GetMemberId(constructor.OriginalDefinition), constructor.ContainingType.Name, location);
+    }
+
+    /// <summary>
+    /// Gets the name of a static method that is its own root method, such as the implementation method of an extension member, and records its use.
+    /// </summary>
+    /// <param name="method">The method.</param>
+    /// <param name="name">The C# name of the member that the method represents.</param>
+    /// <param name="location">The location of the reference to the method.</param>
+    /// <returns>The name.</returns>
+    /// <exception cref="UnsupportedException">The name collides with that of another identifier.</exception>
+    public string GetStaticMethodName(IMethodSymbol method, string name, Location location)
+    {
+        RecordUse(method);
+        return GetName(IdentifierKind.Method, Identifiers.GetSignature(method), name, location);
+    }
+
+    /// <summary>
+    /// Gets the fully prefixed form of a method or an accessor, which gives its name, and records its use: the signature of its root method (see <see cref="Identifiers.GetRootSignature"/>).
+    /// </summary>
+    /// <param name="method">The method.</param>
+    /// <exception cref="UnsupportedException">The method has no single root method.</exception>
+    public string GetMethodSignature(IMethodSymbol method)
+    {
+        RecordUse(method);
+        return Identifiers.GetRootSignature(GetRootMethod(method), framework);
+    }
 
     /// <summary>
     /// Gets the root method of a method, whose signature gives its name.

@@ -185,7 +185,12 @@ internal class NullableTupleTest
             "var {nv}: int32 := (if {na}[0].HasValue? then {na}[0].Value else 3);")));
     }
 
+    [Test]
+    public void TestLiftedExclusiveOr()
+        => Assert.That(TranslateRun("bool? x = flag ^ flag;"), Is.EqualTo(Lines("var {x}: Nullable<bool> := (if {flag}.HasValue? && {flag}.HasValue? then HasValue({flag}.Value != {flag}.Value) else NoValue);")));
+
     [TestCase("bool? r = flag & flag;", UnsupportedCode.LiftedBooleanLogic, "The operator of flag & flag on bool? is not supported.")]
+    [TestCase("bool? r = flag | flag;", UnsupportedCode.LiftedBooleanLogic, "The operator of flag | flag on bool? is not supported.")]
     [TestCase("(int, int) t = (1, 2); t.Item1 = 3;", UnsupportedCode.TupleElementAssignment, "The tuple element t.Item1 is assigned.")]
     [TestCase("var (d1, d2) = new Pair();", UnsupportedCode.UnsupportedDeconstruction, "The deconstruction of (d1, d2) calls a Deconstruct method.")]
     [TestCase("var t = (1, 2, 3, 4, 5, 6, 7, 8);", UnsupportedCode.TupleArity, "The tuple (1, 2, 3, 4, 5, 6, 7, 8) doesn't have between 2 and 7 elements.")]
@@ -211,6 +216,7 @@ internal class NullableTupleTest
             ["{p}"] = Names.Get(IdentifierKind.Parameter, $"{RunId}/p"),
             ["{pt}"] = Names.Get(IdentifierKind.Parameter, $"{RunId}/pt"),
             ["{pairs}"] = Names.Get(IdentifierKind.Parameter, $"{RunId}/pairs"),
+            ["{flag}"] = Names.Get(IdentifierKind.Parameter, $"{RunId}/flag"),
         };
 
         string Result = line;

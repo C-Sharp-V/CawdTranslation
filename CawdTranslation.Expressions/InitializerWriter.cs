@@ -83,6 +83,7 @@ internal sealed class InitializerWriter(SourceCompilations sources, ExcludedCode
         }
 
         dependencies.RequireType(type);
+        names.RecordUse(constructor);
         Creation.Write("new", CreationCounterpart);
         Creation.WriteSpace();
         Creation.Write(names.GetTypeName(type, IdentifierKind.Class, CreationLocation), TypeCounterpart);
@@ -153,7 +154,7 @@ internal sealed class InitializerWriter(SourceCompilations sources, ExcludedCode
         else
         {
             parts.WriteStaticPrefix(Creation, type, TypeCounterpart, CreationLocation);
-            Creation.Write(names.GetName(IdentifierKind.Constructor, Identifiers.GetMemberId(constructor.OriginalDefinition), type.Name, CreationLocation), TypeCounterpart);
+            Creation.Write(names.GetConstructorName(constructor, CreationLocation), TypeCounterpart);
             argumentLists.WriteArguments(Creation, creation.Arguments, TypeCounterpart);
             Context.Checks?.WriteCallCheck(CreationCounterpart);
         }
@@ -268,7 +269,7 @@ internal sealed class InitializerWriter(SourceCompilations sources, ExcludedCode
 
     // Whether the operations of a node contain a hoisted part.
     private bool SyntaxNeedsHoisting(SyntaxNode node)
-        => sources.GetSemanticModel(node.SyntaxTree).GetOperation(node) is not IOperation Operation || analysis.NeedsHoisting(Operation);
+        => sources.GetSemanticModel(node.SyntaxTree).GetOperation(node) is not IOperation Operation || analysis.FindHoistedPart(Operation, isEffectChecked: false) is not null;
 
     // An assignment of a field or an auto-property of this, whose value has no call or creation. The set accessor of another property can have an effect.
     private bool IsOwnMemberAssignment(ExpressionSyntax expression)

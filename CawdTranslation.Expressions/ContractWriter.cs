@@ -22,8 +22,9 @@ using Microsoft.CodeAnalysis.Operations;
 /// <param name="fields">Translates the accesses to fields and to boxed variables.</param>
 /// <param name="invariantClauses">Translates the invariants of classes and structures to clauses, and to the subset types and the conversion function that carry them.</param>
 /// <param name="mutableInvariants">Translates the invariants over mutable state.</param>
+/// <param name="types">Writes the types.</param>
 /// <param name="valueWriter">Writes the values of expressions.</param>
-internal sealed class ContractWriter(DafnyNames names, ContractConditions conditions, MethodAnalysis analysis, CallParts parts, ErrorRecovery recovery, DependencyTracker dependencies, TranslationState state, FieldWriter fields, InvariantWriter invariantClauses, MutableInvariantWriter mutableInvariants, IValueWriter valueWriter)
+internal sealed class ContractWriter(DafnyNames names, ContractConditions conditions, MethodAnalysis analysis, CallParts parts, ErrorRecovery recovery, DependencyTracker dependencies, TranslationState state, FieldWriter fields, InvariantWriter invariantClauses, MutableInvariantWriter mutableInvariants, TypeWriter types, IValueWriter valueWriter)
 {
     private const string DisallowNullAttributeName = "DisallowNullAttribute";
     private const string NotNullWhenAttributeName = "NotNullWhenAttribute";
@@ -164,6 +165,60 @@ internal sealed class ContractWriter(DafnyNames names, ContractConditions condit
             WriteCondition(writer, Condition, [value], returnValue: null, thisReplacement: null);
             writer.Write(";", AttributeCounterpart);
             writer.WriteLine();
+        }
+    }
+
+    /// <summary>
+    /// Writes an <c>ensures</c> clause for each fact on a created object: <c>ensures var &lt;&lt;parameter&gt;&gt;: &lt;&lt;type&gt;&gt; := &lt;&lt;argument&gt;&gt;; (&lt;&lt;precondition&gt;&gt;) ==&gt; &lt;&lt;postcondition&gt;&gt;</c>.
+    /// </summary>
+    /// <param name="writer">The writer.</param>
+    /// <param name="facts">The facts.</param>
+    /// <param name="createdValue">The Dafny expression of the object.</param>
+    /// <exception cref="UnsupportedException">A condition or an argument is not supported.</exception>
+    public void WriteCreationFacts(DafnyWriter writer, CreationFacts facts, string createdValue)
+    {
+        foreach (BoundCondition Postcondition in facts.Postconditions)
+        {
+            Counterpart AttributeCounterpart = Postcondition.Condition.AttributeCounterpart;
+
+            writer.Indent();
+            writer.Write(InvariantWriter.EnsuresKeyword, AttributeCounterpart);
+            writer.WriteSpace();
+            WriteUsedArguments(writer, [.. facts.Preconditions, Postcondition], facts.Creation, AttributeCounterpart);
+
+            foreach (BoundCondition Precondition in facts.Preconditions)
+            {
+                writer.Write("(", AttributeCounterpart);
+                WriteCreationCondition(writer, Precondition, createdValue);
+                writer.WriteText(") ==> ", AttributeCounterpart);
+            }
+
+            writer.Write("(", AttributeCounterpart);
+            WriteCreationCondition(writer, Postcondition, createdValue);
+            writer.Write(")", AttributeCounterpart);
+            writer.WriteLine();
+            writer.Unindent();
+        }
+    }
+
+    private void WriteCreationCondition(DafnyWriter writer, BoundCondition condition, string createdValue)
+        => WriteCondition(writer, condition, GetParameterWriters(condition.Condition.Member, condition, isPostcondition: false, isThrowing: false), returnValue: null, createdValue);
+
+    private void WriteUsedArguments(DafnyWriter writer, ImmutableArray<BoundCondition> conditionList, IObjectCreationOperation creation, Counterpart counterpart)
+    {
+        ImmutableArray<IParameterSymbol> Parameters = conditionList[0].Condition.Member.Parameters;
+        HashSet<int> WrittenSet = [];
+
+        foreach (IArgumentOperation Argument in conditionList.SelectMany(p => StaticInitialization.GetUsedArguments(p, creation)))
+        {
+            if (Argument.Parameter is not IParameterSymbol { Ordinal: int Ordinal } || !WrittenSet.Add(Ordinal))
+                continue;
+
+            writer.WriteText($"var {names.GetParameterName(Parameters[Ordinal])}: ", counterpart);
+            types.WriteType(writer, Parameters[Ordinal].Type, counterpart, Argument.Syntax.GetLocation());
+            writer.WriteText(" := ", counterpart);
+            valueWriter.WriteValue(writer, Argument.Value);
+            writer.WriteText("; ", counterpart);
         }
     }
 
@@ -626,7 +681,7 @@ internal sealed class ContractWriter(DafnyNames names, ContractConditions condit
         else
             writer.WriteText("this.", counterpart);
 
-        writer.Write(names.GetName(IdentifierKind.Method, Identifiers.GetSignature(names.GetRootMethod(Getter)), Getter.Name, MemberLocation), counterpart);
+        writer.Write(names.GetName(IdentifierKind.Method, names.GetMethodSignature(Getter), Getter.Name, MemberLocation), counterpart);
         writer.WriteText("()", counterpart);
     }
 

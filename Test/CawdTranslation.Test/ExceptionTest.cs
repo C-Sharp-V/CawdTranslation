@@ -171,6 +171,7 @@ internal class ExceptionTest
 
     [TestCase("while (a > 0) { try { break; } finally { } } return 1;", UnsupportedCode.JumpOutOfFinally, "The statement break; leaves a try statement that has a finally block.")]
     [TestCase("try { } catch when (Risky() > 0) { } return 1;", UnsupportedCode.ExceptionFilter, "The exception filter Risky() > 0 calls a method that can throw, or contains a throw expression.")]
+    [TestCase("try { } catch when (a > 0 ? true : throw new System.InvalidOperationException()) { } return 1;", UnsupportedCode.ExceptionFilter, "The exception filter a > 0 ? true : throw new System.InvalidOperationException() calls a method that can throw, or contains a throw expression.")]
     [TestCase("new System.Random(); return 1;", UnsupportedCode.SymbolWithoutSource, "The type System.Random has no source, and is not declared in the CAWD framework.")]
     public void TestUnsupported(string body, UnsupportedCode code, string detail)
         => Assert.That(TranslateResult(body, isThrowing: true).UnsupportedFeature.Message, Is.EqualTo($"{Unsupported.GetIdentifier(code)}: {detail}"));

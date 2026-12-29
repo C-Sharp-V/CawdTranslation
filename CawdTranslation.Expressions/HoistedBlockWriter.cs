@@ -64,29 +64,24 @@ internal sealed class HoistedBlockWriter(SourceCompilations sources, TypeWriter 
     /// <exception cref="UnsupportedException">The value is not supported.</exception>
     public void WriteHoistedAssignmentBlock(DafnyWriter main, string temporary, IOperation value, Counterpart counterpart)
     {
-        main.Write("{", counterpart);
-        main.WriteLine();
-        main.Indent();
+        BodyContext Context = hoister.GetCurrentBody(value);
 
-        if (OperationRules.StripImplicitConversion(value) is IThrowOperation Throw)
+        BodyText.WriteInBlock(Context, counterpart, () =>
         {
-            WriteThrowOperation(hoister.GetCurrentBody(value), Throw);
-            main.Unindent();
-            main.Write("}", counterpart);
+            if (OperationRules.StripImplicitConversion(value) is IThrowOperation Throw)
+            {
+                WriteThrowOperation(Context, Throw);
+                return;
+            }
+
+            DafnyWriter Value = new();
+            valueWriter.WriteValue(Value, value);
+
+            main.WriteText($"{temporary} := ", counterpart);
+            main.Append(Value);
+            main.Write(";", counterpart);
             main.WriteLine();
-            return;
-        }
-
-        DafnyWriter Value = new();
-        valueWriter.WriteValue(Value, value);
-
-        main.WriteText($"{temporary} := ", counterpart);
-        main.Append(Value);
-        main.Write(";", counterpart);
-        main.WriteLine();
-        main.Unindent();
-        main.Write("}", counterpart);
-        main.WriteLine();
+        });
     }
 
     /// <summary>
@@ -165,9 +160,12 @@ internal sealed class HoistedBlockWriter(SourceCompilations sources, TypeWriter 
     /// <param name="throwOperation">The throw expression.</param>
     /// <exception cref="UnsupportedException">The exception is not supported.</exception>
     public void WriteThrowOperation(BodyContext context, IThrowOperation throwOperation)
-    {
-        Counterpart Keyword = throwOperation.Syntax is ThrowExpressionSyntax Syntax ? Counterpart.Of(Syntax.ThrowKeyword) : Counterpart.Of(throwOperation.Syntax);
+        => WriteThrow(context, (throwOperation.Syntax as ThrowExpressionSyntax)?.Expression, GetThrowCounterpart(throwOperation));
 
-        WriteThrow(context, (throwOperation.Syntax as ThrowExpressionSyntax)?.Expression, Keyword);
-    }
+    /// <summary>
+    /// Gets the counterpart of the translation of a throw expression, its <see langword="throw"/> keyword.
+    /// </summary>
+    /// <param name="throwOperation">The throw expression, with its implicit conversion if any.</param>
+    public static Counterpart GetThrowCounterpart(IOperation throwOperation)
+        => throwOperation.Syntax is ThrowExpressionSyntax Syntax ? Counterpart.Of(Syntax.ThrowKeyword) : Counterpart.Of(throwOperation.Syntax);
 }

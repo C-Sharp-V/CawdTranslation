@@ -32,6 +32,7 @@ environment:
     - TEST_GROUP: FloatingPoint
     - TEST_GROUP: Builder
     - TEST_GROUP: Contracts
+    - TEST_GROUP: Collections
     - TEST_GROUP: Features
 
 matrix:
@@ -47,6 +48,8 @@ matrix:
       TEST_GROUP: Builder
     - configuration: Release
       TEST_GROUP: Contracts
+    - configuration: Release
+      TEST_GROUP: Collections
     - configuration: Release
       TEST_GROUP: Features
 
@@ -93,9 +96,9 @@ before_test:
     printf ".\packages\CodecovUploader.%codecov_uploader_version%\Tools\Codecov.exe -f ""Coverage-%APPVEYOR_PROJECT_NAME%.xml""\n" > after-test.bat
 
 # The whole test suite runs for more than an hour, the time limit of a job, so it is divided between jobs. The tests
-# that run Dafny are in classes with a category (Rational, FloatingPoint, Builder, Contracts or Features), and each
-# category runs in its own job, in about 30 minutes or less. The job of the fast tests runs every test that has none of
-# these categories.
+# that run Dafny are in classes with a category (Rational, FloatingPoint, Builder, Contracts, Collections or Features),
+# and each category runs in its own job, in about 30 minutes or less, 40 on a slow machine. The job of the fast tests
+# runs every test that has none of these categories.
 # A project with no test in the group exits with code 8, which is not an error here.
 # The projects run one after another, with at most two tests in parallel (see appveyor.runsettings): Dafny uses several
 # cores, and a proof can exceed its time limit on a busy machine.
@@ -103,7 +106,7 @@ before_test:
 # with a single --coverage-output path, each project would overwrite the report of the previous one.
 test_script:
   - ps: |
-      $categories = @('Rational', 'FloatingPoint', 'Builder', 'Contracts', 'Features')
+      $categories = @('Rational', 'FloatingPoint', 'Builder', 'Contracts', 'Collections', 'Features')
       if ($env:TEST_GROUP -eq 'Fast') {
         $filter = ($categories | ForEach-Object { "TestCategory!=$_" }) -join '&'
       } elseif ($categories -contains $env:TEST_GROUP) {

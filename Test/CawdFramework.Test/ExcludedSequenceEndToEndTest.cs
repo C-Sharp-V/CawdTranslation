@@ -10,7 +10,7 @@ using NUnit.Framework;
 
 // These tests translate calls of generated and unverified members that have parameters of type IEnumerable<T>.
 [TestFixture]
-[Category("Features")]
+[Category("Collections")]
 internal class ExcludedSequenceEndToEndTest
 {
     private const string Unverified = """

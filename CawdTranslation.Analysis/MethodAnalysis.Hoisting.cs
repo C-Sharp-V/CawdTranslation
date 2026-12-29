@@ -25,23 +25,27 @@ internal sealed partial class MethodAnalysis(FrameworkDescription framework, Sou
     /// </summary>
     /// <param name="operation">The operation.</param>
     /// <param name="isEffectChecked">Whether to find also a part that a function cannot contain: an assignment, an increment, a decrement, or a LINQ call with a lambda that reads mutable state or has an effect.</param>
+    /// <param name="isFunction">Whether the expression is in the body of a function, where a throw expression of an argument exception is an assertion.</param>
     /// <returns>The part, or <see langword="null"/> if there is none.</returns>
     /// <remarks>
     /// The first part of an expression that is hoisted, or, if isEffectChecked is true, that a function cannot contain either: an assignment, an increment, a
     /// decrement, or a LINQ call with a lambda that reads mutable state or has an effect, which is a loop in a body.
     /// </remarks>
-    public IOperation? FindHoistedPart(IOperation operation, bool isEffectChecked)
-        => operation.DescendantsAndSelf().FirstOrDefault(p => IsHoistedCall(p) || IsWidenedArrayArgument(p, out _) || OperationRules.IsCollectionStructureConversion(p) || p is IThrowOperation or ISwitchExpressionOperation ||
-                                                              (p is IIsPatternOperation IsPattern && OperationRules.HasPatternVariables(IsPattern.Pattern)) ||
-                                                              (isEffectChecked && IsFunctionExcludedPart(p)));
+    public IOperation? FindHoistedPart(IOperation operation, bool isEffectChecked, bool isFunction = false)
+        => GuardRules.GetEvaluatedParts(operation, isFunction).FirstOrDefault(p => IsHoistedCall(p) || IsWidenedArrayArgument(p, out _) || OperationRules.IsCollectionStructureConversion(p) || p is IThrowOperation or ISwitchExpressionOperation ||
+                                                                                   (p is IIsPatternOperation IsPattern && OperationRules.HasPatternVariables(IsPattern.Pattern)) ||
+                                                                                   (isEffectChecked && IsFunctionExcludedPart(p)));
 
     /// <summary>
     /// Gets whether an expression contains a part that is hoisted: a call, a creation, a throw expression, a <see langword="switch"/> expression, or an <see langword="is"/> expression with pattern variables.
     /// </summary>
     /// <param name="operation">The operation of the expression.</param>
     /// <returns><see langword="true"/> if a part of the expression is hoisted; otherwise, <see langword="false"/>.</returns>
+    /// <remarks>
+    /// While the body of a function is written, the throw expressions of argument exceptions are assertions, which are not hoisted.
+    /// </remarks>
     public bool NeedsHoisting(IOperation operation)
-        => FindHoistedPart(operation, isEffectChecked: false) is not null;
+        => FindHoistedPart(operation, isEffectChecked: false, state.IsInFunction) is not null;
 
     /// <summary>
     /// Gets whether a value is an array whose elements are not nullable, passed to a parameter of a framework function whose elements are.

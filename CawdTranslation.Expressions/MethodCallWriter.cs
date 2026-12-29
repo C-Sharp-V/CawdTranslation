@@ -106,7 +106,7 @@ internal sealed class MethodCallWriter(DafnyNames names, MemberResolver members,
             : annotationSignatures.CallsAnnotationImplementation(method);
         string Name = IsImplementation
             ? names.GetName(IdentifierKind.ImplementationMethod, Identifiers.GetMemberId(method.OriginalDefinition), method.Name, CallLocation)
-            : names.GetName(IdentifierKind.Method, Identifiers.GetSignature(names.GetRootMethod(method.OriginalDefinition)), method.Name, CallLocation);
+            : names.GetName(IdentifierKind.Method, names.GetMethodSignature(method.OriginalDefinition), method.Name, CallLocation);
 
         writer.Write(Name, NameCounterpart);
         SupportRules.CheckStringTypeArguments(method.TypeParameters, method.TypeArguments, CallLocation);
@@ -298,7 +298,7 @@ internal sealed class MethodCallWriter(DafnyNames names, MemberResolver members,
         SupportRules.CheckStringTypeArguments(member.TypeParameters, member.TypeArguments, location);
 
         parts.WriteStaticPrefix(writer, Implementation.ContainingType, counterpart, location);
-        writer.Write(names.GetName(IdentifierKind.Method, Identifiers.GetSignature(Implementation), member.Name, location), counterpart);
+        writer.Write(names.GetStaticMethodName(Implementation, member.Name, location), counterpart);
 
         if (TypeArgumentList.Count == 0)
             return;

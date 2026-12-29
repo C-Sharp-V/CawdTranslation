@@ -42,8 +42,9 @@ using Microsoft.CodeAnalysis.Operations;
 /// <param name="withExpressions">Translates with expressions.</param>
 /// <param name="conditionalAccesses">Translates null-conditional operators.</param>
 /// <param name="lambdas">Translates the lambdas and the method groups converted to <c>Func</c> types.</param>
+/// <param name="timeLimits">Translates the loops with a time limit.</param>
 /// <param name="valueWriter">Writes the values of expressions.</param>
-internal sealed class ExpressionWriter(DafnyNames names, MethodAnalysis analysis, InvariantConditions invariants, BoxedVariables boxed, ValueHoister hoister, DefaultValues defaults, ConversionWriter conversions, EqualityWriter equalities, ErrorRecovery recovery, TranslationState state, FloatingPointWriter floatingPoint, TupleWriter tuples, PatternWriter patterns, TaskWriter tasks, TypeOfWriter typeOfs, HoistedBlockWriter blocks, OperatorWriter operators, NullableWriter nullables, SwitchExpressionWriter switchExpressions, ArrayWriter arrays, SpanWriter spans, InterpolatedStringWriter interpolatedStrings, FieldWriter fields, ContractWriter contracts, MethodCallWriter methodCalls, CollectionWriter collections, InvocationWriter invocations, WithWriter withExpressions, ConditionalAccessWriter conditionalAccesses, LambdaWriter lambdas, IValueWriter valueWriter)
+internal sealed class ExpressionWriter(DafnyNames names, MethodAnalysis analysis, InvariantConditions invariants, BoxedVariables boxed, ValueHoister hoister, DefaultValues defaults, ConversionWriter conversions, EqualityWriter equalities, ErrorRecovery recovery, TranslationState state, FloatingPointWriter floatingPoint, TupleWriter tuples, PatternWriter patterns, TaskWriter tasks, TypeOfWriter typeOfs, HoistedBlockWriter blocks, OperatorWriter operators, NullableWriter nullables, SwitchExpressionWriter switchExpressions, ArrayWriter arrays, SpanWriter spans, InterpolatedStringWriter interpolatedStrings, FieldWriter fields, ContractWriter contracts, MethodCallWriter methodCalls, CollectionWriter collections, InvocationWriter invocations, WithWriter withExpressions, ConditionalAccessWriter conditionalAccesses, LambdaWriter lambdas, TimeLimitWriter timeLimits, IValueWriter valueWriter)
 {
     /// <summary>
     /// Writes the value of an expression, in the form expected where it is used.
@@ -54,7 +55,11 @@ internal sealed class ExpressionWriter(DafnyNames names, MethodAnalysis analysis
     public void WriteExpressionValue(DafnyWriter writer, IOperation operation)
     {
         CheckImplicitAnnotationConversion(operation);
+        timeLimits.WriteCheckedValue(writer, operation, p => WriteValueInForm(p, operation));
+    }
 
+    private void WriteValueInForm(DafnyWriter writer, IOperation operation)
+    {
         if (!TryWriteExternalValueForm(writer, operation))
             WriteOperationValue(writer, operation);
     }
@@ -468,6 +473,12 @@ internal sealed class ExpressionWriter(DafnyNames names, MethodAnalysis analysis
 
         Counterpart WholeCounterpart = Counterpart.Of(Syntax);
 
+        if (state.IsInFunction && (GuardRules.IsArgumentThrow(conditional.WhenTrue) || GuardRules.IsArgumentThrow(conditional.WhenFalse)))
+        {
+            WriteAssertedConditional(writer, conditional, conditional.WhenFalse);
+            return;
+        }
+
         if (hoister.IsHoistedOperand(conditional.WhenTrue) || hoister.IsHoistedOperand(conditional.WhenFalse))
         {
             blocks.WriteHoistedConditional(writer, conditional, Syntax);
@@ -487,6 +498,20 @@ internal sealed class ExpressionWriter(DafnyNames names, MethodAnalysis analysis
         writer.WriteSpace();
         valueWriter.WriteValue(writer, conditional.WhenFalse);
         writer.Write(")", WholeCounterpart);
+    }
+
+    // (assert <<condition>>; <<whenTrue>>) or (assert !(<<condition>>); <<whenFalse>>), for a conditional expression in a function whose other branch throws an
+    // argument exception.
+    private void WriteAssertedConditional(DafnyWriter writer, IConditionalOperation conditional, IOperation whenFalse)
+    {
+        bool IsThrownWhenTrue = GuardRules.IsArgumentThrow(conditional.WhenTrue);
+        Counterpart ThrowCounterpart = HoistedBlockWriter.GetThrowCounterpart(IsThrownWhenTrue ? conditional.WhenTrue : whenFalse);
+
+        writer.WriteText(IsThrownWhenTrue ? "(assert !(" : "(assert ", ThrowCounterpart);
+        valueWriter.WriteValue(writer, conditional.Condition);
+        writer.WriteText(IsThrownWhenTrue ? "); " : "; ", ThrowCounterpart);
+        valueWriter.WriteValue(writer, IsThrownWhenTrue ? whenFalse : conditional.WhenTrue);
+        writer.Write(")", ThrowCounterpart);
     }
 
     // An identity or reference conversion adds nothing, and an implicit numeric conversion adds (<<expression>> as <<type>>).
@@ -654,7 +679,9 @@ internal sealed class ExpressionWriter(DafnyNames names, MethodAnalysis analysis
     private void WriteTypedEquality(DafnyWriter writer, IBinaryOperation binary, IOperation left, IOperation right, ITypeSymbol type)
     {
         bool IsEquals = binary.OperatorKind == BinaryOperatorKind.Equals;
-        bool IsDirect = type is ITypeParameterSymbol or IArrayTypeSymbol || (type is INamedTypeSymbol Named && (TypeRules.IsSimpleEquality(Named) || equalities.IsReferenceEquality(Named)));
+
+        // A closure is only compared with null here: CheckComparedFunctions rejects the other comparisons.
+        bool IsDirect = type is ITypeParameterSymbol or IArrayTypeSymbol || TypeRules.IsClosureType(type) || (type is INamedTypeSymbol Named && (TypeRules.IsSimpleEquality(Named) || equalities.IsReferenceEquality(Named)));
 
         if (IsDirect)
         {

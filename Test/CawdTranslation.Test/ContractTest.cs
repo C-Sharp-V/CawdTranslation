@@ -241,7 +241,7 @@ internal class ContractTest
         Assert.That(Content, Does.Contain($"        requires ({RiskyN} > 0)\n        modifies (iset o: object {{:nowarn}} | true)\n        ensures result.Normal? ==> ((result.value.0 == result.value.1))\n"), "In a method that can throw, a ref parameter is a position of the normal result.");
     }
 
-    [TestCase("/// <postcondition condition=\"Make() &gt; 0\"/>\n/// <nothrow/>\npublic void Bad() { }\n/// <nothrow/>\npublic int Make() { ; return 1; }", "CAWD6002: The condition Make() > 0 of My.Account.Bad() calls My.Account.Make(), which is not a pure method: its body is not an expression or a single return statement.")]
+    [TestCase("/// <postcondition condition=\"Make() &gt; 0\"/>\n/// <nothrow/>\npublic void Bad() { }\n/// <nothrow/>\npublic int Make() { ; return 1; }", "CAWD6002: The condition Make() > 0 of My.Account.Bad() calls My.Account.Make(), which is not a pure method: its body is not an expression or a return statement, which only argument guards can precede.")]
     [TestCase("/// <precondition condition=\"Balance &gt;\" cref=\"System.ArgumentException\"/>\n/// <nothrow/>\npublic void Bad() { }", "CAWD6001: The condition Balance > of the precondition tag of My.Account.Bad() is not valid.")]
     [TestCase("/// <postcondition condition=\"result &gt; 0\"/>\n/// <nothrow/>\npublic void Bad() { }", "CAWD6001: The condition result > 0 of the postcondition tag of My.Account.Bad() is not valid.")]
     [TestCase("/// <postcondition condition=\"Balance == old Balance + 1\"/>\n/// <nothrow/>\npublic void Bad() { Balance++; }", "CAWD6001: The condition Balance == old Balance + 1 of the postcondition tag of My.Account.Bad() is not valid.")]

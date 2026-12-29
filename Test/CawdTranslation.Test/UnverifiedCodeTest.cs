@@ -311,6 +311,44 @@ internal class UnverifiedCodeTest
     }
 
     [Test]
+    public void TestUnverifiedOverride()
+    {
+        const string Source = """
+            namespace My
+            {
+                public class Base
+                {
+                    /// <nothrow/>
+                    public virtual int Get() { ; return 1; }
+
+                    public virtual int Compute() { ; return 1; }
+                }
+
+                public class Derived : Base
+                {
+                    /// <unverified/>
+                    public override int Get() => 2;
+
+                    /// <unverified/>
+                    public override int Compute() => 2;
+                }
+            }
+            """;
+
+        string Get = Names.Get(IdentifierKind.Method, "Get");
+        string Compute = Names.Get(IdentifierKind.Method, "Compute");
+        TranslationResult Result = Translate(Source, "My.Derived");
+
+        Assert.That(Result.Status, Is.EqualTo(TranslationStatus.Success), Result.UnsupportedFeature.Message);
+
+        string Content = Result.DafnyFiles.Single(p => p.Name == $"{Names.Get(IdentifierKind.Class, "T:My.Derived")}.dfy").Content;
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Content, Does.Contain($"{Get}() returns (result: int32)\n"), "The overridden method decides that the unverified method cannot throw.");
+        Assert.That(Content, Does.Contain($"{Compute}() returns (result: Outcome<int32>)\n"));
+    }
+
+    [Test]
     public void TestUndeclaredUnverifiedExtensionMember()
     {
         const string Source = """

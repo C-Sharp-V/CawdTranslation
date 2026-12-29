@@ -81,6 +81,7 @@ internal class GuardPolyfillTest
     }
 
     [TestCase("extension(ArgumentNullException) { public static void ThrowIfNull(object? argument, string? paramName = null) { } }", "ArgumentNullException.ThrowIfNull(s);", "CAWD3008: The string s is converted to object?.")]
+    [TestCase("extension(ArgumentNullException) { public static void ThrowIfNull(object? argument, [System.Diagnostics.CodeAnalysis.NotNull] string? paramName = null) { } }", "ArgumentNullException.ThrowIfNull(s);", "CAWD3008: The string s is converted to object?.")]
     [TestCase("extension(ArgumentNullException) { public static void ThrowIfNull(string? argument, [CallerArgumentExpression(nameof(argument))] string? paramName = null) { } }", "ArgumentNullException.ThrowIfNull(s);", null)]
     [TestCase("extension(ArgumentNullException) { public static void ThrowIfNull(object? argument, [CallerArgumentExpression(nameof(argument))] int paramName = 0) { } }", "ArgumentNullException.ThrowIfNull(s);", "CAWD3008: The string s is converted to object?.")]
     [TestCase("extension(ArgumentException) { public static void ThrowIfNull(object? argument, [CallerArgumentExpression(nameof(argument))] string? paramName = null) { } }", "ArgumentException.ThrowIfNull(s);", "CAWD3008: The string s is converted to object?.")]

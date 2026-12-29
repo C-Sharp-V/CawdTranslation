@@ -36,7 +36,7 @@ internal sealed class MethodWriter(DafnyNames names, MethodAnalysis analysis, Co
 
         Counterpart NameCounterpart = Counterpart.Of(syntax.Identifier);
         Location NameLocation = syntax.Identifier.GetLocation();
-        string Name = names.GetName(IdentifierKind.Method, Identifiers.GetSignature(names.GetRootMethod(method)), method.Name, NameLocation);
+        string Name = names.GetName(IdentifierKind.Method, names.GetMethodSignature(method), method.Name, NameLocation);
 
         if (analysis.IsPureMethod(method))
         {

@@ -85,6 +85,11 @@ internal sealed class BodyContext(DafnyWriter writer, IMethodSymbol method, bool
     public int BoundCount { get; set; }
 
     /// <summary>
+    /// Gets or sets the number of loops with a time limit translated so far in the body.
+    /// </summary>
+    public int LimitCounterCount { get; set; }
+
+    /// <summary>
     /// Gets or sets a value indicating whether the statements of hoisted expressions are written again at the end of the body of a loop, for its condition: their declarations are then written as assignments.
     /// </summary>
     public bool IsReassigning { get; set; }
@@ -135,6 +140,13 @@ internal sealed class BodyContext(DafnyWriter writer, IMethodSymbol method, bool
     /// <returns>The name.</returns>
     public string CreateTemporary()
         => $"h_{(++TemporaryCount).ToString(CultureInfo.InvariantCulture)}";
+
+    /// <summary>
+    /// Creates the name of the ghost variable of a new loop with a time limit, <c>lc_</c> followed by its number.
+    /// </summary>
+    /// <returns>The name.</returns>
+    public string CreateLimitCounter()
+        => $"lc_{(++LimitCounterCount).ToString(CultureInfo.InvariantCulture)}";
 
     /// <summary>
     /// Creates the name of a new bound variable of a LINQ translation, <c>i_</c> followed by its number.

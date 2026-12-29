@@ -10,7 +10,7 @@ using NUnit.Framework;
 
 // These tests translate and verify conversions of ImmutableArray<T> to IReadOnlyList<T> and IReadOnlyCollection<T>.
 [TestFixture]
-[Category("Features")]
+[Category("Collections")]
 internal class CollectionStructureConversionEndToEndTest
 {
     // FirstItem has the two versions of the StrykerTools package.
@@ -76,7 +76,7 @@ internal class CollectionStructureConversionEndToEndTest
         Assert.That(ExitCode, Is.Zero, Output);
     }
 
-    [TestCase("ImmutableArray<int> values = []; return values.FirstItem();", "a precondition for this call could not be proved", TestName = "An empty array")]
+    [TestCase("ImmutableArray<int> values = []; return values.FirstItem();", "function precondition could not be proved", TestName = "An empty array")]
     [TestCase("ImmutableArray<int> values = default; return Extensions.Size(values);", "a precondition for this call could not be proved", TestName = "A default array")]
     [TestCase("ImmutableArray<int> values = [1]; IReadOnlyList<int> x = values; IReadOnlyList<int> y = values; return Check(x != y);", "function precondition could not be proved", TestName = "Two conversions are not known to be different")]
     [TestCase("ImmutableArray<int> values = [1]; IReadOnlyList<int> x = values; IReadOnlyList<int> y = values; return Check(x == y);", "function precondition could not be proved", TestName = "Two conversions are not known to be the same")]

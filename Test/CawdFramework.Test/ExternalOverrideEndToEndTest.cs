@@ -39,6 +39,41 @@ internal class ExternalOverrideEndToEndTest
     public void TestImplementation(string declarations)
         => AssertVerifies("Target t = new Target(); string? s = t.Read(1); return s is null ? 0 : s.Length;", [CreateFakeReference($"{ReaderInterface} {declarations}")]);
 
+    // IEnumerable<T> hides the GetEnumerator method of IEnumerable, with another result type.
+    [TestCase("public class Target : IEnumerable<int> { public IEnumerator<int> GetEnumerator() => throw null!; IEnumerator IEnumerable.GetEnumerator() => throw null!; }")]
+    [TestCase("public class Target { public IEnumerable<int> Items => []; }")]
+    [TestCase("public class Target { public IEnumerable? Items => null; public IEnumerable<int> Others => []; }")]
+    public void TestHiddenInterfaceMethod(string declarations)
+        => AssertVerifies("Target t = new Target(); return 0;", [CreateFakeReference(declarations)]);
+
+    // The hiding method and the hidden method are different methods, which can both be called, and a class that implements the interface has both.
+    [TestCase("public class First { public string? Get() => null; } public class Target : First { public new int Get() => 1; }", "Target t = new Target(); First f = t; int n = t.Get(); string? s = f.Get(); return s is null ? n : 0;")]
+    [TestCase("public class First { public string? Name => null; } public class Target : First { public new int Name => 1; }", "Target t = new Target(); First f = t; int n = t.Name; string? s = f.Name; return s is null ? n : 0;")]
+    [TestCase("public interface IFirst { string? Get(); } public interface ISecond : IFirst { new int Get(); } public class Target : ISecond { public int Get() => 1; string? IFirst.Get() => null; }", "ISecond t = new Target(); IFirst f = t; int n = t.Get(); string? s = f.Get(); return s is null ? n : 0;")]
+    [TestCase("public class First { public virtual int Get() => 0; } public class Second : First { public new virtual string Get() => string.Empty; } public class Target : Second { public override string Get() => string.Empty; }", "Target t = new Target(); First f = t; int n = f.Get(); string s = t.Get(); return s.Length >= 0 ? n : 0;")]
+    public void TestHiddenMethodCall(string declarations, string body)
+        => AssertVerifies(body, [CreateFakeReference(declarations)]);
+
+    [Test]
+    public void TestStringBuilder()
+        => AssertVerifies("System.Text.StringBuilder b = new System.Text.StringBuilder(); return b.Length >= 0 ? 0 : 1;", []);
+
+    [Test]
+    public void TestStringBuilderAppend()
+        => AssertVerifies("System.Text.StringBuilder b = new System.Text.StringBuilder(); _ = b.Append(\"a\").Append('b'); return 0;", []);
+
+    // The declarations of a type with many members only bring in the types of the members that are used.
+    [Test]
+    public void TestFewDeclarations()
+    {
+        ImmutableArray<SyntaxTree> Trees = [CSharpSyntaxTree.ParseText("namespace App { public static class User { public static int Use(System.Text.StringBuilder b) { _ = b.Append('a'); return b.Length; } } }")];
+        TranslationResult Result = EndToEnd.Translate(EndToEnd.CreateNetCompilation("Sample", Trees), Trees);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(Result.DafnyFiles, Has.Length.EqualTo(3), "The class, StringBuilder and its interface ISerializable.");
+        Assert.That(EndToEnd.Verify(Result, out string Output), Is.Zero, Output);
+    }
+
     private static void AssertVerifies(string body, ImmutableArray<MetadataReference> references)
     {
         string Source = $$"""
@@ -69,6 +104,8 @@ internal class ExternalOverrideEndToEndTest
     {
         string Source = $$"""
             #nullable enable
+            using System.Collections;
+            using System.Collections.Generic;
             [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
             namespace Fake0123456789
             {

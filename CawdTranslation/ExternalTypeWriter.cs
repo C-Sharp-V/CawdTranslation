@@ -20,8 +20,17 @@ using Microsoft.CodeAnalysis;
 /// <param name="generatedDeclarations">Generates the declarations, without body, of the types and members whose code is not translated: those of the framework, of external assemblies and of code generators.</param>
 internal sealed class ExternalTypeWriter(FrameworkDescription framework, ExternalTypes externals, DafnyNames names, MemberResolver members, TypeWriter types, List<DafnyFile> fileList, GeneratedDeclarationWriter generatedDeclarations)
 {
+    private readonly HashSet<INamedTypeSymbol> ListedSet = new(SymbolEqualityComparer.Default);
+
     /// <summary>
-    /// Translates an external type into the declarations generated from its metadata, and records its assembly as trusted.
+    /// Records an external type that is listed by the client, whose members are all declared, whether they are used or not.
+    /// </summary>
+    /// <param name="type">The type.</param>
+    public void AddListedType(INamedTypeSymbol type)
+        => ListedSet.Add(type.OriginalDefinition);
+
+    /// <summary>
+    /// Translates an external type into the declarations generated from its metadata, with the members that translated code uses, and records its assembly as trusted.
     /// </summary>
     /// <param name="type">The type.</param>
     /// <exception cref="UnsupportedException">The type is not a class, an interface, an enum or a structure, or its base class is not resolved.</exception>
@@ -40,17 +49,17 @@ internal sealed class ExternalTypeWriter(FrameworkDescription framework, Externa
         else if (type.TypeKind == TypeKind.Struct)
         {
             Name = names.GetTypeName(type, IdentifierKind.Datatype, Location.None);
-            WriteExternalStructure(Writer, type, Name, members.IsDeclaredExternalMethod);
+            WriteExternalStructure(Writer, type, Name, IsWritten);
         }
         else if (type.TypeKind == TypeKind.Interface)
         {
             Name = names.GetTypeName(type, IdentifierKind.Interface, Location.None);
-            generatedDeclarations.WriteGeneratedTrait(Writer, type, Name, externals.GetExternalBases(type), members.IsDeclaredExternalMethod);
+            generatedDeclarations.WriteGeneratedTrait(Writer, type, Name, externals.GetExternalBases(type), IsWritten);
         }
         else if (type.TypeKind == TypeKind.Class)
         {
             Name = names.GetTypeName(type, IdentifierKind.Class, Location.None);
-            WriteExternalClass(Writer, type, Name, members.IsDeclaredExternalMethod);
+            WriteExternalClass(Writer, type, Name, IsWritten);
         }
         else
         {
@@ -117,8 +126,12 @@ internal sealed class ExternalTypeWriter(FrameworkDescription framework, Externa
         writer.WriteLine();
     }
 
+    // A member of an external type is declared if translated code uses it, or if the client lists the type.
+    private bool IsWritten(IMethodSymbol method)
+        => (names.IsUsed(method) || ListedSet.Contains(method.ContainingType.OriginalDefinition)) && members.IsDeclaredExternalMethod(method);
+
     // A declared method of an external or generated type, or a method declared in the framework that is not a function.
     private bool IsDeclaredWithoutBody(IMethodSymbol method)
         => method.MethodKind is MethodKind.Ordinary or MethodKind.PropertyGet or MethodKind.PropertySet &&
-           (members.IsDeclaredExternalMethod(method) || members.IsDeclaredGeneratedMethod(method) || (framework.IsDeclaredMethod(method.OriginalDefinition) && !framework.IsFunction(method.OriginalDefinition, out _)));
+           (IsWritten(method) || members.IsDeclaredGeneratedMethod(method) || (framework.IsDeclaredMethod(method.OriginalDefinition) && !framework.IsFunction(method.OriginalDefinition, out _)));
 }

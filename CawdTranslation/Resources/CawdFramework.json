@@ -4035,6 +4035,12 @@
       "HasPrecondition": false
     },
     {
+      "Id": "F:System.TimeSpan.MaxValue",
+      "ReadsNoState": true,
+      "HasBody": true,
+      "HasPrecondition": false
+    },
+    {
       "Id": "F:System.TimeSpan.Zero",
       "ReadsNoState": true,
       "HasBody": true,
@@ -7818,6 +7824,12 @@
       ]
     },
     {
+      "Id": "M:System.Collections.Generic.List`1.AddRange(System.Collections.Generic.IEnumerable{`0})",
+      "Clauses": [
+        "ensures Elements() == old(Elements()) + p_482d33769a748f7d"
+      ]
+    },
+    {
       "Id": "M:System.Collections.Generic.List`1.Clear",
       "Clauses": [
         "ensures Elements() == []"
@@ -8611,7 +8623,6 @@
     "M:System.Collections.Generic.LinkedList`1.get_First",
     "M:System.Collections.Generic.LinkedList`1.get_Last",
     "M:System.Collections.Generic.List`1.#ctor(System.Collections.Generic.IEnumerable{`0})",
-    "M:System.Collections.Generic.List`1.AddRange(System.Collections.Generic.IEnumerable{`0})",
     "M:System.Collections.Generic.List`1.AsReadOnly",
     "M:System.Collections.Generic.List`1.BinarySearch(System.Int32,System.Int32,`0,System.Collections.Generic.IComparer{`0})",
     "M:System.Collections.Generic.List`1.BinarySearch(`0)",

@@ -98,9 +98,9 @@ internal class PureMethodTest
 
     [TestCase("public virtual bool Check() => true;", "it is virtual, abstract or an override")]
     [TestCase("public bool Check() => new Shape() != null;", "its expression contains new Shape()")]
-    [TestCase("public bool Check() { ; return true; }", "its body is not an expression or a single return statement")]
+    [TestCase("public bool Check() { ; return true; }", "its body is not an expression or a return statement, which only argument guards can precede")]
     [TestCase("/// <unverified>Trusted.</unverified>\npublic bool Check() => true;", "it is generated or unverified")]
-    [TestCase("public bool Check() => Inner();\n/// <nothrow/>\npublic bool Inner() { ; return true; }", "its expression contains Inner(), and Inner is not a pure method: its body is not an expression or a single return statement")]
+    [TestCase("public bool Check() => Inner();\n/// <nothrow/>\npublic bool Inner() { ; return true; }", "its expression contains Inner(), and Inner is not a pure method: its body is not an expression or a return statement, which only argument guards can precede")]
     public void TestNotPureInCondition(string declaration, string reason)
     {
         string Source = $$"""

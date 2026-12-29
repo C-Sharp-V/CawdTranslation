@@ -66,7 +66,7 @@ internal class GuardWriterTest
         using GuardServices Services = CreateServices(statement, out MethodDeclarationSyntax Method);
         IfStatementSyntax Statement = Method.DescendantNodes().OfType<IfStatementSyntax>().Single();
 
-        Assert.That(Services.Guards.IsNeverNullGuard(Statement), Is.EqualTo(expected));
+        Assert.That(GuardRules.IsNeverNullGuard(Statement, Services.Sources), Is.EqualTo(expected));
     }
 
     private static string WriteGuard(string call, out bool isWritten)

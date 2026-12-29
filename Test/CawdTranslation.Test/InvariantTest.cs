@@ -198,7 +198,7 @@ internal class InvariantTest
     [TestCase("/// <invariant condition=\"Unknown\"/>\npublic class Bad { }", "My.Bad", "CAWD6001: The condition Unknown of the invariant tag of My.Bad is not valid.")]
     [TestCase("/// <invariant condition=\"L &gt; 0\"/>\npublic class Bad { public int L; }", "My.Bad", "CAWD6001: The condition L > 0 of the invariant tag of My.Bad reads L, which can change after construction.")]
     [TestCase("/// <invariant condition=\"Items[0] &gt; 0\"/>\npublic class Bad { public readonly int[] Items = [1]; }", "My.Bad", "CAWD6006: The condition Items[0] > 0 of the invariant tag of My.Bad reads mutable state through Items[0].")]
-    [TestCase("/// <invariant condition=\"Get() &gt; 0\"/>\npublic class Bad { /// <nothrow/>\npublic static int Get() { ; return 1; } }", "My.Bad", "CAWD6002: The condition Get() > 0 of the invariant tag of My.Bad calls My.Bad.Get(), which is not a pure method: its body is not an expression or a single return statement.")]
+    [TestCase("/// <invariant condition=\"Get() &gt; 0\"/>\npublic class Bad { /// <nothrow/>\npublic static int Get() { ; return 1; } }", "My.Bad", "CAWD6002: The condition Get() > 0 of the invariant tag of My.Bad calls My.Bad.Get(), which is not a pure method: its body is not an expression or a return statement, which only argument guards can precede.")]
     [TestCase("/// <invariant condition=\"true\"/>\npublic class Bad { }\npublic class User<T> where T : Bad { }", "My.User`1", "CAWD6007: The constraint My.Bad of the type parameter T is a class with invariants.")]
     public void TestUnsupported(string types, string typeName, string expected)
     {

@@ -23,10 +23,9 @@ using Microsoft.CodeAnalysis;
 /// <param name="recovery">Collects the unsupported features.</param>
 /// <param name="dependencies">Records the types that the translated code depends on.</param>
 /// <param name="contracts">Translates contracts to clauses.</param>
-/// <param name="sequences">Translates sequences.</param>
 /// <param name="methodParts">Translates the parts of methods.</param>
 /// <param name="catalogClauses">Translates the conditions of the catalog to clauses.</param>
-internal sealed class GeneratedDeclarationWriter(FrameworkDescription framework, ExternalTypes externals, ExcludedCode excluded, DafnyNames names, CatalogContracts catalog, MethodAnalysis analysis, TypeWriter types, ErrorRecovery recovery, DependencyTracker dependencies, ContractWriter contracts, SequenceWriter sequences, MethodPartWriter methodParts, CatalogClauseWriter catalogClauses)
+internal sealed class GeneratedDeclarationWriter(FrameworkDescription framework, ExternalTypes externals, ExcludedCode excluded, DafnyNames names, CatalogContracts catalog, MethodAnalysis analysis, TypeWriter types, ErrorRecovery recovery, DependencyTracker dependencies, ContractWriter contracts, MethodPartWriter methodParts, CatalogClauseWriter catalogClauses)
 {
     private const string FrameClauseLine = "modifies (iset o: object {:nowarn} | true)";
 
@@ -34,7 +33,7 @@ internal sealed class GeneratedDeclarationWriter(FrameworkDescription framework,
     private readonly Dictionary<IMethodSymbol, Unsupported?> GeneratedMemberTable = new(SymbolEqualityComparer.Default);
 
     /// <summary>
-    /// Gets the feature that prevents the generation of the declaration of a member. The declaration is generated once, with its dependencies deferred: they are required only if the declaration can be generated, and each of them must be resolved.
+    /// Gets the feature that prevents the generation of the declaration of a member. The declaration is generated once, only to check it and that each of its dependencies is resolved. They are required when the declaration is written.
     /// </summary>
     /// <param name="method">The member.</param>
     /// <returns>The unsupported feature, or <see langword="null"/> if the declaration can be generated.</returns>
@@ -50,7 +49,7 @@ internal sealed class GeneratedDeclarationWriter(FrameworkDescription framework,
 
         try
         {
-            dependencies.RunDeferred(DependencyList, () => recovery.RunTentatively(() => WriteGeneratedMethod(new DafnyWriter(), Method, Identifiers.GetFirstDeclaration(Method, framework), isRedeclaration: false, isSignatureOnly: true)));
+            names.CheckDeclaration(() => dependencies.RunDeferred(DependencyList, () => recovery.RunTentatively(() => WriteGeneratedMethod(new DafnyWriter(), Method, Identifiers.GetFirstDeclaration(Method, framework), isRedeclaration: false, isSignatureOnly: true))));
 
             if (DependencyList.FirstOrDefault(p => !externals.IsResolvedType(p)) is INamedTypeSymbol Unresolved)
                 throw UnsupportedException.Create(UnsupportedCode.SymbolWithoutSource, $"The type {Unresolved.ToDisplayString()} has no source, and is not declared in the CAWD framework.", Location.None);
@@ -59,10 +58,6 @@ internal sealed class GeneratedDeclarationWriter(FrameworkDescription framework,
         {
             Failure = args.Feature;
         }
-
-        if (Failure is null)
-            foreach (INamedTypeSymbol Dependency in DependencyList)
-                dependencies.RequireType(Dependency);
 
         GeneratedMemberTable[Method] = Failure;
         return Failure;
@@ -132,7 +127,7 @@ internal sealed class GeneratedDeclarationWriter(FrameworkDescription framework,
         IEnumerable<IMethodSymbol> InheritedMethods = inheritedTypes.SelectMany(GetSortedMembers).Where(p => !p.IsStatic && p.MethodKind != MethodKind.Constructor && isInheritedWithoutBody(p));
 
         foreach (IMethodSymbol Method in OwnMethods.Concat(InheritedMethods))
-            if (RedeclaredSet.Add(names.GetName(IdentifierKind.Method, Identifiers.GetSignature(names.GetRootMethod(Method.OriginalDefinition)), Method.Name, Location.None)))
+            if (RedeclaredSet.Add(names.GetName(IdentifierKind.Method, names.GetMethodSignature(Method.OriginalDefinition), Method.Name, Location.None)))
                 WriteGeneratedMethod(writer, Method, Identifiers.GetFirstDeclaration(Method, framework), isRedeclaration: true);
 
         writer.Unindent();
@@ -243,7 +238,7 @@ internal sealed class GeneratedDeclarationWriter(FrameworkDescription framework,
     // A static method without body that has postconditions, which are trusted, is an axiom.
     private void WriteGeneratedMethodName(DafnyWriter writer, IMethodSymbol method, bool isRedeclaration, bool hasPostcondition)
     {
-        string Name = names.GetName(IdentifierKind.Method, Identifiers.GetSignature(names.GetRootMethod(method)), method.Name, Location.None);
+        string Name = names.GetName(IdentifierKind.Method, names.GetMethodSignature(method), method.Name, Location.None);
         bool IsAxiom = isRedeclaration || (method.IsStatic && (excluded.IsTrustedUnverifiedMember(method) || hasPostcondition));
 
         writer.WriteText(method.IsStatic ? "static method " : "method ", Counterpart.Approximate);
@@ -347,7 +342,7 @@ internal sealed class GeneratedDeclarationWriter(FrameworkDescription framework,
     // property, followed by reads * unless the getter reads no mutable state.
     private void WriteExternalGetterFunction(DafnyWriter writer, IMethodSymbol method, IMethodSymbol signature, bool isRedeclaration, CatalogClauses clauses)
     {
-        string Name = names.GetName(IdentifierKind.Method, Identifiers.GetSignature(names.GetRootMethod(method)), method.Name, Location.None);
+        string Name = names.GetName(IdentifierKind.Method, names.GetMethodSignature(method), method.Name, Location.None);
         bool IsAxiom = isRedeclaration || method.IsStatic || method.ContainingType.TypeKind == TypeKind.Struct;
 
         writer.WriteText(method.IsStatic ? "static function " : "function ", Counterpart.Approximate);
@@ -391,8 +386,8 @@ internal sealed class GeneratedDeclarationWriter(FrameworkDescription framework,
         writer.Write(")", Counterpart.Approximate);
     }
 
-    // IEnumerable<T> has no declaration that Dafny accepts, since its GetEnumerator method hides that of IEnumerable. A generated or unverified member that uses
-    // it other than for a sequence parameter is not declared, so that the other members of its type can be used.
+    // Translated code uses IEnumerable<T> only for sequence parameters. A generated or unverified member that uses it in another way is not declared, so that the
+    // other members of its type can be used.
     private void CheckInterfaceSequences(IMethodSymbol method)
     {
         if (HasInterfaceSequence(method.ReturnType) || method.Parameters.Any(p => analysis.IsSequenceParameter(p) ? HasInterfaceSequenceArgument(p.Type) : HasInterfaceSequence(p.Type)))
@@ -418,6 +413,6 @@ internal sealed class GeneratedDeclarationWriter(FrameworkDescription framework,
         if (!analysis.IsSequenceParameter(signature.OriginalDefinition))
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedLinqCall, $"The parameter {parameter.Name} is not a sequence parameter in the method that {parameter.ContainingSymbol.ToDisplayString()} overrides or implements.", Location.None);
 
-        sequences.WriteSequenceParameterType(writer, ElementType, Counterpart.Approximate, Location.None);
+        types.WriteSequenceParameterType(writer, ElementType, Counterpart.Approximate, Location.None);
     }
 }

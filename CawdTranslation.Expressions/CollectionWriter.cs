@@ -19,16 +19,15 @@ using Microsoft.CodeAnalysis.Operations;
 /// <param name="analysis">The analysis of methods and expressions.</param>
 /// <param name="types">Writes the types.</param>
 /// <param name="hoister">Hoists the parts of expressions.</param>
-/// <param name="conversions">Writes conversions.</param>
 /// <param name="parts">Writes the parts of calls.</param>
-/// <param name="recovery">Collects the unsupported features.</param>
 /// <param name="dependencies">Records the types that the translated code depends on.</param>
 /// <param name="sequences">Translates sequences and LINQ calls.</param>
+/// <param name="copiedSequences">Translates the elements that a collection copies.</param>
 /// <param name="arrays">Translates arrays, indices and ranges.</param>
 /// <param name="spans">Translates spans.</param>
 /// <param name="argumentLists">Translates the receivers, the type arguments and the arguments of calls.</param>
 /// <param name="valueWriter">Writes the values of expressions.</param>
-internal sealed class CollectionWriter(FrameworkDescription framework, DafnyNames names, MemberResolver members, MethodAnalysis analysis, TypeWriter types, ValueHoister hoister, ConversionWriter conversions, CallParts parts, ErrorRecovery recovery, DependencyTracker dependencies, SequenceWriter sequences, ArrayWriter arrays, SpanWriter spans, ArgumentWriter argumentLists, IValueWriter valueWriter)
+internal sealed class CollectionWriter(FrameworkDescription framework, DafnyNames names, MemberResolver members, MethodAnalysis analysis, TypeWriter types, ValueHoister hoister, CallParts parts, DependencyTracker dependencies, SequenceWriter sequences, CopiedSequenceWriter copiedSequences, ArrayWriter arrays, SpanWriter spans, ArgumentWriter argumentLists, IValueWriter valueWriter)
 {
     /// <summary>
     /// The name of the method of the model of an immutable array that converts it to a read-only list.
@@ -165,7 +164,7 @@ internal sealed class CollectionWriter(FrameworkDescription framework, DafnyName
                 continue;
             }
 
-            CheckSpreadConversion(Spread, collection.Type is ITypeSymbol CollectionType ? TypeRules.GetEnumerableElementType(CollectionType) : null);
+            copiedSequences.CheckSpreadConversion(Spread, collection.Type is ITypeSymbol CollectionType ? TypeRules.GetEnumerableElementType(CollectionType) : null);
             PartList.Add((Spread.Operand, true, Spread.Syntax is SpreadElementSyntax Syntax ? Counterpart.Of(Syntax.OperatorToken) : Counterpart.Of(Spread.Syntax)));
         }
 
@@ -192,19 +191,8 @@ internal sealed class CollectionWriter(FrameworkDescription framework, DafnyName
         }
 
         DafnyWriter Sequence = new();
-        bool IsAbandoned = false;
 
-        for (int i = 0; i < collection.Elements.Length; i++)
-        {
-            if (i > 0)
-                Sequence.WriteText(" + ", counterpart);
-
-            IOperation Element = collection.Elements[i];
-
-            recovery.WriteSibling(ref IsAbandoned, () => WriteSequencePart(Sequence, Element, type.ElementType, counterpart));
-        }
-
-        ErrorRecovery.ThrowIfAbandoned(IsAbandoned);
+        copiedSequences.WriteParts(Sequence, collection, type.ElementType, counterpart);
         return arrays.TranslateArrayFromSequence(collection, type, Sequence, counterpart);
     }
 
@@ -288,7 +276,7 @@ internal sealed class CollectionWriter(FrameworkDescription framework, DafnyName
         Creation.Write(names.GetTypeName(type, IdentifierKind.Class, CreationLocation), counterpart);
         types.WriteTypeArguments(Creation, type, counterpart, CreationLocation);
         Creation.Write(".", counterpart);
-        Creation.Write(names.GetName(IdentifierKind.Constructor, Identifiers.GetMemberId(Constructor.OriginalDefinition), type.Name, CreationLocation), counterpart);
+        Creation.Write(names.GetConstructorName(Constructor, CreationLocation), counterpart);
         Creation.WriteText("()", counterpart);
         Context.Checks?.WriteCallCheck(counterpart);
 
@@ -309,38 +297,6 @@ internal sealed class CollectionWriter(FrameworkDescription framework, DafnyName
         }
 
         writer.Append(Temporary);
-    }
-
-    // [<<element>>] for an element, <<source>>[..] for a spread array, and <<source>>.Elements() for a spread framework collection.
-    private void WriteSequencePart(DafnyWriter writer, IOperation element, ITypeSymbol elementType, Counterpart counterpart)
-    {
-        if (element is not ISpreadOperation Spread)
-        {
-            writer.Write("[", counterpart);
-            valueWriter.WriteValue(writer, element);
-            writer.Write("]", counterpart);
-            return;
-        }
-
-        CheckSpreadConversion(Spread, elementType);
-
-        Counterpart SpreadCounterpart = Spread.Syntax is SpreadElementSyntax Syntax ? Counterpart.Of(Syntax.OperatorToken) : Counterpart.Of(Spread.Syntax);
-
-        if (!sequences.TryWriteSequence(writer, Spread.Operand, SpreadCounterpart))
-            throw UnsupportedException.Create(UnsupportedCode.SpreadElement, $"The source {Spread.Operand.Syntax} of a spread element is not an array, a framework collection or a LINQ chain.", Spread.Syntax.GetLocation());
-    }
-
-    // The elements of a spread element are added to the collection as they are: their conversion to the element type of the collection must be an identity, or a
-    // reference conversion to a base that their type follows.
-    private void CheckSpreadConversion(ISpreadOperation spread, ITypeSymbol? collectionElementType)
-    {
-        Location SpreadLocation = spread.Syntax.GetLocation();
-
-        if (!spread.ElementConversion.IsIdentity && !spread.ElementConversion.IsReference)
-            throw UnsupportedException.Create(UnsupportedCode.SpreadElement, $"The elements of the spread element {spread.Syntax} are converted to the element type of the collection.", SpreadLocation);
-
-        if (spread.ElementConversion.IsReference && spread.ElementType is ITypeSymbol SpreadType && collectionElementType is not null)
-            conversions.CheckFollowedBase(collectionElementType, SpreadType, $"The spread element {spread.Syntax}", SpreadLocation);
     }
 
     // The instance Add method with one parameter of the element type of the class, declared by the class or a base class.
@@ -398,7 +354,7 @@ internal sealed class CollectionWriter(FrameworkDescription framework, DafnyName
         Writer.WriteLine();
         Writer.WriteText(IsArray ? $"while {Index} < ArrayLength({Sequence}) as int" : $"while {Index} < |{Sequence}|", counterpart);
         Writer.WriteLine();
-        BodyText.WriteInBlock(Writer, counterpart, () =>
+        BodyText.WriteInBlock(context, counterpart, () =>
         {
             string Item = context.CreateTemporary();
             DafnyWriter ItemValue = new();
@@ -425,7 +381,7 @@ internal sealed class CollectionWriter(FrameworkDescription framework, DafnyName
 
         Call.Append(temporary);
         Call.Write(".", counterpart);
-        Call.Write(names.GetName(IdentifierKind.Method, Identifiers.GetSignature(names.GetRootMethod(add.OriginalDefinition)), add.Name, location), counterpart);
+        Call.Write(names.GetName(IdentifierKind.Method, names.GetMethodSignature(add.OriginalDefinition), add.Name, location), counterpart);
         argumentLists.WriteAccessorTypeArguments(Call, add, counterpart, location);
         Call.Write("(", counterpart);
         Call.Append(element);

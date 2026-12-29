@@ -344,7 +344,7 @@ internal sealed class TargetWriter(DafnyNames names, MemberResolver members, Met
     private string GetAccessorName(IMethodSymbol accessor, DafnyWriter prefix, Location location)
         => DeclarationRules.IsExtensionMember(accessor) ? names.GetName(IdentifierKind.Method, Identifiers.GetSignature(DeclarationRules.GetExtensionImplementation(accessor)), accessor.Name, location) :
            (BasePrefixSet.Contains(prefix) && (accessor.IsVirtual || accessor.IsOverride)) || annotationSignatures.CallsAnnotationImplementation(accessor) ? names.GetName(IdentifierKind.ImplementationMethod, Identifiers.GetMemberId(accessor.OriginalDefinition), accessor.Name, location) :
-           names.GetName(IdentifierKind.Method, Identifiers.GetSignature(names.GetRootMethod(accessor.OriginalDefinition)), accessor.Name, location);
+           names.GetName(IdentifierKind.Method, names.GetMethodSignature(accessor.OriginalDefinition), accessor.Name, location);
 
     // (<<value>>), preceded by the receiver of an extension property target, or by the index of an element access.
     private void WriteAccessorArguments(DafnyWriter writer, DafnyWriter prefix, DafnyWriter? value, Counterpart counterpart)

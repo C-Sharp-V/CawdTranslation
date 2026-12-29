@@ -10,6 +10,15 @@ datatype Nullable<T> = NoValue | HasValue(Value: T)
 function {:axiom} ArrayLength<T>(a: array<T>): int32
     ensures ArrayLength(a) as int == a.Length
 
+// The elements of an array given to a sequence parameter, with the bound on their number (see the Sequence Parameters section).
+function ArrayElements<T>(a: array<T>): (result: BoundedSeq<T>)
+    reads a
+    ensures result == a[..]
+{
+    var length := ArrayLength(a);
+    a[..]
+}
+
 // The sequence of the elements of a .NET collection, which cannot have 2^31 elements or more. A derivable collection, and System.String, guarantee this
 // bound with this type rather than with a postcondition (see the Derivable Classes section of the framework specification).
 type BoundedSeq<T> = s: seq<T> | |s| < 0x8000_0000 witness []

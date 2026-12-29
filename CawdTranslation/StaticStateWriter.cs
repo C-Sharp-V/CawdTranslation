@@ -19,12 +19,13 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 /// <param name="hoister">Hoists the parts of expressions.</param>
 /// <param name="defaults">The default values of types.</param>
 /// <param name="fields">Translates the accesses to fields.</param>
-/// <param name="externalValues">Translates the values of the exact types.</param>
+/// <param name="initialization">Finds the static readonly fields whose value is known.</param>
 /// <param name="methodParts">Translates the parts of methods: type parameters, return values and bodies, with the methods of the local functions that they declare.</param>
 /// <param name="functions">Translates the parts of the functions of pure getters and pure methods.</param>
 /// <param name="mutableInvariants">Translates the invariants over mutable state.</param>
 /// <param name="fieldDeclarations">Translates the declarations of fields and of the backing fields of auto-properties.</param>
-internal sealed class StaticStateWriter(DafnyNames names, MethodAnalysis analysis, TypeWriter types, ValueHoister hoister, DefaultValues defaults, FieldWriter fields, ExternalValueWriter externalValues, MethodPartWriter methodParts, FunctionWriter functions, MutableInvariantWriter mutableInvariants, FieldDeclarationWriter fieldDeclarations)
+/// <param name="contracts">Translates the contracts.</param>
+internal sealed class StaticStateWriter(DafnyNames names, MethodAnalysis analysis, TypeWriter types, ValueHoister hoister, DefaultValues defaults, FieldWriter fields, StaticInitialization initialization, MethodPartWriter methodParts, FunctionWriter functions, MutableInvariantWriter mutableInvariants, FieldDeclarationWriter fieldDeclarations, ContractWriter contracts)
 {
     /// <summary>
     /// Writes the static state of a type: a trait with the static fields, and the function that returns its single instance.
@@ -59,7 +60,7 @@ internal sealed class StaticStateWriter(DafnyNames names, MethodAnalysis analysi
         writer.Indent();
 
         foreach (InstanceField Field in staticFields)
-            fieldDeclarations.WriteField(writer, Field, externalValues.IsExternalValueConstantField(type, Field) ? p => externalValues.WriteExternalValueConstantInitializer(p, Field) : null);
+            fieldDeclarations.WriteField(writer, Field, initialization.IsKnownValue(type, Field) ? p => WriteKnownValue(p, Field) : null);
 
         writer.Unindent();
         writer.Write("}", nameCounterpart);
@@ -67,9 +68,35 @@ internal sealed class StaticStateWriter(DafnyNames names, MethodAnalysis analysi
         writer.WriteLine();
         writer.WriteText("function {:axiom} ", nameCounterpart);
         writer.Write(names.GetTypeName(type, IdentifierKind.StaticStateFunction, location), nameCounterpart);
-        writer.WriteText("(): ", nameCounterpart);
+
+        List<(CreationFacts Facts, string Value)> FactList = [];
+
+        foreach (InstanceField Field in staticFields)
+            if (initialization.GetCreationFacts(type, Field) is CreationFacts Facts)
+                FactList.Add((Facts, $"{ContractConditions.ResultKeyword}.{names.GetFieldName(Field.Member)}"));
+
+        writer.WriteText(FactList.Count > 0 ? $"(): ({ContractConditions.ResultKeyword}: " : "(): ", nameCounterpart);
         writer.Write(StateName, nameCounterpart);
+
+        if (FactList.Count > 0)
+            writer.Write(")", nameCounterpart);
+
         writer.WriteLine();
+
+        foreach ((CreationFacts Facts, string Value) in FactList)
+            contracts.WriteCreationFacts(writer, Facts, Value);
+    }
+
+    // The value of a static readonly field that is known everywhere: := <<initializer>>.
+    private void WriteKnownValue(DafnyWriter writer, InstanceField field)
+    {
+        if (field.Initializer is not EqualsValueClauseSyntax Initializer)
+            return;
+
+        DafnyWriter Value = hoister.TranslateExpression(Initializer.Value);
+
+        writer.WriteText(" := ", Counterpart.Of(Initializer));
+        writer.Append(Value);
     }
 
     /// <summary>
@@ -222,7 +249,7 @@ internal sealed class StaticStateWriter(DafnyNames names, MethodAnalysis analysi
             DafnyWriter Value = hoister.TranslateExpression(Initializer.Value);
 
             if (field.IsReadOnly)
-                writer.WriteText("var _", InitializerCounterpart);
+                fieldDeclarations.WriteDiscard(writer, field, InitializerCounterpart);
             else
                 fields.WriteStaticFieldAccess(writer, field.Member, InitializerCounterpart);
 

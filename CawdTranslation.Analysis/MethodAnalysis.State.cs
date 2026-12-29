@@ -28,26 +28,61 @@ internal sealed partial class MethodAnalysis
     /// <param name="operation">The expression.</param>
     /// <param name="member">The member whose local variables can be read if they never change, or <see langword="null"/> if no local variable can be read.</param>
     /// <param name="isAllowed">Gets whether a part that reads mutable state is allowed, in which case only its operands are examined, or <see langword="null"/> if none is.</param>
+    /// <param name="isFunction">Whether the expression is in the body of a function, where a throw expression of an argument exception is an assertion.</param>
     /// <returns>The part, or <see langword="null"/> if the expression reads no mutable state.</returns>
-    public IOperation? FindStatefulPart(IOperation operation, ISymbol? member, Func<IOperation, bool>? isAllowed = null)
+    public IOperation? FindStatefulPart(IOperation operation, ISymbol? member, Func<IOperation, bool>? isAllowed = null, bool isFunction = false)
     {
         if (operation.ConstantValue.HasValue || IsStateFreeLeaf(operation))
             return null;
 
-        if (operation is ILocalReferenceOperation Local)
-            return member is not null && (IsInPlaceConditionPart(Local) || IsUnchangedLocal(member, Local.Local)) ? null : operation;
+        if (GetSequenceArgument(operation) is IOperation Sequence && IsMutableSequence(Sequence))
+            return Sequence;
 
-        if (OperationRules.IsCollectionStructureConversion(operation) || !IsStateFreeOperation(operation, isAllowed))
+        if (operation is ILocalReferenceOperation Local ? !IsReadableLocal(Local, member) : IsStatefulOperation(operation, isAllowed))
             return operation;
 
-        foreach (IOperation Child in operation.ChildOperations.Where(p => !LinqRules.IsIgnoredComparerArgument(p)))
+        foreach (IOperation Child in GuardRules.GetEvaluatedChildren(operation, isFunction).Where(p => !LinqRules.IsIgnoredComparerArgument(p)))
         {
-            if (FindStatefulPart(Child, member, isAllowed) is IOperation Part)
+            if (FindStatefulPart(Child, member, isAllowed, isFunction) is IOperation Part)
                 return Part;
         }
 
         return null;
     }
+
+    // The elements that a sequence parameter receives are read at the call. The literal null, which has no type, is rejected when the argument is written.
+    private bool IsMutableSequence(IOperation sequence)
+    {
+        IOperation Source = StripSequenceNullCheck(sequence);
+
+        return !OperationRules.IsNullLiteral(Source) && !IsStateFreeLinqSource(Source);
+    }
+
+    private bool IsReadableLocal(ILocalReferenceOperation local, ISymbol? member)
+        => member is not null && (IsInPlaceConditionPart(local) || IsUnchangedLocal(member, local.Local));
+
+    private bool IsStatefulOperation(IOperation operation, Func<IOperation, bool>? isAllowed)
+        => OperationRules.IsCollectionStructureConversion(operation) || !IsStateFreeOperation(operation, isAllowed);
+
+    // The value given to a sequence parameter, by an argument or by the receiver of a member of an extension block.
+    private IOperation? GetSequenceArgument(IOperation operation)
+        => operation switch
+        {
+            IArgumentOperation { Parameter: IParameterSymbol Parameter } Argument when IsSequenceParameter(Parameter.OriginalDefinition) => Argument.Value,
+            IInvocationOperation { Instance: IOperation Instance, TargetMethod.ContainingType: { IsExtension: true, ExtensionParameter: IParameterSymbol Receiver } } when IsSequenceParameter(Receiver.OriginalDefinition) => Instance,
+            IPropertyReferenceOperation { Instance: IOperation Instance, Property.ContainingType: { IsExtension: true, ExtensionParameter: IParameterSymbol Receiver } } when IsSequenceParameter(Receiver.OriginalDefinition) => Instance,
+            _ => null,
+        };
+
+    /// <summary>
+    /// Gets the first part of the body of the function of a member that reads mutable state, in its argument guards or in its expression.
+    /// </summary>
+    /// <param name="member">The accessor or the method.</param>
+    /// <param name="expression">The expression of the member, as given by <see cref="GetPureGetterExpression"/>.</param>
+    /// <param name="isAllowed">Gets whether a part that reads mutable state is allowed, or <see langword="null"/> if none is.</param>
+    /// <returns>The part, or <see langword="null"/> if the body reads no mutable state.</returns>
+    public IOperation? FindStatefulFunctionPart(IMethodSymbol member, IOperation expression, Func<IOperation, bool>? isAllowed = null)
+        => GetFunctionParts(member, expression).Select(p => FindStatefulPart(p, member: null, isAllowed, isFunction: true)).FirstOrDefault(p => p is not null);
 
     // Whether an operation reads no mutable state, whatever its operands. The elements placeholder stands for the elements given to a collection builder, which
     // are checked as the next children of the collection.
@@ -154,7 +189,7 @@ internal sealed partial class MethodAnalysis
 
         try
         {
-            return FindStatefulPart(Expression, member: null) is null && FindStatefulContractPart(Resolved) is null;
+            return FindStatefulFunctionPart(Resolved, Expression) is null && FindStatefulContractPart(Resolved) is null;
         }
         finally
         {
@@ -316,6 +351,24 @@ internal sealed partial class MethodAnalysis
            parameter.ContainingSymbol.ContainingType?.Name != ContractConditions.CatalogSyntheticTypeName &&
            sources.IsOwnSource(parameter.ContainingSymbol.OriginalDefinition) &&
            (Type.NullableAnnotation == NullableAnnotation.NotAnnotated || excluded.IsGeneratedMember(parameter.ContainingSymbol));
+
+    /// <summary>
+    /// Gets whether a parameter is a copied sequence parameter: that of <c>List&lt;T&gt;.AddRange</c>, which reads all the elements of its argument before it returns.
+    /// </summary>
+    /// <param name="parameter">The parameter.</param>
+    /// <returns><see langword="true"/> if the parameter is a copied sequence parameter; otherwise, <see langword="false"/>.</returns>
+    public static bool IsCopiedSequenceParameter(IParameterSymbol parameter)
+        => parameter.ContainingSymbol is IMethodSymbol { Name: "AddRange", IsStatic: false } Method &&
+           IsList(Method.ContainingType) &&
+           parameter.Type.OriginalDefinition.SpecialType == SpecialType.System_Collections_Generic_IEnumerable_T;
+
+    /// <summary>
+    /// Gets whether a type is <c>System.Collections.Generic.List&lt;T&gt;</c>.
+    /// </summary>
+    /// <param name="type">The type.</param>
+    /// <returns><see langword="true"/> if the type is a list; otherwise, <see langword="false"/>.</returns>
+    public static bool IsList(INamedTypeSymbol type)
+        => type is { Name: "List", Arity: 1, ContainingType: null, DeclaringSyntaxReferences.IsEmpty: true } && type.ContainingNamespace.ToDisplayString() == "System.Collections.Generic";
 
     /// <summary>
     /// Gets whether an operation is a reference to a sequence parameter, after its implicit conversion and its null check if any.

@@ -300,7 +300,7 @@ internal sealed class InvariantConditions(SourceCompilations sources, MethodAnal
 
         try
         {
-            return FindUnguardedPart(Expression, type) is null && HasGuardedContract(method, type);
+            return analysis.FindStatefulFunctionPart(method, Expression, p => IsGuardedRead(p, type)) is null && HasGuardedContract(method, type);
         }
         finally
         {

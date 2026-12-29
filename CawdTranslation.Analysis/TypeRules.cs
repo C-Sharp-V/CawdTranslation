@@ -13,6 +13,9 @@ using Microsoft.CodeAnalysis;
 /// </summary>
 internal static class TypeRules
 {
+    // The namespaces of the collections that contain their elements.
+    private static readonly string[] ContainerNamespaces = ["System.Collections.Generic", "System.Collections.Immutable", "System.Collections.Concurrent"];
+
     /// <summary>
     /// The full name of <see cref="System.ArgumentException"/>.
     /// </summary>
@@ -294,6 +297,17 @@ internal static class TypeRules
     /// </remarks>
     public static bool IsSupportedParamsType(ITypeSymbol type)
         => type is IArrayTypeSymbol { Rank: 1 } || IsReadOnlySpan(type);
+
+    /// <summary>
+    /// Gets whether a type is an array, or a collection of .NET that contains its elements.
+    /// </summary>
+    /// <param name="type">The type.</param>
+    /// <returns><see langword="true"/> if the type contains its elements; otherwise, <see langword="false"/>.</returns>
+    /// <remarks>
+    /// The interfaces, and the collections of other namespaces, such as <c>Collection&lt;T&gt;</c>, can be a view of a list.
+    /// </remarks>
+    public static bool IsContainer(ITypeSymbol type)
+        => type is IArrayTypeSymbol || (type.TypeKind != TypeKind.Interface && type.DeclaringSyntaxReferences.IsEmpty && ContainerNamespaces.Contains(type.ContainingNamespace?.ToDisplayString()));
 
     /// <summary>
     /// Gets the type of the elements of a type that can be enumerated.

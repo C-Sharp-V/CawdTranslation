@@ -47,17 +47,17 @@ internal sealed partial class StatementWriter
 
         Writer.WriteText($"label l_{Suffix}:", TryCounterpart);
         Writer.WriteLine();
-        WriteTryRegion(context, new TryRegion(Number, IsCatch: false, HasFinally, context.JumpTargetStack.Count), () => BodyText.WriteInBlock(Writer, TryCounterpart, writeBlock));
+        WriteTryRegion(context, new TryRegion(Number, IsCatch: false, HasFinally, context.JumpTargetStack.Count), () => BodyText.WriteInBlock(context, TryCounterpart, writeBlock));
 
         if (writeCatches is not null)
         {
             Writer.WriteText($"label d_{Suffix}:", TryCounterpart);
             Writer.WriteLine();
-            WriteTryRegion(context, new TryRegion(Number, IsCatch: true, HasFinally, context.JumpTargetStack.Count), () => BodyText.WriteInBlock(Writer, TryCounterpart, () => writeCatches(Suffix, ExceptionTrait)));
+            WriteTryRegion(context, new TryRegion(Number, IsCatch: true, HasFinally, context.JumpTargetStack.Count), () => BodyText.WriteInBlock(context, TryCounterpart, () => writeCatches(Suffix, ExceptionTrait)));
         }
 
         if (writeFinally is not null)
-            BodyText.WriteInBlock(Writer, TryCounterpart, writeFinally);
+            BodyText.WriteInBlock(context, TryCounterpart, writeFinally);
 
         Writer.WriteText($"if e_{Suffix} != null", TryCounterpart);
         Writer.WriteLine();

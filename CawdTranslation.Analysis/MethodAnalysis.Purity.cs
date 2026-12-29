@@ -30,8 +30,12 @@ internal sealed partial class MethodAnalysis
     public bool IsPureMethod(IMethodSymbol method)
         => GetMethodSource(method) is IMethodSymbol Source && GetImpureReason(Source) is null;
 
-    // The declaration of a method with source in a compilation of the list, or null for a method without source.
-    private IMethodSymbol? GetMethodSource(IMethodSymbol method)
+    /// <summary>
+    /// Gets the declaration of a method in the compilation that contains its source.
+    /// </summary>
+    /// <param name="method">The method, as called or declared.</param>
+    /// <returns>The declaration, or <see langword="null"/> if the method has no source in a compilation of the list.</returns>
+    public IMethodSymbol? GetMethodSource(IMethodSymbol method)
     {
         IMethodSymbol Definition = method.OriginalDefinition;
 
@@ -61,7 +65,9 @@ internal sealed partial class MethodAnalysis
 
             try
             {
-                Reason = FindHoistedPart(Expression, isEffectChecked: true) is IOperation Part ? $"its expression contains {Part.Syntax}{GetCalleeImpureReason(Part)}" : null;
+                Reason = GetFunctionParts(method, Expression).Select(p => FindHoistedPart(p, isEffectChecked: true, isFunction: true)).FirstOrDefault(p => p is not null) is IOperation Part
+                    ? $"its expression contains {Part.Syntax}{GetCalleeImpureReason(Part)}"
+                    : null;
             }
             finally
             {
@@ -110,7 +116,7 @@ internal sealed partial class MethodAnalysis
 
         try
         {
-            return FindStatefulPart(expression, member: null) is IOperation Part ? $"it reads mutable state in {Part.Syntax}" :
+            return FindStatefulFunctionPart(method, expression) is IOperation Part ? $"it reads mutable state in {Part.Syntax}" :
                    FindStatefulContractPart(method) is IOperation ContractPart ? $"its contract reads mutable state in {ContractPart.Syntax}" :
                    null;
         }
@@ -177,7 +183,7 @@ internal sealed partial class MethodAnalysis
 
     // The reasons that the declaration of a method gives, before its expression is examined.
     private string? GetShapeImpureReason(IMethodSymbol method)
-        => GetDeclarationImpureReason(method) ?? GetSignatureImpureReason(method) ?? (GetPureGetterExpression(method) is null ? "its body is not an expression or a single return statement" : null);
+        => GetDeclarationImpureReason(method) ?? GetSignatureImpureReason(method) ?? (GetPureGetterExpression(method) is null ? "its body is not an expression or a return statement, which only argument guards can precede" : null);
 
     private string? GetDeclarationImpureReason(IMethodSymbol method)
         => method.MethodKind != MethodKind.Ordinary ? "it is not an ordinary method" :

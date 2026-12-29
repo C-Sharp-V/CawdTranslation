@@ -228,6 +228,24 @@ internal static class LinqRules
     }
 
     /// <summary>
+    /// Gets the sources that a chain of LINQ calls enumerates: its first source and the arguments of <c>Concat</c>, through the nested chains.
+    /// </summary>
+    /// <param name="chain">The chain.</param>
+    public static IEnumerable<IOperation> GetChainSources(IInvocationOperation chain)
+    {
+        foreach (int Ordinal in chain.TargetMethod.Name == "Concat" ? new[] { 0, 1 } : [0])
+        {
+            IOperation Source = OperationRules.StripImplicitConversion(GetRequiredLinqArgument(chain, Ordinal));
+
+            if (Source is IInvocationOperation Nested && IsLinqChain(Nested))
+                foreach (IOperation NestedSource in GetChainSources(Nested))
+                    yield return NestedSource;
+            else
+                yield return Source;
+        }
+    }
+
+    /// <summary>
     /// Gets whether a syntax node is a lambda given to a LINQ call.
     /// </summary>
     /// <param name="node">The syntax node.</param>

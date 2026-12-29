@@ -152,6 +152,13 @@ internal class ClosureTest
     public void TestUnsupported(string body, UnsupportedCode code, string detail)
         => Assert.That(Translate(Source(body)).UnsupportedFeature.Message, Is.EqualTo($"{Unsupported.GetIdentifier(code)}: {detail}"));
 
+    [TestCase("System.Action?", "a == null", "({a} == null)")]
+    [TestCase("System.Action?", "a != null", "({a} != null)")]
+    [TestCase("System.Action?", "null == a", "(null == {a})")]
+    [TestCase("Transform?", "a != null", "({a} != null)")]
+    public void TestNullComparison(string type, string expression, string expected)
+        => Assert.That(GetRunBody(TranslateRun($"{type} a = null; bool b = {expression};")), Does.EndWith(Lines($"var {Local("b")}: bool := {expected.Replace("{a}", Local("a"), StringComparison.Ordinal)};")));
+
     private static string Local(string name)
         => Names.Get(IdentifierKind.Variable, $"{RunId}/{name}");
 
