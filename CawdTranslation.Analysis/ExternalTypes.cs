@@ -159,7 +159,7 @@ internal sealed class ExternalTypes(FrameworkDescription framework, SourceCompil
     // A type that the translation maps to a Dafny type of its own, or rejects with its own code, whatever assembly declares it.
     private static bool IsBuiltInType(INamedTypeSymbol type)
         => TypeRules.SpecialTypeNameTable.ContainsKey(type.SpecialType) ||
-           type.SpecialType is SpecialType.System_IntPtr or SpecialType.System_UIntPtr or SpecialType.System_Single or SpecialType.System_Double or SpecialType.System_Decimal ||
+           type.SpecialType is SpecialType.System_IntPtr or SpecialType.System_UIntPtr or SpecialType.System_Single or SpecialType.System_Double ||
            type.SpecialType is SpecialType.System_Object or SpecialType.System_String or SpecialType.System_Void ||
            type.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T ||
            type.IsTupleType;

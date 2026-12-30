@@ -195,6 +195,6 @@ internal sealed partial class CatalogClauseWriter
 
     private static bool IsArithmetic(IOperation operation)
         => operation is IBinaryOperation { OperatorKind: BinaryOperatorKind.Add or BinaryOperatorKind.Subtract or BinaryOperatorKind.Multiply, OperatorMethod: null, Type: ITypeSymbol BinaryType }
-            ? TypeRules.IsIntegerType(BinaryType)
+            ? TypeRules.IsIntegerType(BinaryType) || TypeRules.IsDecimalType(BinaryType)
             : operation is IUnaryOperation { OperatorKind: UnaryOperatorKind.Minus, OperatorMethod: null, Type: ITypeSymbol UnaryType } && TypeRules.IsIntegerType(UnaryType);
 }

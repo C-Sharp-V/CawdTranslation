@@ -251,7 +251,7 @@ internal class UnverifiedCodeTest
                         public int Twice { get { int a = 0; {{UnsupportedBody}} return a; } set { int a = 0; {{UnsupportedBody}} } }
 
                         /// <unverified/>
-                        public void Convert(decimal value) { }
+                        public void Convert(dynamic value) { }
                     }
                 }
 
@@ -359,11 +359,11 @@ internal class UnverifiedCodeTest
                     extension(int value)
                     {
                         /// <unverified/>
-                        public void Convert(decimal other) { }
+                        public void Convert(dynamic other) { }
                     }
                 }
 
-                public static class User { public static void Use() { 1.Convert(2m); } }
+                public static class User { public static void Use() { 1.Convert(2); } }
             }
             """;
 

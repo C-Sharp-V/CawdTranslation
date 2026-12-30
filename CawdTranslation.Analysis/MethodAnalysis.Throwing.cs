@@ -200,7 +200,7 @@ internal sealed partial class MethodAnalysis
 
     // Whether a call of a method has its own translation, which cannot throw.
     private static bool IsCallWithoutThrow(IMethodSymbol method)
-        => MemberRules.IsFunctionInvoke(method) || LinqRules.IsLinqMethod(method) || MemberRules.IsDebugAssert(method) || LoopInvariantRules.IsInvariantMethod(method) || TaskRules.IsTaskMember(method) ||
+        => MemberRules.IsFunctionInvoke(method) || LinqRules.IsLinqMethod(method) || MemberRules.IsDebugAssert(method) || LoopInvariantRules.IsLoopMethod(method) || TaskRules.IsTaskMember(method) ||
            GuardRules.IsArgumentGuard(method) || MemberRules.IsHasFlag(method) || MemberRules.IsEnumIsDefined(method) || MemberRules.IsNullableMember(method);
 
     private bool Remember(IMethodSymbol method, bool canThrow)

@@ -95,6 +95,7 @@ internal class GuardPolyfillTest
     [TestCase("extension(ArgumentOutOfRangeException) { public static void ThrowIfZero(int value, int other, [CallerArgumentExpression(nameof(value))] string? paramName = null) { } }", "ArgumentOutOfRangeException.ThrowIfZero(k, 1);", null)]
     [TestCase("extension(ArgumentOutOfRangeException) { public static void ThrowIfGreaterThan(int value, long other, [CallerArgumentExpression(nameof(value))] string? paramName = null) { } }", "ArgumentOutOfRangeException.ThrowIfGreaterThan(k, 10);", null)]
     [TestCase("extension(ArgumentOutOfRangeException) { public static void ThrowIfGreaterThan(int value, [CallerArgumentExpression(nameof(value))] string? paramName = null) { } }", "ArgumentOutOfRangeException.ThrowIfGreaterThan(k);", null)]
+    [TestCase("extension(ArgumentOutOfRangeException) { public static void ThrowIfNegative(double value, [CallerArgumentExpression(nameof(value))] string? paramName = null) { } }", "ArgumentOutOfRangeException.ThrowIfNegative(1.5);", null)]
     public void TestOrdinaryExtensionMembers(string declaration, string body, string? error)
     {
         string Source = GuardPolyfillTest.Source($"internal static class Helpers {{ {declaration} }}", body);

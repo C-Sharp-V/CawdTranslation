@@ -39,7 +39,13 @@ internal static class GuardRules
     /// </summary>
     public const string ThrowIfNullOrWhiteSpaceName = "ThrowIfNullOrWhiteSpace";
 
+    /// <summary>
+    /// The name of the throw helper that tests negative values.
+    /// </summary>
+    public const string ThrowIfNegativeName = "ThrowIfNegative";
+
     private const string GuardPrefix = "ThrowIf";
+    private const string GuidName = "System.Guid";
     private const string CallerArgumentExpressionName = "System.Runtime.CompilerServices.CallerArgumentExpressionAttribute";
 
     /// <summary>
@@ -51,7 +57,7 @@ internal static class GuardRules
     public static readonly ImmutableDictionary<string, (string Operator, string? Constant)> ComparisonGuardTable = new Dictionary<string, (string Operator, string? Constant)>
     {
         ["ThrowIfZero"] = ("!=", "0"),
-        ["ThrowIfNegative"] = (">=", "0"),
+        [ThrowIfNegativeName] = (">=", "0"),
         ["ThrowIfNegativeOrZero"] = (">", "0"),
         ["ThrowIfEqual"] = ("!=", null),
         ["ThrowIfNotEqual"] = ("==", null),
@@ -60,6 +66,17 @@ internal static class GuardRules
         ["ThrowIfLessThan"] = (">=", null),
         ["ThrowIfLessThanOrEqual"] = (">", null),
     }.ToImmutableDictionary(StringComparer.Ordinal);
+
+    // The types of .NET whose Equals and CompareTo methods always agree with their operators.
+    private static readonly ImmutableHashSet<string> OrderedTypeSet = ImmutableHashSet.Create(
+        StringComparer.Ordinal,
+        "System.TimeSpan",
+        "System.DateTime",
+        "System.DateOnly",
+        "System.TimeOnly",
+        "System.Int128",
+        "System.UInt128",
+        "System.Numerics.BigInteger");
 
     private static readonly ImmutableHashSet<string> GuardClassSet = ImmutableHashSet.Create(StringComparer.Ordinal, ArgumentNullExceptionName, TypeRules.ArgumentExceptionName, ArgumentOutOfRangeExceptionName);
 
@@ -71,16 +88,29 @@ internal static class GuardRules
         => method.ContainingType is { IsExtension: true, ExtensionParameter.Type: INamedTypeSymbol Receiver } ? Receiver : method.ContainingType;
 
     /// <summary>
-    /// Gets whether a type is supported as the type of the values that a throw helper compares.
+    /// Gets whether a type is supported as the type of the values that a throw helper of <see cref="System.ArgumentOutOfRangeException"/> compares.
     /// </summary>
     /// <param name="type">The type.</param>
-    /// <param name="isOrdered">Whether the values are compared by order.</param>
+    /// <param name="helperName">The name of the throw helper.</param>
     /// <returns><see langword="true"/> if the type is supported; otherwise, <see langword="false"/>.</returns>
     /// <remarks>
-    /// Integer types and char for the comparisons with zero and the ordered comparisons, and the types with a direct == for ThrowIfEqual and ThrowIfNotEqual.
+    /// Integer types and char are supported by all helpers, and float, double and decimal by all but ThrowIfNegative, which throws for negative zero. The other types have no comparison with zero, and bool, enums, string and Guid have no ordered comparison.
     /// </remarks>
-    public static bool IsGuardOperandType(ITypeSymbol type, bool isOrdered)
-        => TypeRules.IsIntegerType(type) || type.SpecialType == SpecialType.System_Char || (!isOrdered && type is INamedTypeSymbol Named && TypeRules.IsSimpleEquality(Named));
+    public static bool IsGuardOperandType(ITypeSymbol type, string helperName)
+        => type is INamedTypeSymbol Named &&
+           ComparisonGuardTable.TryGetValue(helperName, out (string Operator, string? Constant) Guard) &&
+           (TypeRules.IsIntegerType(type) ||
+            type.SpecialType == SpecialType.System_Char ||
+            ((TypeRules.IsFloatType(type) || TypeRules.IsDecimalType(type)) && helperName != ThrowIfNegativeName) ||
+            (Guard.Constant is null && IsOperatorComparison(Named, isOrdered: Guard.Operator is not ("==" or "!="))));
+
+    // Whether a type is supported only by the helpers that compare two values.
+    private static bool IsOperatorComparison(INamedTypeSymbol type, bool isOrdered)
+        => (!isOrdered && (TypeRules.IsSimpleEquality(type) || type.SpecialType == SpecialType.System_String || IsNetType(type, p => p == GuidName))) ||
+           IsNetType(type, OrderedTypeSet.Contains);
+
+    private static bool IsNetType(INamedTypeSymbol type, Func<string, bool> isExpectedName)
+        => type.DeclaringSyntaxReferences.IsEmpty && isExpectedName(AttributeRules.GetFullName(type));
 
     /// <summary>
     /// Gets whether a method is one of the throw helpers of the argument exceptions, or a polyfill of one.
@@ -125,14 +155,11 @@ internal static class GuardRules
     {
         ImmutableArray<IParameterSymbol> ParameterList = method.Parameters;
 
-        if (AttributeRules.GetFullName(GetGuardClass(method)) != ArgumentOutOfRangeExceptionName || !ComparisonGuardTable.TryGetValue(method.Name, out (string Operator, string? Constant) Guard))
-            return false;
-
-        bool IsOrdered = Guard.Operator is not ("==" or "!=") || Guard.Constant is not null;
-
-        return Guard.Constant is not null
-            ? ParameterList.Length == 2 && IsGuardOperandType(ParameterList[0].Type, IsOrdered)
-            : ParameterList.Length == 3 && IsGuardOperandType(ParameterList[0].Type, IsOrdered) && ParameterList[1].Type.Equals(ParameterList[0].Type, SymbolEqualityComparer.Default);
+        return AttributeRules.GetFullName(GetGuardClass(method)) == ArgumentOutOfRangeExceptionName &&
+               ComparisonGuardTable.TryGetValue(method.Name, out (string Operator, string? Constant) Guard) &&
+               (Guard.Constant is not null
+                   ? ParameterList.Length == 2 && IsGuardOperandType(ParameterList[0].Type, method.Name)
+                   : ParameterList.Length == 3 && IsGuardOperandType(ParameterList[0].Type, method.Name) && ParameterList[1].Type.Equals(ParameterList[0].Type, SymbolEqualityComparer.Default));
     }
 
     /// <summary>
@@ -190,14 +217,15 @@ internal static class GuardRules
         };
 
     /// <summary>
-    /// Gets the values that the assertion of a call of a throw helper contains, without their conversion to the type of the parameter.
+    /// Gets the values that the assertion of a call of a throw helper contains: without its conversion to the type of the parameter for a value tested alone, and with it for the values of a comparison.
     /// </summary>
     /// <param name="invocation">The call.</param>
     public static IEnumerable<IOperation> GetGuardValues(IInvocationOperation invocation)
     {
-        int ValueCount = ComparisonGuardTable.TryGetValue(invocation.TargetMethod.Name, out (string Operator, string? Constant) Guard) && Guard.Constant is null ? 2 : 1;
+        bool IsComparison = ComparisonGuardTable.TryGetValue(invocation.TargetMethod.Name, out (string Operator, string? Constant) Guard);
+        int ValueCount = IsComparison && Guard.Constant is null ? 2 : 1;
 
-        return invocation.Arguments.Where(p => p.Parameter?.Ordinal < ValueCount).Select(p => OperationRules.StripImplicitConversion(p.Value));
+        return invocation.Arguments.Where(p => p.Parameter?.Ordinal < ValueCount).Select(p => IsComparison ? p.Value : OperationRules.StripImplicitConversion(p.Value));
     }
 
     /// <summary>

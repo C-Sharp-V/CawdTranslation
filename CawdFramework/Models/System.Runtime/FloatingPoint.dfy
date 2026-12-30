@@ -855,9 +855,79 @@ function RoundToEven32(x: float32): float32
         else High
 }
 
-// System.Math: the members of float and double, as framework functions. Its other members are not declared.
+// System.Math: the members of float, double and decimal, as framework functions. Its other members are not declared.
 trait t_e172ded62ac7fd57 extends object
 {
+    // Abs(System.Decimal).
+    static function m_9924da029cf85414(value: decimal128): decimal128
+    {
+        if value as real < 0.0 then NegateDecimal(value) else value
+    }
+
+    // Min(System.Decimal,System.Decimal).
+    static function m_433faa254287a6d6(val1: decimal128, val2: decimal128): decimal128
+    {
+        if val2 < val1 then val2 else val1
+    }
+
+    // Max(System.Decimal,System.Decimal).
+    static function m_902129ffa0f55652(val1: decimal128, val2: decimal128): decimal128
+    {
+        if val1 < val2 then val2 else val1
+    }
+
+    // Sign(System.Decimal).
+    static function m_13534e18655d39e7(value: decimal128): int32
+    {
+        if value as real > 0.0 then 1 else if value as real < 0.0 then -1 else 0
+    }
+
+    // Floor(System.Decimal).
+    static function m_dc4732fdfa57a729(d: decimal128): decimal128
+    {
+        DecimalOfInteger(DecimalFloor(d))
+    }
+
+    // Ceiling(System.Decimal).
+    static function m_95080604eea42e23(d: decimal128): decimal128
+    {
+        DecimalOfInteger(-DecimalFloor(NegateDecimal(d)))
+    }
+
+    // Truncate(System.Decimal).
+    static function m_0de5cb1ed86987b6(d: decimal128): decimal128
+    {
+        DecimalOfInteger(DecimalTruncate(d))
+    }
+
+    // Round(System.Decimal): to the nearest integer, ties to even.
+    static function m_6b79f544d673f697(d: decimal128): decimal128
+    {
+        RoundDecimalTo(d, 0, false)
+    }
+
+    // Round(System.Decimal,System.Int32): ArgumentOutOfRangeException is a precondition.
+    static function m_40c8cd6725ae6491(d: decimal128, decimals: int32): decimal128
+        requires 0 <= decimals <= 28
+    {
+        RoundDecimalTo(d, decimals as int, false)
+    }
+
+    // Round(System.Decimal,System.MidpointRounding): the other modes are not supported.
+    static function m_4b10d22d447b5ba7(d: decimal128, mode: u_1cc31e908c1eb62f): decimal128
+        requires mode == 0 || mode == 1
+    {
+        RoundDecimalTo(d, 0, mode == 1)
+    }
+
+    // Round(System.Decimal,System.Int32,System.MidpointRounding): the other modes are not supported.
+    static function m_73c765825bb250ac(d: decimal128, decimals: int32, mode: u_1cc31e908c1eb62f): decimal128
+        requires 0 <= decimals <= 28
+        requires mode == 0 || mode == 1
+    {
+        RoundDecimalTo(d, decimals as int, mode == 1)
+    }
+
     // Abs(System.Double).
     static function m_3a46bac3e45870cc(value: float64): float64
     {

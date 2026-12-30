@@ -1371,7 +1371,7 @@ internal class EndToEndTest
 
                 /// <nothrow/>
                 /// <postcondition condition="result"/>
-                public static bool AreDistinct() => typeof(nint) != typeof(nuint) && typeof(object) != typeof(decimal);
+                public static bool AreDistinct() => typeof(nint) != typeof(nuint) && typeof(object) != typeof(object[]);
 
                 /// <nothrow/>
                 public static string Name() => typeof(string).Name;

@@ -58,9 +58,6 @@ internal sealed partial class TypeWriter
             return true;
         }
 
-        if (type.SpecialType == SpecialType.System_Decimal)
-            throw UnsupportedException.Create(UnsupportedCode.DecimalType, "The type decimal is not supported.", location, type);
-
         if (type.SpecialType == SpecialType.System_Object)
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedType, "The type object is not supported.", location, type);
 

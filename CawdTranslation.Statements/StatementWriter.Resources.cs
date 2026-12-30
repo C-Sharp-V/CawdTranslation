@@ -32,7 +32,10 @@ internal sealed partial class StatementWriter
         int Number = ++context.ForeachCount;
         string Suffix = Number.ToString(CultureInfo.InvariantCulture);
         ForeachLoop Loop = Checked with { Sequence = $"q_{Suffix}", Index = $"j_{Suffix}" };
-        List<StatementSyntax> BodyList = GetLoopStatements(statement.Statement, isDo: false, out List<InvocationExpressionSyntax> InvariantList);
+        List<StatementSyntax> BodyList = GetLoopStatements(statement.Statement, isDo: false, out List<InvocationExpressionSyntax> InvariantList, out InvocationExpressionSyntax? Decreases);
+
+        if (Decreases is not null)
+            throw UnsupportedException.Create(UnsupportedCode.UnsupportedLoopTermination, $"The call {Decreases} is in a foreach statement, which always ends.", Decreases.GetLocation());
 
         context.ForeachNumberTable[statement] = Number;
 

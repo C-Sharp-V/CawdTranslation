@@ -250,12 +250,12 @@ internal sealed partial class StatementWriter(SourceCompilations sources, DafnyN
         context.Checks?.WriteThisFacts(close);
     }
 
-    // while <<condition>> { <<body>> }, without a decreases clause, unless the loop has a time limit.
+    // while <<condition>> { <<body>> }, without a decreases clause, unless the loop has a decreases call or a time limit.
     private void WriteWhile(BodyContext context, WhileStatementSyntax statement)
     {
         DafnyWriter Writer = context.Writer;
-        List<StatementSyntax> BodyList = GetLoopStatements(statement.Statement, isDo: false, out List<InvocationExpressionSyntax> InvariantList);
-        string Counter = timeLimits.WriteCounter(context, statement, statement.Condition, BodyList, Counterpart.Of(statement.WhileKeyword));
+        List<StatementSyntax> BodyList = GetLoopStatements(statement.Statement, isDo: false, out List<InvocationExpressionSyntax> InvariantList, out InvocationExpressionSyntax? Decreases);
+        string Counter = WriteLimitCounter(context, statement, statement.Condition, BodyList, Decreases, Counterpart.Of(statement.WhileKeyword));
         DafnyWriter Condition = TranslateLoopCondition(context, statement.Condition, out int FirstTemporary, out bool IsHoisted);
 
         context.Checks?.WriteLoopCheck(Counterpart.Of(statement.WhileKeyword));
@@ -264,7 +264,7 @@ internal sealed partial class StatementWriter(SourceCompilations sources, DafnyN
         Writer.Append(Condition);
         Writer.WriteLine();
         WriteInvariantClauses(context, statement, InvariantList, bounds: null, Counterpart.Of(statement.WhileKeyword));
-        timeLimits.WriteDecreases(Writer, Counter, Condition, Counterpart.Of(statement.WhileKeyword));
+        WriteTermination(context, statement, Decreases, Counter, Condition, Counterpart.Of(statement.WhileKeyword));
         WriteLoopBody(context, BodyList, new JumpTarget(JumpTargetKind.Loop, 0, IsHoisted), GetOpenCounterpart(statement.Statement), GetCloseCounterpart(statement.Statement), () =>
         {
             if (IsHoisted)
@@ -280,8 +280,8 @@ internal sealed partial class StatementWriter(SourceCompilations sources, DafnyN
         Counterpart DoCounterpart = Counterpart.Of(statement.DoKeyword);
         int Number = ++context.DoCount;
         string Suffix = Number.ToString(CultureInfo.InvariantCulture);
-        List<StatementSyntax> BodyList = GetLoopStatements(statement.Statement, isDo: true, out List<InvocationExpressionSyntax> InvariantList);
-        string Counter = timeLimits.WriteCounter(context, statement, statement.Condition, BodyList, DoCounterpart);
+        List<StatementSyntax> BodyList = GetLoopStatements(statement.Statement, isDo: true, out List<InvocationExpressionSyntax> InvariantList, out InvocationExpressionSyntax? Decreases);
+        string Counter = WriteLimitCounter(context, statement, statement.Condition, BodyList, Decreases, DoCounterpart);
 
         Writer.WriteText($"label dw_{Suffix}:", DoCounterpart);
         Writer.WriteLine();
@@ -300,7 +300,7 @@ internal sealed partial class StatementWriter(SourceCompilations sources, DafnyN
         Writer.Append(Condition);
         Writer.WriteLine();
         WriteInvariantClauses(context, statement, InvariantList, bounds: null, DoCounterpart);
-        timeLimits.WriteDecreases(Writer, Counter, Condition, DoCounterpart);
+        WriteTermination(context, statement, Decreases, Counter, Condition, DoCounterpart);
         WriteLoopBody(context, BodyList, new JumpTarget(JumpTargetKind.Loop, 0, IsHoisted), GetOpenCounterpart(statement.Statement), GetCloseCounterpart(statement.Statement), () =>
         {
             if (IsHoisted)
@@ -319,7 +319,7 @@ internal sealed partial class StatementWriter(SourceCompilations sources, DafnyN
         Counterpart ForCounterpart = Counterpart.Of(statement.ForKeyword);
         int FirstTemporary = 0;
         bool IsHoisted = false;
-        List<StatementSyntax> BodyList = GetLoopStatements(statement.Statement, isDo: false, out List<InvocationExpressionSyntax> InvariantList);
+        List<StatementSyntax> BodyList = GetLoopStatements(statement.Statement, isDo: false, out List<InvocationExpressionSyntax> InvariantList, out InvocationExpressionSyntax? Decreases);
 
         Writer.Write("{", ForCounterpart);
         Writer.WriteLine();
@@ -336,7 +336,7 @@ internal sealed partial class StatementWriter(SourceCompilations sources, DafnyN
         foreach (ExpressionSyntax Initializer in statement.Initializers)
             assignments.WriteExpressionStatement(context, sources.GetOperation<IOperation>(Initializer), Counterpart.Of(statement.FirstSemicolonToken));
 
-        string Counter = timeLimits.WriteCounter(context, statement, statement.Condition, BodyList, ForCounterpart);
+        string Counter = WriteLimitCounter(context, statement, statement.Condition, BodyList, Decreases, ForCounterpart);
         DafnyWriter? Condition = statement.Condition is ExpressionSyntax ConditionSyntax ? TranslateLoopCondition(context, ConditionSyntax, out FirstTemporary, out IsHoisted) : null;
 
         context.Checks?.WriteLoopCheck(ForCounterpart);
@@ -350,7 +350,7 @@ internal sealed partial class StatementWriter(SourceCompilations sources, DafnyN
 
         Writer.WriteLine();
         WriteInvariantClauses(context, statement, InvariantList, bounds: null, ForCounterpart);
-        timeLimits.WriteDecreases(Writer, Counter, Condition, ForCounterpart);
+        WriteTermination(context, statement, Decreases, Counter, Condition, ForCounterpart);
         WriteLoopBody(context, BodyList, new JumpTarget(JumpTargetKind.ForLoop, 0, IsHoisted), ForCounterpart, ForCounterpart, () =>
         {
             foreach (ExpressionSyntax Incrementor in statement.Incrementors)

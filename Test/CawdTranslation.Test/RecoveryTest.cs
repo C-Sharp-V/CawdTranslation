@@ -43,7 +43,7 @@ internal class RecoveryTest
     public void TestLocalOfAbandonedStatement()
     {
         const string Body = """
-            decimal f = 1;
+            dynamic? f = null;
             int b = a;
             switch (b) { case 1: goto case 2; case 2: break; }
             """;
@@ -52,7 +52,7 @@ internal class RecoveryTest
 
         Assert.That(GetMessages(Result), Is.EqualTo(new List<string>
         {
-            "CAWD3003: The type decimal is not supported.",
+            "CAWD3001: The type dynamic is not supported.",
             "CAWD4002: The statement goto case 2; is not supported.",
         }));
     }
@@ -61,10 +61,10 @@ internal class RecoveryTest
     public void TestUnsupportedTypeReportedOnce()
     {
         const string Body = """
-            decimal x = 1;
-            decimal y = 2;
+            dynamic? x = null;
+            dynamic? y = null;
             object? z = null;
-            decimal w = 4;
+            dynamic? w = null;
             """;
 
         TranslationResult Result = TranslateBody(Body);
@@ -72,7 +72,7 @@ internal class RecoveryTest
         using IDisposable Scope = Assert.EnterMultipleScope();
         Assert.That(GetMessages(Result), Is.EqualTo(new List<string>
         {
-            "CAWD3003: The type decimal is not supported.",
+            "CAWD3001: The type dynamic is not supported.",
             "CAWD3001: The type object is not supported.",
         }));
         Assert.That(GetLine(Result.UnsupportedFeatures[1]), Is.EqualTo(GetLine(Result.UnsupportedFeatures[0]) + 2), "Each type is reported at its first use.");
@@ -137,7 +137,7 @@ internal class RecoveryTest
                         switch (a) { case 1: goto case 2; case 2: break; }
                     }
 
-                    public decimal Price() => 0;
+                    public dynamic Price() => 0;
 
                     public int Count() => 1;
                 }
@@ -151,7 +151,7 @@ internal class RecoveryTest
             "CAWD2020: The event Changed of My.Shape is not supported.",
             "CAWD2009: The indexer of My.Shape is not supported.",
             "CAWD4002: The statement goto case 2; is not supported.",
-            "CAWD3003: The type decimal is not supported.",
+            "CAWD3001: The type dynamic is not supported.",
         }));
     }
 

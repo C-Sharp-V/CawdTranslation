@@ -19,8 +19,9 @@ using Microsoft.CodeAnalysis.Operations;
 /// <param name="conversions">Writes conversions.</param>
 /// <param name="parts">Writes the parts of calls.</param>
 /// <param name="floatingPoint">Translates floating-point operators.</param>
+/// <param name="decimals">Writes the operators and the conversions of <see langword="decimal"/>.</param>
 /// <param name="valueWriter">Writes the values of expressions.</param>
-internal sealed class OperatorWriter(MethodAnalysis analysis, TypeWriter types, ValueHoister hoister, ConversionWriter conversions, CallParts parts, FloatingPointWriter floatingPoint, IValueWriter valueWriter)
+internal sealed class OperatorWriter(MethodAnalysis analysis, TypeWriter types, ValueHoister hoister, ConversionWriter conversions, CallParts parts, FloatingPointWriter floatingPoint, DecimalWriter decimals, IValueWriter valueWriter)
 {
     /// <summary>
     /// Writes a cast between integer types, <see langword="char"/> and enums, <c>(&lt;&lt;expression&gt;&gt; as &lt;&lt;type&gt;&gt;)</c>, or <c>Wrap_&lt;&lt;t&gt;&gt;(&lt;&lt;expression&gt;&gt; as int)</c> in an unchecked expression.
@@ -39,7 +40,7 @@ internal sealed class OperatorWriter(MethodAnalysis analysis, TypeWriter types, 
             return;
         }
 
-        if (floatingPoint.TryWriteFloatCast(writer, conversion, Source, Destination))
+        if (TryWriteRealCast(writer, conversion, Source, Destination))
             return;
 
         if (!TypeRules.IsCastType(Source) || !TypeRules.IsCastType(Destination))
@@ -52,6 +53,10 @@ internal sealed class OperatorWriter(MethodAnalysis analysis, TypeWriter types, 
         else
             WriteCheckedCast(writer, conversion, Destination);
     }
+
+    // Writes a cast from or to decimal, float or double.
+    private bool TryWriteRealCast(DafnyWriter writer, IConversionOperation conversion, ITypeSymbol source, ITypeSymbol destination)
+        => decimals.TryWriteDecimalCast(writer, conversion, source, destination) || floatingPoint.TryWriteFloatCast(writer, conversion, source, destination);
 
     private static UnsupportedException CreateUnsupportedCast(IConversionOperation conversion)
         => UnsupportedException.Create(UnsupportedCode.UnsupportedCast, $"The cast {conversion.Syntax} is not between integer types, char and enums.", conversion.Syntax.GetLocation());
@@ -401,6 +406,13 @@ internal sealed class OperatorWriter(MethodAnalysis analysis, TypeWriter types, 
         if (operandType.TypeKind == TypeKind.Enum && !OperatorRules.ComparisonOperatorTable.ContainsKey(binary.OperatorKind))
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedOperator, $"The lifted operator of {binary.Syntax} on the enum {operandType.ToDisplayString()} is not supported.", BinaryLocation);
 
+        if (TypeRules.IsDecimalType(operandType) && !OperatorRules.ComparisonOperatorTable.ContainsKey(binary.OperatorKind))
+        {
+            string Function = ValueText.GetDecimalFunction(binary.OperatorKind, binary);
+
+            return p => ValueText.WriteFloatFunction(p, binary, Function, LeftValue, RightValue);
+        }
+
         if (OperatorRules.GetDafnyOperator(binary.OperatorKind, operandType) is not string Operator)
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedOperator, $"The operator of {binary.Syntax} is not supported.", BinaryLocation);
 
@@ -473,6 +485,9 @@ internal sealed class OperatorWriter(MethodAnalysis analysis, TypeWriter types, 
 
         if (unary.OperatorKind == UnaryOperatorKind.BitwiseNegation && TypeRules.IsFlagsEnum(operandType))
             return p => WriteEnumBitwise(p, "BitNot", operandType, Value, right: null, counterpart);
+
+        if (TypeRules.IsDecimalType(operandType))
+            return p => DecimalWriter.WriteSign(p, unary, Value);
 
         string Operator = GetLiftedUnaryOperator(unary, operandType);
 

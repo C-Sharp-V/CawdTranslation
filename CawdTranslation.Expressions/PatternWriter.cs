@@ -257,7 +257,7 @@ internal sealed class PatternWriter(DafnyNames names, MemberResolver members, Me
         main.WriteLine();
     }
 
-    // (<<value>> <<operator>> <<constant>>), for an integer type, char or an enum, or the comparison function of the model for float and double.
+    // (<<value>> <<operator>> <<constant>>), for an integer type, decimal, char or an enum, or the comparison function of the model for float and double.
     // For a nullable value type of these types, (<<value>>.HasValue? && <<comparison of <<value>>.Value>>).
     private void WriteRelationalCondition(DafnyWriter writer, ITypeSymbol inputType, DafnyWriter value, IRelationalPatternOperation relational, Counterpart counterpart)
     {
@@ -282,7 +282,7 @@ internal sealed class PatternWriter(DafnyNames names, MemberResolver members, Me
             return;
         }
 
-        if (!(TypeRules.IsIntegerType(inputType) || inputType.SpecialType == SpecialType.System_Char || inputType.TypeKind == TypeKind.Enum) || !OperatorRules.ComparisonOperatorTable.TryGetValue(relational.OperatorKind, out string? Operator))
+        if (!(TypeRules.IsIntegerType(inputType) || TypeRules.IsDecimalType(inputType) || inputType.SpecialType == SpecialType.System_Char || inputType.TypeKind == TypeKind.Enum) || !OperatorRules.ComparisonOperatorTable.TryGetValue(relational.OperatorKind, out string? Operator))
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedPattern, $"The pattern {relational.Syntax} is not supported.", relational.Syntax.GetLocation());
 
         writer.Write("(", counterpart);

@@ -59,6 +59,7 @@
     <!-- The programs that the end-to-end tests translate: the reference program of the framework specification, and the source of DataModel.Models 5.0.0. -->
     <ItemGroup>
         <Compile Remove="Resources\**" />
+        <Compile Include="..\CawdTranslation.Test\LoopHelper.cs" Link="LoopHelper.cs" />
         <EmbeddedResource Include="Resources\**\*.cs" LogicalName="Resources/%(RecursiveDir)%(Filename)%(Extension)" />
     </ItemGroup>
 

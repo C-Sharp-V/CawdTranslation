@@ -173,6 +173,8 @@ internal class ControlTest
             System.ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(a, 3);
             System.ArgumentOutOfRangeException.ThrowIfLessThan(a, 4);
             System.ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(a, 5);
+            System.ArgumentOutOfRangeException.ThrowIfGreaterThan(6L, a);
+            System.ArgumentOutOfRangeException.ThrowIfEqual(t, null);
             """;
 
         string A = Parameter("a");
@@ -195,7 +197,9 @@ internal class ControlTest
             $"assert ({A} <= 2);",
             $"assert ({A} < 3);",
             $"assert ({A} >= 4);",
-            $"assert ({A} > 5);")));
+            $"assert ({A} > 5);",
+            $"assert (6 <= ({A} as int64));",
+            $"assert {String}.{Inequality}({T}, null);")));
     }
 
     [Test]

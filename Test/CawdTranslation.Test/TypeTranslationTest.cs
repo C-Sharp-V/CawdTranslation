@@ -136,7 +136,6 @@ internal class TypeTranslationTest
         INamedTypeSymbol NullableFunc = GetType("System.Func`1").Construct(Int32).WithNullableAnnotation(NullableAnnotation.Annotated) as INamedTypeSymbol ?? throw new AssertionException("Not a named type.");
 
         using IDisposable Scope = Assert.EnterMultipleScope();
-        AssertUnsupported(Compilation.GetSpecialType(SpecialType.System_Decimal), UnsupportedCode.DecimalType, "The type decimal is not supported.");
         AssertUnsupported(Compilation.GetSpecialType(SpecialType.System_Object), UnsupportedCode.UnsupportedType, "The type object is not supported.");
         AssertUnsupported(Compilation.DynamicType, UnsupportedCode.UnsupportedType, "The type dynamic is not supported.");
         AssertUnsupported(Compilation.CreateErrorTypeSymbol(null, "Missing", 0), UnsupportedCode.UnsupportedType, "The type Missing is not supported.");

@@ -1894,6 +1894,7 @@ A type is translated as follows. Other types are not supported.
 | `char` | `char16` |
 | `float` | `float32` (see the [Floating Point](#floating-point) section) |
 | `double` | `float64` (see the [Floating Point](#floating-point) section) |
+| `decimal` | `decimal128` (see the [Decimal](#decimal) section) |
 | `MpirDotNet.mpq_t` and `MpirDotNet.mpz_t` of MpfrDotNet | `rational` and `integer`, or `Nullable<rational>` and `Nullable<integer>` if the type can be `null` (see the [Exact Rationals](#exact-rationals) section) |
 | `string` | As a class (see the [Strings](#strings) section) |
 | A single-dimensional array, `<<elementType>>[]` | `array<<<elementType>>>`, or `array?<<<elementType>>>` if the type can be `null` (see the [Arrays](#arrays) section) |
@@ -2858,7 +2859,7 @@ The static throw helpers of the argument exceptions check a condition on an argu
 | `ArgumentOutOfRangeException.ThrowIfLessThan(x, y)` | `x >= y` |
 | `ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(x, y)` | `x > y` |
 
-The classes of these methods are declared in the framework as exception classes, but the methods don't need to be, and the rule on symbols with no source doesn't apply to these calls. The argument *x* of `ThrowIfNull` has the type `object?`: its type before the conversion to `object` must be a class, an interface, `string`, an array, a delegate type or a nullable value type. A closure type is a trait, as a class (see the [Closures](#closures) section), and a `Func` type is a Dafny function type, whose values are never `null`, so that the translation of `ThrowIfNull` with a `Func` value is empty. If that type cannot be `null`, the translation is empty, since the condition always holds. The arguments *x* and *y* of the other methods must have an integer type or `char`, for `ThrowIfZero`, `ThrowIfNegative` and `ThrowIfNegativeOrZero` and the ordered comparisons, and a type for which `==` is supported (see the [Binary Operators](#binary-operators) section), for `ThrowIfEqual` and `ThrowIfNotEqual`. `ThrowIfNullOrWhiteSpace` requires the framework to declare `string.IsNullOrWhiteSpace` as a framework function. Other uses of these methods, and other throw helpers, are not supported.
+The classes of these methods are declared in the framework as exception classes, but the methods don't need to be, and the rule on symbols with no source doesn't apply to these calls. The argument *x* of `ThrowIfNull` has the type `object?`: its type before the conversion to `object` must be a class, an interface, `string`, an array, a delegate type or a nullable value type. A closure type is a trait, as a class (see the [Closures](#closures) section), and a `Func` type is a Dafny function type, whose values are never `null`, so that the translation of `ThrowIfNull` with a `Func` value is empty. If that type cannot be `null`, the translation is empty, since the condition always holds. The methods of `ArgumentOutOfRangeException` are specified in the [Comparison Guards](#comparison-guards) section. `ThrowIfNullOrWhiteSpace` requires the framework to declare `string.IsNullOrWhiteSpace` as a framework function. Other uses of these methods, and other throw helpers, are not supported.
 
 The calls and creations in the arguments are hoisted before the statement, and the other arguments, such as the parameter name that C# gives with `CallerArgumentExpression`, are ignored and not evaluated.
 
@@ -2866,7 +2867,7 @@ On netstandard2.0, where .NET doesn't have these methods, a compilation can decl
 + The block has no *receiver*, and its *receiverType* is `System.ArgumentNullException`, `System.ArgumentException` or `System.ArgumentOutOfRangeException`.
 + The member is a method with the name of a method of the table above for that class, and the same number of parameters as the .NET method.
 + Its last parameter has the type `string?` and the `CallerArgumentExpression` attribute.
-+ Each of its other parameters has the type of the corresponding parameter of the .NET method, `object?` for `ThrowIfNull`, or a type that the rules above accept for that argument, such as `int` for `ThrowIfNegative`, where .NET declares a type parameter.
++ Each of its other parameters has the type of the corresponding parameter of the .NET method, `object?` for `ThrowIfNull`, or a type that the [Comparison Guards](#comparison-guards) section accepts for that method, such as `int` for `ThrowIfNegative`, where .NET declares a type parameter.
 
 A call of a guard polyfill is translated as a call of the .NET method, with the same rules on the types of the arguments. The declaration of a guard polyfill is accepted and not translated, as a `GetHashCode()` method declared by a record (see the [Record Equality](#record-equality) section), and is not a dependency. The other members of its class are translated as usual, such as a private helper of the polyfill of `ArgumentOutOfRangeException` that formats a value. A member that doesn't satisfy these conditions is an ordinary extension member, and a call of it is an ordinary call.
 
@@ -2877,6 +2878,40 @@ The following is informative. Dafny then checks that the condition holds at the 
 Counterparts (see the [Token Mapping](#token-mapping) section): `assert`, the tokens of the operators and constants added by the condition, and `;`, have the call as their counterpart, and the translated arguments follow the usual rules.
 
 An `if` statement without `else` whose condition compares a parameter or a local variable with `null`, as `<<x>> is null`, `<<x>> == null` or `null == <<x>>`, and whose branch is a `throw` statement with an exception, alone or as the only statement of a block, has an empty translation if the type of *x*, as declared, cannot be `null` and is not a value type: a class, an interface, an array, a delegate or a type parameter. The condition never holds, as for `ThrowIfNull`, and Dafny would warn about a comparison with `null` that always gives the same result (see the [Binary Operators](#binary-operators) section). The exception is not evaluated.
+
+##### Comparison Guards
+
+The methods of `ArgumentOutOfRangeException` compare values of one type, *T*, which is the type argument of the method, or the type of the parameters of a guard polyfill. *x* and *y* are the arguments after their conversion to *T*, so that `ThrowIfGreaterThan(<<x>>, <<y>>)` with a `long` and an `int` compares two `long` values. The methods are supported for the following types:
+
+| *T* | `ThrowIfEqual`, `ThrowIfNotEqual` | `ThrowIfGreaterThan`, `ThrowIfGreaterThanOrEqual`, `ThrowIfLessThan`, `ThrowIfLessThanOrEqual` | `ThrowIfZero`, `ThrowIfNegativeOrZero` | `ThrowIfNegative` |
+| --- | --- | --- | --- | --- |
+| An integer type, `char` | Yes | Yes | Yes | Yes |
+| `float`, `double`, `decimal` | Yes | Yes | Yes | No |
+| `bool`, an enum | Yes | No | No | No |
+| `string`, `System.Guid` | Yes | No | No | No |
+| `System.TimeSpan`, `System.DateTime`, `System.DateOnly`, `System.TimeOnly` | Yes | Yes | No | No |
+| `System.Int128`, `System.UInt128`, `System.Numerics.BigInteger` | Yes | Yes | No | No |
+
+Any other combination is not supported (`UnsupportedArgumentGuard`). The type *T* must be declared by the framework, with the operator of the asserted condition.
+
+The asserted condition is that of the table of the [Argument Guards](#argument-guards) section, where the operator is translated as in an expression of C# (see the [Binary Operators](#binary-operators) section), except for `float` and `double`:
+
+| Method | Asserted condition for `float` and `double` |
+| ------ | ------------------------------------------- |
+| `ThrowIfEqual(x, y)`, `ThrowIfNotEqual(x, y)` | `!x.Equals(y)`, `x.Equals(y)`, which are translated to `!=` and `==` of Dafny |
+| `ThrowIfGreaterThan(x, y)`, `ThrowIfGreaterThanOrEqual(x, y)` | `x.CompareTo(y) <= 0`, `x.CompareTo(y) < 0` |
+| `ThrowIfLessThan(x, y)`, `ThrowIfLessThanOrEqual(x, y)` | `x.CompareTo(y) >= 0`, `x.CompareTo(y) > 0` |
+| `ThrowIfZero(x)`, `ThrowIfNegativeOrZero(x)` | `x != 0`, `x > 0` |
+
+The message of the unsupported feature for `ThrowIfNegative` with a `float` or a `double` suggests `ThrowIfLessThan(<<x>>, 0)`, and so does the message for a `decimal`.
+
+The following is informative:
++ .NET compares the values with `EqualityComparer<T>.Default` and `CompareTo`, not with the operators. For the types of the first table other than `float` and `double`, both always give the same result.
++ For `float` and `double`, `Equals` and `CompareTo` consider that NaN is equal to itself and less than any other value. `ThrowIfGreaterThan(double.NaN, 1.0)` doesn't throw, although `double.NaN <= 1.0` is false.
++ `ThrowIfNegative` throws for negative zero, which the framework doesn't represent (see the [Floating Point](#floating-point) section): the condition `x >= 0` would be proved for code that throws. `ThrowIfLessThan(x, 0)` doesn't throw for negative zero, and is otherwise the same for values that are not NaN. The same applies to `decimal`.
++ `ThrowIfNegativeOrZero` doesn't throw for a NaN without sign bit. The asserted condition is false for any NaN: such code is reported, although it doesn't throw. No code that throws is accepted.
++ `string` has no ordered comparison: `CompareTo` compares strings with the rules of the current culture.
++ `mpq_t` and `mpz_t` of MpfrDotNet, `System.Version`, records and other classes are not supported. For a class, `Equals` can be different from `==`, which compares references. An `if` statement with a `throw` statement can be used instead.
 
 #### Return Statement
 
@@ -2947,7 +2982,7 @@ while <<condition>>
 
 If the loop has invariants, the `while` statement has `invariant` clauses (see the [Loop Invariants](#loop-invariants) section).
 
-The translation has no `decreases` clause. Dafny attempts to guess one, and reports an error if it cannot prove that the loop terminates. This is intended, since the detection of infinite loops is one of the purposes of the toolchain. As a consequence, a loop meant to run forever, such as `while (true)` with a `break`, is reported as an error. The exception is a loop that ends when a stopwatch reaches a limit (see the [Loops With a Time Limit](#loops-with-a-time-limit) section).
+The translation has no `decreases` clause, unless the loop has a call of `Loop.Decreases` (see the [Loop Termination](#loop-termination) section). Dafny attempts to guess one, and reports an error if it cannot prove that the loop terminates. This is intended, since the detection of infinite loops is one of the purposes of the toolchain. As a consequence, a loop meant to run forever, such as `while (true)` with a `break`, is reported as an error. Another exception is a loop that ends when a stopwatch reaches a limit (see the [Loops With a Time Limit](#loops-with-a-time-limit) section).
 
 #### For Statement
 
@@ -3227,6 +3262,11 @@ internal static class Loop
     {
     }
 
+    [Conditional("CSHARPV_NEVER_DEFINED")]
+    public static void Decreases(long value, params long[] nextValues)
+    {
+    }
+
     extension<T>(IReadOnlyCollection<T> source)
     {
         public int Position => throw new InvalidOperationException("Position is defined only in loop invariants.");
@@ -3248,12 +3288,12 @@ The class is recognized from the semantic model, by all of the following, and no
 + It is a static class, not nested in another type, whose full name is `CSharpV.Contracts.Loop`.
 + It has the attribute `System.CodeDom.Compiler.GeneratedCodeAttribute`, whose first argument is `"C-Sharp-V.LoopInvariant"`. The second argument, the version of the generator, is ignored.
 
-An *invariant call* is a call of its static method `Invariant`, with one parameter of type `bool`, that returns `void`. A *position read* is a read of the extension property `Position`, of type `int`, of one of its extension blocks (see the [Extension Blocks](#extension-blocks) section). A class that doesn't satisfy these rules, such as a class named `Loop` declared by the user without the attribute, is translated as any other class, and so are the calls of its methods.
+An *invariant call* is a call of its static method `Invariant`, with one parameter of type `bool`, that returns `void`. A *decreases call* is a call of its static method `Decreases`, with the parameters above, that returns `void` (see the [Loop Termination](#loop-termination) section). A *position read* is a read of the extension property `Position`, of type `int`, of one of its extension blocks (see the [Extension Blocks](#extension-blocks) section). A class that doesn't satisfy these rules, such as a class named `Loop` declared by the user without the attribute, is translated as any other class, and so are the calls of its methods.
 
-The generated syntax tree of the class is not translated (see the [Generated Code](#generated-code) section). The invariant calls and the position reads are translated as specified in this section, not as uses of generated members, and the class gives no declaration.
+The generated syntax tree of the class is not translated (see the [Generated Code](#generated-code) section). The invariant calls, the decreases calls and the position reads are translated as specified in this section, not as uses of generated members, and the class gives no declaration.
 
 The following is informative:
-+ The `Conditional` attribute names a symbol that is never defined: the compiler removes the invariant calls, including the evaluation of their condition, so that an invariant has no cost at runtime and `Position` is never evaluated. The calls remain in the syntax tree and in the semantic model.
++ The `Conditional` attribute names a symbol that is never defined: the compiler removes the invariant calls and the decreases calls, including the evaluation of their arguments, so that they have no cost at runtime and `Position` is never evaluated. The calls remain in the syntax tree and in the semantic model.
 + C# binds a position read only on a value of a type that converts to one of the receivers: arrays, `ReadOnlySpan<T>` and `Span<T>` bind to the `ReadOnlySpan<T>` block, `string` to its own block, and the framework collections to the `IReadOnlyCollection<T>` block. A sequence parameter, of type `IEnumerable<T>`, has no `Position`. If the type of a value has its own member named `Position`, C# binds to that member, which is not a position read.
 + The property is named `Position` rather than `Index`: C# would report a read of `Index` as ambiguous (CS9339) with the extension method `System.Linq.Enumerable.Index` of .NET 9 in a file that imports `System.Linq` in the same scope as `CSharpV.Contracts`.
 
@@ -3262,6 +3302,8 @@ The following is informative:
 The invariant calls of a loop are expression statements of its body, which must be a block:
 + For a `while`, `for` or `foreach` statement, the invariant calls that are the first statements of the block.
 + For a `do` statement, the invariant calls that are the last statements of the block.
+
+A decreases call can be among them, at any place: before, between or after the invariant calls. Below, *body* is also translated without it.
 
 An invariant call that is not one of the invariant calls of a loop is not supported (`MisplacedLoopInvariant`): a call after another statement of the body of a `while`, `for` or `foreach` statement, a call followed by another statement in the body of a `do` statement, a call that is the body of a loop without a block, and a call anywhere else, such as in a block nested in the body or outside a loop.
 
@@ -3296,6 +3338,41 @@ The following is informative:
 + For a `do` statement, Dafny checks the invariants after the first copy of *body*, so that an invariant doesn't need to hold before the first iteration.
 + If the condition of the loop contains hoisted calls, their statements are written before the loop and at the end of the body (see the [Loop Conditions](#loop-conditions) section), and the invariants are checked after them: an invariant must hold in the state that these calls leave.
 + Dafny doesn't check the invariants at a `break` statement. A `continue` statement goes to the head of the loop, where Dafny checks them.
+
+##### Loop Termination
+
+A decreases call states why a loop ends, when Dafny cannot guess it:
+
+```text
+Loop.Decreases(<<value1>>, ..., <<valueN>>);
+```
+
+The decreases call of a loop is the one that is among its invariant calls, or in their place if the loop has none (see the [Placement of Invariants](#placement-of-invariants) section). A decreases call anywhere else is not supported (`MisplacedLoopInvariant`). The following is not supported either (`UnsupportedLoopTermination`):
++ A second decreases call of the same loop.
++ A decreases call of a `foreach` statement, which always ends.
++ A decreases call whose second argument is an array, rather than the values themselves.
++ A decreases call with a value whose type is not an integer type, such as `char`, or a type that has its own conversion to `long`.
+
+The `while` statement of the translation of the loop has the following clause, after its `invariant` clauses:
+
+```text
+decreases <<value1>>, ..., <<valueN>>
+```
+
+Each *value* is the argument of the call, before its implicit conversion to `long`: its type is an integer type that C# converts to `long`. It is translated as the condition of an invariant, with the same rules on what it can contain and on the variables that it can use (see the [Conditions of Invariants](#conditions-of-invariants) section, `ConditionNeedsHoisting` and `LoopInvariantOutOfScope`), except that it cannot contain a position read (`MisplacedLoopPosition`).
+
+The elapsed checks of a loop that has a decreases call are translated as any other expression, and the clause above is the only `decreases` clause of the loop (see the [Loops With a Time Limit](#loops-with-a-time-limit) section).
+
+The following is informative:
++ Dafny evaluates the values each time the condition of the loop is evaluated, as the invariants. With one value, it checks, for each iteration after which the condition is evaluated again, that the value was at least 0 at the start of the iteration, and is lower at its end. The value can be negative after the last iteration.
++ With several values, Dafny compares them in order: the first value that changes must decrease and satisfy the rule above, and those after it can have any value. In a loop where `j` starts again each time `i` decreases, `Loop.Decreases(i, j)` is proved, and `Loop.Decreases(i + j)` is not.
++ Nothing is checked for an iteration that ends with a `break` statement. A `continue` statement goes to the evaluation of the condition, where the values are checked. For a `for` statement, they are checked after *incrementors*.
++ For a `do` statement, the clause applies from the second iteration, since the first one is the first copy of *body*.
++ An operation on `int` values that can overflow is reported as an error, as in an invariant. A conversion of an operand avoids it: `(long)left + right`.
++ If the condition of the loop contains hoisted calls (see the [Loop Conditions](#loop-conditions) section), Dafny doesn't know in the body that the condition was true, so that the condition gives no lower bound. The loop can be written with the condition in the body: `while (true) { Loop.Decreases(i); if (i <= 0 || watch.Elapsed >= limit) break; ... }`.
++ `double` is not supported: a value that is halved in each iteration decreases, but never reaches 0.
+
+Counterparts (see the [Token Mapping](#token-mapping) section): `decreases` and the commas have the call as their counterpart, and each *value* follows the usual rules. Dafny reports a value that doesn't decrease, or that has no lower bound, on the value or on the call.
 
 ##### Loop Position
 
@@ -3409,6 +3486,7 @@ An *elapsed check* is an expression of type `bool` that compares `<<watch>>.Elap
 + The call of a method whose body is only the comparison, with `!` operators or not, as an expression body or a `return` statement. The method has a source in the compilations of the list, is not virtual, abstract, an override, generated or unverified, and has no argument guard before the `return` statement. In the comparison, *watch* is a parameter, or `<<parameter>> ?? throw <<exception>>`, and the limit is a parameter, or a limit without parameter, local variable or `this`. The *watch* and the *limit* of the check are the arguments, or the receiver of a member of an extension block. The call is translated as any other call.
 
 An elapsed check applies to a `while`, `do` or `for` statement if all of the following are true. Otherwise, the loop is translated as if the check were any other expression.
++ The loop has no decreases call (see the [Loop Termination](#loop-termination) section).
 + *watch* is a local variable declared before the loop statement, in the same method, local function or lambda, with the initializer `Stopwatch.StartNew()`. In the whole member, the variable is used only to read a property of the stopwatch, or as the *watch* of an elapsed check that is a call, and is not captured by a local function or a lambda. No code can then stop, restart or replace the stopwatch.
 + *limit* doesn't change during the loop. It is one of:
   * A constant, or a default value.
@@ -4033,6 +4111,7 @@ The translation result is identical, with *expression* translated.
 | `-<<operand>>` | `int`, `long`, `nint` | `-<<operand>>` |
 | `+<<operand>>` | `int`, `uint`, `long`, `ulong`, `nint`, `nuint` | `<<operand>>` |
 | `-<<operand>>`, `+<<operand>>` | `float`, `double` | See the [Floating Point](#floating-point) section |
+| `-<<operand>>`, `+<<operand>>` | `decimal` | See the [Decimal](#decimal) section |
 
 The operand type is the type of the operand after the implicit conversions applied by C#: for example, `-b` with a `byte` `b` converts `b` to `int`, and `-u` with a `uint` `u` converts `u` to `long` (see the [Expressions](#expressions) section).
 
@@ -4785,7 +4864,7 @@ Translation result:
 (<<expression>> as <<type>>)
 ```
 
-*type* and the type of *expression* must each be an integer type, `char` or an enum. A cast from or to `float` or `double` is translated as specified in the [Floating Point](#floating-point) section. A cast from a nullable value type to its underlying type is translated as specified in the [Nullable Value Types](#nullable-value-types) section. Other casts are not supported. *type* is translated as specified in the [Types](#types) section. If both types have the same Dafny type, the translation result is *expression* alone.
+*type* and the type of *expression* must each be an integer type, `char` or an enum. A cast from or to `float` or `double` is translated as specified in the [Floating Point](#floating-point) section, and a cast from or to `decimal` as specified in the [Decimal](#decimal) section. A cast from a nullable value type to its underlying type is translated as specified in the [Nullable Value Types](#nullable-value-types) section. Other casts are not supported. *type* is translated as specified in the [Types](#types) section. If both types have the same Dafny type, the translation result is *expression* alone.
 
 The following is informative. Dafny checks that the converted value is in the range of *type*, and reports an error if it cannot prove it. In C#, a cast of a value out of range truncates it in an unchecked context, and throws `OverflowException` in a checked context. As for an overflow, the toolchain reports it in both contexts (see the [Types](#types) section), except in an `unchecked` expression, where the cast truncates as in C# (see the [Checked and Unchecked Expressions](#checked-and-unchecked-expressions) section). A cast of a constant, such as `unchecked((byte)300)`, is translated as a constant (see the [Constants](#constants) section), with the value computed by C#.
 
@@ -4882,7 +4961,7 @@ The compound assignments `+=`, `-=`, `*=` and `/=`, and the increments and decre
 
 The `%` operator, and its compound assignment, are not supported (`FloatingPoint`). The operators on `float?` and `double?` are not supported (`FloatingPoint`).
 
-`Equals`, `EqualityComparer<T>.Default`, the equality of records and structures with a `float` or `double` member, and the constant patterns, such as `x is 0.5` or `x is double.NaN`, compare with Dafny's `==` on `FloatValue`, for which NaN is equal to itself, as `Equals` specifies. The relational patterns, such as `x is > 0.5`, use the comparison functions.
+`Equals`, `EqualityComparer<T>.Default`, the guards `ThrowIfEqual` and `ThrowIfNotEqual` (see the [Comparison Guards](#comparison-guards) section), the equality of records and structures with a `float` or `double` member, and the constant patterns, such as `x is 0.5` or `x is double.NaN`, compare with Dafny's `==` on `FloatValue`, for which NaN is equal to itself, as `Equals` specifies. The relational patterns, such as `x is > 0.5`, use the comparison functions.
 
 #### Floating-Point Conversions
 
@@ -4902,6 +4981,55 @@ As for the integer conversions, a conversion out of range is a verification erro
 The framework declares the following members as framework functions that read no mutable state: `IsNaN`, `IsFinite`, `IsInfinity`, `IsPositiveInfinity`, `IsNegativeInfinity`, `IsNormal`, `IsSubnormal`, `Equals` and `CompareTo` of `float` and `double`, and `Abs`, `Min`, `Max`, `Sign`, `Floor`, `Ceiling`, `Truncate` and `Round` of `System.Math`, for the overloads that take `float` or `double`, and of `System.MathF`. The static members of `float` and `double` are called on `FloatValue`, which declares them, and those of `Math` and `MathF` as for any static class of the framework. The precondition of `Sign` excludes NaN, for which .NET throws `ArithmeticException`.
 
 The other members of these types are not declared, and their use is not supported, as for any member that the framework doesn't declare. This excludes in particular `Math.Sqrt`, `Math.Pow`, `Math.Exp`, `Math.Log`, the trigonometric functions, whose results .NET doesn't round correctly or whose model is nonlinear, `double.IsNegative`, `Math.CopySign` and `BitConverter`, which show the sign of a zero, and `ToString`, `Parse` and the other formatting and parsing members.
+
+### Decimal
+
+`decimal` is translated to `decimal128`, a newtype of the framework based on `real`, restricted to the values that `decimal` represents: *m* / 10<sup>*s*</sup> with \|*m*\| < 2<sup>96</sup> and 0 ≤ *s* ≤ 28. It is specified in the Decimal section of the [CAWD Framework specification](CAWD-Framework-Specifications.md). Trailing zeros and negative zero are not represented: `1.0m` and `1.00m` have the same translation, and no supported operation shows the difference.
+
+The rounding of a result is opaque, as for [floating point](#floating-point), but Dafny knows two properties that `float` and `double` don't have:
++ A sum or a difference of values with at most *s* decimals has at most *s* decimals, and is exact unless it needs more than 96 bits. For example, a sum of amounts in cents is exact.
++ `decimal.Round(x, s)` is exact, and is equal to *x* if and only if *x* has at most *s* decimals. A contract states that an amount is in cents with the condition `decimal.Round(amount, 2) == amount`.
+
+The following is informative. A product or a quotient is only known to be close to the exact result, with the right sign, and on the same side of each operand as the exact result. The number of decimals of a product is not known: round it, as in `decimal.Round(price * 0.19m, 2)`. The operands of a sum or a product must have a limit, given by a precondition or an invariant, since Dafny otherwise reports a possible overflow. A division by a value known to be at least 1 cannot overflow. In a postcondition, `result` must also be bounded before it is used in an operation, as in `result <= 2000000 && result - x == y`.
+
+#### Decimal Constants
+
+An expression of type `decimal` that has a constant value, as given by the semantic model, is translated to `LiteralDecimal(<<v>>, <<s>>)`, where *v* is the exact value and *s* its number of decimals, both without trailing zeros. This includes a constant of an integer type or of `char` that C# converts implicitly, and constants such as `decimal.MaxValue`. For example, `0.10m` gives `LiteralDecimal(0.1, 1)`, and `1` gives `LiteralDecimal(1.0, 0)`. Zero, including negative zero, is `LiteralDecimal(0.0, 0)`, which is also the default value of `decimal` (see the [Fields](#fields) section). Dafny checks the precondition of the function, which states that *v* is a value of `decimal` with at most *s* decimals.
+
+#### Decimal Operators
+
+| C# | Translation result |
+| -- | ------------------ |
+| `<<x>> + <<y>>`, `<<x>> - <<y>>`, `<<x>> * <<y>>` | `AddDecimal(<<x>>, <<y>>)`, `SubtractDecimal(<<x>>, <<y>>)`, `MultiplyDecimal(<<x>>, <<y>>)` |
+| `<<x>> / <<y>>` | `DivideDecimal(<<x>>, <<y>>)`, whose precondition excludes a division by zero |
+| `-<<x>>` | `NegateDecimal(<<x>>)` |
+| `+<<x>>` | `<<x>>` |
+| `<<x>> < <<y>>`, and `<=`, `>`, `>=`, `==`, `!=` | The same operator of Dafny |
+
+.NET throws `OverflowException` for a result out of range, in a checked or unchecked context: the precondition of the first four functions excludes it, so that Dafny reports an overflow that it cannot exclude.
+
+The compound assignments `+=`, `-=`, `*=` and `/=`, and the increments and decrements, are translated with the same functions: `x++` assigns `AddDecimal(<<x>>, LiteralDecimal(1.0, 0))`. The operators on `decimal?` are translated as those of the integer types (see the [Nullable Value Types](#nullable-value-types) section), with the same functions.
+
+The `%` operator, and its compound assignment, are not supported (`DecimalType`): .NET throws `OverflowException` for some operands whose exact remainder is a `decimal`.
+
+#### Decimal Conversions
+
+| Conversion | Translation result |
+| ---------- | ------------------ |
+| An integer type or `char` to `decimal`, implicit or explicit | `DecimalOfInteger(<<x>> as int)`, exact |
+| `decimal` to an integer type or `char` | `(DecimalTruncate(<<x>>) as <<type>>)`: the value truncated toward zero |
+
+.NET throws `OverflowException` for a value out of the range of *type*, even in an `unchecked` expression: Dafny reports an error if it cannot exclude it, and an `unchecked` expression doesn't change the translation. A cast between `decimal` and `float`, `double` or an enum is not supported (`DecimalType`).
+
+#### Decimal Members
+
+The framework declares the following members as framework functions that read no mutable state:
++ `Round` of `decimal` and `System.Math`, with or without a number of decimals, which must be from 0 to 28, and with or without a `MidpointRounding`, which must be `ToEven` or `AwayFromZero`: the precondition of the function excludes the other modes. The default is `ToEven`, as in .NET.
++ `Floor`, `Ceiling` and `Truncate` of `decimal` and `System.Math`.
++ `Abs`, `Min`, `Max` and `Sign` of `System.Math`, for the overloads that take `decimal`.
++ `Equals(decimal)`, `CompareTo(decimal)`, `Add`, `Subtract`, `Multiply`, `Divide` and `Negate` of `decimal`.
+
+The other members are not declared, and their use is not supported. This excludes in particular `ToString`, `GetBits`, `Scale`, `GetHashCode` and `IsNegative`, some of which show the trailing zeros or the sign of a zero, `Parse` and `Remainder`.
 
 ### Exact Rationals
 
@@ -5103,8 +5231,7 @@ This section is informative only. It lists the unsupported features of the table
 
 [Types and conversions](#types-and-conversions):
 + `object`, `dynamic` and other unlisted types
-+ Some `float` and `double` operations, such as `%`
-+ `decimal`
++ Some `float`, `double` and `decimal` operations, such as `%`
 + Pointers and function pointers
 + Most `T?` type parameters
 + Conversions that change only nullable annotations
@@ -5240,7 +5367,7 @@ This section is informative only. It lists the unsupported features of the table
 | ----- | ---- | ------- | ------- |
 | 3001 | `UnsupportedType` | A type that is not listed, such as `object` or `dynamic` | [Types](#types) |
 | 3002 | `FloatingPoint` | An operation on `float` or `double` that is not supported, such as `%`, or an operator on `float?` or `double?` | [Floating Point](#floating-point) |
-| 3003 | `DecimalType` | `decimal` | [Types](#types) |
+| 3003 | `DecimalType` | The operator `%` on `decimal`, or a cast between `decimal` and `float`, `double` or an enum | [Decimal](#decimal) |
 | 3004 | `PointerType` | A pointer or a function pointer | [Types](#types) |
 | 3005 | `NullableTypeParameter` | A type parameter with the `?` annotation | [Types](#types), [Nullable Value Types](#nullable-value-types) |
 | 3006 | `NullableAnnotationConversion` | A conversion between types that differ only in the nullable annotations of their type arguments or elements, or a method whose types differ from those of the method that it overrides or implements in these annotations, or at the top level for a method that is abstract, an `init` accessor, a virtual or overriding pure getter, or has `ref` or `out` parameters or contracts | [Types](#types), [Array Conversions](#array-conversions), [Methods With Different Nullable Annotations](#methods-with-different-nullable-annotations) |
@@ -5328,7 +5455,7 @@ This section is informative only. It lists the unsupported features of the table
 | Value | Name | Feature | Section |
 | ----- | ---- | ------- | ------- |
 | 6001 | `InvalidContractTag` | A contract tag that is malformed, on a member that doesn't support it, with an `accessor` attribute that is not valid, or whose condition is not valid, or an `<invariant>` tag that the analyzer reports | [Contracts](#contracts), [Invariants](#invariants) |
-| 6002 | `ConditionNeedsHoisting` | A condition of a contract or of a loop invariant that contains a call, a creation or a pattern variable | [Conditions](#conditions), [Conditions of Invariants](#conditions-of-invariants) |
+| 6002 | `ConditionNeedsHoisting` | A condition of a contract or of a loop invariant, or a value of `Loop.Decreases`, that contains a call, a creation or a pattern variable | [Conditions](#conditions), [Conditions of Invariants](#conditions-of-invariants) |
 | 6003 | `AsynchronousCode` | A task type in a position other than a return type or a task variable, an expression of a task type that is not a task expression, an `async` method or local function that returns `void`, an `async` lambda, `await foreach`, an asynchronous iterator, or an `await` whose operand is not supported | [Asynchronous Code](#asynchronous-code) |
 | 6004 | `SharedState` | A `volatile` field or a method of `System.Threading.Interlocked` | [Shared State Between Threads](#shared-state-between-threads) |
 | 6005 | `BypassedAccessorPreconditionWithThis` | A precondition that uses `this` on an `init` accessor, or on a `set` accessor bypassed by an assignment of the backing field | [Assignments That Bypass Accessors](#assignments-that-bypass-accessors) |
@@ -5337,8 +5464,9 @@ This section is informative only. It lists the unsupported features of the table
 | 6008 | `UnsupportedNotNullMember` | A member named by `MemberNotNull` or `MemberNotNullWhen` that is not a field or a property whose `get` accessor is a pure getter | [Nullable Analysis Attributes](#nullable-analysis-attributes) |
 | 6009 | `OldValueInConstructor` | An old value in a postcondition of a constructor whose operand reads mutable state or uses `this` | [Contracts of Constructors](#contracts-of-constructors) |
 | 6010 | `UnsupportedUnverifiedMember` | An `<unverified>` tag on a field, a constructor, an operator, a conversion or an event of a type that is not unverified, or on a member of a type that has invariants | [Unverified Code](#unverified-code) |
-| 6011 | `MisplacedLoopInvariant` | A call of `Loop.Invariant` that is not among the first statements of the body of a `while`, `for` or `foreach` statement or the last statements of the body of a `do` statement, or in a body that is not a block | [Placement of Invariants](#placement-of-invariants) |
+| 6011 | `MisplacedLoopInvariant` | A call of `Loop.Invariant` or `Loop.Decreases` that is not among the first statements of the body of a `while`, `for` or `foreach` statement or the last statements of the body of a `do` statement, or in a body that is not a block | [Placement of Invariants](#placement-of-invariants) |
 | 6012 | `MisplacedLoopPosition` | A read of `Position` outside the condition of an invariant call of a loop | [Loop Position](#loop-position) |
 | 6013 | `UnsupportedLoopPositionReceiver` | A read of `Position` on an expression that is not a name chain, or that matches the collection of no enclosing `foreach` statement | [Loop Position](#loop-position) |
-| 6014 | `LoopInvariantOutOfScope` | A loop invariant that uses a local variable that is not in scope at the head of the loop, such as the iteration variable of the `foreach` statement | [Conditions of Invariants](#conditions-of-invariants) |
+| 6014 | `LoopInvariantOutOfScope` | A loop invariant, or a value of `Loop.Decreases`, that uses a local variable that is not in scope at the head of the loop, such as the iteration variable of the `foreach` statement | [Conditions of Invariants](#conditions-of-invariants) |
 | 6015 | `UncheckedInvariantWrite` | An assignment, in code that is not translated, of the state read by an invariant over mutable state | [Invariants Over Mutable State](#invariants-over-mutable-state) |
+| 6016 | `UnsupportedLoopTermination` | A second call of `Loop.Decreases` in the same loop, a call in a `foreach` statement, a call with an array as its second argument, or a value whose type is not an integer type | [Loop Termination](#loop-termination) |
