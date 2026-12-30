@@ -157,7 +157,7 @@ internal sealed class AssignmentWriter(SourceCompilations sources, ContractCondi
 
         if (targetType.TypeKind == TypeKind.Enum)
             CheckEnumCompound(compound, targetType, IsBitwise);
-        else if (!IsBitwise && !TypeRules.IsFloatType(targetType))
+        else if (!IsBitwise && !TypeRules.IsFloatType(targetType) && !TypeRules.IsDecimalType(targetType))
             OperatorRules.CheckDivision(compound.OperatorKind, operatorType, CompoundLocation);
     }
 
@@ -169,6 +169,7 @@ internal sealed class AssignmentWriter(SourceCompilations sources, ContractCondi
 
     private static bool IsCompoundSupported(ICompoundAssignmentOperation compound, ITypeSymbol targetType, ITypeSymbol operandType, ITypeSymbol operatorType)
         => (TypeRules.IsFloatType(targetType) && TypeRules.IsFloatType(operandType)) ||
+           (TypeRules.IsDecimalType(targetType) && TypeRules.IsDecimalType(operandType)) ||
            (targetType.TypeKind == TypeKind.Enum ? IsEnumCompoundSupported(compound) : IsIntegerCompoundSupported(compound, operatorType));
 
     private static bool IsShift(ICompoundAssignmentOperation compound)
@@ -192,7 +193,7 @@ internal sealed class AssignmentWriter(SourceCompilations sources, ContractCondi
 
         if (IsStringCompound(compound, targetType))
             equalities.WriteStringFunction(writer, (INamedTypeSymbol)targetType, MethodAnalysis.ConcatName, p => p.Append(read), p => p.Append(value), OperatorCounterpart, CompoundLocation, compound.Syntax.ToString());
-        else if (TypeRules.IsFloatType(targetType))
+        else if (TypeRules.IsFloatType(targetType) || TypeRules.IsDecimalType(targetType))
             ValueText.WriteFloatCompound(writer, compound.OperatorKind, targetType, compound, read, p => p.Append(value));
         else if (targetType.TypeKind == TypeKind.Enum)
             WriteEnumCompound(writer, compound, targetType, Function, read, value, OperatorCounterpart);
@@ -212,7 +213,7 @@ internal sealed class AssignmentWriter(SourceCompilations sources, ContractCondi
             return;
         }
 
-        if (increment.OperatorMethod is not null || Type is null || !(TypeRules.IsCastType(Type) || TypeRules.IsFloatType(Type)))
+        if (increment.OperatorMethod is not null || Type is null || !(TypeRules.IsCastType(Type) || TypeRules.IsFloatType(Type) || TypeRules.IsDecimalType(Type)))
             throw UnsupportedException.Create(UnsupportedCode.UnsupportedOperator, $"The operator of {increment.Syntax} is not supported.", increment.Syntax.GetLocation());
 
         DafnyWriter? Variable = targets.TranslateTarget(context, increment.Target, out DafnyWriter Prefix, out IPropertySymbol? Property);
@@ -220,10 +221,12 @@ internal sealed class AssignmentWriter(SourceCompilations sources, ContractCondi
         DafnyWriter NewValue = new();
         BinaryOperatorKind Kind = increment.Kind == OperationKind.Increment ? BinaryOperatorKind.Add : BinaryOperatorKind.Subtract;
 
-        // x++ on a float or a double is x + 1, computed by the function of the model.
-        if (TypeRules.IsFloatType(Type))
+        // x++ on a float, a double or a decimal is x + 1, computed by the function of the model.
+        if (TypeRules.IsFloatType(Type) || TypeRules.IsDecimalType(Type))
         {
-            ValueText.WriteFloatCompound(NewValue, Kind, Type, increment, Read, p => p.WriteText(ValueText.FormatFloat(1, TypeRules.GetFloatSize(Type)), OperatorCounterpart));
+            string One = TypeRules.IsDecimalType(Type) ? ValueText.FormatDecimal(1) : ValueText.FormatFloat(1, TypeRules.GetFloatSize(Type));
+
+            ValueText.WriteFloatCompound(NewValue, Kind, Type, increment, Read, p => p.WriteText(One, OperatorCounterpart));
         }
         else
         {

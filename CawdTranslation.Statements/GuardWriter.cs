@@ -88,7 +88,7 @@ internal sealed class GuardWriter(FrameworkDescription framework, SourceCompilat
         DafnyWriter Right = new();
 
         if (Guard.Constant is string Constant)
-            Right.WriteText(TypeRules.IsFloatType(ComparedType) ? ValueText.FormatFloat(0, TypeRules.GetFloatSize(ComparedType)) : Constant, CallCounterpart);
+            Right.WriteText(GetZero(ComparedType, Constant), CallCounterpart);
         else
             Right = hoister.TranslateValue(context, GetArgument(invocation, 1));
 
@@ -113,12 +113,17 @@ internal sealed class GuardWriter(FrameworkDescription framework, SourceCompilat
             ? Type
             : null;
 
+    private static string GetZero(INamedTypeSymbol type, string constant)
+        => TypeRules.IsFloatType(type) ? ValueText.FormatFloat(0, TypeRules.GetFloatSize(type)) :
+           TypeRules.IsDecimalType(type) ? ValueText.FormatDecimal(0) :
+           constant;
+
     private static string GetUnsupportedComparison(IInvocationOperation invocation)
     {
         IMethodSymbol Method = invocation.TargetMethod;
         string Message = $"The throw helper {GuardRules.GetGuardClass(Method).Name}.{Method.Name} is not supported with these arguments.";
 
-        return Method.Name == GuardRules.ThrowIfNegativeName && TypeRules.IsFloatType(Method.Parameters[0].Type)
+        return Method.Name == GuardRules.ThrowIfNegativeName && (TypeRules.IsFloatType(Method.Parameters[0].Type) || TypeRules.IsDecimalType(Method.Parameters[0].Type))
             ? $"{Message} It throws for negative zero: use ThrowIfLessThan({GetArgument(invocation, 0).Syntax}, 0)."
             : Message;
     }

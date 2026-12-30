@@ -1894,6 +1894,7 @@ A type is translated as follows. Other types are not supported.
 | `char` | `char16` |
 | `float` | `float32` (see the [Floating Point](#floating-point) section) |
 | `double` | `float64` (see the [Floating Point](#floating-point) section) |
+| `decimal` | `decimal128` (see the [Decimal](#decimal) section) |
 | `MpirDotNet.mpq_t` and `MpirDotNet.mpz_t` of MpfrDotNet | `rational` and `integer`, or `Nullable<rational>` and `Nullable<integer>` if the type can be `null` (see the [Exact Rationals](#exact-rationals) section) |
 | `string` | As a class (see the [Strings](#strings) section) |
 | A single-dimensional array, `<<elementType>>[]` | `array<<<elementType>>>`, or `array?<<<elementType>>>` if the type can be `null` (see the [Arrays](#arrays) section) |
@@ -2885,7 +2886,7 @@ The methods of `ArgumentOutOfRangeException` compare values of one type, *T*, wh
 | *T* | `ThrowIfEqual`, `ThrowIfNotEqual` | `ThrowIfGreaterThan`, `ThrowIfGreaterThanOrEqual`, `ThrowIfLessThan`, `ThrowIfLessThanOrEqual` | `ThrowIfZero`, `ThrowIfNegativeOrZero` | `ThrowIfNegative` |
 | --- | --- | --- | --- | --- |
 | An integer type, `char` | Yes | Yes | Yes | Yes |
-| `float`, `double` | Yes | Yes | Yes | No |
+| `float`, `double`, `decimal` | Yes | Yes | Yes | No |
 | `bool`, an enum | Yes | No | No | No |
 | `string`, `System.Guid` | Yes | No | No | No |
 | `System.TimeSpan`, `System.DateTime`, `System.DateOnly`, `System.TimeOnly` | Yes | Yes | No | No |
@@ -2902,12 +2903,12 @@ The asserted condition is that of the table of the [Argument Guards](#argument-g
 | `ThrowIfLessThan(x, y)`, `ThrowIfLessThanOrEqual(x, y)` | `x.CompareTo(y) >= 0`, `x.CompareTo(y) > 0` |
 | `ThrowIfZero(x)`, `ThrowIfNegativeOrZero(x)` | `x != 0`, `x > 0` |
 
-The message of the unsupported feature for `ThrowIfNegative` with a `float` or a `double` suggests `ThrowIfLessThan(<<x>>, 0)`.
+The message of the unsupported feature for `ThrowIfNegative` with a `float` or a `double` suggests `ThrowIfLessThan(<<x>>, 0)`, and so does the message for a `decimal`.
 
 The following is informative:
 + .NET compares the values with `EqualityComparer<T>.Default` and `CompareTo`, not with the operators. For the types of the first table other than `float` and `double`, both always give the same result.
 + For `float` and `double`, `Equals` and `CompareTo` consider that NaN is equal to itself and less than any other value. `ThrowIfGreaterThan(double.NaN, 1.0)` doesn't throw, although `double.NaN <= 1.0` is false.
-+ `ThrowIfNegative` throws for negative zero, which the framework doesn't represent (see the [Floating Point](#floating-point) section): the condition `x >= 0` would be proved for code that throws. `ThrowIfLessThan(x, 0)` doesn't throw for negative zero, and is otherwise the same for values that are not NaN.
++ `ThrowIfNegative` throws for negative zero, which the framework doesn't represent (see the [Floating Point](#floating-point) section): the condition `x >= 0` would be proved for code that throws. `ThrowIfLessThan(x, 0)` doesn't throw for negative zero, and is otherwise the same for values that are not NaN. The same applies to `decimal`.
 + `ThrowIfNegativeOrZero` doesn't throw for a NaN without sign bit. The asserted condition is false for any NaN: such code is reported, although it doesn't throw. No code that throws is accepted.
 + `string` has no ordered comparison: `CompareTo` compares strings with the rules of the current culture.
 + `mpq_t` and `mpz_t` of MpfrDotNet, `System.Version`, records and other classes are not supported. For a class, `Equals` can be different from `==`, which compares references. An `if` statement with a `throw` statement can be used instead.
@@ -4110,6 +4111,7 @@ The translation result is identical, with *expression* translated.
 | `-<<operand>>` | `int`, `long`, `nint` | `-<<operand>>` |
 | `+<<operand>>` | `int`, `uint`, `long`, `ulong`, `nint`, `nuint` | `<<operand>>` |
 | `-<<operand>>`, `+<<operand>>` | `float`, `double` | See the [Floating Point](#floating-point) section |
+| `-<<operand>>`, `+<<operand>>` | `decimal` | See the [Decimal](#decimal) section |
 
 The operand type is the type of the operand after the implicit conversions applied by C#: for example, `-b` with a `byte` `b` converts `b` to `int`, and `-u` with a `uint` `u` converts `u` to `long` (see the [Expressions](#expressions) section).
 
@@ -4862,7 +4864,7 @@ Translation result:
 (<<expression>> as <<type>>)
 ```
 
-*type* and the type of *expression* must each be an integer type, `char` or an enum. A cast from or to `float` or `double` is translated as specified in the [Floating Point](#floating-point) section. A cast from a nullable value type to its underlying type is translated as specified in the [Nullable Value Types](#nullable-value-types) section. Other casts are not supported. *type* is translated as specified in the [Types](#types) section. If both types have the same Dafny type, the translation result is *expression* alone.
+*type* and the type of *expression* must each be an integer type, `char` or an enum. A cast from or to `float` or `double` is translated as specified in the [Floating Point](#floating-point) section, and a cast from or to `decimal` as specified in the [Decimal](#decimal) section. A cast from a nullable value type to its underlying type is translated as specified in the [Nullable Value Types](#nullable-value-types) section. Other casts are not supported. *type* is translated as specified in the [Types](#types) section. If both types have the same Dafny type, the translation result is *expression* alone.
 
 The following is informative. Dafny checks that the converted value is in the range of *type*, and reports an error if it cannot prove it. In C#, a cast of a value out of range truncates it in an unchecked context, and throws `OverflowException` in a checked context. As for an overflow, the toolchain reports it in both contexts (see the [Types](#types) section), except in an `unchecked` expression, where the cast truncates as in C# (see the [Checked and Unchecked Expressions](#checked-and-unchecked-expressions) section). A cast of a constant, such as `unchecked((byte)300)`, is translated as a constant (see the [Constants](#constants) section), with the value computed by C#.
 
@@ -4979,6 +4981,55 @@ As for the integer conversions, a conversion out of range is a verification erro
 The framework declares the following members as framework functions that read no mutable state: `IsNaN`, `IsFinite`, `IsInfinity`, `IsPositiveInfinity`, `IsNegativeInfinity`, `IsNormal`, `IsSubnormal`, `Equals` and `CompareTo` of `float` and `double`, and `Abs`, `Min`, `Max`, `Sign`, `Floor`, `Ceiling`, `Truncate` and `Round` of `System.Math`, for the overloads that take `float` or `double`, and of `System.MathF`. The static members of `float` and `double` are called on `FloatValue`, which declares them, and those of `Math` and `MathF` as for any static class of the framework. The precondition of `Sign` excludes NaN, for which .NET throws `ArithmeticException`.
 
 The other members of these types are not declared, and their use is not supported, as for any member that the framework doesn't declare. This excludes in particular `Math.Sqrt`, `Math.Pow`, `Math.Exp`, `Math.Log`, the trigonometric functions, whose results .NET doesn't round correctly or whose model is nonlinear, `double.IsNegative`, `Math.CopySign` and `BitConverter`, which show the sign of a zero, and `ToString`, `Parse` and the other formatting and parsing members.
+
+### Decimal
+
+`decimal` is translated to `decimal128`, a newtype of the framework based on `real`, restricted to the values that `decimal` represents: *m* / 10<sup>*s*</sup> with \|*m*\| < 2<sup>96</sup> and 0 ≤ *s* ≤ 28. It is specified in the Decimal section of the [CAWD Framework specification](CAWD-Framework-Specifications.md). Trailing zeros and negative zero are not represented: `1.0m` and `1.00m` have the same translation, and no supported operation shows the difference.
+
+The rounding of a result is opaque, as for [floating point](#floating-point), but Dafny knows two properties that `float` and `double` don't have:
++ A sum or a difference of values with at most *s* decimals has at most *s* decimals, and is exact unless it needs more than 96 bits. For example, a sum of amounts in cents is exact.
++ `decimal.Round(x, s)` is exact, and is equal to *x* if and only if *x* has at most *s* decimals. A contract states that an amount is in cents with the condition `decimal.Round(amount, 2) == amount`.
+
+The following is informative. A product or a quotient is only known to be close to the exact result, with the right sign, and on the same side of each operand as the exact result. The number of decimals of a product is not known: round it, as in `decimal.Round(price * 0.19m, 2)`. The operands of a sum or a product must have a limit, given by a precondition or an invariant, since Dafny otherwise reports a possible overflow. A division by a value known to be at least 1 cannot overflow. In a postcondition, `result` must also be bounded before it is used in an operation, as in `result <= 2000000 && result - x == y`.
+
+#### Decimal Constants
+
+An expression of type `decimal` that has a constant value, as given by the semantic model, is translated to `LiteralDecimal(<<v>>, <<s>>)`, where *v* is the exact value and *s* its number of decimals, both without trailing zeros. This includes a constant of an integer type or of `char` that C# converts implicitly, and constants such as `decimal.MaxValue`. For example, `0.10m` gives `LiteralDecimal(0.1, 1)`, and `1` gives `LiteralDecimal(1.0, 0)`. Zero, including negative zero, is `LiteralDecimal(0.0, 0)`, which is also the default value of `decimal` (see the [Fields](#fields) section). Dafny checks the precondition of the function, which states that *v* is a value of `decimal` with at most *s* decimals.
+
+#### Decimal Operators
+
+| C# | Translation result |
+| -- | ------------------ |
+| `<<x>> + <<y>>`, `<<x>> - <<y>>`, `<<x>> * <<y>>` | `AddDecimal(<<x>>, <<y>>)`, `SubtractDecimal(<<x>>, <<y>>)`, `MultiplyDecimal(<<x>>, <<y>>)` |
+| `<<x>> / <<y>>` | `DivideDecimal(<<x>>, <<y>>)`, whose precondition excludes a division by zero |
+| `-<<x>>` | `NegateDecimal(<<x>>)` |
+| `+<<x>>` | `<<x>>` |
+| `<<x>> < <<y>>`, and `<=`, `>`, `>=`, `==`, `!=` | The same operator of Dafny |
+
+.NET throws `OverflowException` for a result out of range, in a checked or unchecked context: the precondition of the first four functions excludes it, so that Dafny reports an overflow that it cannot exclude.
+
+The compound assignments `+=`, `-=`, `*=` and `/=`, and the increments and decrements, are translated with the same functions: `x++` assigns `AddDecimal(<<x>>, LiteralDecimal(1.0, 0))`. The operators on `decimal?` are translated as those of the integer types (see the [Nullable Value Types](#nullable-value-types) section), with the same functions.
+
+The `%` operator, and its compound assignment, are not supported (`DecimalType`): .NET throws `OverflowException` for some operands whose exact remainder is a `decimal`.
+
+#### Decimal Conversions
+
+| Conversion | Translation result |
+| ---------- | ------------------ |
+| An integer type or `char` to `decimal`, implicit or explicit | `DecimalOfInteger(<<x>> as int)`, exact |
+| `decimal` to an integer type or `char` | `(DecimalTruncate(<<x>>) as <<type>>)`: the value truncated toward zero |
+
+.NET throws `OverflowException` for a value out of the range of *type*, even in an `unchecked` expression: Dafny reports an error if it cannot exclude it, and an `unchecked` expression doesn't change the translation. A cast between `decimal` and `float`, `double` or an enum is not supported (`DecimalType`).
+
+#### Decimal Members
+
+The framework declares the following members as framework functions that read no mutable state:
++ `Round` of `decimal` and `System.Math`, with or without a number of decimals, which must be from 0 to 28, and with or without a `MidpointRounding`, which must be `ToEven` or `AwayFromZero`: the precondition of the function excludes the other modes. The default is `ToEven`, as in .NET.
++ `Floor`, `Ceiling` and `Truncate` of `decimal` and `System.Math`.
++ `Abs`, `Min`, `Max` and `Sign` of `System.Math`, for the overloads that take `decimal`.
++ `Equals(decimal)`, `CompareTo(decimal)`, `Add`, `Subtract`, `Multiply`, `Divide` and `Negate` of `decimal`.
+
+The other members are not declared, and their use is not supported. This excludes in particular `ToString`, `GetBits`, `Scale`, `GetHashCode` and `IsNegative`, some of which show the trailing zeros or the sign of a zero, `Parse` and `Remainder`.
 
 ### Exact Rationals
 
@@ -5180,8 +5231,7 @@ This section is informative only. It lists the unsupported features of the table
 
 [Types and conversions](#types-and-conversions):
 + `object`, `dynamic` and other unlisted types
-+ Some `float` and `double` operations, such as `%`
-+ `decimal`
++ Some `float`, `double` and `decimal` operations, such as `%`
 + Pointers and function pointers
 + Most `T?` type parameters
 + Conversions that change only nullable annotations
@@ -5317,7 +5367,7 @@ This section is informative only. It lists the unsupported features of the table
 | ----- | ---- | ------- | ------- |
 | 3001 | `UnsupportedType` | A type that is not listed, such as `object` or `dynamic` | [Types](#types) |
 | 3002 | `FloatingPoint` | An operation on `float` or `double` that is not supported, such as `%`, or an operator on `float?` or `double?` | [Floating Point](#floating-point) |
-| 3003 | `DecimalType` | `decimal` | [Types](#types) |
+| 3003 | `DecimalType` | The operator `%` on `decimal`, or a cast between `decimal` and `float`, `double` or an enum | [Decimal](#decimal) |
 | 3004 | `PointerType` | A pointer or a function pointer | [Types](#types) |
 | 3005 | `NullableTypeParameter` | A type parameter with the `?` annotation | [Types](#types), [Nullable Value Types](#nullable-value-types) |
 | 3006 | `NullableAnnotationConversion` | A conversion between types that differ only in the nullable annotations of their type arguments or elements, or a method whose types differ from those of the method that it overrides or implements in these annotations, or at the top level for a method that is abstract, an `init` accessor, a virtual or overriding pure getter, or has `ref` or `out` parameters or contracts | [Types](#types), [Array Conversions](#array-conversions), [Methods With Different Nullable Annotations](#methods-with-different-nullable-annotations) |

@@ -40,8 +40,8 @@ internal static class ValueText
     /// <param name="value">The value of the constant.</param>
     /// <exception cref="InvalidOperationException">The type of the constant is not supported.</exception>
     /// <remarks>
-    /// A negative integer is enclosed in parentheses, a char is its UTF-16 code unit, a string is the sequence of its code units, and a float or a double is a
-    /// literal of the model.
+    /// A negative integer is enclosed in parentheses, a char is its UTF-16 code unit, a string is the sequence of its code units, and a float, a double or a decimal is
+    /// a literal of the model.
     /// </remarks>
     public static string FormatConstant(object? value)
         => value switch
@@ -52,6 +52,7 @@ internal static class ValueText
             string Text => $"StringLiteral([{string.Join(", ", Text.Select(p => ((int)p).ToString(CultureInfo.InvariantCulture)))}])",
             double Double => FormatFloat(Double, "64"),
             float Single => FormatFloat(Single, "32"),
+            decimal Decimal => FormatDecimal(Decimal),
             IFormattable Number when Number.ToString(null, CultureInfo.InvariantCulture) is string Digits => Digits[0] == '-' ? $"({Digits})" : Digits,
             _ => throw new InvalidOperationException($"The constant {value} has a type that is not supported."),
         };
@@ -93,6 +94,34 @@ internal static class ValueText
     }
 
     /// <summary>
+    /// Formats a decimal as a literal of the model, <c>LiteralDecimal(&lt;&lt;v&gt;&gt;, &lt;&lt;s&gt;&gt;)</c>, where v is the exact value and s its number of decimals, without trailing zeros. Negative zero is zero.
+    /// </summary>
+    /// <param name="value">The value.</param>
+    /// <returns>The literal.</returns>
+    public static string FormatDecimal(decimal value)
+    {
+        string[] Parts = value.ToString(CultureInfo.InvariantCulture).Split('.');
+        string Integer = value == 0 ? "0" : Parts[0];
+        string Fraction = Parts.Length > 1 ? Parts[1].TrimEnd('0') : string.Empty;
+
+        return $"LiteralDecimal({Integer}.{(Fraction.Length > 0 ? Fraction : "0")}, {Fraction.Length.ToString(CultureInfo.InvariantCulture)})";
+    }
+
+    /// <summary>
+    /// Gets the function of the framework for an arithmetic operator of <see langword="decimal"/>, such as <c>AddDecimal</c>.
+    /// </summary>
+    /// <param name="kind">The kind of operator.</param>
+    /// <param name="operation">The operation, for errors.</param>
+    /// <returns>The name of the function.</returns>
+    /// <exception cref="UnsupportedException">The operator is not supported.</exception>
+    public static string GetDecimalFunction(BinaryOperatorKind kind, IOperation operation)
+        => FloatArithmeticTable.TryGetValue(kind, out string? Arithmetic)
+            ? $"{Arithmetic}Decimal"
+            : throw (kind == BinaryOperatorKind.Remainder
+                ? UnsupportedException.Create(UnsupportedCode.DecimalType, "The operator % is applied to the type decimal.", operation.Syntax.GetLocation())
+                : UnsupportedException.Create(UnsupportedCode.UnsupportedOperator, $"The operator of {operation.Syntax} is not supported.", operation.Syntax.GetLocation()));
+
+    /// <summary>
     /// Writes a binary operation, in parentheses.
     /// </summary>
     /// <param name="writer">The writer.</param>
@@ -117,7 +146,7 @@ internal static class ValueText
     }
 
     /// <summary>
-    /// Writes the call of a function of the framework with two floating-point operands.
+    /// Writes the call of a function of the framework with two floating-point or <see langword="decimal"/> operands.
     /// </summary>
     /// <param name="writer">The writer.</param>
     /// <param name="operation">The operation.</param>
@@ -141,7 +170,7 @@ internal static class ValueText
     }
 
     /// <summary>
-    /// Writes the value of a compound assignment to a floating-point target.
+    /// Writes the value of a compound assignment to a floating-point or <see langword="decimal"/> target.
     /// </summary>
     /// <param name="writer">The writer.</param>
     /// <param name="kind">The kind of operator.</param>
@@ -151,10 +180,16 @@ internal static class ValueText
     /// <param name="value">Writes the right operand.</param>
     /// <exception cref="UnsupportedException">The operator is not supported.</exception>
     /// <remarks>
-    /// The new value of a compound assignment or of an increment of a float or a double: &lt;&lt;function&gt;&gt;(&lt;&lt;read&gt;&gt;, &lt;&lt;value&gt;&gt;).
+    /// The new value of a compound assignment or of an increment of a float, a double or a decimal: &lt;&lt;function&gt;&gt;(&lt;&lt;read&gt;&gt;, &lt;&lt;value&gt;&gt;).
     /// </remarks>
     public static void WriteFloatCompound(DafnyWriter writer, BinaryOperatorKind kind, ITypeSymbol type, IOperation operation, DafnyWriter read, Action<DafnyWriter> value)
     {
+        if (TypeRules.IsDecimalType(type))
+        {
+            WriteFloatFunction(writer, operation, GetDecimalFunction(kind, operation), p => p.Append(read), value);
+            return;
+        }
+
         if (!FloatArithmeticTable.TryGetValue(kind, out string? Arithmetic))
         {
             throw kind == BinaryOperatorKind.Remainder

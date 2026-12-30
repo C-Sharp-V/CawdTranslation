@@ -45,6 +45,7 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
         Equalities = new(framework, Analysis, Parts, this);
         TypeParameters = new(framework, Names, Invariants, Types);
         FloatingPoint = new(Types, Recovery, this);
+        Decimals = new(Types, Recovery, this);
         Tuples = new(Sources, Names, Types, Hoister, Conversions, Equalities, this);
         Patterns = new(Names, Members, Analysis, Hoister, Conversions, Equalities, Tuples, this);
         Guards = new(framework, Sources, Names, Hoister, Parts, Equalities);
@@ -53,7 +54,7 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
         Tasks = new(Sources, Names, Analysis, Types, Hoister, Parts, CatalogClauses, this);
         TypeOfs = new(framework, Externals, Types, Recovery, Dependencies);
         Blocks = new(Sources, Types, Hoister, Conversions, this);
-        Operators = new(Analysis, Types, Hoister, Conversions, Parts, FloatingPoint, this);
+        Operators = new(Analysis, Types, Hoister, Conversions, Parts, FloatingPoint, Decimals, this);
         Nullables = new(Types, Hoister, Defaults, Equalities, Blocks, Operators, State, this);
         SwitchExpressions = new(Analysis, Types, Hoister, Recovery, Patterns, Blocks, this);
         Sequences = new(framework, Sources, Names, Analysis, Types, Hoister, Defaults, Equalities, State, new ReadOnlyMethodRules(framework, Sources, Excluded, Names, Members, Analysis), this);
@@ -85,7 +86,7 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
         Statements = new(Sources, Names, Members, Analysis, Invariants, Types, Boxed, Hoister, Conversions, Parts, Recovery, Dependencies, State, Tuples, Patterns, Tasks, Blocks, Sequences, Arrays, Assignments, TimeLimits);
         Closures = new(Sources, Names, Members, Analysis, Types, Boxed, Hoister, Parts, Recovery, State, TypeParameters, Assignments, Statements, MutableInvariants, this);
         Lambdas = new(Sources, Names, Analysis, Types, Parts, State, ParameterLists, ArgumentLists, Closures, this);
-        Expressions = new(Names, Analysis, Invariants, Boxed, Hoister, Defaults, Conversions, Equalities, Recovery, State, FloatingPoint, Tuples, Patterns, Tasks, TypeOfs, Blocks, Operators, Nullables, SwitchExpressions, Arrays, Spans, InterpolatedStrings, Fields, Contracts, MethodCalls, Collections, Invocations, WithExpressions, ConditionalAccesses, Lambdas, TimeLimits, this);
+        Expressions = new(Names, Analysis, Invariants, Boxed, Hoister, Defaults, Conversions, Equalities, Recovery, State, FloatingPoint, Decimals, Tuples, Patterns, Tasks, TypeOfs, Blocks, Operators, Nullables, SwitchExpressions, Arrays, Spans, InterpolatedStrings, Fields, Contracts, MethodCalls, Collections, Invocations, WithExpressions, ConditionalAccesses, Lambdas, TimeLimits, this);
         MethodParts = new(Sources, Names, Analysis, Types, State, TypeParameters, Captures, Contracts, ParameterLists, Statements, MutableInvariants, Progress);
         Functions = new(Names, Conditions, Analysis, Types, State, Contracts, Guards, this);
         Dispatchers = new(Names, ParameterLists, MethodParts, Functions);
@@ -133,6 +134,7 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
     private readonly EqualityWriter Equalities;
     private readonly TypeParameterWriter TypeParameters;
     private readonly FloatingPointWriter FloatingPoint;
+    private readonly DecimalWriter Decimals;
     private readonly TupleWriter Tuples;
     private readonly PatternWriter Patterns;
     private readonly GuardWriter Guards;

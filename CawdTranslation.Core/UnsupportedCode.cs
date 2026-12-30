@@ -242,7 +242,8 @@ public enum UnsupportedCode
     FloatingPoint = 3002,
 
     /// <summary>
-    /// Not supported: <c>decimal</c>.
+    /// Not supported: an operation on <c>decimal</c> that the model doesn't support, such as <c>%</c>, or a cast between <c>decimal</c> and <c>float</c>,
+    /// <c>double</c> or an enum.
     /// </summary>
     DecimalType = 3003,
 

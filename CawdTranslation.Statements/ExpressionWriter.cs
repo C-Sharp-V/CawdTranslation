@@ -23,6 +23,7 @@ using Microsoft.CodeAnalysis.Operations;
 /// <param name="recovery">Collects the unsupported features.</param>
 /// <param name="state">The state of the translation of a body.</param>
 /// <param name="floatingPoint">Translates floating-point operators.</param>
+/// <param name="decimals">Writes the operators and the conversions of <see langword="decimal"/>.</param>
 /// <param name="tuples">Translates tuples.</param>
 /// <param name="patterns">Translates patterns.</param>
 /// <param name="tasks">Translates asynchronous code.</param>
@@ -44,7 +45,7 @@ using Microsoft.CodeAnalysis.Operations;
 /// <param name="lambdas">Translates the lambdas and the method groups converted to <c>Func</c> types.</param>
 /// <param name="timeLimits">Translates the loops with a time limit.</param>
 /// <param name="valueWriter">Writes the values of expressions.</param>
-internal sealed class ExpressionWriter(DafnyNames names, MethodAnalysis analysis, InvariantConditions invariants, BoxedVariables boxed, ValueHoister hoister, DefaultValues defaults, ConversionWriter conversions, EqualityWriter equalities, ErrorRecovery recovery, TranslationState state, FloatingPointWriter floatingPoint, TupleWriter tuples, PatternWriter patterns, TaskWriter tasks, TypeOfWriter typeOfs, HoistedBlockWriter blocks, OperatorWriter operators, NullableWriter nullables, SwitchExpressionWriter switchExpressions, ArrayWriter arrays, SpanWriter spans, InterpolatedStringWriter interpolatedStrings, FieldWriter fields, ContractWriter contracts, MethodCallWriter methodCalls, CollectionWriter collections, InvocationWriter invocations, WithWriter withExpressions, ConditionalAccessWriter conditionalAccesses, LambdaWriter lambdas, TimeLimitWriter timeLimits, IValueWriter valueWriter)
+internal sealed class ExpressionWriter(DafnyNames names, MethodAnalysis analysis, InvariantConditions invariants, BoxedVariables boxed, ValueHoister hoister, DefaultValues defaults, ConversionWriter conversions, EqualityWriter equalities, ErrorRecovery recovery, TranslationState state, FloatingPointWriter floatingPoint, DecimalWriter decimals, TupleWriter tuples, PatternWriter patterns, TaskWriter tasks, TypeOfWriter typeOfs, HoistedBlockWriter blocks, OperatorWriter operators, NullableWriter nullables, SwitchExpressionWriter switchExpressions, ArrayWriter arrays, SpanWriter spans, InterpolatedStringWriter interpolatedStrings, FieldWriter fields, ContractWriter contracts, MethodCallWriter methodCalls, CollectionWriter collections, InvocationWriter invocations, WithWriter withExpressions, ConditionalAccessWriter conditionalAccesses, LambdaWriter lambdas, TimeLimitWriter timeLimits, IValueWriter valueWriter)
 {
     /// <summary>
     /// Writes the value of an expression, in the form expected where it is used.
@@ -382,7 +383,7 @@ internal sealed class ExpressionWriter(DafnyNames names, MethodAnalysis analysis
             return;
         }
 
-        if (floatingPoint.TryWriteFloatUnary(writer, unary))
+        if (floatingPoint.TryWriteFloatUnary(writer, unary) || decimals.TryWriteDecimalUnary(writer, unary))
             return;
 
         if (unary.OperatorKind == UnaryOperatorKind.BitwiseNegation)
@@ -423,7 +424,7 @@ internal sealed class ExpressionWriter(DafnyNames names, MethodAnalysis analysis
             return;
         }
 
-        if (floatingPoint.TryWriteFloatBinary(writer, binary) || TryWriteBinaryCall(writer, binary) || operators.TryWriteBitwiseOrEnum(writer, binary))
+        if (floatingPoint.TryWriteFloatBinary(writer, binary) || decimals.TryWriteDecimalBinary(writer, binary) || TryWriteBinaryCall(writer, binary) || operators.TryWriteBitwiseOrEnum(writer, binary))
             return;
 
         WriteDafnyBinary(writer, binary);
@@ -577,6 +578,8 @@ internal sealed class ExpressionWriter(DafnyNames names, MethodAnalysis analysis
             nullables.WriteHasValue(writer, conversion.Operand, Counterpart.Of(conversion.Syntax));
         else if (Conversion.IsNumeric && TypeRules.IsFloatType(destination) && (TypeRules.IsNumericSource(source) || TypeRules.IsFloatType(source)))
             floatingPoint.WriteToFloat(writer, conversion.Operand, source, destination, Counterpart.Of(conversion.Operand.Syntax));
+        else if (Conversion.IsNumeric && TypeRules.IsDecimalType(destination) && TypeRules.IsNumericSource(source))
+            decimals.WriteToDecimal(writer, conversion.Operand, Counterpart.Of(conversion.Operand.Syntax));
         else if (Conversion.IsNumeric && TypeRules.IsNumericSource(source) && TypeRules.IsIntegerType(destination))
             conversions.WriteNumericConversion(writer, p => valueWriter.WriteValue(p, conversion.Operand), source, destination, Counterpart.Of(conversion.Operand.Syntax));
         else if (SpanWriter.IsSpanConversion(conversion))

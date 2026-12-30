@@ -100,12 +100,12 @@ internal static class OperatorRules
     /// <param name="type">The type of the operands.</param>
     /// <returns>The operator, or <see langword="null"/> if the translation is not a Dafny operator.</returns>
     /// <remarks>
-    /// Arithmetic operators apply to integer types, ordered comparisons to integer types and enums, and logical operators to bool. The implies operator applies only to bool.
+    /// Arithmetic operators apply to integer types, ordered comparisons to integer types, decimal and enums, and logical operators to bool. The implies operator applies only to bool.
     /// </remarks>
     public static string? GetDafnyOperator(BinaryOperatorKind kind, ITypeSymbol? type)
         => type is null ? null :
            TypeRules.IsIntegerType(type) && ArithmeticOperatorTable.TryGetValue(kind, out string? Arithmetic) ? Arithmetic :
-           (TypeRules.IsIntegerType(type) || type.TypeKind == TypeKind.Enum) && ComparisonOperatorTable.TryGetValue(kind, out string? Comparison) ? Comparison :
+           (TypeRules.IsIntegerType(type) || TypeRules.IsDecimalType(type) || type.TypeKind == TypeKind.Enum) && ComparisonOperatorTable.TryGetValue(kind, out string? Comparison) ? Comparison :
            type.SpecialType == SpecialType.System_Boolean && BooleanOperatorTable.TryGetValue(kind, out string? Boolean) ? Boolean :
            type.SpecialType == SpecialType.System_Boolean && IsImplies(kind) ? ImpliesOperator :
            null;

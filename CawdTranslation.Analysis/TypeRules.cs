@@ -78,6 +78,7 @@ internal static class TypeRules
         [SpecialType.System_Int64] = "int64",
         [SpecialType.System_UInt64] = "uint64",
         [SpecialType.System_Char] = "char16",
+        [SpecialType.System_Decimal] = "decimal128",
     }.ToImmutableDictionary();
 
     /// <summary>
@@ -134,6 +135,14 @@ internal static class TypeRules
         => type?.SpecialType is SpecialType.System_Single or SpecialType.System_Double;
 
     /// <summary>
+    /// Gets whether a type is <see langword="decimal"/>.
+    /// </summary>
+    /// <param name="type">The type.</param>
+    /// <returns><see langword="true"/> if the type is <see langword="decimal"/>; otherwise, <see langword="false"/>.</returns>
+    public static bool IsDecimalType(ITypeSymbol? type)
+        => type?.SpecialType == SpecialType.System_Decimal;
+
+    /// <summary>
     /// Gets the size of a floating-point type, in bits, used as a suffix in the names of the functions of the framework.
     /// </summary>
     /// <param name="type">The type.</param>
@@ -153,9 +162,9 @@ internal static class TypeRules
     /// Gets whether the values of a type are compared with the equality of Dafny.
     /// </summary>
     /// <param name="type">The type.</param>
-    /// <returns><see langword="true"/> if the type is an integer type, a floating-point type, <see langword="bool"/>, <see langword="char"/> or an enum; otherwise, <see langword="false"/>.</returns>
+    /// <returns><see langword="true"/> if the type is an integer type, a floating-point type, <see langword="decimal"/>, <see langword="bool"/>, <see langword="char"/> or an enum; otherwise, <see langword="false"/>.</returns>
     public static bool IsSimpleEquality(INamedTypeSymbol type)
-        => IsIntegerType(type) || IsFloatType(type) || type.SpecialType is SpecialType.System_Boolean or SpecialType.System_Char || type.TypeKind == TypeKind.Enum;
+        => IsIntegerType(type) || IsFloatType(type) || IsDecimalType(type) || type.SpecialType is SpecialType.System_Boolean or SpecialType.System_Char || type.TypeKind == TypeKind.Enum;
 
     /// <summary>
     /// Gets whether a type is <c>mpq_t</c> or <c>mpz_t</c> of MpfrDotNet, recognized by its documentation comment ID and the name of its assembly.

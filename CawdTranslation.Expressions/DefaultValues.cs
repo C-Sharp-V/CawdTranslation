@@ -23,7 +23,7 @@ internal sealed class DefaultValues(FrameworkDescription framework, ExternalType
     /// <param name="type">The type.</param>
     /// <returns><see langword="true"/> if the type has a default value; otherwise, <see langword="false"/>.</returns>
     public bool HasDefault(ITypeSymbol type)
-        => TypeRules.IsIntegerType(type) || TypeRules.IsFloatType(type) || type.SpecialType is SpecialType.System_Boolean or SpecialType.System_Char || type.TypeKind == TypeKind.Enum ||
+        => TypeRules.IsIntegerType(type) || TypeRules.IsFloatType(type) || TypeRules.IsDecimalType(type) || type.SpecialType is SpecialType.System_Boolean or SpecialType.System_Char || type.TypeKind == TypeKind.Enum ||
            type.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T ||
            (type is INamedTypeSymbol { IsTupleType: true } Tuple && Tuple.TupleElements.All(p => HasDefault(p.Type))) ||
            (type.IsReferenceType && type.TypeKind != TypeKind.Delegate && type is not ITypeParameterSymbol && TypeRules.CanBeNull(type)) ||
@@ -74,6 +74,7 @@ internal sealed class DefaultValues(FrameworkDescription framework, ExternalType
     private static string? GetSimpleDefault(ITypeSymbol type)
         => TypeRules.IsIntegerType(type) || type.SpecialType == SpecialType.System_Char || type.TypeKind == TypeKind.Enum ? "0" :
            TypeRules.IsFloatType(type) ? ValueText.FormatFloat(0, TypeRules.GetFloatSize(type)) :
+           TypeRules.IsDecimalType(type) ? ValueText.FormatDecimal(0) :
            type.SpecialType == SpecialType.System_Boolean ? "false" :
            null;
 

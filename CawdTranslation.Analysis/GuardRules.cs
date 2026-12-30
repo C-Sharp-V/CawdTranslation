@@ -94,14 +94,14 @@ internal static class GuardRules
     /// <param name="helperName">The name of the throw helper.</param>
     /// <returns><see langword="true"/> if the type is supported; otherwise, <see langword="false"/>.</returns>
     /// <remarks>
-    /// Integer types and char are supported by all helpers, and float and double by all but ThrowIfNegative, which throws for negative zero. The other types have no comparison with zero, and bool, enums, string and Guid have no ordered comparison.
+    /// Integer types and char are supported by all helpers, and float, double and decimal by all but ThrowIfNegative, which throws for negative zero. The other types have no comparison with zero, and bool, enums, string and Guid have no ordered comparison.
     /// </remarks>
     public static bool IsGuardOperandType(ITypeSymbol type, string helperName)
         => type is INamedTypeSymbol Named &&
            ComparisonGuardTable.TryGetValue(helperName, out (string Operator, string? Constant) Guard) &&
            (TypeRules.IsIntegerType(type) ||
             type.SpecialType == SpecialType.System_Char ||
-            (TypeRules.IsFloatType(type) && helperName != ThrowIfNegativeName) ||
+            ((TypeRules.IsFloatType(type) || TypeRules.IsDecimalType(type)) && helperName != ThrowIfNegativeName) ||
             (Guard.Constant is null && IsOperatorComparison(Named, isOrdered: Guard.Operator is not ("==" or "!="))));
 
     // Whether a type is supported only by the helpers that compare two values.
