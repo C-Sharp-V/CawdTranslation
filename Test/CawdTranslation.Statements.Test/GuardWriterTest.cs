@@ -23,6 +23,10 @@ internal class GuardWriterTest
     [TestCase("ThrowIfGreaterThanOrEqual(x, y)", "assert (x < y)")]
     [TestCase("ThrowIfLessThan(x, y)", "assert (x >= y)")]
     [TestCase("ThrowIfLessThanOrEqual(x, y)", "assert (x > y)")]
+    [TestCase("ThrowIfZero(real)", "assert FloatNotEqual(real, Literal64(0.0, 0, 0))")]
+    [TestCase("ThrowIfNegativeOrZero(single)", "assert FloatGreater(single, Literal32(0.0, 0, 0))")]
+    [TestCase("ThrowIfEqual(real, real)", "assert (real != real)")]
+    [TestCase("ThrowIfNotEqual(single, single)", "assert (single == single)")]
     public void TestComparisonGuard(string call, string expected)
     {
         string Text = WriteGuard($"System.ArgumentOutOfRangeException.{call}", out bool IsWritten);
@@ -43,7 +47,11 @@ internal class GuardWriterTest
         Assert.That(Text, Is.EqualTo(expected));
     }
 
-    [TestCase("System.ArgumentOutOfRangeException.ThrowIfNegative(real)", "The throw helper ArgumentOutOfRangeException.ThrowIfNegative is not supported with these arguments.")]
+    [TestCase("System.ArgumentOutOfRangeException.ThrowIfNegative(real)", "The throw helper ArgumentOutOfRangeException.ThrowIfNegative is not supported with these arguments. It throws for negative zero: use ThrowIfLessThan(real, 0).")]
+    [TestCase("System.ArgumentOutOfRangeException.ThrowIfNegative(true ? decimal.One : 0m)", "The throw helper ArgumentOutOfRangeException.ThrowIfNegative is not supported with these arguments.")]
+    [TestCase("System.ArgumentOutOfRangeException.ThrowIfZero(System.TimeSpan.Zero.Ticks > 0 ? 1m : 0m)", "The throw helper ArgumentOutOfRangeException.ThrowIfZero is not supported with these arguments.")]
+    [TestCase("System.ArgumentOutOfRangeException.ThrowIfGreaterThan(text, text)", "The throw helper ArgumentOutOfRangeException.ThrowIfGreaterThan is not supported with these arguments.")]
+    [TestCase("System.ArgumentOutOfRangeException.ThrowIfEqual(version, version)", "The throw helper ArgumentOutOfRangeException.ThrowIfEqual is not supported with these arguments.")]
     [TestCase("System.ArgumentNullException.ThrowIfNull(x)", "The argument x of ThrowIfNull has a type that is not supported.")]
     public void TestUnsupportedGuard(string call, string expected)
     {
@@ -86,7 +94,7 @@ internal class GuardWriterTest
             #nullable enable
             public class Foo
             {
-                public void Test(int x, int y, double real, object never, object? maybe)
+                public void Test(int x, int y, double real, float single, string text, System.Version version, object never, object? maybe)
                 {
                     {{statement}}
                 }

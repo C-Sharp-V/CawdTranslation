@@ -56,6 +56,19 @@ internal static class OperatorRules
     }.ToImmutableDictionary();
 
     /// <summary>
+    /// The names of the methods of C# that define the comparison operators of a type.
+    /// </summary>
+    public static readonly ImmutableDictionary<string, string> ComparisonMethodTable = new Dictionary<string, string>
+    {
+        ["=="] = EqualityOperatorName,
+        ["!="] = InequalityOperatorName,
+        ["<"] = "op_LessThan",
+        ["<="] = "op_LessThanOrEqual",
+        [">"] = "op_GreaterThan",
+        [">="] = "op_GreaterThanOrEqual",
+    }.ToImmutableDictionary(StringComparer.Ordinal);
+
+    /// <summary>
     /// The prefixes of the functions of the framework that compare floating-point values.
     /// </summary>
     /// <remarks>

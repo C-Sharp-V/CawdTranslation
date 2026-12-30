@@ -42,7 +42,7 @@ internal sealed class GuardWriter(FrameworkDescription framework, SourceCompilat
             return true;
         }
 
-        WriteComparisonGuard(context, invocation, X);
+        WriteComparisonGuard(context, invocation);
         return true;
     }
 
@@ -74,36 +74,104 @@ internal sealed class GuardWriter(FrameworkDescription framework, SourceCompilat
         }
     }
 
-    // assert (<<x>> <<operator>> <<y>>), where y is the second argument of the call or a constant.
-    private void WriteComparisonGuard(BodyContext context, IInvocationOperation invocation, IOperation x)
+    // assert <<condition>>, where the values are converted to the type that the helper compares, and y is the second argument of the call or zero.
+    private void WriteComparisonGuard(BodyContext context, IInvocationOperation invocation)
     {
         IMethodSymbol Method = invocation.TargetMethod;
         Counterpart CallCounterpart = Counterpart.Of(invocation.Syntax);
+        Location CallLocation = invocation.Syntax.GetLocation();
 
-        if (!GuardRules.ComparisonGuardTable.TryGetValue(Method.Name, out (string Operator, string? Constant) Guard) || !IsComparisonGuardSupported(Method, x.Type, Guard.Operator, Guard.Constant))
-            throw UnsupportedException.Create(UnsupportedCode.UnsupportedArgumentGuard, $"The throw helper {GuardRules.GetGuardClass(Method).Name}.{Method.Name} is not supported with these arguments.", invocation.Syntax.GetLocation());
+        if (!GuardRules.ComparisonGuardTable.TryGetValue(Method.Name, out (string Operator, string? Constant) Guard) || GetComparedType(Method) is not INamedTypeSymbol ComparedType)
+            throw UnsupportedException.Create(UnsupportedCode.UnsupportedArgumentGuard, GetUnsupportedComparison(invocation), CallLocation);
 
-        DafnyWriter Left = hoister.TranslateValue(context, x);
+        DafnyWriter Left = hoister.TranslateValue(context, GetArgument(invocation, 0));
         DafnyWriter Right = new();
 
         if (Guard.Constant is string Constant)
-            Right.Write(Constant, CallCounterpart);
+            Right.WriteText(TypeRules.IsFloatType(ComparedType) ? ValueText.FormatFloat(0, TypeRules.GetFloatSize(ComparedType)) : Constant, CallCounterpart);
         else
-            Right = hoister.TranslateValue(context, OperationRules.StripImplicitConversion(GetArgument(invocation, 1)));
+            Right = hoister.TranslateValue(context, GetArgument(invocation, 1));
 
-        DafnyWriter Writer = context.Writer;
+        DafnyWriter Condition = new();
 
-        Writer.WriteText("assert (", CallCounterpart);
-        Writer.Append(Left);
-        Writer.WriteText($" {Guard.Operator} ", CallCounterpart);
-        Writer.Append(Right);
-        Writer.Write(")", CallCounterpart);
+        if (TypeRules.IsFloatType(ComparedType))
+            WriteFloatComparison(Condition, ComparedType, Left, Guard.Operator, Right, isWithZero: Guard.Constant is not null, CallCounterpart, CallLocation);
+        else if (TypeRules.IsSimpleEquality(ComparedType))
+            WriteOperator(Condition, Left, Guard.Operator, Right, CallCounterpart);
+        else
+            WriteOperatorFunction(Condition, ComparedType, Left, Guard.Operator, Right, CallCounterpart, CallLocation);
+
+        context.Writer.WriteText("assert ", CallCounterpart);
+        context.Writer.Append(Condition);
     }
 
-    private static bool IsComparisonGuardSupported(IMethodSymbol method, ITypeSymbol? type, string comparison, string? constant)
+    // The type of the values that a throw helper of ArgumentOutOfRangeException compares, or null if it is not supported.
+    private static INamedTypeSymbol? GetComparedType(IMethodSymbol method)
         => AttributeRules.GetFullName(GuardRules.GetGuardClass(method)) == GuardRules.ArgumentOutOfRangeExceptionName &&
-           type is not null &&
-           GuardRules.IsGuardOperandType(type, isOrdered: comparison is not ("==" or "!=") || constant is not null);
+           method.Parameters[0].Type is INamedTypeSymbol Type &&
+           GuardRules.IsGuardOperandType(Type, method.Name)
+            ? Type
+            : null;
+
+    private static string GetUnsupportedComparison(IInvocationOperation invocation)
+    {
+        IMethodSymbol Method = invocation.TargetMethod;
+        string Message = $"The throw helper {GuardRules.GetGuardClass(Method).Name}.{Method.Name} is not supported with these arguments.";
+
+        return Method.Name == GuardRules.ThrowIfNegativeName && TypeRules.IsFloatType(Method.Parameters[0].Type)
+            ? $"{Message} It throws for negative zero: use ThrowIfLessThan({GetArgument(invocation, 0).Syntax}, 0)."
+            : Message;
+    }
+
+    private static void WriteOperator(DafnyWriter writer, DafnyWriter left, string comparison, DafnyWriter right, Counterpart counterpart)
+    {
+        writer.Write("(", counterpart);
+        writer.Append(left);
+        writer.WriteText($" {comparison} ", counterpart);
+        writer.Append(right);
+        writer.Write(")", counterpart);
+    }
+
+    // .NET compares two floating-point values with Equals and CompareTo, for which NaN is equal to itself and less than the other values, and a value with zero with the operators.
+    private void WriteFloatComparison(DafnyWriter writer, INamedTypeSymbol type, DafnyWriter left, string comparison, DafnyWriter right, bool isWithZero, Counterpart counterpart, Location location)
+    {
+        if (isWithZero)
+        {
+            writer.WriteText(comparison == "!=" ? "FloatNotEqual(" : "FloatGreater(", counterpart);
+            writer.Append(left);
+            writer.WriteText(", ", counterpart);
+            writer.Append(right);
+            writer.Write(")", counterpart);
+        }
+        else if (comparison is "==" or "!=")
+        {
+            WriteOperator(writer, left, comparison, right, counterpart);
+        }
+        else
+        {
+            IMethodSymbol CompareTo = GetFrameworkFunction(type, "CompareTo", location);
+
+            writer.Write("(", counterpart);
+            writer.Append(left);
+            writer.WriteText($".{names.GetName(IdentifierKind.Method, names.GetMethodSignature(CompareTo), CompareTo.Name, location)}(", counterpart);
+            writer.Append(right);
+            writer.WriteText($") {comparison} 0)", counterpart);
+        }
+    }
+
+    // <<#type>>.<<#operator>>(<<x>>, <<y>>), with the operator of a type of .NET that the framework declares as a function.
+    private void WriteOperatorFunction(DafnyWriter writer, INamedTypeSymbol type, DafnyWriter left, string comparison, DafnyWriter right, Counterpart counterpart, Location location)
+    {
+        IMethodSymbol Function = GetFrameworkFunction(type, OperatorRules.ComparisonMethodTable[comparison], location);
+
+        parts.WriteStaticFunctionCall(writer, type, Function, [p => p.Append(left), p => p.Append(right)], counterpart, location);
+    }
+
+    // The function of a type that compares only values of this type.
+    private IMethodSymbol GetFrameworkFunction(INamedTypeSymbol type, string name, Location location)
+        => type.GetMembers(name).OfType<IMethodSymbol>().FirstOrDefault(p => p.Parameters.All(q => q.Type.Equals(type, SymbolEqualityComparer.Default))) is IMethodSymbol Function && framework.IsFunction(Function, out _)
+            ? Function
+            : throw UnsupportedException.Create(UnsupportedCode.UnsupportedArgumentGuard, $"The throw helper needs the framework function {name} of {type.ToDisplayString()}.", location);
 
     private static IOperation GetArgument(IInvocationOperation invocation, int ordinal)
         => invocation.Arguments.First(p => p.Parameter?.Ordinal == ordinal).Value;

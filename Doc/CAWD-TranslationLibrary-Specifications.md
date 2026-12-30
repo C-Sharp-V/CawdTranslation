@@ -2858,7 +2858,7 @@ The static throw helpers of the argument exceptions check a condition on an argu
 | `ArgumentOutOfRangeException.ThrowIfLessThan(x, y)` | `x >= y` |
 | `ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(x, y)` | `x > y` |
 
-The classes of these methods are declared in the framework as exception classes, but the methods don't need to be, and the rule on symbols with no source doesn't apply to these calls. The argument *x* of `ThrowIfNull` has the type `object?`: its type before the conversion to `object` must be a class, an interface, `string`, an array, a delegate type or a nullable value type. A closure type is a trait, as a class (see the [Closures](#closures) section), and a `Func` type is a Dafny function type, whose values are never `null`, so that the translation of `ThrowIfNull` with a `Func` value is empty. If that type cannot be `null`, the translation is empty, since the condition always holds. The arguments *x* and *y* of the other methods must have an integer type or `char`, for `ThrowIfZero`, `ThrowIfNegative` and `ThrowIfNegativeOrZero` and the ordered comparisons, and a type for which `==` is supported (see the [Binary Operators](#binary-operators) section), for `ThrowIfEqual` and `ThrowIfNotEqual`. `ThrowIfNullOrWhiteSpace` requires the framework to declare `string.IsNullOrWhiteSpace` as a framework function. Other uses of these methods, and other throw helpers, are not supported.
+The classes of these methods are declared in the framework as exception classes, but the methods don't need to be, and the rule on symbols with no source doesn't apply to these calls. The argument *x* of `ThrowIfNull` has the type `object?`: its type before the conversion to `object` must be a class, an interface, `string`, an array, a delegate type or a nullable value type. A closure type is a trait, as a class (see the [Closures](#closures) section), and a `Func` type is a Dafny function type, whose values are never `null`, so that the translation of `ThrowIfNull` with a `Func` value is empty. If that type cannot be `null`, the translation is empty, since the condition always holds. The methods of `ArgumentOutOfRangeException` are specified in the [Comparison Guards](#comparison-guards) section. `ThrowIfNullOrWhiteSpace` requires the framework to declare `string.IsNullOrWhiteSpace` as a framework function. Other uses of these methods, and other throw helpers, are not supported.
 
 The calls and creations in the arguments are hoisted before the statement, and the other arguments, such as the parameter name that C# gives with `CallerArgumentExpression`, are ignored and not evaluated.
 
@@ -2866,7 +2866,7 @@ On netstandard2.0, where .NET doesn't have these methods, a compilation can decl
 + The block has no *receiver*, and its *receiverType* is `System.ArgumentNullException`, `System.ArgumentException` or `System.ArgumentOutOfRangeException`.
 + The member is a method with the name of a method of the table above for that class, and the same number of parameters as the .NET method.
 + Its last parameter has the type `string?` and the `CallerArgumentExpression` attribute.
-+ Each of its other parameters has the type of the corresponding parameter of the .NET method, `object?` for `ThrowIfNull`, or a type that the rules above accept for that argument, such as `int` for `ThrowIfNegative`, where .NET declares a type parameter.
++ Each of its other parameters has the type of the corresponding parameter of the .NET method, `object?` for `ThrowIfNull`, or a type that the [Comparison Guards](#comparison-guards) section accepts for that method, such as `int` for `ThrowIfNegative`, where .NET declares a type parameter.
 
 A call of a guard polyfill is translated as a call of the .NET method, with the same rules on the types of the arguments. The declaration of a guard polyfill is accepted and not translated, as a `GetHashCode()` method declared by a record (see the [Record Equality](#record-equality) section), and is not a dependency. The other members of its class are translated as usual, such as a private helper of the polyfill of `ArgumentOutOfRangeException` that formats a value. A member that doesn't satisfy these conditions is an ordinary extension member, and a call of it is an ordinary call.
 
@@ -2877,6 +2877,40 @@ The following is informative. Dafny then checks that the condition holds at the 
 Counterparts (see the [Token Mapping](#token-mapping) section): `assert`, the tokens of the operators and constants added by the condition, and `;`, have the call as their counterpart, and the translated arguments follow the usual rules.
 
 An `if` statement without `else` whose condition compares a parameter or a local variable with `null`, as `<<x>> is null`, `<<x>> == null` or `null == <<x>>`, and whose branch is a `throw` statement with an exception, alone or as the only statement of a block, has an empty translation if the type of *x*, as declared, cannot be `null` and is not a value type: a class, an interface, an array, a delegate or a type parameter. The condition never holds, as for `ThrowIfNull`, and Dafny would warn about a comparison with `null` that always gives the same result (see the [Binary Operators](#binary-operators) section). The exception is not evaluated.
+
+##### Comparison Guards
+
+The methods of `ArgumentOutOfRangeException` compare values of one type, *T*, which is the type argument of the method, or the type of the parameters of a guard polyfill. *x* and *y* are the arguments after their conversion to *T*, so that `ThrowIfGreaterThan(<<x>>, <<y>>)` with a `long` and an `int` compares two `long` values. The methods are supported for the following types:
+
+| *T* | `ThrowIfEqual`, `ThrowIfNotEqual` | `ThrowIfGreaterThan`, `ThrowIfGreaterThanOrEqual`, `ThrowIfLessThan`, `ThrowIfLessThanOrEqual` | `ThrowIfZero`, `ThrowIfNegativeOrZero` | `ThrowIfNegative` |
+| --- | --- | --- | --- | --- |
+| An integer type, `char` | Yes | Yes | Yes | Yes |
+| `float`, `double` | Yes | Yes | Yes | No |
+| `bool`, an enum | Yes | No | No | No |
+| `string`, `System.Guid` | Yes | No | No | No |
+| `System.TimeSpan`, `System.DateTime`, `System.DateOnly`, `System.TimeOnly` | Yes | Yes | No | No |
+| `System.Int128`, `System.UInt128`, `System.Numerics.BigInteger` | Yes | Yes | No | No |
+
+Any other combination is not supported (`UnsupportedArgumentGuard`). The type *T* must be declared by the framework, with the operator of the asserted condition.
+
+The asserted condition is that of the table of the [Argument Guards](#argument-guards) section, where the operator is translated as in an expression of C# (see the [Binary Operators](#binary-operators) section), except for `float` and `double`:
+
+| Method | Asserted condition for `float` and `double` |
+| ------ | ------------------------------------------- |
+| `ThrowIfEqual(x, y)`, `ThrowIfNotEqual(x, y)` | `!x.Equals(y)`, `x.Equals(y)`, which are translated to `!=` and `==` of Dafny |
+| `ThrowIfGreaterThan(x, y)`, `ThrowIfGreaterThanOrEqual(x, y)` | `x.CompareTo(y) <= 0`, `x.CompareTo(y) < 0` |
+| `ThrowIfLessThan(x, y)`, `ThrowIfLessThanOrEqual(x, y)` | `x.CompareTo(y) >= 0`, `x.CompareTo(y) > 0` |
+| `ThrowIfZero(x)`, `ThrowIfNegativeOrZero(x)` | `x != 0`, `x > 0` |
+
+The message of the unsupported feature for `ThrowIfNegative` with a `float` or a `double` suggests `ThrowIfLessThan(<<x>>, 0)`.
+
+The following is informative:
++ .NET compares the values with `EqualityComparer<T>.Default` and `CompareTo`, not with the operators. For the types of the first table other than `float` and `double`, both always give the same result.
++ For `float` and `double`, `Equals` and `CompareTo` consider that NaN is equal to itself and less than any other value. `ThrowIfGreaterThan(double.NaN, 1.0)` doesn't throw, although `double.NaN <= 1.0` is false.
++ `ThrowIfNegative` throws for negative zero, which the framework doesn't represent (see the [Floating Point](#floating-point) section): the condition `x >= 0` would be proved for code that throws. `ThrowIfLessThan(x, 0)` doesn't throw for negative zero, and is otherwise the same for values that are not NaN.
++ `ThrowIfNegativeOrZero` doesn't throw for a NaN without sign bit. The asserted condition is false for any NaN: such code is reported, although it doesn't throw. No code that throws is accepted.
++ `string` has no ordered comparison: `CompareTo` compares strings with the rules of the current culture.
++ `mpq_t` and `mpz_t` of MpfrDotNet, `System.Version`, records and other classes are not supported. For a class, `Equals` can be different from `==`, which compares references. An `if` statement with a `throw` statement can be used instead.
 
 #### Return Statement
 
@@ -4925,7 +4959,7 @@ The compound assignments `+=`, `-=`, `*=` and `/=`, and the increments and decre
 
 The `%` operator, and its compound assignment, are not supported (`FloatingPoint`). The operators on `float?` and `double?` are not supported (`FloatingPoint`).
 
-`Equals`, `EqualityComparer<T>.Default`, the equality of records and structures with a `float` or `double` member, and the constant patterns, such as `x is 0.5` or `x is double.NaN`, compare with Dafny's `==` on `FloatValue`, for which NaN is equal to itself, as `Equals` specifies. The relational patterns, such as `x is > 0.5`, use the comparison functions.
+`Equals`, `EqualityComparer<T>.Default`, the guards `ThrowIfEqual` and `ThrowIfNotEqual` (see the [Comparison Guards](#comparison-guards) section), the equality of records and structures with a `float` or `double` member, and the constant patterns, such as `x is 0.5` or `x is double.NaN`, compare with Dafny's `==` on `FloatValue`, for which NaN is equal to itself, as `Equals` specifies. The relational patterns, such as `x is > 0.5`, use the comparison functions.
 
 #### Floating-Point Conversions
 
