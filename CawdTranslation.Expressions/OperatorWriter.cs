@@ -40,7 +40,7 @@ internal sealed class OperatorWriter(MethodAnalysis analysis, TypeWriter types, 
             return;
         }
 
-        if (decimals.TryWriteDecimalCast(writer, conversion, Source, Destination) || floatingPoint.TryWriteFloatCast(writer, conversion, Source, Destination))
+        if (TryWriteRealCast(writer, conversion, Source, Destination))
             return;
 
         if (!TypeRules.IsCastType(Source) || !TypeRules.IsCastType(Destination))
@@ -53,6 +53,10 @@ internal sealed class OperatorWriter(MethodAnalysis analysis, TypeWriter types, 
         else
             WriteCheckedCast(writer, conversion, Destination);
     }
+
+    // Writes a cast from or to decimal, float or double.
+    private bool TryWriteRealCast(DafnyWriter writer, IConversionOperation conversion, ITypeSymbol source, ITypeSymbol destination)
+        => decimals.TryWriteDecimalCast(writer, conversion, source, destination) || floatingPoint.TryWriteFloatCast(writer, conversion, source, destination);
 
     private static UnsupportedException CreateUnsupportedCast(IConversionOperation conversion)
         => UnsupportedException.Create(UnsupportedCode.UnsupportedCast, $"The cast {conversion.Syntax} is not between integer types, char and enums.", conversion.Syntax.GetLocation());

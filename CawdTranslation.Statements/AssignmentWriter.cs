@@ -69,9 +69,7 @@ internal sealed class AssignmentWriter(SourceCompilations sources, ContractCondi
                 BodyText.EndStatement(Writer, semicolon);
                 break;
             case IInvocationOperation Invocation when LoopInvariantRules.IsLoopMethod(Invocation.TargetMethod):
-                string Subject = LoopInvariantRules.IsInvariantMethod(Invocation.TargetMethod) ? "loop invariant" : "call";
-
-                throw UnsupportedException.Create(UnsupportedCode.MisplacedLoopInvariant, $"The {Subject} {Invocation.Syntax} is not among the first statements of the body of a while, for or foreach statement, or the last statements of the body of a do statement.", Invocation.Syntax.GetLocation());
+                throw CreateMisplacedException(Invocation);
             case IInvocationOperation Invocation when GuardRules.IsArgumentGuard(Invocation.TargetMethod):
                 if (guards.WriteArgumentGuard(context, Invocation))
                     BodyText.EndStatement(Writer, semicolon);
@@ -201,6 +199,16 @@ internal sealed class AssignmentWriter(SourceCompilations sources, ContractCondi
             WriteIntegerCompound(writer, targetType, operatorType, Function, Function is null ? OperatorRules.ArithmeticOperatorTable[compound.OperatorKind] : null, read, value, OperatorCounterpart, CompoundLocation);
     }
 
+    private static UnsupportedException CreateMisplacedException(IInvocationOperation invocation)
+    {
+        string Subject = LoopInvariantRules.IsInvariantMethod(invocation.TargetMethod) ? "loop invariant" : "call";
+        string Problem = LoopInvariantRules.IsInLoop(invocation.Syntax)
+            ? "is not among the first statements of the body of a while, for or foreach statement, or the last statements of the body of a do statement"
+            : "is not in a loop";
+
+        return UnsupportedException.Create(UnsupportedCode.MisplacedLoopInvariant, $"The {Subject} {invocation.Syntax} {Problem}.", invocation.Syntax.GetLocation());
+    }
+
     // <<target>> := <<target>> + 1; or <<target>> := <<target>> - 1;, for an integer type, char or an enum.
     private void WriteIncrement(BodyContext context, IIncrementOrDecrementOperation increment, Counterpart semicolon)
     {
@@ -219,22 +227,27 @@ internal sealed class AssignmentWriter(SourceCompilations sources, ContractCondi
         DafnyWriter? Variable = targets.TranslateTarget(context, increment.Target, out DafnyWriter Prefix, out IPropertySymbol? Property);
         DafnyWriter Read = targets.ReadTarget(context, Variable, Prefix, Property, Counterpart.Of(increment.Target.Syntax), increment.Syntax.GetLocation());
         DafnyWriter NewValue = new();
-        BinaryOperatorKind Kind = increment.Kind == OperationKind.Increment ? BinaryOperatorKind.Add : BinaryOperatorKind.Subtract;
 
-        // x++ on a float, a double or a decimal is x + 1, computed by the function of the model.
-        if (TypeRules.IsFloatType(Type) || TypeRules.IsDecimalType(Type))
+        WriteIncrementedValue(NewValue, increment, Type, Read, OperatorCounterpart);
+        targets.WriteStore(context, Variable, Prefix, Property, NewValue, OperatorCounterpart, semicolon);
+    }
+
+    // <<read>> + 1 or <<read>> - 1. x++ on a float, a double or a decimal is x + 1, computed by the function of the model.
+    private static void WriteIncrementedValue(DafnyWriter writer, IIncrementOrDecrementOperation increment, ITypeSymbol type, DafnyWriter read, Counterpart operatorCounterpart)
+    {
+        bool IsIncrement = increment.Kind == OperationKind.Increment;
+
+        if (TypeRules.IsFloatType(type) || TypeRules.IsDecimalType(type))
         {
-            string One = TypeRules.IsDecimalType(Type) ? ValueText.FormatDecimal(1) : ValueText.FormatFloat(1, TypeRules.GetFloatSize(Type));
+            string One = TypeRules.IsDecimalType(type) ? ValueText.FormatDecimal(1) : ValueText.FormatFloat(1, TypeRules.GetFloatSize(type));
 
-            ValueText.WriteFloatCompound(NewValue, Kind, Type, increment, Read, p => p.WriteText(One, OperatorCounterpart));
+            ValueText.WriteFloatCompound(writer, IsIncrement ? BinaryOperatorKind.Add : BinaryOperatorKind.Subtract, type, increment, read, p => p.WriteText(One, operatorCounterpart));
         }
         else
         {
-            NewValue.Append(Read);
-            NewValue.WriteText(increment.Kind == OperationKind.Increment ? " + 1" : " - 1", OperatorCounterpart);
+            writer.Append(read);
+            writer.WriteText(IsIncrement ? " + 1" : " - 1", operatorCounterpart);
         }
-
-        targets.WriteStore(context, Variable, Prefix, Property, NewValue, OperatorCounterpart, semicolon);
     }
 
     // Only a receiver that contains a hoisted part, such as a call that can have an effect, is evaluated.

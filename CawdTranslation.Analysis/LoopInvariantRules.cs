@@ -75,6 +75,16 @@ internal static class LoopInvariantRules
         => IsInvariantMethod(method) || IsDecreasesMethod(method);
 
     /// <summary>
+    /// Gets whether a node is in a loop of the method, local function or lambda that contains it.
+    /// </summary>
+    /// <param name="node">The node.</param>
+    /// <returns><see langword="true"/> if a loop contains the node; otherwise, <see langword="false"/>.</returns>
+    public static bool IsInLoop(SyntaxNode node)
+        => node.Ancestors()
+               .TakeWhile(p => p is not (LocalFunctionStatementSyntax or AnonymousFunctionExpressionSyntax))
+               .Any(p => p is WhileStatementSyntax or ForStatementSyntax or CommonForEachStatementSyntax or DoStatementSyntax);
+
+    /// <summary>
     /// Gets whether a property is the <c>Position</c> extension property of the helper class.
     /// </summary>
     /// <param name="property">The property.</param>

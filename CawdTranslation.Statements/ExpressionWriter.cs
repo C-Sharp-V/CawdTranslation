@@ -368,8 +368,6 @@ internal sealed class ExpressionWriter(DafnyNames names, MethodAnalysis analysis
     private void WriteUnary(DafnyWriter writer, IUnaryOperation unary)
     {
         Counterpart OperatorCounterpart = OperatorRules.GetOperatorCounterpart(unary);
-        ITypeSymbol? Type = unary.Operand.Type;
-        Location UnaryLocation = unary.Syntax.GetLocation();
 
         if (unary.IsLifted)
         {
@@ -392,20 +390,21 @@ internal sealed class ExpressionWriter(DafnyNames names, MethodAnalysis analysis
             return;
         }
 
-        if (unary.OperatorKind == UnaryOperatorKind.Not && Type?.SpecialType == SpecialType.System_Boolean)
-        {
-            writer.Write("!", OperatorCounterpart);
-        }
-        else if (unary.OperatorKind == UnaryOperatorKind.Minus && Type?.SpecialType is SpecialType.System_Int32 or SpecialType.System_Int64 or SpecialType.System_IntPtr)
-        {
-            writer.Write("-", OperatorCounterpart);
-        }
-        else if (unary.OperatorKind != UnaryOperatorKind.Plus || Type is null || !TypeRules.IsIntegerType(Type))
-        {
-            throw UnsupportedException.Create(UnsupportedCode.UnsupportedOperator, $"The operator of {unary.Syntax} is not supported.", UnaryLocation);
-        }
-
+        WriteUnaryOperator(writer, unary, OperatorCounterpart);
         valueWriter.WriteValue(writer, unary.Operand);
+    }
+
+    // ! or -, or nothing for +.
+    private static void WriteUnaryOperator(DafnyWriter writer, IUnaryOperation unary, Counterpart operatorCounterpart)
+    {
+        ITypeSymbol? Type = unary.Operand.Type;
+
+        if (unary.OperatorKind == UnaryOperatorKind.Not && Type?.SpecialType == SpecialType.System_Boolean)
+            writer.Write("!", operatorCounterpart);
+        else if (unary.OperatorKind == UnaryOperatorKind.Minus && Type?.SpecialType is SpecialType.System_Int32 or SpecialType.System_Int64 or SpecialType.System_IntPtr)
+            writer.Write("-", operatorCounterpart);
+        else if (unary.OperatorKind != UnaryOperatorKind.Plus || Type is null || !TypeRules.IsIntegerType(Type))
+            throw UnsupportedException.Create(UnsupportedCode.UnsupportedOperator, $"The operator of {unary.Syntax} is not supported.", unary.Syntax.GetLocation());
     }
 
     private void WriteBinary(DafnyWriter writer, IBinaryOperation binary)
