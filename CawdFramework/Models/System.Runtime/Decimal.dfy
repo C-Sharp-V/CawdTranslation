@@ -234,19 +234,23 @@ lemma SumHasDecimals(x: real, y: real, s: int)
     assert (x - y) * DecimalPower(s) == x * DecimalPower(s) - y * DecimalPower(s);
 }
 
+// A number of decimals of x.
+lemma DecimalCount(x: decimal128) returns (t: int)
+    ensures 0 <= t <= 28 && HasDecimals(x as real, t) && RealAbs(x as real) * DecimalPower(t) < DecimalLimit
+{
+    assert IsDecimal(x as real);
+    reveal IsDecimal();
+    t :| 0 <= t <= 28 && HasDecimals(x as real, t) && RealAbs(x as real) * DecimalPower(t) < DecimalLimit;
+}
+
 // x = m / 10^s, with the integer m.
 lemma DecimalParts(x: decimal128) returns (m: int, s: int)
     ensures 0 <= s <= 28 && x as real * DecimalPower(s) == m as real
     ensures -79228162514264337593543950336 < m < 79228162514264337593543950336
 {
-    var v := x as real;
-
-    assert IsDecimal(v);
-    reveal IsDecimal();
-    reveal HasDecimals();
-    s :| 0 <= s <= 28 && HasDecimals(v, s) && RealAbs(v) * DecimalPower(s) < DecimalLimit;
-    m := (v * DecimalPower(s)).Floor;
-    AbsOfProduct(v, DecimalPower(s));
+    s := DecimalCount(x);
+    m := ScaledInteger(x as real, s);
+    AbsOfProduct(x as real, DecimalPower(s));
     assert RealAbs(m as real) < DecimalLimit;
 }
 
@@ -580,11 +584,82 @@ lemma OneMoreDecimal(x: real, s: int)
 
     DecimalPowerStep(s);
     TenTimes(x, DecimalPower(s), DecimalPower(s + 1), m);
-    IntegerIsIntegral(10 * m);
+    IntegerHasDecimals(x, s + 1, 10 * m);
+}
+
+lemma IntegerHasDecimals(x: real, s: int, m: int)
+    requires 0 <= s <= 28 && x * DecimalPower(s) == m as real
+    ensures HasDecimals(x, s)
+{
+    IntegerIsIntegral(m);
+    assert IsIntegral(x * DecimalPower(s));
     reveal HasDecimals();
 }
 
-// The value rounded to s decimals is a decimal: either x is unchanged, or it has more than s decimals, and loses at least a digit.
+// n / 10^s has at most s decimals.
+lemma QuotientHasDecimals(n: int, s: int)
+    requires 0 <= s <= 28
+    ensures n as real / DecimalPower(s) * DecimalPower(s) == n as real
+    ensures HasDecimals(n as real / DecimalPower(s), s)
+{
+    DivideThenMultiply(n as real, DecimalPower(s));
+    IntegerHasDecimals(n as real / DecimalPower(s), s, n);
+}
+
+lemma DivideThenMultiply(a: real, p: real)
+    requires p >= 1.0
+    ensures a / p * p == a
+{
+}
+
+// A decimal with more than s decimals has a digit after them, so that its first digits are at most a tenth of the limit.
+lemma FirstDigitsAreBounded(x: decimal128, s: int)
+    requires 0 <= s <= 28 && !HasDecimals(x as real, s)
+    ensures RealAbs(x as real) * DecimalPower(s) <= DecimalLimit / 10.0
+{
+    var t := DecimalCount(x);
+
+    if t <= s {
+        MoreDecimals(x as real, t, s);
+    }
+
+    DecimalPowerIsMonotonic(s, t);
+    ScaledBound(RealAbs(x as real), DecimalPower(s), DecimalPower(t));
+}
+
+// If x has at most s decimals, the rounded value is x.
+lemma RoundedIsSame(x: decimal128, s: int, n: int)
+    requires 0 <= s <= 28 && HasDecimals(x as real, s)
+    requires IsIntegral(x as real * DecimalPower(s)) ==> n as real == x as real * DecimalPower(s)
+    ensures n as real / DecimalPower(s) == x as real
+{
+    ScaledIsIntegral(x as real, s);
+    QuotientHasDecimals(n, s);
+    SameFactor(n as real / DecimalPower(s), x as real, DecimalPower(s));
+}
+
+lemma ScaledIsIntegral(x: real, s: int)
+    requires 0 <= s <= 28 && HasDecimals(x, s)
+    ensures IsIntegral(x * DecimalPower(s))
+{
+    reveal HasDecimals();
+}
+
+// If x has more than s decimals, the rounded value is a decimal, because x loses at least a digit.
+lemma RoundedIsDecimal(x: decimal128, s: int, n: int)
+    requires 0 <= s <= 28 && !HasDecimals(x as real, s)
+    requires x as real * DecimalPower(s) - 0.5 <= n as real <= x as real * DecimalPower(s) + 0.5
+    ensures IsDecimal(n as real / DecimalPower(s)) && RealAbs(n as real / DecimalPower(s)) <= DecimalLimit - 1.0
+{
+    FirstDigitsAreBounded(x, s);
+    AbsOfProduct(x as real, DecimalPower(s));
+    assert RealAbs(n as real) <= DecimalLimit / 10.0 + 0.5;
+    QuotientHasDecimals(n, s);
+    AbsOfProduct(n as real / DecimalPower(s), DecimalPower(s));
+    FitsDecimal(n as real / DecimalPower(s), s);
+}
+
+// The value rounded to s decimals is a decimal: either x is unchanged, or it has more than s decimals.
 lemma RoundedToDecimals(x: decimal128, s: int, n: int)
     requires 0 <= s <= 28
     requires x as real * DecimalPower(s) - 0.5 <= n as real <= x as real * DecimalPower(s) + 0.5
@@ -592,35 +667,12 @@ lemma RoundedToDecimals(x: decimal128, s: int, n: int)
     ensures IsDecimal(n as real / DecimalPower(s)) && RealAbs(n as real / DecimalPower(s)) <= DecimalLimit - 1.0 && HasDecimals(n as real / DecimalPower(s), s)
     ensures HasDecimals(x as real, s) <==> n as real / DecimalPower(s) == x as real
 {
-    var v := x as real;
-    var p := DecimalPower(s);
-    var r := n as real / p;
+    QuotientHasDecimals(n, s);
 
-    assert r * p == n as real;
-    IntegerIsIntegral(n);
-    assert HasDecimals(r, s) by { reveal HasDecimals(); }
-
-    if HasDecimals(v, s) {
-        assert IsIntegral(v * p) by { reveal HasDecimals(); }
-        assert r * p == v * p;
-        SameFactor(r, v, p);
+    if HasDecimals(x as real, s) {
+        RoundedIsSame(x, s, n);
     } else {
-        var m, t := DecimalParts(x);
-
-        assert HasDecimals(v, t) by { reveal HasDecimals(); IntegerIsIntegral(m); }
-
-        if t <= s {
-            MoreDecimals(v, t, s);
-        }
-
-        DecimalPowerIsMonotonic(s, t);
-        AbsOfProduct(v, p);
-        AbsOfProduct(v, DecimalPower(t));
-        ScaledBound(RealAbs(v), p, DecimalPower(t));
-        assert RealAbs(v * p) <= DecimalLimit / 10.0;
-        assert RealAbs(n as real) <= RealAbs(v * p) + 0.5;
-        AbsOfProduct(r, p);
-        FitsDecimal(r, s);
+        RoundedIsDecimal(x, s, n);
     }
 }
 
