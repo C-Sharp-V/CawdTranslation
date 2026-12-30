@@ -654,7 +654,7 @@ public enum UnsupportedCode
     UnsupportedUnverifiedMember = 6010,
 
     /// <summary>
-    /// Not supported: a call of <c>Loop.Invariant</c> that is not among the first statements of the body of a <see langword="while"/>, <see langword="for"/> or <see langword="foreach"/> statement or the last statements of the body of a <see langword="do"/> statement, or in a body that is not a block.
+    /// Not supported: a call of <c>Loop.Invariant</c> or <c>Loop.Decreases</c> that is not among the first statements of the body of a <see langword="while"/>, <see langword="for"/> or <see langword="foreach"/> statement or the last statements of the body of a <see langword="do"/> statement, or in a body that is not a block.
     /// </summary>
     MisplacedLoopInvariant = 6011,
 
@@ -669,7 +669,7 @@ public enum UnsupportedCode
     UnsupportedLoopPositionReceiver = 6013,
 
     /// <summary>
-    /// Not supported: a loop invariant that uses a local variable that is not in scope at the head of the loop, such as the iteration variable of the <see langword="foreach"/> statement.
+    /// Not supported: a loop invariant, or a value of <c>Loop.Decreases</c>, that uses a local variable that is not in scope at the head of the loop, such as the iteration variable of the <see langword="foreach"/> statement.
     /// </summary>
     LoopInvariantOutOfScope = 6014,
 
@@ -677,4 +677,9 @@ public enum UnsupportedCode
     /// Not supported: an assignment, in code that is not translated, of the state read by an invariant over mutable state.
     /// </summary>
     UncheckedInvariantWrite = 6015,
+
+    /// <summary>
+    /// Not supported: a second call of <c>Loop.Decreases</c> in the same loop, a call in a <see langword="foreach"/> statement, a call with an array as its second argument, or a value whose type is not an integer type.
+    /// </summary>
+    UnsupportedLoopTermination = 6016,
 }

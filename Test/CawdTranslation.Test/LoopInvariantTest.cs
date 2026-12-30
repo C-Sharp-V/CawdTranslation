@@ -70,6 +70,75 @@ internal class LoopInvariantTest
     }
 
     [Test]
+    [TestCase("Loop.Decreases(n - i);", "({n} - {i})")]
+    [TestCase("Loop.Decreases((long)n - i);", "(({n} as int64) - ({i} as int64))")]
+    [TestCase("Loop.Decreases(n, i, n - i);", "{n}, {i}, ({n} - {i})")]
+    [TestCase("Loop.Decreases(nextValues: i, value: n);", "{n}, {i}")]
+    public void TestDecreases(string call, string clause)
+    {
+        string Body = $"int i = 0; while (i < n) {{ Loop.Invariant(i >= 0); {call} i = i + 1; }}";
+
+        Assert.That(TranslateRun(Body), Is.EqualTo(Lines(
+            "var {i}: int32 := 0;",
+            "while ({i} < {n})",
+            "    invariant ({i} >= 0)",
+            $"    decreases {clause}",
+            "{",
+            "    {i} := ({i} + 1);",
+            "}")));
+    }
+
+    [Test]
+    [TestCase("Loop.Decreases(n - i); Loop.Invariant(i >= 0); Loop.Invariant(i <= n);")]
+    [TestCase("Loop.Invariant(i >= 0); Loop.Decreases(n - i); Loop.Invariant(i <= n);")]
+    [TestCase("Loop.Invariant(i >= 0); Loop.Invariant(i <= n); Loop.Decreases(n - i);")]
+    public void TestDecreasesOrder(string calls)
+    {
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(TranslateRun($"for (int i = 0; i < n; i++) {{ {calls} }}"), Is.EqualTo(Lines(
+            "{",
+            "    var {i}: int32 := 0;",
+            "    while ({i} < {n})",
+            "        invariant ({i} >= 0)",
+            "        invariant ({i} <= {n})",
+            "        decreases ({n} - {i})",
+            "    {",
+            "        {i} := {i} + 1;",
+            "    }",
+            "}")));
+        Assert.That(TranslateRun($"int i = 0; do {{ i = i + 1; {calls} }} while (i < n);"), Is.EqualTo(Lines(
+            "var {i}: int32 := 0;",
+            "label dw_1:",
+            "{",
+            "    label dc_1:",
+            "    {",
+            "        {i} := ({i} + 1);",
+            "    }",
+            "    while ({i} < {n})",
+            "        invariant ({i} >= 0)",
+            "        invariant ({i} <= {n})",
+            "        decreases ({n} - {i})",
+            "    {",
+            "        {i} := ({i} + 1);",
+            "    }",
+            "}")));
+    }
+
+    [Test]
+    public void TestDecreasesAlone()
+    {
+        const string Body = "int i = n; while (i > 0) { Loop.Decreases(i); i = i - 1; }";
+
+        Assert.That(TranslateRun(Body), Is.EqualTo(Lines(
+            "var {i}: int32 := {n};",
+            "while ({i} > 0)",
+            "    decreases {i}",
+            "{",
+            "    {i} := ({i} - 1);",
+            "}")));
+    }
+
+    [Test]
     public void TestForeachPosition()
     {
         const string Body = "int c = 0; foreach (int v in values) { Loop.Invariant(c <= values.Position); } foreach (int w in list) { Loop.Invariant(list.Position >= 0); } foreach (char x in text) { Loop.Invariant(text.Position >= 0); }";
@@ -244,6 +313,18 @@ internal class LoopInvariantTest
     [TestCase("int i = 0; do { int k = i; i = i + 1; Loop.Invariant(k >= 0); } while (i < n);", UnsupportedCode.LoopInvariantOutOfScope, "The loop invariant k >= 0 uses the variable k, which is declared in the loop.")]
     [TestCase("List<int>? l = list; while (l is List<int> s) { Loop.Invariant(s != null); l = null; }", UnsupportedCode.LoopInvariantOutOfScope, "The loop invariant s != null uses the variable s, which is declared in the loop.")]
     [TestCase("int i = 0; while (i < n) { Loop.Invariant(Check(i)); i = i + 1; }", UnsupportedCode.ConditionNeedsHoisting, "The condition Check(i) of the loop invariant calls My.Shape.Check(int), which is not a pure method: its body is not an expression or a return statement, which only argument guards can precede.")]
+    [TestCase("int i = 0; while (i < n) { i = i + 1; Loop.Decreases(n - i); }", UnsupportedCode.MisplacedLoopInvariant, "The call Loop.Decreases(n - i) is not among the first statements of the body of a while, for or foreach statement, or the last statements of the body of a do statement.")]
+    [TestCase("int i = 0; do { Loop.Decreases(n - i); i = i + 1; } while (i < n);", UnsupportedCode.MisplacedLoopInvariant, "The call Loop.Decreases(n - i) is not among the first statements of the body of a while, for or foreach statement, or the last statements of the body of a do statement.")]
+    [TestCase("while (n > 0) Loop.Decreases(n);", UnsupportedCode.MisplacedLoopInvariant, "The call Loop.Decreases(n) is not among the first statements of the body of a while, for or foreach statement, or the last statements of the body of a do statement.")]
+    [TestCase("Loop.Decreases(n);", UnsupportedCode.MisplacedLoopInvariant, "The call Loop.Decreases(n) is not among the first statements of the body of a while, for or foreach statement, or the last statements of the body of a do statement.")]
+    [TestCase("while (n > 0) { Loop.Decreases(n); Loop.Invariant(n > 0); Loop.Decreases(n + 1); n = n - 1; }", UnsupportedCode.UnsupportedLoopTermination, "The call Loop.Decreases(n + 1) is the second call of Loop.Decreases in the same loop.")]
+    [TestCase("int i = 0; do { i = i + 1; Loop.Decreases(n); Loop.Decreases(n - i); } while (i < n);", UnsupportedCode.UnsupportedLoopTermination, "The call Loop.Decreases(n - i) is the second call of Loop.Decreases in the same loop.")]
+    [TestCase("foreach (int v in values) { Loop.Decreases(n); }", UnsupportedCode.UnsupportedLoopTermination, "The call Loop.Decreases(n) is in a foreach statement, which always ends.")]
+    [TestCase("long[] m = new long[1]; while (n > 0) { Loop.Decreases(n, m); n = n - 1; }", UnsupportedCode.UnsupportedLoopTermination, "The argument m of Loop.Decreases is an array.")]
+    [TestCase("char c = 'a'; while (n > 0) { Loop.Decreases(n, c); n = n - 1; }", UnsupportedCode.UnsupportedLoopTermination, "The type of the value c of Loop.Decreases is not an integer type.")]
+    [TestCase("foreach (int v in values) { while (n > 0) { Loop.Decreases(values.Position); n = n - 1; } }", UnsupportedCode.MisplacedLoopPosition, "The loop position values.Position is not in the condition of a loop invariant.")]
+    [TestCase("int i = 0; do { int k = n - i; i = i + 1; Loop.Decreases(k); } while (i < n);", UnsupportedCode.LoopInvariantOutOfScope, "The value k of Loop.Decreases uses the variable k, which is declared in the loop.")]
+    [TestCase("while (n > 0) { Loop.Decreases(Check(n) ? 1 : 0); n = n - 1; }", UnsupportedCode.ConditionNeedsHoisting, "The value Check(n) ? 1 : 0 of Loop.Decreases calls My.Shape.Check(int), which is not a pure method: its body is not an expression or a return statement, which only argument guards can precede.")]
     public void TestUnsupported(string body, UnsupportedCode code, string detail)
         => Assert.That(Translate(Source(body), LoopHelper.Source).UnsupportedFeature.Message, Is.EqualTo($"{Unsupported.GetIdentifier(code)}: {detail}"));
 

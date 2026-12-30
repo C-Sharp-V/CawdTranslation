@@ -9,7 +9,7 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 /// <summary>
-/// Recognizes the invariant calls and the position reads of the helper class of the C-Sharp-V.LoopInvariant package (see the Loop Invariants section of the specification).
+/// Recognizes the invariant calls, the decreases calls and the position reads of the helper class of the C-Sharp-V.LoopInvariant package (see the Loop Invariants section of the specification).
 /// </summary>
 internal static class LoopInvariantRules
 {
@@ -27,6 +27,11 @@ internal static class LoopInvariantRules
     /// The name of the method that states an invariant.
     /// </summary>
     public const string InvariantName = "Invariant";
+
+    /// <summary>
+    /// The name of the method that states why a loop ends.
+    /// </summary>
+    public const string DecreasesName = "Decreases";
 
     /// <summary>
     /// The name of the extension property that gives the position in a loop.
@@ -54,6 +59,22 @@ internal static class LoopInvariantRules
         => method is { Name: InvariantName, IsStatic: true, ReturnsVoid: true, Parameters: [{ Type.SpecialType: SpecialType.System_Boolean }] } && IsLoopClass(method.ContainingType);
 
     /// <summary>
+    /// Gets whether a method is the <c>Decreases</c> method of the helper class.
+    /// </summary>
+    /// <param name="method">The method.</param>
+    /// <returns><see langword="true"/> if the method states why a loop ends; otherwise, <see langword="false"/>.</returns>
+    public static bool IsDecreasesMethod(IMethodSymbol method)
+        => method is { Name: DecreasesName, IsStatic: true, ReturnsVoid: true, Parameters: [{ Type.SpecialType: SpecialType.System_Int64 }, { IsParams: true, Type: IArrayTypeSymbol { ElementType.SpecialType: SpecialType.System_Int64 } }] } && IsLoopClass(method.ContainingType);
+
+    /// <summary>
+    /// Gets whether a method is one of the methods of the helper class.
+    /// </summary>
+    /// <param name="method">The method.</param>
+    /// <returns><see langword="true"/> if the method states a loop invariant or why a loop ends; otherwise, <see langword="false"/>.</returns>
+    public static bool IsLoopMethod(IMethodSymbol method)
+        => IsInvariantMethod(method) || IsDecreasesMethod(method);
+
+    /// <summary>
     /// Gets whether a property is the <c>Position</c> extension property of the helper class.
     /// </summary>
     /// <param name="property">The property.</param>
@@ -62,24 +83,27 @@ internal static class LoopInvariantRules
         => property is { Name: PositionName, IsStatic: false, Type.SpecialType: SpecialType.System_Int32, ContainingType: { IsExtension: true } Block } && IsLoopClass(Block.ContainingType);
 
     /// <summary>
-    /// Gets whether a statement is an invariant call, and its invocation, which has the condition as its only argument.
+    /// Gets whether a statement is an invariant call or a decreases call, and its invocation.
     /// </summary>
     /// <param name="model">The semantic model of the statement.</param>
     /// <param name="statement">The statement.</param>
     /// <param name="invocation">The invocation of the call.</param>
-    /// <returns><see langword="true"/> if the statement is an invariant call; otherwise, <see langword="false"/>.</returns>
-    public static bool IsInvariantCall(SemanticModel model, StatementSyntax statement, [NotNullWhen(true)] out InvocationExpressionSyntax? invocation)
+    /// <param name="isDecreases">Whether the statement is a decreases call.</param>
+    /// <returns><see langword="true"/> if the statement is an invariant call or a decreases call; otherwise, <see langword="false"/>.</returns>
+    public static bool IsLoopCall(SemanticModel model, StatementSyntax statement, [NotNullWhen(true)] out InvocationExpressionSyntax? invocation, out bool isDecreases)
     {
         invocation = null;
+        isDecreases = false;
 
-        if (statement is not ExpressionStatementSyntax { Expression: InvocationExpressionSyntax { ArgumentList.Arguments.Count: 1 } Invocation } ||
+        if (statement is not ExpressionStatementSyntax { Expression: InvocationExpressionSyntax Invocation } ||
             model.GetSymbolInfo(Invocation).Symbol is not IMethodSymbol Method ||
-            !IsInvariantMethod(Method))
+            !IsLoopMethod(Method))
         {
             return false;
         }
 
         invocation = Invocation;
+        isDecreases = IsDecreasesMethod(Method);
         return true;
     }
 

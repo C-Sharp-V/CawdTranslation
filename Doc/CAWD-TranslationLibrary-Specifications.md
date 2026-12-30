@@ -2947,7 +2947,7 @@ while <<condition>>
 
 If the loop has invariants, the `while` statement has `invariant` clauses (see the [Loop Invariants](#loop-invariants) section).
 
-The translation has no `decreases` clause. Dafny attempts to guess one, and reports an error if it cannot prove that the loop terminates. This is intended, since the detection of infinite loops is one of the purposes of the toolchain. As a consequence, a loop meant to run forever, such as `while (true)` with a `break`, is reported as an error. The exception is a loop that ends when a stopwatch reaches a limit (see the [Loops With a Time Limit](#loops-with-a-time-limit) section).
+The translation has no `decreases` clause, unless the loop has a call of `Loop.Decreases` (see the [Loop Termination](#loop-termination) section). Dafny attempts to guess one, and reports an error if it cannot prove that the loop terminates. This is intended, since the detection of infinite loops is one of the purposes of the toolchain. As a consequence, a loop meant to run forever, such as `while (true)` with a `break`, is reported as an error. Another exception is a loop that ends when a stopwatch reaches a limit (see the [Loops With a Time Limit](#loops-with-a-time-limit) section).
 
 #### For Statement
 
@@ -3227,6 +3227,11 @@ internal static class Loop
     {
     }
 
+    [Conditional("CSHARPV_NEVER_DEFINED")]
+    public static void Decreases(long value, params long[] nextValues)
+    {
+    }
+
     extension<T>(IReadOnlyCollection<T> source)
     {
         public int Position => throw new InvalidOperationException("Position is defined only in loop invariants.");
@@ -3248,12 +3253,12 @@ The class is recognized from the semantic model, by all of the following, and no
 + It is a static class, not nested in another type, whose full name is `CSharpV.Contracts.Loop`.
 + It has the attribute `System.CodeDom.Compiler.GeneratedCodeAttribute`, whose first argument is `"C-Sharp-V.LoopInvariant"`. The second argument, the version of the generator, is ignored.
 
-An *invariant call* is a call of its static method `Invariant`, with one parameter of type `bool`, that returns `void`. A *position read* is a read of the extension property `Position`, of type `int`, of one of its extension blocks (see the [Extension Blocks](#extension-blocks) section). A class that doesn't satisfy these rules, such as a class named `Loop` declared by the user without the attribute, is translated as any other class, and so are the calls of its methods.
+An *invariant call* is a call of its static method `Invariant`, with one parameter of type `bool`, that returns `void`. A *decreases call* is a call of its static method `Decreases`, with the parameters above, that returns `void` (see the [Loop Termination](#loop-termination) section). A *position read* is a read of the extension property `Position`, of type `int`, of one of its extension blocks (see the [Extension Blocks](#extension-blocks) section). A class that doesn't satisfy these rules, such as a class named `Loop` declared by the user without the attribute, is translated as any other class, and so are the calls of its methods.
 
-The generated syntax tree of the class is not translated (see the [Generated Code](#generated-code) section). The invariant calls and the position reads are translated as specified in this section, not as uses of generated members, and the class gives no declaration.
+The generated syntax tree of the class is not translated (see the [Generated Code](#generated-code) section). The invariant calls, the decreases calls and the position reads are translated as specified in this section, not as uses of generated members, and the class gives no declaration.
 
 The following is informative:
-+ The `Conditional` attribute names a symbol that is never defined: the compiler removes the invariant calls, including the evaluation of their condition, so that an invariant has no cost at runtime and `Position` is never evaluated. The calls remain in the syntax tree and in the semantic model.
++ The `Conditional` attribute names a symbol that is never defined: the compiler removes the invariant calls and the decreases calls, including the evaluation of their arguments, so that they have no cost at runtime and `Position` is never evaluated. The calls remain in the syntax tree and in the semantic model.
 + C# binds a position read only on a value of a type that converts to one of the receivers: arrays, `ReadOnlySpan<T>` and `Span<T>` bind to the `ReadOnlySpan<T>` block, `string` to its own block, and the framework collections to the `IReadOnlyCollection<T>` block. A sequence parameter, of type `IEnumerable<T>`, has no `Position`. If the type of a value has its own member named `Position`, C# binds to that member, which is not a position read.
 + The property is named `Position` rather than `Index`: C# would report a read of `Index` as ambiguous (CS9339) with the extension method `System.Linq.Enumerable.Index` of .NET 9 in a file that imports `System.Linq` in the same scope as `CSharpV.Contracts`.
 
@@ -3262,6 +3267,8 @@ The following is informative:
 The invariant calls of a loop are expression statements of its body, which must be a block:
 + For a `while`, `for` or `foreach` statement, the invariant calls that are the first statements of the block.
 + For a `do` statement, the invariant calls that are the last statements of the block.
+
+A decreases call can be among them, at any place: before, between or after the invariant calls. Below, *body* is also translated without it.
 
 An invariant call that is not one of the invariant calls of a loop is not supported (`MisplacedLoopInvariant`): a call after another statement of the body of a `while`, `for` or `foreach` statement, a call followed by another statement in the body of a `do` statement, a call that is the body of a loop without a block, and a call anywhere else, such as in a block nested in the body or outside a loop.
 
@@ -3296,6 +3303,41 @@ The following is informative:
 + For a `do` statement, Dafny checks the invariants after the first copy of *body*, so that an invariant doesn't need to hold before the first iteration.
 + If the condition of the loop contains hoisted calls, their statements are written before the loop and at the end of the body (see the [Loop Conditions](#loop-conditions) section), and the invariants are checked after them: an invariant must hold in the state that these calls leave.
 + Dafny doesn't check the invariants at a `break` statement. A `continue` statement goes to the head of the loop, where Dafny checks them.
+
+##### Loop Termination
+
+A decreases call states why a loop ends, when Dafny cannot guess it:
+
+```text
+Loop.Decreases(<<value1>>, ..., <<valueN>>);
+```
+
+The decreases call of a loop is the one that is among its invariant calls, or in their place if the loop has none (see the [Placement of Invariants](#placement-of-invariants) section). A decreases call anywhere else is not supported (`MisplacedLoopInvariant`). The following is not supported either (`UnsupportedLoopTermination`):
++ A second decreases call of the same loop.
++ A decreases call of a `foreach` statement, which always ends.
++ A decreases call whose second argument is an array, rather than the values themselves.
++ A decreases call with a value whose type is not an integer type, such as `char`, or a type that has its own conversion to `long`.
+
+The `while` statement of the translation of the loop has the following clause, after its `invariant` clauses:
+
+```text
+decreases <<value1>>, ..., <<valueN>>
+```
+
+Each *value* is the argument of the call, before its implicit conversion to `long`: its type is an integer type that C# converts to `long`. It is translated as the condition of an invariant, with the same rules on what it can contain and on the variables that it can use (see the [Conditions of Invariants](#conditions-of-invariants) section, `ConditionNeedsHoisting` and `LoopInvariantOutOfScope`), except that it cannot contain a position read (`MisplacedLoopPosition`).
+
+The elapsed checks of a loop that has a decreases call are translated as any other expression, and the clause above is the only `decreases` clause of the loop (see the [Loops With a Time Limit](#loops-with-a-time-limit) section).
+
+The following is informative:
++ Dafny evaluates the values each time the condition of the loop is evaluated, as the invariants. With one value, it checks, for each iteration after which the condition is evaluated again, that the value was at least 0 at the start of the iteration, and is lower at its end. The value can be negative after the last iteration.
++ With several values, Dafny compares them in order: the first value that changes must decrease and satisfy the rule above, and those after it can have any value. In a loop where `j` starts again each time `i` decreases, `Loop.Decreases(i, j)` is proved, and `Loop.Decreases(i + j)` is not.
++ Nothing is checked for an iteration that ends with a `break` statement. A `continue` statement goes to the evaluation of the condition, where the values are checked. For a `for` statement, they are checked after *incrementors*.
++ For a `do` statement, the clause applies from the second iteration, since the first one is the first copy of *body*.
++ An operation on `int` values that can overflow is reported as an error, as in an invariant. A conversion of an operand avoids it: `(long)left + right`.
++ If the condition of the loop contains hoisted calls (see the [Loop Conditions](#loop-conditions) section), Dafny doesn't know in the body that the condition was true, so that the condition gives no lower bound. The loop can be written with the condition in the body: `while (true) { Loop.Decreases(i); if (i <= 0 || watch.Elapsed >= limit) break; ... }`.
++ `double` is not supported: a value that is halved in each iteration decreases, but never reaches 0.
+
+Counterparts (see the [Token Mapping](#token-mapping) section): `decreases` and the commas have the call as their counterpart, and each *value* follows the usual rules. Dafny reports a value that doesn't decrease, or that has no lower bound, on the value or on the call.
 
 ##### Loop Position
 
@@ -3409,6 +3451,7 @@ An *elapsed check* is an expression of type `bool` that compares `<<watch>>.Elap
 + The call of a method whose body is only the comparison, with `!` operators or not, as an expression body or a `return` statement. The method has a source in the compilations of the list, is not virtual, abstract, an override, generated or unverified, and has no argument guard before the `return` statement. In the comparison, *watch* is a parameter, or `<<parameter>> ?? throw <<exception>>`, and the limit is a parameter, or a limit without parameter, local variable or `this`. The *watch* and the *limit* of the check are the arguments, or the receiver of a member of an extension block. The call is translated as any other call.
 
 An elapsed check applies to a `while`, `do` or `for` statement if all of the following are true. Otherwise, the loop is translated as if the check were any other expression.
++ The loop has no decreases call (see the [Loop Termination](#loop-termination) section).
 + *watch* is a local variable declared before the loop statement, in the same method, local function or lambda, with the initializer `Stopwatch.StartNew()`. In the whole member, the variable is used only to read a property of the stopwatch, or as the *watch* of an elapsed check that is a call, and is not captured by a local function or a lambda. No code can then stop, restart or replace the stopwatch.
 + *limit* doesn't change during the loop. It is one of:
   * A constant, or a default value.
@@ -5328,7 +5371,7 @@ This section is informative only. It lists the unsupported features of the table
 | Value | Name | Feature | Section |
 | ----- | ---- | ------- | ------- |
 | 6001 | `InvalidContractTag` | A contract tag that is malformed, on a member that doesn't support it, with an `accessor` attribute that is not valid, or whose condition is not valid, or an `<invariant>` tag that the analyzer reports | [Contracts](#contracts), [Invariants](#invariants) |
-| 6002 | `ConditionNeedsHoisting` | A condition of a contract or of a loop invariant that contains a call, a creation or a pattern variable | [Conditions](#conditions), [Conditions of Invariants](#conditions-of-invariants) |
+| 6002 | `ConditionNeedsHoisting` | A condition of a contract or of a loop invariant, or a value of `Loop.Decreases`, that contains a call, a creation or a pattern variable | [Conditions](#conditions), [Conditions of Invariants](#conditions-of-invariants) |
 | 6003 | `AsynchronousCode` | A task type in a position other than a return type or a task variable, an expression of a task type that is not a task expression, an `async` method or local function that returns `void`, an `async` lambda, `await foreach`, an asynchronous iterator, or an `await` whose operand is not supported | [Asynchronous Code](#asynchronous-code) |
 | 6004 | `SharedState` | A `volatile` field or a method of `System.Threading.Interlocked` | [Shared State Between Threads](#shared-state-between-threads) |
 | 6005 | `BypassedAccessorPreconditionWithThis` | A precondition that uses `this` on an `init` accessor, or on a `set` accessor bypassed by an assignment of the backing field | [Assignments That Bypass Accessors](#assignments-that-bypass-accessors) |
@@ -5337,8 +5380,9 @@ This section is informative only. It lists the unsupported features of the table
 | 6008 | `UnsupportedNotNullMember` | A member named by `MemberNotNull` or `MemberNotNullWhen` that is not a field or a property whose `get` accessor is a pure getter | [Nullable Analysis Attributes](#nullable-analysis-attributes) |
 | 6009 | `OldValueInConstructor` | An old value in a postcondition of a constructor whose operand reads mutable state or uses `this` | [Contracts of Constructors](#contracts-of-constructors) |
 | 6010 | `UnsupportedUnverifiedMember` | An `<unverified>` tag on a field, a constructor, an operator, a conversion or an event of a type that is not unverified, or on a member of a type that has invariants | [Unverified Code](#unverified-code) |
-| 6011 | `MisplacedLoopInvariant` | A call of `Loop.Invariant` that is not among the first statements of the body of a `while`, `for` or `foreach` statement or the last statements of the body of a `do` statement, or in a body that is not a block | [Placement of Invariants](#placement-of-invariants) |
+| 6011 | `MisplacedLoopInvariant` | A call of `Loop.Invariant` or `Loop.Decreases` that is not among the first statements of the body of a `while`, `for` or `foreach` statement or the last statements of the body of a `do` statement, or in a body that is not a block | [Placement of Invariants](#placement-of-invariants) |
 | 6012 | `MisplacedLoopPosition` | A read of `Position` outside the condition of an invariant call of a loop | [Loop Position](#loop-position) |
 | 6013 | `UnsupportedLoopPositionReceiver` | A read of `Position` on an expression that is not a name chain, or that matches the collection of no enclosing `foreach` statement | [Loop Position](#loop-position) |
-| 6014 | `LoopInvariantOutOfScope` | A loop invariant that uses a local variable that is not in scope at the head of the loop, such as the iteration variable of the `foreach` statement | [Conditions of Invariants](#conditions-of-invariants) |
+| 6014 | `LoopInvariantOutOfScope` | A loop invariant, or a value of `Loop.Decreases`, that uses a local variable that is not in scope at the head of the loop, such as the iteration variable of the `foreach` statement | [Conditions of Invariants](#conditions-of-invariants) |
 | 6015 | `UncheckedInvariantWrite` | An assignment, in code that is not translated, of the state read by an invariant over mutable state | [Invariants Over Mutable State](#invariants-over-mutable-state) |
+| 6016 | `UnsupportedLoopTermination` | A second call of `Loop.Decreases` in the same loop, a call in a `foreach` statement, a call with an array as its second argument, or a value whose type is not an integer type | [Loop Termination](#loop-termination) |

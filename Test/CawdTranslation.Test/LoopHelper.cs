@@ -9,12 +9,17 @@ internal static class LoopHelper
 
         namespace CSharpV.Contracts;
 
-        [global::System.CodeDom.Compiler.GeneratedCode("C-Sharp-V.LoopInvariant", "2.0.0")]
+        [global::System.CodeDom.Compiler.GeneratedCode("C-Sharp-V.LoopInvariant", "2.1.0")]
         [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
         internal static class Loop
         {
             [global::System.Diagnostics.Conditional("CSHARPV_NEVER_DEFINED")]
             public static void Invariant(bool condition)
+            {
+            }
+
+            [global::System.Diagnostics.Conditional("CSHARPV_NEVER_DEFINED")]
+            public static void Decreases(long value, params long[] nextValues)
             {
             }
 

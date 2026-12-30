@@ -120,7 +120,7 @@ internal sealed class ReadOnlyBodyRules(FrameworkDescription framework,
     // The methods that have their own translation, and only read their arguments.
     private static bool IsHarmlessMethod(IMethodSymbol called)
         => MemberRules.IsHasFlag(called) || MemberRules.IsEnumIsDefined(called) || MemberRules.IsRecordEqualsCall(called) || MemberRules.IsDebugAssert(called) ||
-           GuardRules.IsArgumentGuard(called) || LoopInvariantRules.IsInvariantMethod(called) || (MemberRules.IsNullableMember(called) && called.Name == "GetValueOrDefault");
+           GuardRules.IsArgumentGuard(called) || LoopInvariantRules.IsLoopMethod(called) || (MemberRules.IsNullableMember(called) && called.Name == "GetValueOrDefault");
 
     private string? FindUserCodeCause(IOperation operation, IMethodSymbol member, IOperation? receiver, IEnumerable<IArgumentOperation> arguments)
         => userCode.FindCalledType(member, receiver, arguments) is ITypeSymbol Type ? $"calls {operation.Syntax}, which can run a method of {Type.ToDisplayString()} such as Equals" : null;
