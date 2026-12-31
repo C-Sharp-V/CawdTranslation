@@ -104,6 +104,7 @@ internal class OldValueTranslationTest
     // A sort is proved without a loop invariant: each function states with the helpers what it does. The elements of an array that has not changed are the same
     // sequence, otherwise the elements moved after the call of IndexOfMax would not be known to be those on entry.
     [Test]
+    [Category("Contracts")]
     public void TestSort()
     {
         const string Source = """
@@ -160,6 +161,7 @@ internal class OldValueTranslationTest
     // The caller keeps what it knew of all the elements, in whatever order they are.
     [TestCase("items[1] = First;", 0)]
     [TestCase("items[1] = items[0];", 1)]
+    [Category("Contracts")]
     public void TestSameElements(string statement, int errorCount)
     {
         string Source = $$"""

@@ -10,10 +10,10 @@ using NUnit.Framework;
 
 // These tests translate calls of List<T>.AddRange, and verify them with Dafny.
 [TestFixture]
-[Category("Collections")]
 internal class AddRangeEndToEndTest
 {
     [Test]
+    [Category("Collections")]
     public void TestSources()
     {
         const string Source = """
@@ -201,6 +201,7 @@ internal class AddRangeEndToEndTest
     [TestCase("public static void Run(List<(int A, int B)> first, List<(int X, int Y)> second) => first.AddRange(second.Skip(1));", TestName = "A chain on a list that can be the same, with other tuple names.")]
     [TestCase("public static void Run(List<int> first, List<int>? second) => first.AddRange(second!);", TestName = "A list that can be null.")]
     [TestCase("/// <postcondition condition=\"result == 1\"/>\npublic static int Run(int[] items) { List<int> Result = [1]; Result.AddRange(items); return Result.Count; }", TestName = "Another number of items.")]
+    [Category("Collections")]
     public void TestNotProved(string method)
     {
         string Source = $$"""

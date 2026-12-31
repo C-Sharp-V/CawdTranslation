@@ -5,7 +5,6 @@ using NUnit.Framework;
 // These tests translate methods whose postconditions use the helpers on objects, IsUnmodified, ModifiesOnly and IsNew, and verify them with Dafny. Each class is
 // a separate case, and all those with the same expected result are in one program, so that Dafny runs once for all of them.
 [TestFixture]
-[Category("Collections")]
 internal class ObjectHelperEndToEndTest
 {
     private const string Types = """
@@ -520,10 +519,16 @@ internal class ObjectHelperEndToEndTest
         """;
 
     [Test]
+    [Category("Collections")]
     public void TestProved()
         => HelperCases.CheckProved(Types, ProvedCases);
 
     [Test]
+    [Category("Collections")]
     public void TestRefused()
         => HelperCases.CheckRefused(Types, RefusedCases, count: 12);
+
+    [Test]
+    public void TestTranslation()
+        => HelperCases.CheckTranslated(Types, ProvedCases, ["ghost var fr_1 := ", "label fl_1: {}", "| old@fl_1(allocated(o)) && o != fr_1 :: unchanged@fl_1(o);", "| old@fl_1(allocated(o)) :: unchanged@fl_1(o);"]);
 }

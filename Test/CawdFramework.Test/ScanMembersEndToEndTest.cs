@@ -9,10 +9,10 @@ using NUnit.Framework;
 
 // These tests translate the framework members that the scans of DataModelExtensions and AdptCore reported, and verify them with Dafny.
 [TestFixture]
-[Category("Features")]
 internal class ScanMembersEndToEndTest
 {
     [Test]
+    [Category("Features")]
     public void TestStringMembers()
     {
         const string Source = """
@@ -76,6 +76,7 @@ internal class ScanMembersEndToEndTest
     }
 
     [Test]
+    [Category("Features")]
     public void TestCharactersAndParsing()
     {
         const string Source = """
@@ -125,6 +126,7 @@ internal class ScanMembersEndToEndTest
     }
 
     [Test]
+    [Category("Features")]
     public void TestCollectionMembers()
     {
         const string Source = """
@@ -170,6 +172,7 @@ internal class ScanMembersEndToEndTest
     }
 
     [Test]
+    [Category("Features")]
     public void TestSpanMembers()
     {
         const string Source = """
@@ -211,6 +214,7 @@ internal class ScanMembersEndToEndTest
     }
 
     [Test]
+    [Category("Features")]
     public void TestRevealedMembers()
     {
         const string Source = """
@@ -281,6 +285,7 @@ internal class ScanMembersEndToEndTest
     }
 
     [Test]
+    [Category("Features")]
     public void TestWidenedArrayArgument()
     {
         const string Source = """
@@ -315,6 +320,7 @@ internal class ScanMembersEndToEndTest
     }
 
     [Test]
+    [Category("Features")]
     public void TestOrdinalComparerInRecordEquality()
     {
         const string Source = """
@@ -353,6 +359,7 @@ internal class ScanMembersEndToEndTest
     }
 
     [Test]
+    [Category("Features")]
     public void TestArrayTrueForAllAndCompareOrdinal()
     {
         const string Source = """
@@ -401,6 +408,7 @@ internal class ScanMembersEndToEndTest
     }
 
     [Test]
+    [Category("Features")]
     public void TestContainsInLambdasAndInitValues()
     {
         const string Source = """
@@ -450,6 +458,7 @@ internal class ScanMembersEndToEndTest
     }
 
     [Test]
+    [Category("Features")]
     public void TestFrozenCollections()
     {
         const string Source = """

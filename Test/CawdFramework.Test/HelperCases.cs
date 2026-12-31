@@ -10,8 +10,8 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using NUnit.Framework;
 
-// Verifies the cases of the contract helpers. Each class is a case, and all those with the same expected result are in one program, so that Dafny runs once for
-// all of them.
+// Verifies or translates the cases of the contract helpers. Each class is a case, and all those with the same expected result are in one program, so that
+// Dafny runs once for all of them.
 internal static class HelperCases
 {
     // Dafny proves all the methods.
@@ -37,6 +37,17 @@ internal static class HelperCases
 
         Assert.That(ClassNames, Has.Length.EqualTo(count));
         Assert.That(RefusedNames, Is.EquivalentTo(ClassNames), Output);
+    }
+
+    // The translation contains some text, without running Dafny.
+    public static void CheckTranslated(string types, string cases, string[] fragments)
+    {
+        string Content = string.Join('\n', Translate(types, cases).DafnyFiles.Select(p => p.Content));
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+
+        foreach (string Fragment in fragments)
+            Assert.That(Content, Does.Contain(Fragment));
     }
 
     // The name of the file of a class is that of its trait, whose hash identifies the class.

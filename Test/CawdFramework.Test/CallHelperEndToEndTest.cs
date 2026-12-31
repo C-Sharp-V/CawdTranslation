@@ -4,7 +4,6 @@ using NUnit.Framework;
 
 // These tests translate methods whose conditions use the helpers on calls, Succeeds and IsSafeCall, and verify them with Dafny.
 [TestFixture]
-[Category("Collections")]
 internal class CallHelperEndToEndTest
 {
     private const string Types = """
@@ -279,10 +278,16 @@ internal class CallHelperEndToEndTest
         """;
 
     [Test]
+    [Category("Collections")]
     public void TestProved()
         => HelperCases.CheckProved(Types, ProvedCases);
 
     [Test]
+    [Category("Collections")]
     public void TestRefused()
         => HelperCases.CheckRefused(Types, RefusedCases, count: 6);
+
+    [Test]
+    public void TestTranslation()
+        => HelperCases.CheckTranslated(Types, ProvedCases, ["assume {:axiom} h_1 == CallResult<(", "requires IsSafeCall<(", "assume {:axiom} IsSafeCall<("]);
 }
