@@ -49,8 +49,12 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
         Tuples = new(Sources, Names, Types, Hoister, Conversions, Equalities, this);
         Patterns = new(Names, Members, Analysis, Hoister, Conversions, Equalities, Tuples, this);
         Guards = new(framework, Sources, Names, Hoister, Parts, Equalities);
-        ReferenceCalls = new(Names, Analysis, Types, Boxed, Hoister);
-        CatalogClauses = new(framework, Externals, Names, new CatalogConditions(Sources, Catalog), Analysis, Types, Recovery, Dependencies, State, isBuildingFramework, this);
+        CatalogConditions SharedConditions = new(Sources, Catalog);
+        NamedCallRules NamedCalls = new(framework, Sources, SharedConditions);
+        CallResultFacts ResultFacts = new(Types, NamedCalls);
+
+        ReferenceCalls = new(Names, Analysis, Types, Boxed, Hoister, ResultFacts);
+        CatalogClauses = new(framework, Externals, Names, SharedConditions, Analysis, Types, Recovery, Dependencies, State, isBuildingFramework, this);
         Tasks = new(Sources, Names, Analysis, Types, Hoister, Parts, CatalogClauses, this);
         TypeOfs = new(framework, Externals, Types, Recovery, Dependencies);
         Blocks = new(Sources, Types, Hoister, Conversions, this);
@@ -73,7 +77,7 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
         CopiedSequences = new(Analysis, Conversions, Recovery, Sequences, this);
         ArgumentLists = new(Analysis, Types, Hoister, Conversions, Recovery, State, Sequences, CopiedSequences, this);
         ExternalValues = new(framework, Types);
-        MethodCalls = new(Names, Members, Analysis, Types, Hoister, Parts, ReferenceCalls, Nullables, Arrays, Captures, Fields, AnnotationSignatures, ArgumentLists, MutableInvariants, this);
+        MethodCalls = new(Names, Members, Analysis, Types, Hoister, Parts, ReferenceCalls, Nullables, Arrays, Captures, Fields, AnnotationSignatures, ArgumentLists, MutableInvariants, ResultFacts, this);
         Targets = new(Names, Members, Analysis, Boxed, Hoister, Parts, Arrays, Fields, AnnotationSignatures, ArgumentLists, Contracts, MutableInvariants, this);
         Collections = new(framework, Names, Members, Analysis, Types, Hoister, Parts, Dependencies, Sequences, CopiedSequences, Arrays, Spans, ArgumentLists, this);
         InitializerConstructors = new(Sources, Excluded, Defaults);
@@ -86,9 +90,13 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
         Statements = new(Sources, Names, Members, Analysis, Invariants, Types, Boxed, Hoister, Conversions, Parts, Recovery, Dependencies, State, Tuples, Patterns, Tasks, Blocks, Sequences, Arrays, Assignments, TimeLimits);
         Closures = new(Sources, Names, Members, Analysis, Types, Boxed, Hoister, Parts, Recovery, State, TypeParameters, Assignments, Statements, MutableInvariants, this);
         Lambdas = new(Sources, Names, Analysis, Types, Parts, State, ParameterLists, ArgumentLists, Closures, this);
-        Expressions = new(Names, Analysis, Invariants, Boxed, Hoister, Defaults, Conversions, Equalities, Recovery, State, FloatingPoint, Decimals, Tuples, Patterns, Tasks, TypeOfs, Blocks, Operators, Nullables, SwitchExpressions, Arrays, Spans, InterpolatedStrings, Fields, Contracts, MethodCalls, Collections, Invocations, WithExpressions, ConditionalAccesses, Lambdas, TimeLimits, this);
-        MethodParts = new(Sources, Names, Analysis, Types, State, TypeParameters, Captures, Contracts, ParameterLists, Statements, MutableInvariants, Progress);
-        Functions = new(Names, Conditions, Analysis, Types, State, Contracts, Guards, this);
+        NamedCallWriter NamedCallWriters = new(Sources, Conditions, SharedConditions, Analysis, NamedCalls, ResultFacts, ArgumentLists, this);
+
+        Proofs = new(Analysis, Sequences, new(Types, Sequences, this), new(Analysis, Types, Sequences, Dependencies, State, this), NamedCallWriters, State, this);
+        ObjectFacts = new(Sources, Conditions, Types, Sequences, Contracts, new ReceiverChangeRules(Sources, Analysis), NamedCallWriters);
+        Expressions = new(Names, Analysis, Invariants, Boxed, Hoister, Defaults, Conversions, Equalities, Recovery, State, FloatingPoint, Decimals, Tuples, Patterns, Tasks, TypeOfs, Blocks, Operators, Nullables, SwitchExpressions, Arrays, Spans, InterpolatedStrings, Fields, Contracts, MethodCalls, Collections, Invocations, WithExpressions, ConditionalAccesses, Lambdas, TimeLimits, Proofs, this);
+        MethodParts = new(Sources, Names, Analysis, Types, State, TypeParameters, Captures, Contracts, ParameterLists, Statements, MutableInvariants, ObjectFacts, Progress);
+        Functions = new(Names, Conditions, Analysis, Types, State, Contracts, Guards, NamedCallWriters, this);
         Dispatchers = new(Names, ParameterLists, MethodParts, Functions);
         FieldDeclarations = new(Names, Types);
         StaticState = new(Names, Analysis, Types, Hoister, Defaults, Fields, new StaticInitialization(Sources, Conditions, Analysis), MethodParts, Functions, MutableInvariants, FieldDeclarations, Contracts);
@@ -154,6 +162,7 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
     private readonly FieldWriter Fields;
     private readonly InvariantWriter InvariantClauses;
     private readonly MutableInvariantWriter MutableInvariants;
+    private readonly ObjectFactWriter ObjectFacts;
     private readonly UntranslatedWrites UntranslatedWrites;
     private readonly ContractWriter Contracts;
     private readonly NormalizationWriter Normalizations;
@@ -180,6 +189,7 @@ internal sealed partial class TranslationSession : IDeclarationGenerator, IDispo
     private readonly FieldDeclarationWriter FieldDeclarations;
     private readonly CopiedSequenceWriter CopiedSequences;
     private readonly TimeLimitWriter TimeLimits;
+    private readonly ProofWriter Proofs;
     private readonly StaticStateWriter StaticState;
     private readonly PropertyWriter Properties;
     private readonly MethodWriter Methods;

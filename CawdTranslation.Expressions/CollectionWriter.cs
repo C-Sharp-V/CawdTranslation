@@ -126,6 +126,7 @@ internal sealed class CollectionWriter(FrameworkDescription framework, DafnyName
         }
 
         context.Checks?.WriteCallCheck(counterpart);
+        context.Facts?.WriteCallFacts(method, call.Text, counterpart);
 
         if (!method.ReturnsVoid)
             context.Writer.WriteText("var _ := ", counterpart);

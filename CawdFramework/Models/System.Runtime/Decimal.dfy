@@ -37,7 +37,7 @@ newtype decimal128 = x: real | -79228162514264337593543950335.0 <= x <= 79228162
 
     // Multiply(System.Decimal,System.Decimal): OverflowException is a precondition.
     static function m_7de52fd8624a43d4(d1: decimal128, d2: decimal128): decimal128
-        requires RealAbs(d1 as real * d2 as real) < DecimalOverflow
+        requires RealAbs(RealProduct(d1 as real, d2 as real)) < DecimalOverflow
     {
         MultiplyDecimal(d1, d2)
     }
@@ -157,6 +157,41 @@ const DecimalLimit: real := 79228162514264337593543950336.0
 
 // The overflow threshold, 2^96 - 1/2: a value at the threshold rounds to 2^96, which is even.
 const DecimalOverflow: real := 79228162514264337593543950335.5
+
+// The product of a calculation on decimal and of the helper Fits: a product of variables written in place is not recognized from one expression to another.
+function RealProduct(x: real, y: real): real
+{
+    x * y
+}
+
+// The quotient of the helper Fits, whose postcondition gives the precondition of a division.
+function RealQuotient(x: real, y: real): (result: real)
+    requires y != 0.0
+    ensures RealAbs(result) < DecimalOverflow ==> RealAbs(x) < DecimalOverflow * RealAbs(y)
+{
+    AbsoluteProduct(x / y, y);
+    assert RealAbs(x / y) < DecimalOverflow ==> RealAbs(x) < DecimalOverflow * RealAbs(y) by
+    {
+        assert (x / y) * y == x;
+
+        if RealAbs(x / y) < DecimalOverflow
+        {
+            ProductKeepsOrder(RealAbs(x / y), DecimalOverflow, RealAbs(y));
+        }
+    }
+    x / y
+}
+
+lemma AbsoluteProduct(x: real, y: real)
+    ensures RealAbs(x * y) == RealAbs(x) * RealAbs(y)
+{
+}
+
+lemma ProductKeepsOrder(x: real, y: real, z: real)
+    requires x < y && z > 0.0
+    ensures x * z < y * z
+{
+}
 
 // Whether a real is exactly the value of a decimal.
 ghost predicate {:opaque} IsDecimal(x: real)
@@ -470,7 +505,7 @@ function SubtractDecimal(x: decimal128, y: decimal128): (result: decimal128)
 }
 
 function MultiplyDecimal(x: decimal128, y: decimal128): (result: decimal128)
-    requires RealAbs(x as real * y as real) < DecimalOverflow
+    requires RealAbs(RealProduct(x as real, y as real)) < DecimalOverflow
     ensures result == RoundDecimal(x as real * y as real)
     ensures IsSameSide(x as real, x as real * y as real, result as real) && IsSameSide(y as real, x as real * y as real, result as real)
     ensures IsSameSide(0.0, x as real * y as real, result as real)

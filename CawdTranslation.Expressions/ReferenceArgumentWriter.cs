@@ -18,7 +18,8 @@ using Microsoft.CodeAnalysis.Operations;
 /// <param name="types">Writes the types.</param>
 /// <param name="boxed">The boxed local variables.</param>
 /// <param name="hoister">Hoists the parts of expressions.</param>
-internal sealed class ReferenceArgumentWriter(DafnyNames names, MethodAnalysis analysis, TypeWriter types, BoxedVariables boxed, ValueHoister hoister)
+/// <param name="resultFacts">Writes what the result of a call says about the function that names it.</param>
+internal sealed class ReferenceArgumentWriter(DafnyNames names, MethodAnalysis analysis, TypeWriter types, BoxedVariables boxed, ValueHoister hoister, CallResultFacts resultFacts)
 {
     /// <summary>
     /// Checks that the targets of the <see langword="out"/> and <see langword="ref"/> arguments of a call are distinct variables: local variables, <see langword="out"/> or <see langword="ref"/> parameters, declarations or discards.
@@ -88,6 +89,9 @@ internal sealed class ReferenceArgumentWriter(DafnyNames names, MethodAnalysis a
         context.Writer.Write("}", CallCounterpart);
         context.Writer.WriteLine();
 
+        // The targets can be variables that the arguments read.
+        resultFacts.WriteFact(context.Writer, invocation, invocation.TargetMethod, call.Text, $"{Temporary}.value.0", CallCounterpart);
+
         for (int i = 0; i < referenceArguments.Count; i++)
             WriteTargetAssignment(context, referenceArguments[i].Value, $"{Temporary}.value.{(i + 1).ToString(CultureInfo.InvariantCulture)}");
 
@@ -109,6 +113,8 @@ internal sealed class ReferenceArgumentWriter(DafnyNames names, MethodAnalysis a
             TemporaryList.Add((context.CreateTemporary(), Argument.Parameter?.Type ?? throw new InvalidOperationException($"The argument {Argument.Syntax} has no parameter.")));
 
         WriteMultipleTemporaries(context, TemporaryList, call, CallCounterpart, invocation.Syntax.GetLocation());
+
+        resultFacts.WriteFact(context.Writer, invocation, invocation.TargetMethod, call.Text, TemporaryList[0].Name, CallCounterpart);
 
         int First = ReturnType is null ? 0 : 1;
 

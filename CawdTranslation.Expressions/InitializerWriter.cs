@@ -92,6 +92,7 @@ internal sealed class InitializerWriter(SourceCompilations sources, ExcludedCode
         Creation.Write(names.GetName(IdentifierKind.Constructor, InitializerConstructors.GetConstructorId(constructor.OriginalDefinition, InitMembers), type.Name, CreationLocation), TypeCounterpart);
         argumentLists.WriteArguments(Creation, creation.Arguments, TypeCounterpart, InitValues, InitNames);
         Context.Checks?.WriteCallCheck(CreationCounterpart);
+        Context.Facts?.WriteCallFacts(constructor, Creation.Text, CreationCounterpart);
 
         DafnyWriter Temporary = hoister.WriteValueTemporary(Context, Creation, type, CreationCounterpart, CreationLocation);
 

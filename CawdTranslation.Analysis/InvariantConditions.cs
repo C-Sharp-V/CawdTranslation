@@ -190,7 +190,7 @@ internal sealed class InvariantConditions(SourceCompilations sources, MethodAnal
         MemberDeclarationSyntax Synthetic = (SyntaxFactory.ParseMemberDeclaration(Builder.ToString()) ?? throw new InvalidOperationException("The synthetic method doesn't parse.")).WithAdditionalAnnotations(Annotation);
         SyntaxTree NewTree = Tree.WithRootAndOptions(Tree.GetRoot().ReplaceNode(part, part.AddMembers(Synthetic)), Tree.Options);
         Compilation Original = sources.GetCompilation(Tree);
-        Compilation Copy = Original.ReplaceSyntaxTree(Tree, NewTree);
+        Compilation Copy = sources.AddProof(Original.ReplaceSyntaxTree(Tree, NewTree), Original, Tree.Options, tagList.Select(p => p.Text));
         SemanticModel Model = Copy.GetSemanticModel(NewTree);
         MethodDeclarationSyntax Bound = NewTree.GetRoot().GetAnnotatedNodes(Annotation).OfType<MethodDeclarationSyntax>().First();
         List<EqualsValueClauseSyntax> ClauseList = [.. Bound.DescendantNodes().OfType<VariableDeclaratorSyntax>().Where(p => p.Identifier.ValueText == ContractConditions.ConditionVariableName).Select(p => p.Initializer).OfType<EqualsValueClauseSyntax>()];
@@ -237,8 +237,7 @@ internal sealed class InvariantConditions(SourceCompilations sources, MethodAnal
     {
         SyntaxNode Statement = (SyntaxNode?)clause.FirstAncestorOrSelf<BlockSyntax>() ?? clause;
 
-        return model.GetDiagnostics(Statement.Span).Any(p => p.Severity == DiagnosticSeverity.Error && !p.IsWarningAsError) ||
-               clause.Value.DescendantNodesAndSelf().Any(p => ContractConditions.HasSideEffect(p) || p is BaseExpressionSyntax);
+        return ProofRules.HasError(model, Statement) || ProofRules.HasInvalidPart(model, clause.Value);
     }
 
     private static UnsupportedException CreateUnguardedPartException(BoundInvariant invariant, IOperation part)

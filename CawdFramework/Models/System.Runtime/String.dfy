@@ -53,6 +53,7 @@ trait t_ea6d3ad5882a4b9b extends object
         ensures fresh(result)
         ensures result.Length == |SplitEntries(Value, separator, options)|
         ensures forall i :: 0 <= i < result.Length ==> result[i].Value == SplitEntries(Value, separator, options)[i]
+        ensures options == 0 ==> result[..] == SplitText(this, separator)
 
     // Split(System.Char[]), which is ordinal: a new array with the pieces of the string between the separators, or between white space for a null or empty
     // array, as char.IsWhiteSpace classifies it.
@@ -60,6 +61,7 @@ trait t_ea6d3ad5882a4b9b extends object
         ensures fresh(result)
         ensures result.Length == |SplitPiecesAny(Value, SeparatorCharacters(separator))|
         ensures forall i :: 0 <= i < result.Length ==> result[i].Value == SplitPiecesAny(Value, SeparatorCharacters(separator))[i]
+        ensures separator != null && separator.Length == 1 ==> result[..] == SplitText(this, separator[0])
 
     // #ctor(System.Char,System.Int32): the character repeated count times, a framework function since a string has no identity that the translated code can
     // observe. ArgumentOutOfRangeException, for a negative count, is a precondition.

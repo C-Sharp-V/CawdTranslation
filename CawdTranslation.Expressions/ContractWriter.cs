@@ -121,6 +121,25 @@ internal sealed class ContractWriter(DafnyNames names, ContractConditions condit
     }
 
     /// <summary>
+    /// Writes an <c>invariant</c> clause of a loop for each helper that states what is not modified, and that is a top-level part of a postcondition: a loop hides what was not modified before it.
+    /// </summary>
+    /// <param name="writer">The writer.</param>
+    /// <param name="member">The code member that contains the loop.</param>
+    public void WriteLoopFrameClauses(DafnyWriter writer, IMethodSymbol member)
+    {
+        foreach (BoundCondition Condition in conditions.GetBoundConditions(member).Where(p => p.Condition.IsPostcondition))
+        {
+            // The final value of a ref or out parameter, and the return value, are not known in the loop.
+            foreach (IInvocationOperation Helper in ProofRules.GetTopLevelFrameHelpers(Condition.Operation).Where(p => !UsesFinalValue(p, Condition)))
+                _ = recovery.Recover(() => WriteClause(writer, "invariant", Condition with { Operation = Helper }, GetParameterWriters(member, Condition, isPostcondition: true, isThrowing: false), returnValue: null, state.ThisReplacement, isGuarded: false));
+        }
+    }
+
+    private static bool UsesFinalValue(IOperation operation, BoundCondition condition)
+        => operation.Descendants().Any(p => p is IParameterReferenceOperation { Parameter: IParameterSymbol Parameter } && Parameter.Ordinal < condition.Condition.Member.Parameters.Length && condition.Condition.Member.Parameters[Parameter.Ordinal].RefKind is RefKind.Ref or RefKind.Out) ||
+           operation.Descendants().Any(p => p is ILocalReferenceOperation Local && SymbolEqualityComparer.Default.Equals(Local.Local, condition.ReturnValue));
+
+    /// <summary>
     /// Writes a <c>requires</c> clause for each precondition of the accessor of a member given to an initializer constructor, where <c>value</c> is the parameter
     /// of the member.
     /// </summary>
@@ -354,6 +373,7 @@ internal sealed class ContractWriter(DafnyNames names, ContractConditions condit
 
         state.CurrentBody = null;
         state.ThisReplacement = thisReplacement;
+        state.CurrentCondition = condition.Condition;
         ConditionMember = Member;
         SetOldValueParameters(condition);
 
@@ -374,6 +394,7 @@ internal sealed class ContractWriter(DafnyNames names, ContractConditions condit
         {
             state.CurrentBody = PreviousBody;
             state.ThisReplacement = PreviousThis;
+            state.CurrentCondition = null;
             ConditionMember = null;
             OldValueParameterTable.Clear();
 

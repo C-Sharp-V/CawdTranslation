@@ -683,4 +683,9 @@ public enum UnsupportedCode
     /// Not supported: a second call of <c>Loop.Decreases</c> in the same loop, a call in a <see langword="foreach"/> statement, a call with an array as its second argument, or a value whose type is not an integer type.
     /// </summary>
     UnsupportedLoopTermination = 6016,
+
+    /// <summary>
+    /// Not supported: a contract helper that is not translated, or that is used in a way that has no translation.
+    /// </summary>
+    UnsupportedHelper = 6017,
 }

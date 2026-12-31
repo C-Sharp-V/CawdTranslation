@@ -27,8 +27,9 @@ using Microsoft.CodeAnalysis.Operations;
 /// <param name="annotationSignatures">Finds the methods that have a dispatcher.</param>
 /// <param name="argumentLists">Translates the receivers, the type arguments and the arguments of calls.</param>
 /// <param name="mutableInvariants">Translates the invariants over mutable state.</param>
+/// <param name="resultFacts">Writes what the result of a call says about the function that names it.</param>
 /// <param name="valueWriter">Writes the values of expressions.</param>
-internal sealed class MethodCallWriter(DafnyNames names, MemberResolver members, MethodAnalysis analysis, TypeWriter types, ValueHoister hoister, CallParts parts, ReferenceArgumentWriter referenceCalls, NullableWriter nullables, ArrayWriter arrays, LocalFunctionCaptures captures, FieldWriter fields, AnnotationSignatures annotationSignatures, ArgumentWriter argumentLists, MutableInvariantWriter mutableInvariants, IValueWriter valueWriter)
+internal sealed class MethodCallWriter(DafnyNames names, MemberResolver members, MethodAnalysis analysis, TypeWriter types, ValueHoister hoister, CallParts parts, ReferenceArgumentWriter referenceCalls, NullableWriter nullables, ArrayWriter arrays, LocalFunctionCaptures captures, FieldWriter fields, AnnotationSignatures annotationSignatures, ArgumentWriter argumentLists, MutableInvariantWriter mutableInvariants, CallResultFacts resultFacts, IValueWriter valueWriter)
 {
     /// <summary>
     /// Writes a call in place: <c>&lt;&lt;receiver&gt;&gt;.&lt;&lt;#name&gt;&gt;&lt;&lt;typeArguments&gt;&gt;(&lt;&lt;arguments&gt;&gt;)</c>, or <c>&lt;&lt;#type&gt;&gt;.&lt;&lt;#name&gt;&gt;</c> for a static method.
@@ -155,11 +156,25 @@ internal sealed class MethodCallWriter(DafnyNames names, MemberResolver members,
         }
         else if (analysis.CanThrow(method))
         {
-            writer.Append(parts.WriteThrowingCall(Context, ResultType, callFragment, CallCounterpart));
+            DafnyWriter Result = parts.WriteThrowingCall(Context, ResultType, callFragment, CallCounterpart);
+
+            resultFacts.WriteFact(Context.Writer, call, method, callFragment.Text, Result.Text, CallCounterpart);
+            writer.Append(Result);
         }
         else
         {
             Context.Checks?.WriteCallCheck(CallCounterpart);
+            Context.Facts?.WriteCallFacts(method, callFragment.Text, CallCounterpart);
+
+            if (ResultType is not null && resultFacts.HasFact(call, method))
+            {
+                DafnyWriter Temporary = hoister.WriteValueTemporary(Context, callFragment, ResultType, CallCounterpart, call.Syntax.GetLocation());
+
+                resultFacts.WriteFact(Context.Writer, call, method, callFragment.Text, Temporary.Text, CallCounterpart);
+                writer.Append(Temporary);
+                return;
+            }
+
             writer.Append(Context.DirectOperation == call || ResultType is null ? callFragment : hoister.WriteValueTemporary(Context, callFragment, ResultType, CallCounterpart, call.Syntax.GetLocation()));
         }
     }
