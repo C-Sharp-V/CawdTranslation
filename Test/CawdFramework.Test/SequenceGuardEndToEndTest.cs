@@ -10,7 +10,6 @@ using NUnit.Framework;
 
 // These tests translate null checks on sequence parameters, sequence receivers of extension blocks, throw expressions in a branch of a type parameter type, and awaited delays with ConfigureAwait.
 [TestFixture]
-[Category("Contracts")]
 internal class SequenceGuardEndToEndTest
 {
     // The type of a sequence parameter is never null, so that Dafny proves the postcondition of each check.
@@ -157,6 +156,7 @@ internal class SequenceGuardEndToEndTest
     [TestCase(ExtensionBlock, TestName = "Sequence receiver of an extension block")]
     [TestCase(ThrowBranches, TestName = "Throw expression in a branch of a type parameter type")]
     [TestCase(Delays, TestName = "ConfigureAwait on Task.Delay and Task.WhenAll")]
+    [Category("Contracts")]
     public void TestVerified(string declarations)
     {
         TranslationResult Result = Translate(declarations);
@@ -169,6 +169,7 @@ internal class SequenceGuardEndToEndTest
     // No caller can give null to a sequence parameter without a verification error, so that the null checks can be translated as always true.
     [TestCase("FrozenSet<int>? set", "Take(set!)", TestName = "A nullable collection")]
     [TestCase("FrozenSet<int>? set", "Extensions.Size(set!)", TestName = "A nullable receiver")]
+    [Category("Contracts")]
     public void TestNullArgumentNotProved(string parameter, string call)
     {
         TranslationResult Result = Translate(CreateCaller(parameter, call));

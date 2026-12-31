@@ -125,6 +125,7 @@ internal sealed partial class StatementWriter
 
         Writer.Indent();
         context.Checks?.WriteLoopClauses(loopCounterpart);
+        context.Facts?.WriteLoopClauses();
 
         if (bounds is not null)
         {

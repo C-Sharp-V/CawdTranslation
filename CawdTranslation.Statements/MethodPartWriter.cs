@@ -24,8 +24,9 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 /// <param name="parameterLists">Translates parameters.</param>
 /// <param name="statements">Translates statements.</param>
 /// <param name="mutableInvariants">Translates the invariants over mutable state.</param>
+/// <param name="objectFacts">Writes what the contract helpers on objects need.</param>
 /// <param name="progress">Reports the progress of the translation.</param>
-internal sealed class MethodPartWriter(SourceCompilations sources, DafnyNames names, MethodAnalysis analysis, TypeWriter types, TranslationState state, TypeParameterWriter typeParameters, LocalFunctionCaptures captures, ContractWriter contracts, ParameterWriter parameterLists, StatementWriter statements, MutableInvariantWriter mutableInvariants, TranslationProgress progress)
+internal sealed class MethodPartWriter(SourceCompilations sources, DafnyNames names, MethodAnalysis analysis, TypeWriter types, TranslationState state, TypeParameterWriter typeParameters, LocalFunctionCaptures captures, ContractWriter contracts, ParameterWriter parameterLists, StatementWriter statements, MutableInvariantWriter mutableInvariants, ObjectFactWriter objectFacts, TranslationProgress progress)
 {
     /// <summary>
     /// Writes the type parameters of a method, followed by those of its nullable forms.
@@ -173,6 +174,7 @@ internal sealed class MethodPartWriter(SourceCompilations sources, DafnyNames na
         List<SyntaxNode> NodeList = GetTranslatedNodes(prologueNodes, StatementList, expressionBody);
 
         mutableInvariants.StartBody(Context, HasThis(method), NodeList, nameCounterpart, isFirstBody);
+        objectFacts.StartBody(Context, NodeList, nameCounterpart);
         WritePrologue(Context, prologue);
 
         if (HasNormalResult && ReferenceParameters.Count == 0)

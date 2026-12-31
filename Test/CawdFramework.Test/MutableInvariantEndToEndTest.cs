@@ -11,7 +11,6 @@ using NUnit.Framework;
 // These tests translate classes with invariants over mutable state, and verify them with Dafny: the programs that keep their invariants are verified, and those
 // that break them are not.
 [TestFixture]
-[Category("Contracts")]
 internal class MutableInvariantEndToEndTest
 {
     private const string AssertionError = "assertion might not hold";
@@ -276,6 +275,7 @@ internal class MutableInvariantEndToEndTest
                 return Length - other.Length;
             }
         """, TestName = "TestTwoAssignments")]
+    [Category("Contracts")]
     public void TestVerifies(string start, string members)
         => AssertVerifies($"{start}{members}\n}}\n");
 
@@ -418,8 +418,36 @@ internal class MutableInvariantEndToEndTest
                 }
             }
         """, TestName = "TestBrokenBetweenAssignments")]
+    [Category("Contracts")]
     public void TestDoesNotVerify(string start, string members)
         => AssertDoesNotVerify($"{start}{members}\n}}\n");
+
+    // The invariant of an object that is created is checked, and is known afterwards.
+    [TestCase(Account, """
+            /// <nothrow/>
+            public static Account Open() => new Account() { Balance = 10 };
+        """, new[] { "(h_1, q_" }, TestName = "The creation of an object with an invariant.")]
+    [TestCase(Range, """
+            /// <nothrow/>
+            public Range(int low)
+            {
+                Low = low;
+                High = low;
+            }
+        """, new[] { "    requires this.f_" }, TestName = "A constructor that assigns the properties of an invariant.")]
+    public void TestCreation(string start, string members, string[] fragments)
+    {
+        string Text = GetText(Translate($"{start}{members}\n}}\n"));
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+
+        foreach (string Fragment in fragments)
+            Assert.That(Text, Does.Contain(Fragment));
+    }
+
+    [Test]
+    public void TestCopyOfRecord()
+        => Assert.That(GetText(Translate(GetRecordSource("Value + 1"))), Does.Contain("assert (h_2."));
 
     // The balance is assigned before a call of each kind, which must be preceded by a check.
     [TestCase("this.Log();")]
@@ -522,6 +550,7 @@ internal class MutableInvariantEndToEndTest
     }
 
     [Test]
+    [Category("Contracts")]
     public void TestInheritance()
         => AssertVerifies("""
             #nullable enable
@@ -585,6 +614,7 @@ internal class MutableInvariantEndToEndTest
 
     [TestCase("Slot<int> other", true, TestName = "TestGenericClass")]
     [TestCase("Slot<T> other", false, TestName = "TestBrokenGenericClass")]
+    [Category("Contracts")]
     public void TestGeneric(string parameter, bool isVerified)
     {
         string Value = isVerified ? "Used + 1" : "Used - 1";
@@ -639,6 +669,7 @@ internal class MutableInvariantEndToEndTest
     }
 
     [Test]
+    [Category("Contracts")]
     public void TestContractsOfOtherInstance()
         => AssertVerifies("""
             namespace Sample;
@@ -677,14 +708,17 @@ internal class MutableInvariantEndToEndTest
             """);
 
     [Test]
+    [Category("Contracts")]
     public void TestRecord()
         => AssertVerifies(GetRecordSource("Value + 1"));
 
     [Test]
+    [Category("Contracts")]
     public void TestBrokenRecord()
         => AssertDoesNotVerify(GetRecordSource("-1"));
 
     [Test]
+    [Category("Contracts")]
     public void TestAccessorPrecondition()
         => AssertDoesNotVerify("""
             namespace Sample;

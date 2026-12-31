@@ -41,7 +41,13 @@ internal sealed partial class SequenceWriter(FrameworkDescription framework, Sou
     /// <returns><see langword="true"/> if the expression is a source; otherwise, <see langword="false"/>.</returns>
     public bool TryWriteSequence(DafnyWriter writer, IOperation source, Counterpart counterpart)
     {
-        IOperation Source = analysis.StripSequenceNullCheck(source);
+        IOperation Source = analysis.StripSequenceNullCheck(ProofRules.ResolveSequence(source));
+
+        if (ProofRules.IsSequence(Source))
+        {
+            WriteHelperSequence(writer, Source);
+            return true;
+        }
 
         if (Source is IInvocationOperation Invocation && LinqRules.IsLinqChain(Invocation))
         {
@@ -224,6 +230,15 @@ internal sealed partial class SequenceWriter(FrameworkDescription framework, Sou
         return Argument;
     }
 
+    // The elements of a value, written as those of the value. An old value is written with its operator, and the parts of a text by the writer of the helpers.
+    private void WriteHelperSequence(DafnyWriter writer, IOperation sequence)
+    {
+        if (sequence is not IPropertyReferenceOperation { Instance: IOperation Instance })
+            valueWriter.WriteValue(writer, sequence);
+        else if (!TryWriteSequence(writer, Instance, Counterpart.Of(sequence.Syntax)))
+            throw UnsupportedException.Create(UnsupportedCode.UnsupportedHelper, $"The elements of {Instance.Syntax} are not supported: it is not a span, an array, a framework collection or a LINQ chain.", sequence.Syntax.GetLocation());
+    }
+
     // The sequence of a chain.
     private DafnyWriter TranslateChain(IInvocationOperation chain)
     {
@@ -260,11 +275,24 @@ internal sealed partial class SequenceWriter(FrameworkDescription framework, Sou
         return Result;
     }
 
-    // The indexed form of a source, whose element at an index i is <<element>>[i], from lower included, or 0 if it is null, to upper excluded: the elements
-    // of an array, Take and Skip as bounds on the indexed form of their source, and the elements of the sequence of any other source.
-    private void GetIndexedForm(IInvocationOperation invocation, IOperation source, out DafnyWriter element, out DafnyWriter? lower, out DafnyWriter upper)
+    /// <summary>
+    /// Gets the indexed form of a source, whose element at an index <c>i</c> is <c>&lt;&lt;element&gt;&gt;[i]</c>: the elements of an array, <c>Take</c> and <c>Skip</c> as bounds on the indexed form of their source, and the elements of the sequence of any other source.
+    /// </summary>
+    /// <param name="invocation">The call of the LINQ method or of the contract helper.</param>
+    /// <param name="source">The source.</param>
+    /// <param name="element">The array or the sequence.</param>
+    /// <param name="lower">The first index, or <see langword="null"/> if it is 0.</param>
+    /// <param name="upper">The index after the last one.</param>
+    /// <exception cref="UnsupportedException">The source is not supported.</exception>
+    public void GetIndexedForm(IInvocationOperation invocation, IOperation source, out DafnyWriter element, out DafnyWriter? lower, out DafnyWriter upper)
     {
-        IOperation Source = OperationRules.StripImplicitConversion(source);
+        IOperation Source = ProofRules.ResolveSequence(source);
+
+        if (Source is IPropertyReferenceOperation { Instance: IOperation Instance } Property && ProofRules.IsHelper(Property.Property))
+        {
+            GetIndexedForm(invocation, Instance, out element, out lower, out upper);
+            return;
+        }
 
         if (Source is IInvocationOperation { TargetMethod.Name: "Take" or "Skip" } Chain && LinqRules.IsLinqChain(Chain))
         {
@@ -300,13 +328,20 @@ internal sealed partial class SequenceWriter(FrameworkDescription framework, Sou
         ValueText.WriteParts(upper, LinqRules.GetLinqCounterpart(invocation), "|", element, "|");
     }
 
-    private DafnyWriter TranslateLinqSequence(IInvocationOperation invocation, IOperation source)
+    /// <summary>
+    /// Translates the sequence of a source of a LINQ call or of a contract helper.
+    /// </summary>
+    /// <param name="invocation">The call.</param>
+    /// <param name="source">The source.</param>
+    /// <returns>The fragment.</returns>
+    /// <exception cref="UnsupportedException">The source is not supported.</exception>
+    public DafnyWriter TranslateLinqSequence(IInvocationOperation invocation, IOperation source)
     {
         DafnyWriter Sequence = new();
 
         return TryWriteSequence(Sequence, source, Counterpart.Of(source.Syntax))
             ? Sequence
-            : throw UnsupportedException.Create(UnsupportedCode.UnsupportedLinqCall, $"The source {source.Syntax} of the LINQ call {invocation.Syntax} is not an array, a framework collection or a LINQ chain.", source.Syntax.GetLocation());
+            : throw UnsupportedException.Create(UnsupportedCode.UnsupportedLinqCall, $"The source {source.Syntax} of the {(ProofRules.IsHelper(invocation.TargetMethod) ? "contract helper" : "LINQ")} call {invocation.Syntax} is not an array, a framework collection or a LINQ chain.", source.Syntax.GetLocation());
     }
 
     // LinqReduce(<<s>>, <<f>>) without a seed, whose precondition states that the sequence is not empty, LinqAggregate(<<s>>, <<seed>>, <<f>>) with a seed,

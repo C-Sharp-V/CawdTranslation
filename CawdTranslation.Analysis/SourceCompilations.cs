@@ -22,6 +22,9 @@ internal sealed class SourceCompilations(ImmutableArray<Compilation> compilation
     // The compilations where conditions are bound, with the compilation whose tree they replace.
     private readonly Dictionary<IAssemblySymbol, Compilation> OriginalTable = new(SymbolEqualityComparer.Default);
 
+    // The references to the class of the contract helpers, one for each compilation whose conditions use them.
+    private readonly Dictionary<Compilation, MetadataReference> ProofTable = [];
+
     /// <summary>
     /// Gets the syntax trees of the compilations.
     /// </summary>
@@ -69,6 +72,28 @@ internal sealed class SourceCompilations(ImmutableArray<Compilation> compilation
     {
         ModelTable[model.SyntaxTree] = model;
         OriginalTable[model.Compilation.Assembly] = original;
+    }
+
+    /// <summary>
+    /// Adds the class of the contract helpers to a copy of a compilation where conditions are bound, if one of the conditions can use it.
+    /// </summary>
+    /// <param name="copy">The copy.</param>
+    /// <param name="original">The compilation.</param>
+    /// <param name="options">The options of the syntax trees of the compilation.</param>
+    /// <param name="textList">The texts of the conditions.</param>
+    /// <returns>The copy, with the class if it is needed.</returns>
+    public Compilation AddProof(Compilation copy, Compilation original, ParseOptions options, IEnumerable<string> textList)
+    {
+        if (!textList.Any(ProofRules.IsHelperCandidate))
+            return copy;
+
+        if (!ProofTable.TryGetValue(original, out MetadataReference? Reference))
+        {
+            Reference = ProofRules.CreateCompilation(original).ToMetadataReference();
+            ProofTable.Add(original, Reference);
+        }
+
+        return copy.AddReferences(Reference).AddSyntaxTrees(ProofRules.CreateUsingTree(options));
     }
 
     /// <summary>

@@ -15,6 +15,8 @@ internal sealed class DependencyTracker(SourceCompilations sources, TranslationP
 {
     private readonly Queue<INamedTypeSymbol> DependencyQueue = new();
 
+    private readonly Dictionary<string, INamedTypeSymbol> ExternalTypeTable = new(StringComparer.Ordinal);
+
     // The dependencies of a translation that may be abandoned, or null outside such a translation.
     private List<INamedTypeSymbol>? DeferredDependencyList;
 
@@ -25,19 +27,19 @@ internal sealed class DependencyTracker(SourceCompilations sources, TranslationP
     public void RequireType(INamedTypeSymbol type)
     {
         // A type referenced by a condition of a contract is a type of the compilation where the condition is bound, replaced by the type of the original one.
-        INamedTypeSymbol Type = sources.ToOriginalType(type);
+        INamedTypeSymbol Type = GetFirstSymbol(sources.ToOriginalType(type).OriginalDefinition);
 
         if (DeclarationRules.IsEmbedded(Type))
             return;
 
         if (DeferredDependencyList is List<INamedTypeSymbol> DeferredList)
         {
-            DeferredList.Add(Type.OriginalDefinition);
+            DeferredList.Add(Type);
         }
         else
         {
-            progress.CountType(Type.OriginalDefinition);
-            DependencyQueue.Enqueue(Type.OriginalDefinition);
+            progress.CountType(Type);
+            DependencyQueue.Enqueue(Type);
         }
     }
 
@@ -69,4 +71,21 @@ internal sealed class DependencyTracker(SourceCompilations sources, TranslationP
     /// <returns><see langword="true"/> if there is a type to translate; otherwise, <see langword="false"/>.</returns>
     public bool TryTakeNext([NotNullWhen(true)] out INamedTypeSymbol? type)
         => DependencyQueue.TryDequeue(out type);
+
+    // A type without a source can have another symbol in the copy of a compilation where conditions are bound, which has more references: it is translated once.
+    private INamedTypeSymbol GetFirstSymbol(INamedTypeSymbol type)
+    {
+        if (!type.DeclaringSyntaxReferences.IsEmpty)
+            return type;
+
+        string Id = $"{type.ContainingAssembly.Identity.GetDisplayName()}/{Identifiers.GetTypeId(type)}";
+
+        if (!ExternalTypeTable.TryGetValue(Id, out INamedTypeSymbol? First))
+        {
+            First = type;
+            ExternalTypeTable.Add(Id, First);
+        }
+
+        return First;
+    }
 }

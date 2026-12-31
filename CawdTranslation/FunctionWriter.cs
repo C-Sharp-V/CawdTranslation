@@ -19,8 +19,9 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 /// <param name="state">The state of the translation of a body.</param>
 /// <param name="contracts">Translates contracts to clauses.</param>
 /// <param name="guards">Translates argument guards.</param>
+/// <param name="calls">Writes the contract helpers on calls.</param>
 /// <param name="valueWriter">Writes the values of expressions.</param>
-internal sealed class FunctionWriter(DafnyNames names, ContractConditions conditions, MethodAnalysis analysis, TypeWriter types, TranslationState state, ContractWriter contracts, GuardWriter guards, IValueWriter valueWriter)
+internal sealed class FunctionWriter(DafnyNames names, ContractConditions conditions, MethodAnalysis analysis, TypeWriter types, TranslationState state, ContractWriter contracts, GuardWriter guards, NamedCallWriter calls, IValueWriter valueWriter)
 {
     /// <summary>
     /// Writes the header of the function of a getter, followed by its clauses.
@@ -170,6 +171,8 @@ internal sealed class FunctionWriter(DafnyNames names, ContractConditions condit
 
         try
         {
+            calls.WriteSafetyFacts(writer, [.. MethodAnalysis.GetFunctionGuards(member), expression.Syntax], nameCounterpart);
+
             foreach (StatementSyntax Guard in MethodAnalysis.GetFunctionGuards(member))
                 guards.WriteFunctionGuard(writer, member, Guard);
 

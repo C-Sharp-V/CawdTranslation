@@ -100,7 +100,7 @@ internal sealed class CatalogConditions(SourceCompilations sources, CatalogContr
 
         ParseOptions Options = Original.SyntaxTrees.FirstOrDefault()?.Options ?? CSharpParseOptions.Default.WithLanguageVersion(LanguageVersion.Latest);
         SyntaxTree Tree = CreateTree(conditionList, Options);
-        Compilation Copy = Original.WithOptions(((CSharpCompilationOptions)Original.Options).WithAllowUnsafe(true)).AddSyntaxTrees(Tree);
+        Compilation Copy = sources.AddProof(Original.WithOptions(((CSharpCompilationOptions)Original.Options).WithAllowUnsafe(true)).AddSyntaxTrees(Tree), Original, Options, conditionList.Select(p => p.Text));
         SemanticModel Model = Copy.GetSemanticModel(Tree);
         List<Diagnostic> DiagnosticList = [.. Model.GetDiagnostics()];
         List<IfStatementSyntax> StatementList = [.. Tree.GetRoot().DescendantNodes().OfType<IfStatementSyntax>()];
@@ -114,7 +114,7 @@ internal sealed class CatalogConditions(SourceCompilations sources, CatalogContr
             ExpressionSyntax Expression = ((ParenthesizedExpressionSyntax)((PrefixUnaryExpressionSyntax)Statement.Condition).Operand).Expression;
             MethodDeclarationSyntax Container = Statement.Ancestors().OfType<MethodDeclarationSyntax>().First();
             List<Diagnostic> OwnList = [.. DiagnosticList.Where(p => Container.ParameterList.Span.Contains(p.Location.SourceSpan) || Statement.Span.Contains(p.Location.SourceSpan))];
-            Diagnostic? Error = OwnList.FirstOrDefault(IsError);
+            Diagnostic? Error = OwnList.FirstOrDefault(p => IsError(p) && !ProofRules.IsIgnoredError(Model, p));
             Diagnostic? Dereference = OwnList.FirstOrDefault(p => NullDereferenceSet.Contains(p.Id));
 
             BoundList.Add(Error is not null ? conditionList[i] with { Failure = GetMessage(Error), IsValueTypeNullTest = IsNullTestOfValueType(Error, Statement) } :

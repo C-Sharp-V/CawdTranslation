@@ -579,6 +579,73 @@ internal class TranslationTest
             }
         }
         """, new[] { "while " }, TestName = "A do statement whose condition contains a call.")]
+    [TestCase("""
+        public sealed class Size
+        {
+            /// <nothrow/>
+            /// <precondition condition="width &gt; 0" cref="System.ArgumentException"/>
+            /// <postcondition condition="Width == width"/>
+            public Size(int width)
+            {
+                Width = width;
+            }
+
+            public int Width { get; }
+        }
+
+        public static class Sizes
+        {
+            public static readonly Size Small = new(3);
+
+            /// <nothrow/>
+            public static int Get() => Small.Width;
+        }
+        """, new[] { "ensures var p_" }, TestName = "A static readonly field whose constructor has a postcondition.")]
+    [TestCase("""
+        using System.Threading.Tasks;
+
+        public static class Pauses
+        {
+            /// <nothrow/>
+            public static async Task Wait(int count)
+            {
+                if (count >= 0)
+                    await Task.Delay(count).ConfigureAwait(false);
+            }
+        }
+        """, new[] { " >= (-1));\n" }, TestName = "The precondition of an awaited pause.")]
+    [TestCase("""
+        public static class Guards
+        {
+            /// <nothrow/>
+            /// <precondition condition="x &gt; 0 &amp;&amp; x &lt;= 1" cref="System.ArgumentOutOfRangeException"/>
+            public static double Check(double x)
+            {
+                System.ArgumentOutOfRangeException.ThrowIfZero(x);
+                System.ArgumentOutOfRangeException.ThrowIfNegativeOrZero(x);
+                System.ArgumentOutOfRangeException.ThrowIfEqual(x, 2);
+                System.ArgumentOutOfRangeException.ThrowIfGreaterThan(x, 1);
+                return x;
+            }
+        }
+        """, new[] { "assert FloatNotEqual(p_", "assert FloatGreater(p_", " != Literal64(2.0", ") <= 0);" }, TestName = "Throw helpers on floating-point values.")]
+    [TestCase("""
+        public class Holder<T>(T content)
+        {
+            /// <nothrow/>
+            public T Content { get; } = content;
+        }
+
+        public static class Values
+        {
+            /// <nothrow/>
+            public static T Same<T>(T value) => value;
+
+            /// <nothrow/>
+            public static T Pick<T>(int n, Holder<T> holder, T value)
+                => n > 0 ? (n > 1 ? holder.Content : Same(value)) : (n switch { 0 => n switch { 1 => holder.Content, _ => value }, _ => Same(value) });
+        }
+        """, new[] { "var h_1: g_", "then p_" }, TestName = "The value of a type parameter in nested conditional and switch expressions.")]
     public void TestTranslation(string source, string[] fragments)
     {
         TranslationResult Result = Translate(source);

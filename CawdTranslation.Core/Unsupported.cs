@@ -11,6 +11,11 @@ using Microsoft.CodeAnalysis;
 [DebuggerDisplay("{Message,nq}")]
 public class Unsupported
 {
+    /// <summary>
+    /// The name of the variable that holds the return value in the synthetic method of a condition. Its second letter is the Cyrillic letter е, so that it is not a name of the code.
+    /// </summary>
+    internal const string ReturnValueVariableName = "rеsult";
+
     #region Init
     /// <summary>
     /// Gets the empty instance: <see cref="UnsupportedCode.None"/>, <see cref="string.Empty"/> and <see cref="Location.None"/>.
@@ -24,8 +29,11 @@ public class Unsupported
     /// <param name="detail">The detail of what is not supported.</param>
     /// <param name="location">The location of the feature in the C# code.</param>
     /// <returns>The unsupported feature, with a message such as <c>CAWD4002: goto case is not supported.</c>.</returns>
+    /// <remarks>
+    /// The name of the variable that holds the return value of a condition is replaced by the keyword of the code.
+    /// </remarks>
     internal static Unsupported Create(UnsupportedCode code, string detail, Location location)
-        => new() { Code = code, Message = $"{GetIdentifier(code)}: {detail}", Location = location };
+        => new() { Code = code, Message = $"{GetIdentifier(code)}: {detail.Replace(ReturnValueVariableName, "result", StringComparison.Ordinal)}", Location = location };
     #endregion
 
     #region Properties

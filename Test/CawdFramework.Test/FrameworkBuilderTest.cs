@@ -8,7 +8,6 @@ using CSharpV.Cawd.Translation.Core;
 using NUnit.Framework;
 
 [TestFixture]
-[Category("Builder")]
 internal class FrameworkBuilderTest
 {
     private const string Source = """
@@ -41,6 +40,7 @@ internal class FrameworkBuilderTest
         """;
 
     [Test]
+    [Category("Builder")]
     public void TestBuild()
     {
         string Output = Builder.CreateTemporaryDirectory();
@@ -84,6 +84,7 @@ internal class FrameworkBuilderTest
     }
 
     [Test]
+    [Category("Builder")]
     public void TestModelNamesOfEachType()
     {
         const string CollectionSource = """
@@ -138,6 +139,7 @@ internal class FrameworkBuilderTest
 
     [TestCase("BoundedSeq<T>", BuilderExitCode.Success)]
     [TestCase("seq<T>", BuilderExitCode.InvalidInput)]
+    [Category("Builder")]
     public void TestDerivableModel(string elementsType, BuilderExitCode expected)
     {
         const string SetSource = """
@@ -185,6 +187,7 @@ internal class FrameworkBuilderTest
     }
 
     [Test]
+    [Category("Builder")]
     public void TestDerivableModelClauses()
     {
         string Output = Builder.CreateTemporaryDirectory();
@@ -222,6 +225,7 @@ internal class FrameworkBuilderTest
     }
 
     [Test]
+    [Category("Builder")]
     public void TestDerivableConstructorClauses()
     {
         string Output = Builder.CreateTemporaryDirectory();
@@ -272,6 +276,7 @@ internal class FrameworkBuilderTest
     }
 
     [Test]
+    [Category("Builder")]
     public void TestDeterminism()
     {
         string First = Builder.CreateTemporaryDirectory();
@@ -330,6 +335,7 @@ internal class FrameworkBuilderTest
     }
 
     [Test]
+    [Category("Builder")]
     public void TestExternalType()
     {
         const string ExternalSource = """
@@ -462,6 +468,7 @@ internal class FrameworkBuilderTest
     }
 
     [Test]
+    [Category("Builder")]
     public void TestDafnyErrors()
     {
         BuilderExitCode ExitCode = Builder.Run(Builder.CreateInputs(Builder.EmptySource, Path.Combine(Path.GetTempPath(), "unused"), new DafnyModel("Bad.dfy", "method {")), out string Messages);
@@ -472,6 +479,7 @@ internal class FrameworkBuilderTest
     }
 
     [Test]
+    [Category("Builder")]
     public void TestModelPathWithSpace()
     {
         const string Model = "function Helper(): int32 { 0 }\n";
@@ -494,6 +502,7 @@ internal class FrameworkBuilderTest
     }
 
     [Test]
+    [Category("Builder")]
     public void TestCopyFailure()
     {
         string Directory = Builder.CreateTemporaryDirectory();
@@ -540,6 +549,7 @@ internal class FrameworkBuilderTest
     }
 
     [Test]
+    [Category("Builder")]
     public void TestMain()
     {
         string Solution = Builder.CreateTemporaryDirectory();

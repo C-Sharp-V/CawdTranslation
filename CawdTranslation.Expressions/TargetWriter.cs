@@ -265,6 +265,7 @@ internal sealed class TargetWriter(DafnyNames names, MemberResolver members, Met
         }
 
         context.Checks?.WriteCallCheck(operatorCounterpart);
+        context.Facts?.WriteCallFacts(Setter, Call.Text, operatorCounterpart);
         context.Writer.Append(Call);
         BodyText.EndStatement(context.Writer, semicolon);
     }

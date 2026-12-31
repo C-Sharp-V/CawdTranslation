@@ -10,7 +10,6 @@ using NUnit.Framework;
 
 // These tests translate calls of generated and unverified members that have parameters of type IEnumerable<T>.
 [TestFixture]
-[Category("Collections")]
 internal class ExcludedSequenceEndToEndTest
 {
     private const string Unverified = """
@@ -104,6 +103,7 @@ internal class ExcludedSequenceEndToEndTest
     [TestCase("int n = Manual.Measure(values); return 100 - (n > 100 ? 100 : n);", TestName = "The contract of an unverified method")]
     [TestCase("return values.Tally();", TestName = "An unverified extension method")]
     [TestCase("return values.Pick();", TestName = "An unverified extension block")]
+    [Category("Collections")]
     public void TestVerified(string body)
     {
         TranslationResult Result = Translate(body);
@@ -117,6 +117,7 @@ internal class ExcludedSequenceEndToEndTest
 
     [TestCase("ImmutableArray<int> none = []; return Manual.Measure(none);", TestName = "A precondition on the parameter of an unverified method that is not met")]
     [TestCase("ImmutableArray<int> none = []; return none.Pick();", TestName = "A precondition on the receiver of an unverified extension block that is not met")]
+    [Category("Collections")]
     public void TestNotVerified(string body)
     {
         TranslationResult Result = Translate(body);

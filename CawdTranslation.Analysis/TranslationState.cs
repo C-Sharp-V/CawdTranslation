@@ -69,6 +69,11 @@ internal sealed class TranslationState
     public bool IsInMethodClause { get; set; }
 
     /// <summary>
+    /// Gets or sets the condition of a contract being translated, or <see langword="null"/> outside such a condition.
+    /// </summary>
+    public ContractCondition? CurrentCondition { get; set; }
+
+    /// <summary>
     /// Gets or sets a value indicating whether the axioms of the invariants over mutable state are applied to <c>this</c> in the expression being written, such as
     /// the condition of a loop, rather than with statements before it.
     /// </summary>

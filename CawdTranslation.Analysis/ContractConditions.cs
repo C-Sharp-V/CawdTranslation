@@ -46,7 +46,7 @@ internal sealed class ContractConditions(SourceCompilations sources, ErrorRecove
     /// <summary>
     /// The name of the variable that stands for the return value in a synthetic method. It has the length of the <c>result</c> keyword that it replaces, so that the spans of the condition don't change: its second letter is the Cyrillic small letter ie.
     /// </summary>
-    public const string ReturnValueVariableName = "rеsult";
+    public const string ReturnValueVariableName = Unsupported.ReturnValueVariableName;
 
     private const string ConditionPlaceholder = "true";
     private const string PostconditionTagName = "postcondition";
@@ -74,7 +74,7 @@ internal sealed class ContractConditions(SourceCompilations sources, ErrorRecove
     /// <exception cref="UnsupportedException">A tag is malformed, or a condition is not valid.</exception>
     public List<BoundCondition> GetBoundConditions(IMethodSymbol member)
     {
-        IMethodSymbol Member = member.OriginalDefinition;
+        IMethodSymbol Member = DeclarationRules.ToExtensionMember(member.OriginalDefinition);
 
         if (BoundConditionTable.TryGetValue(Member, out List<BoundCondition>? Cached))
             return Cached;
@@ -213,7 +213,7 @@ internal sealed class ContractConditions(SourceCompilations sources, ErrorRecove
         SyntaxNode NewRoot = Tree.GetRoot().ReplaceNode(Container, Container.AddMembers(Synthetic));
         SyntaxTree NewTree = Tree.WithRootAndOptions(NewRoot, Tree.Options);
         Compilation Original = sources.GetCompilation(Tree);
-        Compilation Copy = Original.ReplaceSyntaxTree(Tree, NewTree);
+        Compilation Copy = sources.AddProof(Original.ReplaceSyntaxTree(Tree, NewTree), Original, Tree.Options, conditionList.Select(p => p.Text));
         SemanticModel Model = Copy.GetSemanticModel(NewTree);
         MethodDeclarationSyntax Bound = NewTree.GetRoot().GetAnnotatedNodes(Annotation).OfType<MethodDeclarationSyntax>().First();
         IMethodSymbol SyntheticSymbol = Model.GetDeclaredSymbol(Bound) ?? throw new InvalidOperationException("The synthetic method has no symbol.");
@@ -303,9 +303,9 @@ internal sealed class ContractConditions(SourceCompilations sources, ErrorRecove
     {
         IMethodSymbol Member = condition.Member;
         SyntaxNode Statement = (SyntaxNode?)clause.FirstAncestorOrSelf<BlockSyntax>() ?? clause;
-        bool HasError = model.GetDiagnostics(Statement.Span).Any(p => p.Severity == DiagnosticSeverity.Error && !p.IsWarningAsError) ||
+        bool HasError = ProofRules.HasError(model, Statement) ||
                         (condition.IsPostcondition && (DeclaresKeywordVariable(clause.Value) || HasInvalidOldOperand(clause.Value) || UsesVariableMissingOnEntry(model, clause.Value, condition))) ||
-                        clause.Value.DescendantNodesAndSelf().Any(p => HasSideEffect(p) || p is BaseExpressionSyntax) ||
+                        ProofRules.HasInvalidPart(model, clause.Value) ||
                         ReferencesInaccessibleOrOutSymbol(model, clause.Value, synthetic, condition) ||
                         AccessesProtectedMemberOutsideThis(operation) ||
                         (Member.MethodKind == MethodKind.Constructor && !condition.IsPostcondition && OperationRules.UsesThis(operation));

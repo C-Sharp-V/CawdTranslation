@@ -135,6 +135,11 @@ internal sealed class BodyContext(DafnyWriter writer, IMethodSymbol method, bool
     public IInvariantChecks? Checks { get; set; }
 
     /// <summary>
+    /// Gets or sets the writer of what the proof of the contract helpers on objects needs, or <see langword="null"/> if the body needs none.
+    /// </summary>
+    public IObjectFacts? Facts { get; set; }
+
+    /// <summary>
     /// Creates the name of a new temporary variable, <c>h_</c> followed by its number.
     /// </summary>
     /// <returns>The name.</returns>

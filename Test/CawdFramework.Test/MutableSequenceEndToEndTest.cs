@@ -10,7 +10,6 @@ using NUnit.Framework;
 
 // These tests give arrays and lists to IEnumerable<T> parameters, which the translation reads once, at the call, and verify the result with Dafny.
 [TestFixture]
-[Category("Collections")]
 internal class MutableSequenceEndToEndTest
 {
     private const string Header = """
@@ -148,6 +147,7 @@ internal class MutableSequenceEndToEndTest
         """;
 
     [Test]
+    [Category("Collections")]
     public void TestCalls()
     {
         const string Source = Header + """
@@ -289,6 +289,7 @@ internal class MutableSequenceEndToEndTest
 
     // The call reads the elements before the rest of the expression changes them.
     [Test]
+    [Category("Collections")]
     public void TestOrder()
     {
         TranslationResult Result = TranslateCall("list.Clear(); list.Add(1); int n = Tools.Size(list) * 10 + Tools.Grow(list); if (n != 10) Fail();", """
@@ -318,6 +319,7 @@ internal class MutableSequenceEndToEndTest
     [TestCase("Values[0] = -1; if (Tools.GetFirst(Values) != 1) Fail();", TestName = "An element changes before the call.")]
     [TestCase("if (Tools.Count(list) != 3) Fail();", TestName = "The elements of a parameter.")]
     [TestCase("int[]? Null = list.Count > 5 ? null : Values; int n = Tools.Count(Null!);", TestName = "An array that can be null.")]
+    [Category("Collections")]
     public void TestNotProved(string statements)
     {
         TranslationResult Result = TranslateCall(statements, method: string.Empty, types: string.Empty);

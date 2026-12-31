@@ -1749,6 +1749,92 @@ Counterparts (see the [Token Mapping](#token-mapping) section):
 + `requires` and `ensures` have the `condition` attribute of their tag as their counterpart.
 + The tokens of a condition have their counterparts in the value of the `condition` attribute, as for any expression. That value is XML text: characters can be escaped, such as `&lt;` for `<` and `&amp;` for `&`, and the value can span several lines of the comment. The condition is parsed from the unescaped text, so the translation keeps, for each character of that text, its position in the source, and converts the spans of the parsed condition to spans of the source with these positions.
 
+#### Contract Helpers
+
+The contract helpers are the members of the class `CSharpV.Contracts.Proof`, whose source is in the package C-Sharp-V.ContractHelpers. They state in a condition what plain C# cannot express, and never run. They exist only in the conditions of the `<precondition>`, `<postcondition>` and `<invariant>` tags, and in those of the contract catalog: in code, including the condition of `Loop.Invariant`, C# reports that `Proof` doesn't exist.
+
+If the text of a condition contains `Proof` or `Content`, the condition is bound with the class:
++ The source of the class is parsed with C# 14, whatever the version of the project, in a compilation of its own, named `CSharpV.Contracts.Proof`, with the references of the project. The copy of the compilation where the condition is bound references that compilation directly, without emitting it: it has errors if the target framework has no spans, or doesn't support them as type arguments.
++ The directive `global using global::CSharpV.Contracts;` is added to the copy, in a tree of its own. It applies whatever the version of C#. A type `Proof` of the code, or a member `Content` of the type of the value, is used in place of the helper, as C# specifies.
++ The version of the project applies to the rest of the condition. An error that a feature needs a newer version of C# (CS8370, CS8400, CS8773, CS8936, CS9058, CS9202, CS9260, and those of older versions), or that the target framework doesn't support a span as a type argument (CS9240), is ignored if it is reported on the name of a helper. Any other error makes the condition invalid (code 6001).
++ An `out` argument is not valid in a condition, except a discard, `out _`, in the call that is the argument of `Succeeds`.
+
+A helper is translated as follows, where a *sequence* is translated as the source of a LINQ call (see the [LINQ](#linq) section):
+
+| Helper | Translation |
+|---|---|
+| `<<value>>.Content` | The sequence of the elements of *value*, a span, an array, a collection of the framework, a string or a LINQ chain |
+| `Proof.Split(<<text>>, <<separator>>)` | The sequence `SplitText(<<text>>, <<separator>>)` |
+| `Proof.ForAll(<<start>>, <<end>>, i => <<condition>>)` | `(forall <<i>>: int32 {:nowarn} \| <<start>> <= <<i>> < <<end>> :: <<condition>>)` |
+| `Proof.Exists(<<start>>, <<end>>, i => <<condition>>)` | `(exists <<i>>: int32 {:nowarn} \| <<start>> <= <<i>> < <<end>> :: <<condition>>)` |
+| `Proof.ForAllPairs(<<items>>, (x, y) => <<condition>>)` | `(forall <<i>>: int, <<j>>: int {:nowarn} \| 0 <= <<i>> < <<j>> < <<length>> :: <<condition>>)`, where *x* and *y* are replaced with the elements at the positions *i* and *j*, in the indexed form of the sequence (see the [LINQ](#linq) section) |
+| `Proof.HasSameElements(<<items>>, <<other>>)` | `HasSameElements(<<sequence of items>>, <<sequence of other>>)` |
+| `Proof.Fits(<<calculation>>)` | `(<<lower>> <= <<exact calculation>> < <<upper>>)`, as specified below |
+| `Proof.IsUnmodified(<<value>>)` | `(<<value>> == old(<<value>>) && <<value>>[..] == old(<<value>>[..]) && (forall <<o>>: <<type>> {:nowarn} \| old(allocated(<<o>>)) :: unchanged(<<o>>)) && ...)`, for each type that *value* can lead to, as specified below. The second operand is only for an array that is not nullable: Dafny doesn't deduce it from the fact that each element is unchanged |
+| `Proof.ModifiesOnly(<<objects>>)` | `((forall <<o>>: object {:nowarn} \| old(allocated(<<o>>)) && <<o>> != old(<<object>>) && ... :: unchanged(<<o>>)))`, as specified below |
+| `Proof.IsNew(<<value>>)` | `fresh(<<value>>)`, preceded by `<<value>> != null &&` if *value* can be `null` |
+| `Proof.Succeeds(<<call>>)` | `CallResult<(<<types>>)>(<<number>>, (<<arguments>>))`, or *call* itself if it is translated to an expression |
+| `Proof.IsSafeCall(<<call>>)` | `IsSafeCall<(<<types>>)>(<<number>>, (<<arguments>>))`, or `true` or `false` if the call is run by the translator |
+
+Any other helper is not supported (code 6017).
+
+A sequence given by `Content` or `Split`, or its value on entry, as in `old items.Content`, is not an object. It can be the source of a LINQ call, the argument of a helper or of a sequence parameter, or the value of a pattern `is var <<name>>`. Its property `Count` is translated to `(|<<sequence>>| as int32)`, and its element `<<sequence>>[<<index>>]` to the element of the sequence. Any other use is not supported (code 6017). A pattern `<<sequence>> is var <<name>>` is translated to `true`, and each use of *name* to the sequence itself: a lambda cannot capture a span, but it can capture this variable. A variable declared in the operand of `old` cannot be used outside of it (code 6017).
+
+The parameters of a lambda that is an argument of `ForAll`, `Exists` or `ForAllPairs` are the variables of the quantifier, and its body is a part of the condition, not of a Dafny function. It can therefore read mutable state, such as an element of an array, which the lambda of a LINQ call cannot (see the [Lambda Expression](#lambda-expression) section). Whether the helper itself reads mutable state depends on its arguments and on that body. An argument that is not a lambda is translated as elsewhere, and applied to the variables.
+
+The *exact calculation* of `Fits` has the Dafny type `int`, or `real` for `decimal`, so it cannot overflow:
++ The operators `+`, `-` and `*`, and the unary operators `+` and `-`, are translated to those of Dafny, `/` and `%` on integers to `CsDiv` and `CsMod`, and `*` and `/` on `decimal` to `RealProduct` and `RealQuotient`, the functions of the preconditions of these operators, since Dafny doesn't recognize a product of variables from one expression to another. Their operands are calculations, or values. The sum of a `DateTime` and a `TimeSpan`, and the other sums and differences of these types, are those of their ticks.
++ `Sum` is translated to `LinqTotalInt32` or `LinqTotalInt64`, the exact sum of the sequence.
++ A conversion between integer types, or from an integer type to `decimal`, doesn't change the number, even if its destination is smaller, since only the final result is compared.
++ Any other expression is a value, translated as elsewhere and converted to `int` or `real`, or to its ticks. Its own preconditions must be proved. This includes an `unchecked` expression.
+
+The result is compared with the limits of the type of the argument: an integer type, `char`, `decimal`, `TimeSpan` or `DateTime`. Another type, such as `double`, and an argument that is not one of the calculations above, are not supported (code 6017).
+
+The framework declares the following functions, whose names are fixed and not hashed:
++ `SplitText(text, separator)`, the parts of a string. `String.Split`, called with one character and no option, returns an array whose elements are those of this sequence, so that what a method finds about the parts is what the condition states.
++ `HasSameElements(items, other)`, which compares the multisets of the two sequences. Its postconditions state that the sequences have the same length, and that each element of one is in the other, which Dafny doesn't deduce from the multisets: without them, a caller doesn't know that a condition true for all the elements is still true. The elements must have the same type (code 6017). They are compared by reference if they are objects, including strings: two different strings with the same characters are not the same element, which can make a proof fail, but never makes a wrong one succeed.
+
+##### Helpers on Objects
+
+`IsUnmodified`, `ModifiesOnly` and `IsNew` compare the objects with those that existed on entry. They are supported only in the postconditions of a method, a local function or an accessor that is not asynchronous (code 6017). In the contract of a pure function, which changes and creates nothing, `IsUnmodified` and `ModifiesOnly` are translated to `true`, and `IsNew` to `false`.
+
+The types that the value of `IsUnmodified` *can lead to* are its type, the element type of an array, the type arguments of a generic type, and the types of the instance fields, including private and inherited fields, of a type declared in the compilation, and so on. A class also leads to the fields of its derived classes, and an interface to the fields of the classes that implement it, for the non-generic types of the same assembly. The types of the condition are the arrays, classes and interfaces among them, except `object`, `string`, `IEnumerable<T>`, delegates and the types of MpfrDotNet. The comparison of the value itself is omitted if it reads no mutable state.
+
+The objects of `ModifiesOnly` are its arguments, and the elements of an argument that is a tuple, evaluated on entry:
++ An object `<<object>>` adds `<<o>> != old(<<object>>)`.
++ A sequence given by `Content` adds `!(<<o>> is <<type>> && (<<o>> as <<type>>) in old(<<sequence>>))`, where *type* is that of the elements, which must be objects.
++ A span that can be written adds that *o* is not the array of the span, and, after the condition on objects, that the elements of that array outside of the span have not changed. A `ReadOnlySpan<T>` adds nothing.
++ Any other value is not supported (code 6017).
+
+A loop hides what was not modified before it. If `IsUnmodified` or `ModifiesOnly` is a postcondition, or an operand of the `&&` operators of a postcondition, and doesn't use the return value or an `out` or `ref` parameter, it is also an `invariant` clause of every loop of the method.
+
+Methods are declared with a frame that allows them to modify any object, and classes are translated to traits, so Dafny lacks facts that C# guarantees. If the method, or a method that it calls, has a postcondition with one of these two helpers, the following axioms are added to its body:
++ On entry, for the types of the values in the method, in its contract and in these postconditions, other than exceptions, `assume {:axiom} forall o: <<type>> {:nowarn} :: !((o as object) is <<other>>);`, for each other type that no object can have at the same time: two classes, neither of which derives from the other, a class and an array, a sealed class and an interface that it doesn't implement, two arrays or two constructed forms of a generic class with different types. Types with type parameters are not compared with those of the same definition.
++ On entry, for each type of collection of the framework, `assume {:axiom} forall o: <<type>> {:nowarn} | allocated(o) :: allocated(o.Elements());`, since the elements of a collection that exists are objects that exist.
++ After a call that changes only its receiver, `assume {:axiom} forall o: object {:nowarn} | old@<<label>>(allocated(o)) && o != <<receiver>> :: unchanged@<<label>>(o);`, where *label* and *receiver* are declared before the call. These calls are those of a method of a class of the `System.Collections.Generic`, `System.Collections.Concurrent` and `System.Collections.Immutable` namespaces that cannot be overridden and has no delegate parameter, and those of a set accessor of an auto-property that cannot be overridden.
++ After the creation of an object whose constructor, field initializers and base constructors only assign local variables and the fields and auto-properties of this object, and call only functions and constructors that do the same, the same without *receiver*.
+
+A method that calls another one without such a postcondition usually cannot prove its own.
+
+##### Helpers on Calls
+
+`CallResult` and `IsSafeCall` are predicates without a body, declared by the framework. All that Dafny knows is that they have the same value for the same method, given by the *number* `0x<<hash>>`, the first 16 hexadecimal digits of the SHA256 hash of its documentation comment ID, and for the same arguments, a tuple with the types of the parameters other than `out` parameters. An argument that is `CultureInfo.InvariantCulture` is left out: no other object can be given to its parameter.
+
+The method of the call must be static, or a constructor for `IsSafeCall`. Neither the method nor its type is generic. The arguments are values that cannot change: numbers, `bool`, `char`, `string`, enums, dates and durations, `Guid`, the types of MpfrDotNet, the nullable forms of these types, and `CultureInfo.InvariantCulture`. Otherwise the helper is not supported (code 6017).
+
+If the argument of `Succeeds` is a call that is not translated to an expression, its result must depend only on its arguments (code 6017). This is the case if every method, constructor, accessor and operator that the method calls, directly or not, satisfies the following rules:
++ It is declared in the compilation, cannot be overridden and is not asynchronous. It reads no static field or auto-property, except constants and those that are read-only with a type listed above. It has no `lock`, no `using`, no event assignment, and no `foreach` on a type of the compilation. The comparison methods of the objects that it creates satisfy the same rules.
++ Or it is a framework function that reads no mutable state, a member, other than `GetHashCode`, of a type listed above, of an array or of the `System.Collections.Generic`, `System.Collections.Immutable`, `System.Linq` and `System.Text` namespaces, the constructor of `object`, or a static method of .NET named `TryParse`, `TryParseExact` or `TryCreate`. As for integers in interpolated strings, the current culture is assumed not to change.
++ Or it is declared in another package, and a contract of its type in the catalog names it with `Succeeds`: it was checked with that contract.
+
+Since the method can be called only with values and can reach no other object, it changes no object that existed on entry.
+
+After a call of a method that satisfies these rules, if a condition of the program or of the catalog contains `Succeeds(` followed by its name, `assume {:axiom} <<result>> == CallResult<...>(...);` is added, before the assignment of the `out` arguments. The result of the call is then stored in a temporary variable.
+
+`IsSafeCall` can be proved from the same precondition of the caller, or for constant arguments. If a precondition of a called method names a call whose arguments are constants, or parameters whose arguments are constants, the translator runs this call, and adds `assume {:axiom} IsSafeCall<...>(...);`, or its negation, on entry of the body of the method or of the function that contains the call. Only the following are run, since the result doesn't depend on the culture, the computer or, in practice, the version of .NET: the constructors of `Regex` with a pattern and with a pattern and options, `CompositeFormat.Parse(string)`, and the constructors and the `Parse` methods of `Guid` and `Version` with a string.
+
+Counterparts (see the [Token Mapping](#token-mapping) section): the tokens added by a helper have its name as their counterpart, and those added by an operator of an exact calculation have the operator.
+
 ### Exceptions
 
 Dafny has no exceptions. A method that can throw returns an `Outcome` value, which is either a normal result or a thrown exception. After each call of such a method, the caller tests the outcome, and either continues or handles the exception: it propagates it to its own caller, or gives it to a `catch` clause (see the [Try Statement](#try-statement) section).
@@ -5470,3 +5556,4 @@ This section is informative only. It lists the unsupported features of the table
 | 6014 | `LoopInvariantOutOfScope` | A loop invariant, or a value of `Loop.Decreases`, that uses a local variable that is not in scope at the head of the loop, such as the iteration variable of the `foreach` statement | [Conditions of Invariants](#conditions-of-invariants) |
 | 6015 | `UncheckedInvariantWrite` | An assignment, in code that is not translated, of the state read by an invariant over mutable state | [Invariants Over Mutable State](#invariants-over-mutable-state) |
 | 6016 | `UnsupportedLoopTermination` | A second call of `Loop.Decreases` in the same loop, a call in a `foreach` statement, a call with an array as its second argument, or a value whose type is not an integer type | [Loop Termination](#loop-termination) |
+| 6017 | `UnsupportedHelper` | A contract helper that is not translated, or that is used in a way that has no translation | [Contract Helpers](#contract-helpers) |

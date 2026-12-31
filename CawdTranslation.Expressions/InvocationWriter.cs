@@ -208,6 +208,7 @@ internal sealed class InvocationWriter(FrameworkDescription framework, SourceCom
         BodyContext Context = hoister.GetCurrentBody(creation);
 
         Context.Checks?.WriteCallCheck(Counterpart.Of(creation.Syntax));
+        Context.Facts?.WriteCallFacts(creation.Constructor ?? throw new InvalidOperationException($"The creation {creation.Syntax} has no constructor."), Creation.Text, Counterpart.Of(creation.Syntax));
 
         if (Context.DirectOperation == creation)
             writer.Append(Creation);

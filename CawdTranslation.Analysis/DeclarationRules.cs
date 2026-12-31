@@ -237,6 +237,18 @@ internal static class DeclarationRules
         => member is IMethodSymbol { ContainingType.IsExtension: true, AssociatedExtensionImplementation: IMethodSymbol Implementation } ? Implementation : member;
 
     /// <summary>
+    /// Gets the member of an extension block that a static method implements, or the method itself for any other method.
+    /// </summary>
+    /// <param name="method">The method, which is not constructed.</param>
+    /// <remarks>
+    /// The call of an extension member as a static method names its implementation method, which has the same source, but whose contract is that of the member.
+    /// </remarks>
+    public static IMethodSymbol ToExtensionMember(IMethodSymbol method)
+        => method.IsStatic && method.ContainingType is INamedTypeSymbol { IsExtension: false } Type
+            ? Type.GetTypeMembers().Where(p => p.IsExtension).SelectMany(p => p.GetMembers()).OfType<IMethodSymbol>().FirstOrDefault(p => method.Equals(p.AssociatedExtensionImplementation?.OriginalDefinition, SymbolEqualityComparer.Default)) ?? method
+            : method;
+
+    /// <summary>
     /// Gets the member that contains a local function or a lambda, at any depth.
     /// </summary>
     /// <param name="localFunction">The local function or the lambda.</param>

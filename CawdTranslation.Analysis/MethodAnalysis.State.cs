@@ -32,8 +32,14 @@ internal sealed partial class MethodAnalysis
     /// <returns>The part, or <see langword="null"/> if the expression reads no mutable state.</returns>
     public IOperation? FindStatefulPart(IOperation operation, ISymbol? member, Func<IOperation, bool>? isAllowed = null, bool isFunction = false)
     {
+        if (GetHelperPart(operation) is IOperation HelperPart)
+            return FindStatefulPart(HelperPart, member, isAllowed, isFunction);
+
         if (operation.ConstantValue.HasValue || IsStateFreeLeaf(operation))
             return null;
+
+        if (GetHelperSequence(operation) is IOperation HelperSequence && !IsStateFreeLinqSource(HelperSequence))
+            return HelperSequence;
 
         if (GetSequenceArgument(operation) is IOperation Sequence && IsMutableSequence(Sequence))
             return Sequence;
@@ -49,6 +55,23 @@ internal sealed partial class MethodAnalysis
 
         return null;
     }
+
+    // The part of an operation of a contract helper whose reads are those of the operation: the body of a lambda, which is that of a quantifier, and the sequence
+    // held by a variable, where it is declared and where it is used.
+    private static IOperation? GetHelperPart(IOperation operation)
+        => operation switch
+        {
+            IDelegateCreationOperation when ProofRules.IsHelperLambda(operation, out IAnonymousFunctionOperation? Lambda) && Lambda.Body.Operations is [IReturnOperation { ReturnedValue: IOperation Value }] => Value,
+            IIsPatternOperation IsPattern when ProofRules.IsSequenceVariable(IsPattern) => IsPattern.Value,
+            ILocalReferenceOperation when ProofRules.IsSequence(operation) => ProofRules.ResolveSequence(operation),
+            _ => null,
+        };
+
+    // The elements given to a contract helper are read by the helper.
+    private static IOperation? GetHelperSequence(IOperation operation)
+        => operation is IArgumentOperation { Parent: IInvocationOperation Invocation, Parameter.Type.OriginalDefinition.SpecialType: SpecialType.System_Collections_Generic_IEnumerable_T } Argument && ProofRules.IsStateFreeHelper(Invocation.TargetMethod)
+            ? Argument.Value
+            : null;
 
     // The elements that a sequence parameter receives are read at the call. The literal null, which has no type, is rejected when the argument is written.
     private bool IsMutableSequence(IOperation sequence)
@@ -87,7 +110,7 @@ internal sealed partial class MethodAnalysis
     // Whether an operation reads no mutable state, whatever its operands. The elements placeholder stands for the elements given to a collection builder, which
     // are checked as the next children of the collection.
     private bool IsStateFreeLeaf(IOperation operation)
-        => operation is IParameterReferenceOperation or IInstanceReferenceOperation or IDelegateCreationOperation or ITypeOfOperation or ICollectionExpressionElementsPlaceholderOperation ||
+        => operation is IParameterReferenceOperation or IInstanceReferenceOperation or IDelegateCreationOperation or ITypeOfOperation or ICollectionExpressionElementsPlaceholderOperation or IDiscardOperation ||
            (operation is ICoalesceOperation or IBinaryOperation or IIsPatternOperation && (IsSequenceParameterReference(operation) || IsSequenceNullTest(operation, out _)));
 
     // Whether an operation reads no mutable state, if its operands read none.
@@ -101,17 +124,21 @@ internal sealed partial class MethodAnalysis
         => operation switch
         {
             IFieldReferenceOperation Field => Field.Field.IsReadOnly || Field.Field.IsConst || MemberRules.IsTupleElement(Field.Field),
-            IPropertyReferenceOperation Property => IsStateFreeProperty(Property.Property),
+            IPropertyReferenceOperation Property when ProofRules.IsHelper(Property.Property) => IsStateFreeLinqSource(Property),
+            IPropertyReferenceOperation Property when ProofRules.IsSequenceMember(Property) => true,
+            IPropertyReferenceOperation Property => ProofRules.IsNamedCallPart(Property) || IsStateFreeProperty(Property.Property),
             IInvocationOperation Invocation => IsStateFreeInvocation(Invocation),
             IObjectCreationOperation Creation => IsStateFreeCreation(Creation),
             _ => false,
         };
 
     private bool IsStateFreeInvocation(IInvocationOperation invocation)
-        => MemberRules.IsFunctionInvoke(invocation.TargetMethod) || IsStateFreeCall(invocation.TargetMethod) || (LinqRules.IsLinqMethod(invocation.TargetMethod) && IsStateFreeLinqCall(invocation));
+        => ProofRules.IsNamedCall(invocation) || (ProofRules.IsHelper(invocation.TargetMethod)
+            ? ProofRules.IsStateFreeHelper(invocation.TargetMethod)
+            : MemberRules.IsFunctionInvoke(invocation.TargetMethod) || IsStateFreeCall(invocation.TargetMethod) || (LinqRules.IsLinqMethod(invocation.TargetMethod) && IsStateFreeLinqCall(invocation)));
 
     private bool IsStateFreeCreation(IObjectCreationOperation creation)
-        => TypeRules.IsExternalValueType(creation.Type) && (MemberRules.IsExternalValueStringCreation(creation) || (creation.Constructor is IMethodSymbol Constructor && IsStateFreeCall(Constructor)));
+        => ProofRules.IsNamedCall(creation) || (TypeRules.IsExternalValueType(creation.Type) && (MemberRules.IsExternalValueStringCreation(creation) || (creation.Constructor is IMethodSymbol Constructor && IsStateFreeCall(Constructor))));
 
     private bool IsStateFreeOperatorUse(IOperation operation)
         => operation switch
@@ -145,9 +172,11 @@ internal sealed partial class MethodAnalysis
     /// <returns><see langword="true"/> if the source reads no mutable state; otherwise, <see langword="false"/>.</returns>
     public bool IsStateFreeLinqSource(IOperation source)
     {
-        IOperation Source = OperationRules.StripImplicitConversion(source);
+        IOperation Source = ProofRules.ResolveSequence(source);
 
-        return LinqRules.IsLinqChain(Source) ||
+        return (Source is IPropertyReferenceOperation { Instance: IOperation Instance } Property && ProofRules.IsHelper(Property.Property) && IsStateFreeLinqSource(Instance)) ||
+               LinqRules.IsLinqChain(Source) ||
+               (Source is IInvocationOperation && ProofRules.IsSequence(Source)) ||
                IsSequenceParameterReference(Source) ||
                (OperationRules.GetDeclaredType(Source) is INamedTypeSymbol Named && framework.TryGetType(Named.OriginalDefinition, out ManifestType? DeclaredType) && DeclaredType.ElementsReadsNoState);
     }

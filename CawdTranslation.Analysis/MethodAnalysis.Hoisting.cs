@@ -32,8 +32,8 @@ internal sealed partial class MethodAnalysis(FrameworkDescription framework, Sou
     /// decrement, or a LINQ call with a lambda that reads mutable state or has an effect, which is a loop in a body.
     /// </remarks>
     public IOperation? FindHoistedPart(IOperation operation, bool isEffectChecked, bool isFunction = false)
-        => GuardRules.GetEvaluatedParts(operation, isFunction).FirstOrDefault(p => IsHoistedCall(p) || IsWidenedArrayArgument(p, out _) || OperationRules.IsCollectionStructureConversion(p) || p is IThrowOperation or ISwitchExpressionOperation ||
-                                                                                   (p is IIsPatternOperation IsPattern && OperationRules.HasPatternVariables(IsPattern.Pattern)) ||
+        => GuardRules.GetEvaluatedParts(operation, isFunction).FirstOrDefault(p => (IsHoistedCall(p) && !ProofRules.IsNamedCallPart(p)) || IsWidenedArrayArgument(p, out _) || OperationRules.IsCollectionStructureConversion(p) || p is IThrowOperation or ISwitchExpressionOperation ||
+                                                                                   (p is IIsPatternOperation IsPattern && OperationRules.HasPatternVariables(IsPattern.Pattern) && !ProofRules.IsSequenceVariable(IsPattern)) ||
                                                                                    (isEffectChecked && IsFunctionExcludedPart(p)));
 
     /// <summary>
@@ -98,7 +98,7 @@ internal sealed partial class MethodAnalysis(FrameworkDescription framework, Sou
     private bool IsHoistedInvocation(IInvocationOperation invocation)
         => LinqRules.IsLinqMethod(invocation.TargetMethod)
             ? (LinqRules.IsLinqMaterialization(invocation) && invocation.Type?.TypeKind != TypeKind.Struct) || IsStatefulLinqCall(invocation)
-            : !TaskRules.IsTaskMember(invocation.TargetMethod) && !members.IsFrameworkFunction(invocation.TargetMethod) && !IsExpressionMethod(invocation.TargetMethod) && !IsPureMethod(invocation.TargetMethod);
+            : !ProofRules.IsHelper(invocation.TargetMethod) && !TaskRules.IsTaskMember(invocation.TargetMethod) && !members.IsFrameworkFunction(invocation.TargetMethod) && !IsExpressionMethod(invocation.TargetMethod) && !IsPureMethod(invocation.TargetMethod);
 
     // Whether a call of a method has its own translation to an expression.
     private static bool IsExpressionMethod(IMethodSymbol method)
@@ -115,7 +115,7 @@ internal sealed partial class MethodAnalysis(FrameworkDescription framework, Sou
         };
 
     private bool IsHoistedPropertyRead(IPropertyReferenceOperation property)
-        => property.Property.GetMethod is IMethodSymbol Getter && !IsExpressionProperty(property.Property) && !IsPureGetterRead(Getter) && !IsAssignmentTarget(property);
+        => property.Property.GetMethod is IMethodSymbol Getter && !ProofRules.IsHelper(property.Property) && !ProofRules.IsSequenceMember(property) && !IsExpressionProperty(property.Property) && !IsPureGetterRead(Getter) && !IsAssignmentTarget(property);
 
     private static bool IsExpressionProperty(IPropertySymbol property)
         => LoopInvariantRules.IsPositionProperty(property) || TaskRules.IsTaskMember(property) || MemberRules.IsArrayMember(property) || MemberRules.IsNullableMember(property) || property.IsIndexer;

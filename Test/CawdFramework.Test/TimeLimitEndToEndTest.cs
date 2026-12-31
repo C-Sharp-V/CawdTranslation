@@ -10,7 +10,6 @@ using NUnit.Framework;
 
 // These tests translate loops that end when a stopwatch reaches a time limit, and verify them with Dafny.
 [TestFixture]
-[Category("Features")]
 internal class TimeLimitEndToEndTest
 {
     private const string Header = """
@@ -113,6 +112,7 @@ internal class TimeLimitEndToEndTest
         """;
 
     [Test]
+    [Category("Features")]
     public void TestLoops()
     {
         const string Source = Header + """
@@ -253,6 +253,7 @@ internal class TimeLimitEndToEndTest
     [TestCase("while (true) { if (Watch.IsTimedOut(TimeSpan.MaxValue)) break; }", "assertion might not hold", TestName = "The limit is infinite.")]
     [TestCase("while (!Watch.IsTimedOut(Limit)) { } if (Watch.Elapsed < Limit) { int[] Empty = []; Empty[0] = 1; }", "index out of range", TestName = "Nothing is known of the time after the loop.")]
     [TestCase("while (!Watch.IsTimedOut(Limit)) { } if (!Other.IsTimedOut(Limit)) { int[] Empty = []; Empty[0] = 1; }", "index out of range", TestName = "Nothing is known of another stopwatch.")]
+    [Category("Features")]
     public void TestNotProved(string statements, string error)
     {
         int ExitCode = EndToEnd.Verify(TranslateLoop(statements, types: string.Empty), out string Output);
@@ -329,6 +330,8 @@ internal class TimeLimitEndToEndTest
     [TestCase("while (true) { if (!Watch.IsTimedOut(Limit) && maxWait == Limit) { } else break; }", TestName = "The check is negated.")]
     [TestCase("while (!!(maxWait == Limit) && !Watch.IsTimedOut(Limit)) { }", TestName = "The condition has other operands.")]
     [TestCase("while (true) { int i = 0; while (i < 2) { i++; continue; } if (Watch.IsTimedOut(Limit)) break; }", TestName = "A nested loop has a continue statement.")]
+    [TestCase("while (Limit > Watch.Elapsed) { }", TestName = "The time is the right operand.")]
+    [TestCase("while (true) { if (Watch.Elapsed >= Limit) break; }", TestName = "The time is the left operand.")]
     [TestCase("while (true) { if (Tools.IsPastFixed(Watch)) break; }", TestName = "The method has a readonly limit.")]
     [TestCase("while (true) { if (!Tools.IsWithin(maxWait: Limit, watch: Watch)) break; }", TestName = "The arguments of the method are named.")]
     public void TestApplied(string statements)

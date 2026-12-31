@@ -90,7 +90,14 @@ internal static class GuardedState
     /// <param name="type">The class.</param>
     /// <returns>The classes.</returns>
     public static IEnumerable<INamedTypeSymbol> GetTypeAndDerivedTypes(INamedTypeSymbol type)
-        => GetTypes(type.ContainingAssembly.GlobalNamespace).Where(p => IsSameOrDerived(p, type));
+        => GetTypesOf(type.ContainingAssembly).Where(p => IsSameOrDerived(p, type));
+
+    /// <summary>
+    /// Gets the types of an assembly, including the nested types.
+    /// </summary>
+    /// <param name="assembly">The assembly.</param>
+    public static IEnumerable<INamedTypeSymbol> GetTypesOf(IAssemblySymbol assembly)
+        => GetTypes(assembly.GlobalNamespace);
 
     private static bool IsSameOrDerived(INamedTypeSymbol candidate, INamedTypeSymbol type)
     {
