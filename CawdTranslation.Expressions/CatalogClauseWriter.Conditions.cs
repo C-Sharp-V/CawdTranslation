@@ -112,8 +112,9 @@ internal sealed partial class CatalogClauseWriter
         => condition.Member.Parameters.FirstOrDefault(p => p.Name == parameter.Name) is { Type.IsReferenceType: true, NullableAnnotation: not NullableAnnotation.Annotated } Source &&
            signature.Parameters[Source.Ordinal].NullableAnnotation == NullableAnnotation.Annotated;
 
+    // An explicit conversion that C# would also apply implicitly, as (long)a for an int, keeps the value.
     private static bool IsNarrowing(IConversionOperation conversion)
-        => !conversion.IsImplicit && conversion.OperatorMethod is null && conversion.Type is ITypeSymbol Type && TypeRules.IsIntegerType(Type);
+        => !conversion.IsImplicit && !conversion.Conversion.IsImplicit && conversion.OperatorMethod is null && conversion.Type is ITypeSymbol Type && TypeRules.IsIntegerType(Type);
 
     // The operators on bool are written here, so that a comparison of exact results is found wherever it is.
     private void WriteBoolean(DafnyWriter writer, IOperation operation)

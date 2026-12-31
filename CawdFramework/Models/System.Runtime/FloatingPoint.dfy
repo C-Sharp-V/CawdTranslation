@@ -123,6 +123,19 @@ datatype FloatValue = Finite(v: real) | PosInf | NegInf | NaN
     }
 }
 
+// The signs of an exact square, given as a product s so that Dafny doesn't have to compare products, and of an exact quotient.
+lemma SquareIsNotNegative(x: real, y: real, s: real)
+    requires s == x * y
+    ensures x == y ==> s >= 0.0
+{
+}
+
+lemma QuotientIsNotNegative(x: real, y: real)
+    requires x >= 0.0 && y > 0.0
+    ensures x / y >= 0.0
+{
+}
+
 function RealAbs(x: real): real
 {
     if x < 0.0 then -x else x
@@ -518,6 +531,15 @@ lemma RoundingKeepsSide64(r: real, s: real)
     }
 }
 
+// The rounded value of an exact result has its sign, or is zero.
+lemma RoundingKeepsSign64(s: real)
+    ensures s >= 0.0 ==> FloatGreaterOrEqual(Round64(s), Finite(0.0))
+    ensures s <= 0.0 ==> FloatLessOrEqual(Round64(s), Finite(0.0))
+{
+    IntegerIsRepresentable64(0);
+    RoundingKeepsSide64(0.0, s);
+}
+
 // A double literal: the exact value v = m * 2^k of a double, which Dafny checks on the literals that the translation library writes.
 function Literal64(v: real, m: int, k: int): float64
     requires -0x20_0000_0000_0000 < m < 0x20_0000_0000_0000
@@ -528,14 +550,17 @@ function Literal64(v: real, m: int, k: int): float64
     Finite(v)
 }
 
-// The rounding of an exact result, with the side of each operand.
+// The rounding of an exact result, with the side of each operand and the sign of the result.
 function Rounded64(s: real, a: real, b: real): (result: float64)
     requires IsRepresentable64(a) && IsRepresentable64(b)
     ensures result == Round64(s)
     ensures result.Finite? ==> IsSameSide(a, s, result.v) && IsSameSide(b, s, result.v)
+    ensures s >= 0.0 ==> FloatGreaterOrEqual(result, Finite(0.0))
+    ensures s <= 0.0 ==> FloatLessOrEqual(result, Finite(0.0))
 {
     RoundingKeepsSide64(a, s);
     RoundingKeepsSide64(b, s);
+    RoundingKeepsSign64(s);
     Round64(s)
 }
 
@@ -576,17 +601,21 @@ function Add64(x: float64, y: float64): (result: float64)
 function Subtract64(x: float64, y: float64): (result: float64)
     ensures x.Finite? && y.Finite? ==> result == Round64(x.v - y.v)
     ensures x.Finite? && y.Finite? && result.Finite? ==> IsSameSide(x.v, x.v - y.v, result.v) && IsSameSide(-y.v, x.v - y.v, result.v)
+    ensures x.Finite? && y.Finite? && x.v >= y.v ==> FloatGreaterOrEqual(result, Finite(0.0))
+    ensures x.Finite? && y.Finite? && x.v <= y.v ==> FloatLessOrEqual(result, Finite(0.0))
 {
-    Add64(x, Negate64(y))
+    if x.Finite? && y.Finite? then RoundingKeepsSign64(x.v - y.v); Add64(x, Negate64(y))
+    else Add64(x, Negate64(y))
 }
 
 // x * y. An infinity times zero is NaN.
 function Multiply64(x: float64, y: float64): (result: float64)
     ensures x.Finite? && y.Finite? ==> result == Round64(x.v * y.v)
     ensures x.Finite? && y.Finite? && result.Finite? ==> IsSameSide(x.v, x.v * y.v, result.v) && IsSameSide(y.v, x.v * y.v, result.v)
+    ensures x == y && !x.NaN? ==> FloatGreaterOrEqual(result, Finite(0.0))
 {
     if x.NaN? || y.NaN? then NaN
-    else if x.Finite? && y.Finite? then Rounded64(x.v * y.v, x.v, y.v)
+    else if x.Finite? && y.Finite? then var s := x.v * y.v; SquareIsNotNegative(x.v, y.v, s); Rounded64(s, x.v, y.v)
     else if x == Finite(0.0) || y == Finite(0.0) then NaN
     else if Sign(x) * Sign(y) > 0 then PosInf
     else NegInf
@@ -597,8 +626,10 @@ function Divide64(x: float64, y: float64): (result: float64)
     requires y != Finite(0.0)
     ensures x.Finite? && y.Finite? ==> result == Round64(x.v / y.v)
     ensures x.Finite? && y.Finite? && result.Finite? ==> IsSameSide(x.v, x.v / y.v, result.v) && IsSameSide(y.v, x.v / y.v, result.v)
+    ensures FloatGreaterOrEqual(x, Finite(0.0)) && FloatGreater(y, Finite(0.0)) && y.Finite? ==> FloatGreaterOrEqual(result, Finite(0.0))
 {
     if x.NaN? || y.NaN? then NaN
+    else if x.Finite? && y.Finite? && x.v >= 0.0 && y.v > 0.0 then QuotientIsNotNegative(x.v, y.v); Rounded64(x.v / y.v, x.v, y.v)
     else if x.Finite? && y.Finite? then Rounded64(x.v / y.v, x.v, y.v)
     else if x.Finite? then IntegerIsRepresentable64(0); Finite(0.0)
     else if !y.Finite? then NaN
@@ -727,6 +758,15 @@ lemma RoundingKeepsSide32(r: real, s: real)
     }
 }
 
+// The rounded value of an exact result has its sign, or is zero.
+lemma RoundingKeepsSign32(s: real)
+    ensures s >= 0.0 ==> FloatGreaterOrEqual(Round32(s), Finite(0.0))
+    ensures s <= 0.0 ==> FloatLessOrEqual(Round32(s), Finite(0.0))
+{
+    IntegerIsRepresentable32(0);
+    RoundingKeepsSide32(0.0, s);
+}
+
 // A float literal: the exact value v = m * 2^k of a float, which Dafny checks on the literals that the translation library writes.
 function Literal32(v: real, m: int, k: int): float32
     requires -0x100_0000 < m < 0x100_0000
@@ -737,14 +777,17 @@ function Literal32(v: real, m: int, k: int): float32
     Finite(v)
 }
 
-// The rounding of an exact result, with the side of each operand.
+// The rounding of an exact result, with the side of each operand and the sign of the result.
 function Rounded32(s: real, a: real, b: real): (result: float32)
     requires IsRepresentable32(a) && IsRepresentable32(b)
     ensures result == Round32(s)
     ensures result.Finite? ==> IsSameSide(a, s, result.v) && IsSameSide(b, s, result.v)
+    ensures s >= 0.0 ==> FloatGreaterOrEqual(result, Finite(0.0))
+    ensures s <= 0.0 ==> FloatLessOrEqual(result, Finite(0.0))
 {
     RoundingKeepsSide32(a, s);
     RoundingKeepsSide32(b, s);
+    RoundingKeepsSign32(s);
     Round32(s)
 }
 
@@ -785,17 +828,21 @@ function Add32(x: float32, y: float32): (result: float32)
 function Subtract32(x: float32, y: float32): (result: float32)
     ensures x.Finite? && y.Finite? ==> result == Round32(x.v - y.v)
     ensures x.Finite? && y.Finite? && result.Finite? ==> IsSameSide(x.v, x.v - y.v, result.v) && IsSameSide(-y.v, x.v - y.v, result.v)
+    ensures x.Finite? && y.Finite? && x.v >= y.v ==> FloatGreaterOrEqual(result, Finite(0.0))
+    ensures x.Finite? && y.Finite? && x.v <= y.v ==> FloatLessOrEqual(result, Finite(0.0))
 {
-    Add32(x, Negate32(y))
+    if x.Finite? && y.Finite? then RoundingKeepsSign32(x.v - y.v); Add32(x, Negate32(y))
+    else Add32(x, Negate32(y))
 }
 
 // x * y. An infinity times zero is NaN.
 function Multiply32(x: float32, y: float32): (result: float32)
     ensures x.Finite? && y.Finite? ==> result == Round32(x.v * y.v)
     ensures x.Finite? && y.Finite? && result.Finite? ==> IsSameSide(x.v, x.v * y.v, result.v) && IsSameSide(y.v, x.v * y.v, result.v)
+    ensures x == y && !x.NaN? ==> FloatGreaterOrEqual(result, Finite(0.0))
 {
     if x.NaN? || y.NaN? then NaN
-    else if x.Finite? && y.Finite? then Rounded32(x.v * y.v, x.v, y.v)
+    else if x.Finite? && y.Finite? then var s := x.v * y.v; SquareIsNotNegative(x.v, y.v, s); Rounded32(s, x.v, y.v)
     else if x == Finite(0.0) || y == Finite(0.0) then NaN
     else if Sign(x) * Sign(y) > 0 then PosInf
     else NegInf
@@ -806,8 +853,10 @@ function Divide32(x: float32, y: float32): (result: float32)
     requires y != Finite(0.0)
     ensures x.Finite? && y.Finite? ==> result == Round32(x.v / y.v)
     ensures x.Finite? && y.Finite? && result.Finite? ==> IsSameSide(x.v, x.v / y.v, result.v) && IsSameSide(y.v, x.v / y.v, result.v)
+    ensures FloatGreaterOrEqual(x, Finite(0.0)) && FloatGreater(y, Finite(0.0)) && y.Finite? ==> FloatGreaterOrEqual(result, Finite(0.0))
 {
     if x.NaN? || y.NaN? then NaN
+    else if x.Finite? && y.Finite? && x.v >= 0.0 && y.v > 0.0 then QuotientIsNotNegative(x.v, y.v); Rounded32(x.v / y.v, x.v, y.v)
     else if x.Finite? && y.Finite? then Rounded32(x.v / y.v, x.v, y.v)
     else if x.Finite? then IntegerIsRepresentable32(0); Finite(0.0)
     else if !y.Finite? then NaN
@@ -1001,6 +1050,8 @@ trait t_e172ded62ac7fd57 extends object
     {
         Sign(value) as int32
     }
+
+    // <members of System.Math>
 }
 
 // System.MathF: the members of float and double, as framework functions. Its other members are not declared.
@@ -1054,4 +1105,6 @@ trait t_b1ff413619c7fa67 extends object
     {
         RoundToEven32(x)
     }
+
+    // <members of System.MathF>
 }

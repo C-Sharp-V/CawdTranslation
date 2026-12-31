@@ -214,16 +214,16 @@ internal sealed partial class CatalogClauseWriter(FrameworkDescription framework
         if (ConjunctList.Count == 0)
             return false;
 
-        reason = ConjunctList.Select(p => FindObstacle(p, method, signature, condition)).FirstOrDefault(p => p.Length > 0) ?? string.Empty;
-
-        if (reason.Length > 0)
-            return false;
-
         List<INamedTypeSymbol> OwnDependencyList = [];
         DafnyWriter Writer = new();
 
         try
         {
+            reason = ConjunctList.Select(p => FindObstacle(p, method, signature, condition)).FirstOrDefault(p => p.Length > 0) ?? string.Empty;
+
+            if (reason.Length > 0)
+                return false;
+
             dependencies.RunDeferred(OwnDependencyList, () => recovery.RunTentatively(() => WriteCondition(Writer, ConjunctList, method, condition, getParameterText)));
         }
         catch (UnsupportedException args)
@@ -253,7 +253,7 @@ internal sealed partial class CatalogClauseWriter(FrameworkDescription framework
 
         state.CurrentBody = null;
         state.ThisReplacement = null;
-        state.IsInMethodClause = !analysis.IsExternalGetterAccessor(method);
+        state.IsInMethodClause = !analysis.IsExternalGetterAccessor(method) && !framework.IsFunction(method, out _);
 
         foreach (IParameterSymbol Parameter in Synthetic.Parameters)
         {

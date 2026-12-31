@@ -70,6 +70,29 @@ internal sealed class FrameworkTypeGenerator(FrameworkDescription framework, Daf
         return Writer.ToFile(fileName).Content;
     }
 
+    /// <summary>
+    /// Generates the declarations, from the contract catalog, of members of a static class that a Dafny model declares without them: a function if the manifest lists the member as a framework function, and a method otherwise.
+    /// </summary>
+    /// <param name="members">The members.</param>
+    /// <param name="excludedMembers">The members whose declaration cannot be generated.</param>
+    /// <returns>The declarations.</returns>
+    public string GenerateMembers(IEnumerable<IMethodSymbol> members, out ImmutableArray<ExcludedMember> excludedMembers)
+    {
+        List<ExcludedMember> ExcludedList = [];
+        DafnyWriter Writer = new();
+
+        foreach (IMethodSymbol Member in members)
+        {
+            if (generatedDeclarations.GetDeclarationFailure(Member) is Unsupported Feature)
+                ExcludedList.Add(new ExcludedMember(Member.GetDocumentationCommentId() ?? Member.Name, Feature));
+            else
+                generatedDeclarations.WriteGeneratedMethod(Writer, Member, Member, isRedeclaration: false);
+        }
+
+        excludedMembers = [.. ExcludedList];
+        return Writer.Text;
+    }
+
     // The members whose declaration cannot be generated.
     private ImmutableArray<ExcludedMember> GetExcludedMembers(INamedTypeSymbol type)
     {

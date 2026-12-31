@@ -39,6 +39,20 @@ internal class FrameworkBuilderTest
         }
         """;
 
+    private const string MathSource = """
+        {
+          "ExternalAssemblies": [],
+          "Types": [
+            { "Id": "T:System.MathF", "BaseClass": null, "Interfaces": [], "IsCollection": false, "ElementsReadsNoState": false, "IsDerivable": false, "IsModeled": true, "HasDefault": false }
+          ],
+          "Functions": [
+            { "Id": "M:System.MathF.Abs(System.Single)", "ReadsNoState": true },
+            { "Id": "M:System.MathF.Round(System.Single,System.Int32)", "ReadsNoState": true }
+          ],
+          "AcceptedTypes": []
+        }
+        """;
+
     [Test]
     [Category("Builder")]
     public void TestBuild()
@@ -123,6 +137,71 @@ internal class FrameworkBuilderTest
             Directory.Delete(Output, recursive: true);
         }
     }
+
+    // The members that the model of System.MathF doesn't declare are generated where its comment is, with the clauses of the contract catalog.
+    [Test]
+    [Category("Builder")]
+    public void TestModelMembers()
+    {
+        const string AbsId = "M:System.MathF.Abs(System.Single)";
+        const string RoundId = "M:System.MathF.Round(System.Single,System.Int32)";
+        const string RoundModeId = "M:System.MathF.Round(System.Single,System.MidpointRounding)";
+
+        string Output = Builder.CreateTemporaryDirectory();
+
+        try
+        {
+            // The functions of the floating-point model that the clauses of the catalog use, without body.
+            string[] ComparisonNames = ["FloatLess", "FloatLessOrEqual", "FloatGreater", "FloatGreaterOrEqual", "FloatEqual", "FloatNotEqual"];
+            string Comparisons = string.Concat(ComparisonNames.Select(p => $"predicate {p}(x: FloatValue, y: FloatValue)\n"));
+            DafnyModel FloatModel = new("Test/Float.dfy", $"{Comparisons}function Literal32(v: real, m: int, k: int): float32\n");
+            DafnyModel MathModel = CreateMathModel("// <members of System.MathF>");
+            BuilderExitCode ExitCode = Builder.Run(Builder.CreateInputs(MathSource, Output, Builder.Prelude, FloatModel, MathModel), out string Messages);
+
+            Assert.That(ExitCode, Is.EqualTo(BuilderExitCode.Success), Messages);
+
+            using FileStream Stream = File.OpenRead(Path.Combine(Output, "CawdFramework.json"));
+            FrameworkManifest Manifest = FrameworkManifestReader.Read(Stream);
+
+            using IDisposable Scope = Assert.EnterMultipleScope();
+            Assert.That(Manifest.Functions.Select(p => (p.Id, p.HasBody, p.HasPrecondition)), Is.EqualTo([(AbsId, true, false), (RoundId, false, true)]));
+            Assert.That(Manifest.MemberClauses.Where(p => p.Id == AbsId), Is.Empty, "A member that the model declares has no clause from the catalog.");
+            Assert.That(Manifest.MemberClauses.Where(p => p.Id == RoundId).SelectMany(p => p.Clauses), Has.Some.StartsWith("requires "));
+            Assert.That(Manifest.ExcludedMethods.Where(p => p.StartsWith("M:System.MathF.", StringComparison.Ordinal)), Has.Member(RoundModeId).And.No.Member("M:System.MathF.Sqrt(System.Single)").And.No.Member(RoundId));
+            Assert.That(Messages, Does.Contain($"warning: '{RoundModeId}' is excluded: CAWD1002: "));
+        }
+        finally
+        {
+            Directory.Delete(Output, recursive: true);
+        }
+    }
+
+    [TestCase("// <members of System.Math>", TestName = "The type is not in the manifest.")]
+    [TestCase("// <members of MathF>", TestName = "The name of the type is not complete.")]
+    public void TestModelMembersOfUnknownType(string comment)
+    {
+        BuilderExitCode ExitCode = Builder.Run(Builder.CreateInputs(MathSource, Path.Combine(Path.GetTempPath(), "unused"), Builder.Prelude, CreateMathModel(comment)), out string Messages);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(ExitCode, Is.EqualTo(BuilderExitCode.InvalidInput));
+        Assert.That(Messages, Does.EndWith("error: 'System.Runtime/MathF.dfy' asks for the members of a type that is not a modeled type of the manifest" + Environment.NewLine));
+    }
+
+    // Only the members of static classes are generated: the declaration of an instance member depends on how the model declares its type.
+    [Test]
+    public void TestModelMembersOfInstanceType()
+    {
+        string HashCodeName = Builder.GetName(IdentifierKind.Datatype, "T:System.HashCode");
+        DafnyModel HashCodeModel = new("System.Runtime/HashCode.dfy", $"datatype {HashCodeName} = HashCode()\n{{\n    // <members of System.HashCode>\n}}\n");
+        BuilderExitCode ExitCode = Builder.Run(Builder.CreateInputs(Source, Path.Combine(Path.GetTempPath(), "unused"), Builder.Prelude, HashCodeModel), out string Messages);
+
+        using IDisposable Scope = Assert.EnterMultipleScope();
+        Assert.That(ExitCode, Is.EqualTo(BuilderExitCode.InvalidInput));
+        Assert.That(Messages, Does.EndWith("error: the members of 'T:System.HashCode' cannot be generated in its model: it is not a static class" + Environment.NewLine));
+    }
+
+    private static DafnyModel CreateMathModel(string comment)
+        => new("System.Runtime/MathF.dfy", $"trait {Builder.GetName(IdentifierKind.Trait, "T:System.MathF")} extends object\n{{\n    static function {Builder.GetName(IdentifierKind.Method, "Abs(System.Single)")}(x: float32): float32\n    {{\n        x\n    }}\n\n    {comment}\n}}\n");
 
     [Test]
     public void TestModelNameNotOfTheType()

@@ -155,6 +155,8 @@ internal sealed class GeneratedDeclarationWriter(FrameworkDescription framework,
         // A getter of an external type is assumed to have no effect, and is declared as a function.
         if (DeclarationRules.IsExtensionMember(Method))
             WriteGeneratedExtensionMember(writer, Method);
+        else if (framework.IsFunction(Method, out _))
+            WriteFrameworkFunction(writer, Method, isSignatureOnly ? CatalogClauses.Empty : GetCatalogClauses(member, signature, isThrowing: false));
         else if (analysis.IsExternalGetterAccessor(Method))
             WriteExternalGetterFunction(writer, Method, signature, isRedeclaration, isSignatureOnly ? CatalogClauses.Empty : GetCatalogClauses(member, signature, isThrowing: false));
         else
@@ -336,6 +338,20 @@ internal sealed class GeneratedDeclarationWriter(FrameworkDescription framework,
         IEnumerable<string> ParameterNames = typeParameters.Select(p => names.GetTypeParameterName(p, Location.None)).Concat((nullableForms ?? []).Select(p => p.Name));
 
         writer.WriteText($"<{string.Join(", ", ParameterNames)}>", Counterpart.Approximate);
+    }
+
+    // static function {:axiom} <<#name>>(<<parameters>>): (result: <<type>>), for a framework function that the model of its static class doesn't declare. Its
+    // postconditions are trusted.
+    private void WriteFrameworkFunction(DafnyWriter writer, IMethodSymbol method, CatalogClauses clauses)
+    {
+        writer.WriteText($"static function {{:axiom}} {names.GetName(IdentifierKind.Method, names.GetMethodSignature(method), method.Name, Location.None)}", Counterpart.Approximate);
+        WriteGeneratedParameters(writer, method, method);
+        writer.WriteText($": ({ContractConditions.ResultKeyword}: ", Counterpart.Approximate);
+        types.WriteType(writer, method.ReturnType, Counterpart.Approximate, Location.None);
+        writer.Write(")", Counterpart.Approximate);
+        writer.WriteLine();
+        WriteClauses(writer, clauses.Requires);
+        WriteClauses(writer, clauses.Ensures);
     }
 
     // function <<#name>>(): <<type>> in a trait, function {:axiom} for a redeclaration in a class and in a datatype, and static function {:axiom} for a static
