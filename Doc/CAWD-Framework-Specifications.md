@@ -93,7 +93,7 @@ The Dafny models contain what cannot be generated from the contract catalog, bec
 + The members of the integer types and of `char16` that the translated code calls, such as `ToString(System.IFormatProvider)` of `System.Int32` or the static `IsAsciiDigit(System.Char)` of `System.Char`, declared in the newtype with the name given by the translation library (see the [Names](#names) section), and likewise the members of `MpirDotNet.mpq_t` and `MpirDotNet.mpz_t`, in `rational` and `integer`.
 + The types that have a Dafny model, rather than generated declarations, and their members. An enum of .NET, such as `System.StringComparison`, is always modeled, since the builder only generates the declarations of classes and interfaces. For example, `System.String` is a trait with a `const Value: seq<char16>` field, and its framework functions, such as `Substring`, have bodies or postconditions written in terms of `Value`. A collection, such as `List<T>`, declares the `Elements` function.
 
-A Dafny model uses the names that the translation library gives to the type and to its members (see the [Names](#names) section). Several modeled types can share a declaration: `System.Single` and `System.Double` both declare their members in `FloatValue`. A name declared in a shared declaration must then be the name of a member of one of the types that share it. A type whose trait is declared in a Dafny model is marked as such in the manifest source, and the builder doesn't generate its declaration. The model declares all the members of the type that the framework declares: Dafny has no partial types, so the builder cannot add generated members to a trait, a class or a datatype written in a model. The other public methods, constructors and accessors of a modeled type are not declared, and the builder lists them in `ExcludedMethods`, so that the translation library reports their uses as not supported. For example, the model of `System.HashCode` declares only `Combine<T1, T2>`, and its other overloads of `Combine`, `Add` and `ToHashCode` are excluded.
+A Dafny model uses the names that the translation library gives to the type and to its members (see the [Names](#names) section). Several modeled types can share a declaration: `System.Single` and `System.Double` both declare their members in `FloatValue`. A name declared in a shared declaration must then be the name of a member of one of the types that share it. A type whose trait is declared in a Dafny model is marked as such in the manifest source, and the builder doesn't generate its declaration. The model declares all the members of the type that the framework declares: Dafny has no partial types, so the builder cannot add generated members to a trait, a class or a datatype written in a model. The model of a static class can instead ask the builder to write them in its text: the comment `// <members of <<type>>>`, where *type* is the full C# name of the class, such as `// <members of System.Math>`, is replaced with the declarations of the members that the model doesn't declare, generated as those of a type that is not modeled. A member listed in the framework functions is generated as `static function {:axiom}`, with the clauses of its contract. Without this comment, the other public methods, constructors and accessors of a modeled type are not declared, and the builder lists them in `ExcludedMethods`, so that the translation library reports their uses as not supported. For example, the model of `System.HashCode` declares only `Combine<T1, T2>`, and its other overloads of `Combine`, `Add` and `ToHashCode` are excluded.
 
 A method of a model whose contract in the catalog states no exception, or that has no entry in the catalog, such as `Combine<T1, T2>`, cannot throw, and its declaration in the model returns its result directly rather than an `Outcome`, as the translation library requires (see the Throwing Methods section of its specification).
 
@@ -114,13 +114,90 @@ The lemmas have the same names with the suffix `32` for `float`. R3, that the in
 
 The model declares, with fixed names, for `double` and with the suffix `32` for `float`:
 + `Literal64(v, m, k)`, the literal of exact value *v* = *m* · 2<sup>*k*</sup>, whose precondition, checked by Dafny on the literals written by the translation library, states R10's conditions and the value. 2<sup>*k*</sup> is computed from two tables of literals, so that Dafny evaluates it without recursion.
-+ The operators `Add64`, `Subtract64`, `Multiply64` and `Divide64`, whose precondition excludes a division by zero, `Negate64` and `Abs64`. The postcondition of a rounding operator states, for each finite operand, that the result is on the same side of it as the exact result, from R5 and R2.
++ The operators `Add64`, `Subtract64`, `Multiply64` and `Divide64`, whose precondition excludes a division by zero, `Negate64` and `Abs64`. The postcondition of a rounding operator states, for each finite operand, that the result is on the same side of it as the exact result, from R5 and R2. Three other postconditions, from the same properties, give the sign of a result, so that it can be the argument of `Sqrt`: `x * x` is not negative if *x* is not NaN, `x - y` is not negative if *x* and *y* are finite and *x* ≥ *y*, and not positive if *x* ≤ *y*, and `x / y` is not negative if *x* is not negative and *y* is finite and positive.
 + The conversions `IntegerToFloat64`, exact up to 2<sup>53</sup>, `Float32ToFloat64`, exact, `Float64ToFloat32`, rounded, and `FloatTruncate`, the value of a finite value truncated toward zero, for the conversions to integer types.
 + The functions `Saturate64_<<t>>` and `Saturate32_<<t>>` for each integer type *t* and `char16`, the saturating conversion of .NET 9 and later: 0 for NaN, and the bounds of *t* for the infinities and the values out of its range. For the types of 8 and 16 bits and `char16`, .NET saturates to the range of `int32`, then keeps the low bits: 128.0 gives −128 as `int8`, and `PosInf` gives −1.
 + `Floor64`, `Ceiling64`, `Truncate64` and `RoundToEven64`.
 + The comparisons `FloatLess`, `FloatLessOrEqual`, `FloatGreater`, `FloatGreaterOrEqual`, `FloatEqual` and `FloatNotEqual`, for both types, which are false if an operand is NaN, except `FloatNotEqual`. Dafny's `==` on `FloatValue` is the equality of `Equals`, for which NaN is equal to itself.
 
-`System.Math` and `System.MathF` are modeled static classes. The models declare, as framework functions that read no mutable state, `IsNaN`, `IsFinite`, `IsInfinity`, `IsPositiveInfinity`, `IsNegativeInfinity`, `IsNormal`, `IsSubnormal`, `Equals` and `CompareTo` of `System.Single` and `System.Double`, and `Abs`, `Min`, `Max`, `Sign`, `Floor`, `Ceiling`, `Truncate` and `Round` of `System.Math` and `System.MathF` for the overloads that take `float` or `double`. The precondition of `Sign` excludes NaN, for which .NET throws `ArithmeticException`. The other members of these four types are excluded.
+`System.Math` and `System.MathF` are modeled static classes whose model asks for the other members (see the [Math](#math) section). The models declare, as framework functions that read no mutable state, `IsNaN`, `IsFinite`, `IsInfinity`, `IsPositiveInfinity`, `IsNegativeInfinity`, `IsNormal`, `IsSubnormal`, `Equals` and `CompareTo` of `System.Single` and `System.Double`, and `Abs`, `Min`, `Max`, `Sign`, `Floor`, `Ceiling`, `Truncate` and `Round` without other argument of `System.Math` and `System.MathF` for the overloads that take `float` or `double`. The precondition of `Sign` excludes NaN, for which .NET throws `ArithmeticException`. The other members of `System.Single` and `System.Double` are excluded.
+
+#### Math
+
+The members of `System.Math` and `System.MathF` that their models don't declare have handwritten contracts in the contract catalog, and their declarations are generated in the models. These contracts follow these rules:
++ A precondition only prevents an exception. `Math.Sqrt(-1)` is NaN, and is not rejected.
++ The postconditions describe NaN, both when an argument is NaN and when the method produces it, and give the range of the result when it is known. The result can be infinite.
++ A postcondition is true for the C# code itself: its text, compiled and run after the call, gives `true`.
+
+They are framework functions that read no mutable state, so two calls with the same arguments give the same result, with these exceptions, which are methods:
++ `Atan2`, `CopySign`, `Pow`, `ReciprocalEstimate` and `ReciprocalSqrtEstimate`, whose result depends on the sign of zero, which the model doesn't represent. `Math.Atan2(0.0, -1)` is π and `Math.Atan2(-0.0, -1)` is −π: as a function of the model, `Atan2` would have two results for the same arguments.
++ The overloads of `DivRem` and `BigMul` that have an `out` parameter.
+
+*T* is `double` or `float`, and π is `Math.PI` or `MathF.PI`. The first parameter is called *x* here, whatever its .NET name. "Sign of *x*" means: `result >= 0` if `x >= 0`, and `result <= 0` if `x <= 0`.
+
+##### One Floating-Point Argument
+
+Unless stated, the result is NaN if *x* is NaN.
+
+| Method | Result | Finite if |
+|--------|--------|-----------|
+| `Sqrt` | ≥ 0 if *x* ≥ 0, otherwise NaN. From *x* to 1 if *x* is from 0 to 1, and from 1 to *x* if *x* ≥ 1 | *x* is finite and ≥ 0 |
+| `Cbrt`, `Asinh` | Sign of *x* | *x* is finite |
+| `Sin`, `Cos`, and both results of `SinCos` | From −1 to 1 if *x* is finite, otherwise NaN | *x* is finite |
+| `Tan` | NaN if *x* is infinite | *x* is finite |
+| `Asin` | From −π/2 to π/2 if *x* is from −1 to 1, otherwise NaN | Not NaN |
+| `Acos` | From 0 to π if *x* is from −1 to 1, otherwise NaN | Not NaN |
+| `Atan` | From −π/2 to π/2 | Not NaN |
+| `Sinh` | Sign of *x* | Not stated |
+| `Cosh` | ≥ 1 | Not stated |
+| `Tanh` | From −1 to 1, sign of *x* | Not NaN |
+| `Acosh` | ≥ 0 if *x* ≥ 1, otherwise NaN | *x* is finite and ≥ 1 |
+| `Atanh` | Sign of *x* if *x* is from −1 to 1, otherwise NaN | −1 < *x* < 1 |
+| `Exp` | ≥ 0. ≥ 1 if *x* ≥ 0, and ≤ 1 if *x* ≤ 0 | Not stated |
+| `Log`, `Log2`, `Log10` | ≥ 0 if *x* ≥ 1, ≤ 0 if *x* is from 0 to 1, NaN if *x* < 0 | *x* is finite and > 0 |
+| `BitIncrement` | > *x*, or *x* if *x* is +∞ | Not stated |
+| `BitDecrement` | < *x*, or *x* if *x* is −∞ | Not stated |
+| `ILogB` | `int.MinValue` if *x* is 0, `int.MaxValue` if *x* is NaN or infinite, otherwise from −1074 to 1023, or −149 to 127 for `float` | |
+| `ReciprocalEstimate` | Sign of *x*, if *x* is not 0 | Not stated |
+| `ReciprocalSqrtEstimate` | ≥ 0 if *x* > 0, NaN if *x* < 0, except for a subnormal `float`, whose result depends on the processor | Not stated |
+
+##### Several Arguments
+
+| Method | Precondition | Result |
+|--------|--------------|--------|
+| `Atan2(y, x)` | | NaN if an argument is NaN, otherwise from −π to π, with the sign of *y* if *y* is not 0 |
+| `Pow(x, y)` | | ≥ 0 if *x* > 0 and *y* is not NaN. 1 if *y* = 0 or *x* = 1, even if the other argument is NaN. *x* if *y* = 1. For *y* ≥ 0: ≥ 1 if *x* ≥ 1, and from 0 to 1 if *x* is from 0 to 1 |
+| `CopySign(x, y)` | | The absolute value of *x*, with the sign of *y* if *y* is not 0 or NaN |
+| `IEEERemainder(x, y)` | | NaN if an argument is NaN, *x* is infinite or *y* = 0. Otherwise at most \|*y*\| in absolute value |
+| `MaxMagnitude`, `MinMagnitude` | | NaN if an argument is NaN, otherwise one of the arguments, with the larger or smaller absolute value |
+| `FusedMultiplyAdd(x, y, z)` | | NaN if an argument is NaN. Not NaN if *x* and *y* are finite and *z* is not NaN |
+| `Log(a, newBase)` | | NaN if an argument is NaN or < 0, or if *newBase* = 1. If *a* > 0 and *newBase* > 1 is finite: ≥ 0 if *a* ≥ 1, otherwise ≤ 0 |
+| `ScaleB(x, n)` | | Sign of *x*. *x* if *n* = 0 |
+| `Round`, with digits, a mode, or both | Digits from 0 to 15, or 0 to 6 for `float`. A defined mode | Sign of *x*. Finite if *x* is finite |
+| `Clamp` | `!(min > max)` | NaN if *value* is NaN, otherwise one of the arguments, ≥ *min* and ≤ *max* unless they are NaN |
+
+`Clamp` with a NaN bound doesn't throw.
+
+.NET 11 accepts more than 15 digits in `Round`. The precondition remains that of .NET 10, which is the version of the framework.
+
+##### Integers and Decimal
+
+| Method | Precondition | Result |
+|--------|--------------|--------|
+| `Abs` | Not the minimum value | ≥ 0, and *value* or −*value* |
+| `Max`, `Min` | | One of the arguments, and ≥ or ≤ both |
+| `Sign` | | 1, 0 or −1 |
+| `Clamp`, also for `decimal` | `max >= min` | From *min* to *max*, and one of the arguments. *value* if it is in the range, for integers |
+| `DivRem` | `right != 0`, and not the minimum value divided by −1 for `int`, `long` and `nint` | `Quotient * right + Remainder == left`, and the sign and range of `Remainder` |
+| `BigMul(int, int)`, `BigMul(uint, uint)` | | The exact product |
+
+These methods have only their preconditions, if any, and no postcondition:
+
++ `DivRem(sbyte, sbyte)` and `DivRem(short, short)`: −128 / −1 gives −128, without exception, so the equality is not always true.
++ `DivRem` with an `out` parameter: this parameter is named `result`, as the returned value in a condition.
++ `BigMul` that returns the high part of the product, or an `Int128` or `UInt128`.
+
+The following is informative. Exact values are not known: Dafny cannot prove `Math.Sqrt(4) == 2`. The declarations are generated with the default size of `nint`, 64 bits, so the overloads that take `nint` or `nuint` are not usable with the `NativeIntegerSize` option set to `Bits32`: their types are different in Dafny, which reports an error.
 
 #### Decimal
 
@@ -175,7 +252,7 @@ The builder executes the following operations, in order:
 1. Read the manifest source, and check it. An unknown documentation comment ID, a type listed twice, a base class or an interface that the type doesn't have in .NET, a derivable type that is not a class or whose declared base class is not derivable, a type whose `Elements` function reads no mutable state but that is not a collection, and a type with a default value that is not a modeled readonly structure, and a type that is not modeled whose declared base class or interface is modeled, are errors. For the accepted types, an unknown documentation comment ID, a type listed twice, a type that the framework declares, including the exception classes, and an empty reason, are errors. An external assembly listed twice, a declared type whose assembly is neither a reference assembly nor an external assembly of the manifest source, and a declared type of an external assembly whose loaded version is not one of the versions listed for it, are errors (see the [External Assemblies](#external-assemblies) section). A generated declaration cannot extend a modeled type, since it would have to redeclare the members of the model with their clauses.
 2. For each assembly that contains a declared type, select the contract version: the highest version returned by `TryGetAssemblyVersionList` for the name of the assembly that is not greater than the version of the reference assembly. If there is none, the assembly has no contracts: the methods of its types are declared as those of any assembly, and none of them can throw.
 3. Add the exception classes to the declared types (see the [Exception Classes](#exception-classes) section). For each declared type that is not modeled, generate its declaration (see the [Type Declarations](#type-declarations) section).
-4. For each declared type that is not modeled, and for each public method and constructor of the type that is declared by the type itself rather than inherited, such as from `object`, generate the declaration of the method (see the [Method Declarations](#method-declarations) section), whether the contract catalog has a contract for it or not. The contract, queried with the assembly name, the contract version and the documentation comment ID of the method without its `M:` prefix, decides whether the method can throw, and gives the clauses of its declaration (see the [Contract Clauses](#contract-clauses) section). The accessors of each public property of the type, other than an indexer, and the `set` accessor of the indexer of a collection, that are declared by the type itself, are generated in the same way, as specified in the [Property Accessors](#property-accessors) section. For a modeled type, each of these members that its model doesn't declare is added to `ExcludedMethods` in the manifest. If the declaration cannot be generated, because the translation library doesn't support the member, its signature or one of its types, the method is excluded: it is added to `ExcludedMethods` in the manifest, and the builder reports a warning that names it and gives the code of the unsupported feature. This applies, for example, to explicit interface implementations, and to operators and conversions. For each derivable class declared in a Dafny model, the `requires` and `ensures` clauses of its methods and framework functions without body, and of its constructors, are copied to `MemberClauses` in the manifest (see the [Derivable Classes](#derivable-classes) section).
+4. For each declared type that is not modeled, and for each public method and constructor of the type that is declared by the type itself rather than inherited, such as from `object`, generate the declaration of the method (see the [Method Declarations](#method-declarations) section), whether the contract catalog has a contract for it or not. The contract, queried with the assembly name, the contract version and the documentation comment ID of the method without its `M:` prefix, decides whether the method can throw, and gives the clauses of its declaration (see the [Contract Clauses](#contract-clauses) section). The accessors of each public property of the type, other than an indexer, and the `set` accessor of the indexer of a collection, that are declared by the type itself, are generated in the same way, as specified in the [Property Accessors](#property-accessors) section. For a modeled type, each of these members that its model doesn't declare is generated in the model if the model has the comment that asks for it (see the [Dafny Models](#dafny-models) section), and is otherwise added to `ExcludedMethods` in the manifest. Such a comment for a type that is not a modeled type of the manifest, or that is not a static class, is an error. If the declaration cannot be generated, because the translation library doesn't support the member, its signature or one of its types, the method is excluded: it is added to `ExcludedMethods` in the manifest, and the builder reports a warning that names it and gives the code of the unsupported feature. This applies, for example, to explicit interface implementations, and to operators and conversions. For each derivable class declared in a Dafny model, the `requires` and `ensures` clauses of its methods and framework functions without body, and of its constructors, are copied to `MemberClauses` in the manifest (see the [Derivable Classes](#derivable-classes) section).
 
    The builder generates no fields, and no protected members: the translation library doesn't use them (see the CAWD Framework section of the translation library specification). Events are not supported by the translation library, and are not generated.
 
@@ -307,7 +384,7 @@ A condition that always holds, such as `name is not null` for a parameter whose 
 Dafny checks that each clause is well-formed, including those of a declaration without body: an operation of a clause must not overflow, dereference `null` or call a function whose precondition is not met. In a contract with source, Dafny reports an error to the developer. A clause of the catalog must not give such an error:
 + The operators `+`, `-`, `*` and unary `-` on integer types are translated to operations on `int`, the unbounded integers of Dafny, whose operands are converted with `as int`, and so are both sides of a comparison of their result. For example, `offset + count <= buffer.Length` is translated to `<<offset>> as int + <<count>> as int <= <<length>> as int`: the condition of the documentation is about the exact sum, not one that overflows. An exact result used elsewhere than in a comparison or in another of these operators is not supported.
 + A condition where C# reports that a value that can be `null` is dereferenced (CS8602 and CS8629) is not translated, nor a condition that uses a parameter whose C# type excludes `null` while its type in the declaration, that of the first declaration, allows it. The other warnings are ignored, even in a project that reports warnings as errors.
-+ A condition that contains a division, a remainder, an element access, an explicit conversion to an integer type, or a call of a framework function that has a `requires` clause, which the manifest lists with `HasPrecondition`, is not translated.
++ A condition that contains a division, a remainder, an element access, an explicit conversion to an integer type that C# would not apply implicitly, such as `(int)` for a `long` but not `(long)` for an `int`, or a call of a framework function that has a `requires` clause, which the manifest lists with `HasPrecondition`, is not translated.
 
 #### Conditions Not Translated
 
@@ -493,6 +570,7 @@ The tests of the builder check, in addition to the rules of this specification:
 + That the manifest can be read by the translation library, which creates the same framework description from it as the builder.
 + That the audit report flags the types that meet each criterion, and only audited types: not the declared types, the built-in types or the delegates. That it doesn't flag the accepted types, and lists those that it would not flag anyway.
 + That Dafny proves, with the built library, what the models of the floating-point, decimal and exact rational types state, and doesn't prove what they don't, such as a division by a value that can be zero.
++ That the conditions of the contracts of `System.Math` and `System.MathF`, compiled as C#, are true for the methods of .NET, with special and random arguments, that a call that meets the preconditions doesn't throw, and that a framework function doesn't depend on the sign of zero.
 + A reference program, a test resource that uses `List<T>`, `string`, arrays, exceptions and a `lock` statement, is translated with the translation library, using the built framework, and verified by Dafny with the built library given with the `--library` option, without errors.
 
 ## Framework Manifest
@@ -509,7 +587,7 @@ The framework manifest, `CawdFramework.json`, is a JSON file read by the transla
 | `Types` | Array | The declared types, as objects described below. |
 | `Functions` | Array | The framework functions, as objects described below. |
 | `MemberClauses` | Array | The `requires` and `ensures` clauses of the methods and framework functions without body, and of the constructors, of the derivable classes, from their Dafny models, and those of all the generated declarations, as objects described below, sorted by `Id` with ordinal comparison. A member without such a clause is not listed. |
-| `ExcludedMethods` | Array of strings | The documentation comment IDs of the public methods, constructors and accessors of the declared types that are not declared: those whose declaration cannot be generated, and those of a modeled type that its model doesn't declare. |
+| `ExcludedMethods` | Array of strings | The documentation comment IDs of the public methods, constructors and accessors of the declared types that are not declared: those whose declaration cannot be generated, and those of a modeled type that its model neither declares nor asks for. |
 
 Each element of `ExternalAssemblies` is an object with:
 

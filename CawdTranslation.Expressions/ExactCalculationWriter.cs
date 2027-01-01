@@ -149,14 +149,7 @@ internal sealed class ExactCalculationWriter(TypeWriter types, SequenceWriter se
         Counterpart OperatorCounterpart = OperatorRules.GetOperatorCounterpart(binary);
         DafnyWriter Left = new();
         DafnyWriter Right = new();
-        string? Function = (binary.OperatorKind, TypeRules.IsNumericSource(LeftType), TypeRules.IsDecimalType(LeftType)) switch
-        {
-            (BinaryOperatorKind.Divide, true, _) => "CsDiv",
-            (BinaryOperatorKind.Remainder, true, _) => "CsMod",
-            (BinaryOperatorKind.Divide, _, true) => "RealQuotient",
-            (BinaryOperatorKind.Multiply, _, true) => "RealProduct",
-            _ => null,
-        };
+        string? Function = GetFunctionName(binary.OperatorKind, LeftType);
         string? Operator = OperatorTable.GetValueOrDefault(binary.OperatorKind);
 
         if (Function is null && Operator is null)
@@ -172,6 +165,16 @@ internal sealed class ExactCalculationWriter(TypeWriter types, SequenceWriter se
 
         return true;
     }
+
+    private static string? GetFunctionName(BinaryOperatorKind operatorKind, ITypeSymbol type)
+        => (operatorKind, TypeRules.IsNumericSource(type), TypeRules.IsDecimalType(type)) switch
+        {
+            (BinaryOperatorKind.Divide, true, _) => "CsDiv",
+            (BinaryOperatorKind.Remainder, true, _) => "CsMod",
+            (BinaryOperatorKind.Divide, _, true) => "RealQuotient",
+            (BinaryOperatorKind.Multiply, _, true) => "RealProduct",
+            _ => null,
+        };
 
     // LinqTotal<<suffix>>(<<sequence>>), the exact sum of the elements, or of the values of a function.
     private bool TryWriteSum(DafnyWriter writer, IInvocationOperation invocation)

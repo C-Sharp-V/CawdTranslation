@@ -58,23 +58,23 @@ internal sealed partial class FrameworkBuilder
 
             List<string> TypeParameterNames = GetListNames(TypeArguments.Text, 0, isTypeParameterList: true, out _);
 
-            foreach (DafnyModel Model in inputs.Models)
+            foreach (DafnyModel Model in Models)
             {
                 AddModelClauses(MemberList, Session, framework, Symbol, Model, TraitName, Redeclarations.Text, TypeParameterNames);
                 AddConstructorClauses(MemberList, Session, Symbol, Model, TypeParameterNames);
             }
         }
 
-        foreach (INamedTypeSymbol Symbol in typeList.Where(p => !p.Declared.IsModeled).Select(p => p.Symbol))
-            AddCatalogClauses(MemberList, Session, framework, Symbol, untranslatedList);
+        foreach ((ManifestType Declared, INamedTypeSymbol Symbol) in typeList)
+            AddCatalogClauses(MemberList, Session, Session.FrameworkTypes.GetFrameworkMembers(Symbol).Where(p => framework.IsDeclaredMethod(p) && (!Declared.IsModeled || ModelMemberSet.Contains(GetId(p)))), untranslatedList);
 
         return [.. MemberList.OrderBy(p => p.Id, StringComparer.Ordinal)];
     }
 
-    // The clauses that the contract catalog gives to the members of a type that is not modeled.
-    private static void AddCatalogClauses(List<ManifestMemberClauses> memberList, TranslationSession session, FrameworkDescription framework, INamedTypeSymbol type, List<string> untranslatedList)
+    // The clauses that the contract catalog gives to generated members.
+    private static void AddCatalogClauses(List<ManifestMemberClauses> memberList, TranslationSession session, IEnumerable<IMethodSymbol> members, List<string> untranslatedList)
     {
-        foreach (IMethodSymbol Member in session.FrameworkTypes.GetFrameworkMembers(type).Where(framework.IsDeclaredMethod))
+        foreach (IMethodSymbol Member in members)
         {
             CatalogClauses Clauses = session.FrameworkTypes.GetMemberClauses(Member);
 

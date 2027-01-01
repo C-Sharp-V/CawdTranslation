@@ -18,6 +18,8 @@ using Microsoft.CodeAnalysis.CSharp;
 /// </content>
 internal sealed partial class FrameworkBuilder
 {
+    private const string ModelMembersMark = "// <members of ";
+
     // The names of the functions that the translation library requires of collections (see the Foreach Statement and Spread Elements sections of its specification).
     private const string ElementsName = "Elements";
     private const string FromElementsName = "FromElements";
@@ -63,22 +65,50 @@ internal sealed partial class FrameworkBuilder
 
                 ImmutableHashSet<string> ModelNameSet = GetModelNames(TypeNames);
 
-                excludedList.AddRange(Members.Where(p => !ModelNameSet.Contains(Session.Names.GetFrameworkMemberName(p))).Select(GetId));
+                AddModelMembers(Session, Symbol, [.. Members.Where(p => !ModelNameSet.Contains(Session.Names.GetFrameworkMemberName(p)))], excludedList);
                 continue;
             }
 
             string Content = Session.FrameworkTypes.GenerateFrameworkType(Symbol, out string FileName, out ImmutableArray<ExcludedMember> ExcludedMembers);
 
-            foreach (ExcludedMember Member in ExcludedMembers)
-            {
-                WriteWarning($"'{Member.Id}' is excluded: {Member.Feature.Message}");
-                excludedList.Add(Member.Id);
-            }
-
+            AddExcludedMembers(ExcludedMembers, excludedList);
             FileList.Add((FileName, Content));
         }
 
-        return FileList;
+        return Models.FirstOrDefault(p => p.Content.Contains(ModelMembersMark, StringComparison.Ordinal)) is DafnyModel Unknown
+            ? throw new BuilderException(BuilderExitCode.InvalidInput, $"'{Unknown.Path}' asks for the members of a type that is not a modeled type of the manifest")
+            : FileList;
+    }
+
+    private void AddExcludedMembers(ImmutableArray<ExcludedMember> members, List<string> excludedList)
+    {
+        foreach (ExcludedMember Member in members)
+        {
+            WriteWarning($"'{Member.Id}' is excluded: {Member.Feature.Message}");
+            excludedList.Add(Member.Id);
+        }
+    }
+
+    // The members that the model of a type doesn't declare: for a static class, they are generated from the contract catalog, in place of a comment of the
+    // model, // <members of <<type>>>. They are excluded if no model has this comment.
+    private void AddModelMembers(TranslationSession session, INamedTypeSymbol type, ImmutableArray<IMethodSymbol> members, List<string> excludedList)
+    {
+        string Mark = $"{ModelMembersMark}{type.ToDisplayString()}>";
+
+        if (!Models.Any(p => p.Content.Contains(Mark, StringComparison.Ordinal)))
+        {
+            excludedList.AddRange(members.Select(GetId));
+            return;
+        }
+
+        if (!type.IsStatic)
+            throw new BuilderException(BuilderExitCode.InvalidInput, $"the members of '{GetId(type)}' cannot be generated in its model: it is not a static class");
+
+        string Declarations = session.FrameworkTypes.GenerateMembers(members, out ImmutableArray<ExcludedMember> ExcludedMembers);
+
+        AddExcludedMembers(ExcludedMembers, excludedList);
+        ModelMemberSet.UnionWith(members.Select(GetId).Except(ExcludedMembers.Select(p => p.Id), StringComparer.Ordinal));
+        Models = [.. Models.Select(p => p with { Content = p.Content.Replace(Mark, Declarations, StringComparison.Ordinal) })];
     }
 
     // Each method, function or constructor that a model declares for a modeled type has the name of a member of the type, or of another modeled type that
@@ -90,7 +120,7 @@ internal sealed partial class FrameworkBuilder
         foreach (INamedTypeSymbol SharingType in sharingTypes)
             AllowedSet.UnionWith(GetAllowedNames(session, framework, SharingType));
 
-        foreach (DafnyModel Model in inputs.Models)
+        foreach (DafnyModel Model in Models)
             foreach (string Name in GetTypeBodies(Model.Content, typeNames).SelectMany(p => DeclarationNameRegex.Matches(p)).Select(p => p.Groups["Name"].Value))
                 if (!AllowedSet.Contains(Name))
                     throw new BuilderException(BuilderExitCode.InvalidInput, $"'{Name}' in '{Model.Path}' is not the name of a member of '{GetId(type)}'");
@@ -127,7 +157,7 @@ internal sealed partial class FrameworkBuilder
     // The names declared by the members of a modeled type: those in the bodies of its declarations in the Dafny models, such as its trait and its class. A
     // member of another type with the same name, such as Add(`0) in another collection, is not a member of the type.
     private ImmutableHashSet<string> GetModelNames(ImmutableArray<string> typeNames)
-        => [.. inputs.Models.SelectMany(p => GetTypeBodies(p.Content, typeNames)).SelectMany(p => DeclarationNameRegex.Matches(p)).Select(p => p.Groups["Name"].Value)];
+        => [.. Models.SelectMany(p => GetTypeBodies(p.Content, typeNames)).SelectMany(p => DeclarationNameRegex.Matches(p)).Select(p => p.Groups["Name"].Value)];
 
     // The bodies of the declarations of a model whose names are given, without comments.
     private static IEnumerable<string> GetTypeBodies(string content, ImmutableArray<string> typeNames)
@@ -187,7 +217,7 @@ internal sealed partial class FrameworkBuilder
 
     private bool HasModelPrecondition(TranslationSession session, ManifestFunction function, CSharpCompilation references)
         => TryGetFunctionNames(session, function, references, out ImmutableArray<string> TypeNames, out string Name) &&
-           inputs.Models.SelectMany(p => GetTypeBodies(p.Content, TypeNames))
+           Models.SelectMany(p => GetTypeBodies(p.Content, TypeNames))
                         .Any(p => FunctionDeclarationRegex.Matches(p).Any(q => q.Groups["Name"].Value == Name && HasRequiresClause(p, q.Index + q.Length)));
 
     // The names of the type of a framework function, and its own name.
@@ -215,7 +245,7 @@ internal sealed partial class FrameworkBuilder
         if (!TryGetFunctionNames(session, function, references, out ImmutableArray<string> TypeNames, out string Name))
             return false;
 
-        IEnumerable<string> Bodies = inputs.Models.SelectMany(p => GetTypeBodies(p.Content, TypeNames));
+        IEnumerable<string> Bodies = Models.SelectMany(p => GetTypeBodies(p.Content, TypeNames));
 
         return Bodies.Any(p => FunctionDeclarationRegex.Matches(p).Any(q => q.Groups["Name"].Value == Name && TryGetBody(p, q.Index + q.Length, out _)));
     }

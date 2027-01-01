@@ -96,7 +96,7 @@ internal class FloatingPointEndToEndTest
     }
 
     [TestCase("public static double Run(double x) => x % 2;", "CAWD3002: The operator % is applied to the floating-point type double.")]
-    [TestCase("public static double Run(double x) => Math.Sqrt(x);", "CAWD1")]
+    [TestCase("public static bool Run(double x) => double.IsNegative(x);", "CAWD1")]
     [TestCase("public static double? Run(double? x) => x + 1;", "CAWD3002: The operator of x + 1 on a nullable floating-point type is not supported.")]
     public void TestUnsupported(string member, string expected)
     {

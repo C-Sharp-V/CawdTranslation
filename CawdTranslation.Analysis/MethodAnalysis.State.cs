@@ -38,10 +38,7 @@ internal sealed partial class MethodAnalysis
         if (operation.ConstantValue.HasValue || IsStateFreeLeaf(operation))
             return null;
 
-        if (GetHelperSequence(operation) is IOperation HelperSequence && !IsStateFreeLinqSource(HelperSequence))
-            return HelperSequence;
-
-        if (GetSequenceArgument(operation) is IOperation Sequence && IsMutableSequence(Sequence))
+        if (FindMutableSequence(operation) is IOperation Sequence)
             return Sequence;
 
         if (operation is ILocalReferenceOperation Local ? !IsReadableLocal(Local, member) : IsStatefulOperation(operation, isAllowed))
@@ -55,6 +52,12 @@ internal sealed partial class MethodAnalysis
 
         return null;
     }
+
+    // The sequence that an operation gives to a contract helper or to a sequence parameter, if its elements can change.
+    private IOperation? FindMutableSequence(IOperation operation)
+        => GetHelperSequence(operation) is IOperation HelperSequence && !IsStateFreeLinqSource(HelperSequence) ? HelperSequence :
+           GetSequenceArgument(operation) is IOperation Sequence && IsMutableSequence(Sequence) ? Sequence :
+           null;
 
     // The part of an operation of a contract helper whose reads are those of the operation: the body of a lambda, which is that of a quantifier, and the sequence
     // held by a variable, where it is declared and where it is used.

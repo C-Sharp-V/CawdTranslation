@@ -21,6 +21,12 @@ internal sealed partial class FrameworkBuilder(BuilderInputs inputs, TextWriter 
     private const string LibraryFileName = "CawdFramework.doo";
     private const string ManifestFileName = "CawdFramework.json";
 
+    // The Dafny models, completed with the members generated from the contract catalog.
+    private ImmutableArray<DafnyModel> Models { get; set; } = inputs.Models;
+
+    // The IDs of the members of modeled types that are generated in their model.
+    private HashSet<string> ModelMemberSet { get; } = new(StringComparer.Ordinal);
+
     /// <summary>
     /// Builds the framework, and copies the library and the manifest to the output directory.
     /// </summary>
@@ -69,7 +75,10 @@ internal sealed partial class FrameworkBuilder(BuilderInputs inputs, TextWriter 
         List<string> ExcludedList = [];
         List<(string Path, string Content)> FileList = GenerateDeclarations(Description, References, TypeList, ExcludedList);
 
-        FileList.AddRange(inputs.Models.Select(p => (p.Path, p.Content)));
+        // The functions generated in the models can have a precondition.
+        Manifest = Manifest with { Functions = GetFunctionBodies(new FrameworkDescription(Manifest), Manifest.Functions, References) };
+
+        FileList.AddRange(Models.Select(p => (p.Path, p.Content)));
         Manifest = Manifest with { ExcludedMethods = [.. ExcludedList.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)] };
 
         List<string> UntranslatedList = [];

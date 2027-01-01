@@ -1,5 +1,5 @@
 {
-  "CatalogVersion": "4.0.5",
+  "CatalogVersion": "4.0.7",
   "ReferencePackVersion": "10.0.14",
   "RuntimeAssemblies": [
     "Microsoft.CSharp",
@@ -6613,9 +6613,117 @@
       "HasPrecondition": false
     },
     {
+      "Id": "M:System.Math.Abs(System.Int16)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": true
+    },
+    {
+      "Id": "M:System.Math.Abs(System.Int32)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": true
+    },
+    {
+      "Id": "M:System.Math.Abs(System.Int64)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": true
+    },
+    {
+      "Id": "M:System.Math.Abs(System.IntPtr)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": true
+    },
+    {
+      "Id": "M:System.Math.Abs(System.SByte)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": true
+    },
+    {
       "Id": "M:System.Math.Abs(System.Single)",
       "ReadsNoState": true,
       "HasBody": true,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.Math.Acos(System.Double)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.Math.Acosh(System.Double)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.Math.Asin(System.Double)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.Math.Asinh(System.Double)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.Math.Atan(System.Double)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.Math.Atanh(System.Double)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.Math.BigMul(System.Int32,System.Int32)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.Math.BigMul(System.Int64,System.Int64)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.Math.BigMul(System.UInt32,System.UInt32)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.Math.BigMul(System.UInt64,System.UInt64)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.Math.BitDecrement(System.Double)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.Math.BitIncrement(System.Double)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.Math.Cbrt(System.Double)",
+      "ReadsNoState": true,
+      "HasBody": false,
       "HasPrecondition": false
     },
     {
@@ -6631,6 +6739,162 @@
       "HasPrecondition": false
     },
     {
+      "Id": "M:System.Math.Clamp(System.Byte,System.Byte,System.Byte)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": true
+    },
+    {
+      "Id": "M:System.Math.Clamp(System.Decimal,System.Decimal,System.Decimal)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": true
+    },
+    {
+      "Id": "M:System.Math.Clamp(System.Double,System.Double,System.Double)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": true
+    },
+    {
+      "Id": "M:System.Math.Clamp(System.Int16,System.Int16,System.Int16)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": true
+    },
+    {
+      "Id": "M:System.Math.Clamp(System.Int32,System.Int32,System.Int32)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": true
+    },
+    {
+      "Id": "M:System.Math.Clamp(System.Int64,System.Int64,System.Int64)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": true
+    },
+    {
+      "Id": "M:System.Math.Clamp(System.IntPtr,System.IntPtr,System.IntPtr)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": true
+    },
+    {
+      "Id": "M:System.Math.Clamp(System.SByte,System.SByte,System.SByte)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": true
+    },
+    {
+      "Id": "M:System.Math.Clamp(System.Single,System.Single,System.Single)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": true
+    },
+    {
+      "Id": "M:System.Math.Clamp(System.UInt16,System.UInt16,System.UInt16)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": true
+    },
+    {
+      "Id": "M:System.Math.Clamp(System.UInt32,System.UInt32,System.UInt32)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": true
+    },
+    {
+      "Id": "M:System.Math.Clamp(System.UInt64,System.UInt64,System.UInt64)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": true
+    },
+    {
+      "Id": "M:System.Math.Clamp(System.UIntPtr,System.UIntPtr,System.UIntPtr)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": true
+    },
+    {
+      "Id": "M:System.Math.Cos(System.Double)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.Math.Cosh(System.Double)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.Math.DivRem(System.Byte,System.Byte)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": true
+    },
+    {
+      "Id": "M:System.Math.DivRem(System.Int16,System.Int16)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": true
+    },
+    {
+      "Id": "M:System.Math.DivRem(System.Int32,System.Int32)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": true
+    },
+    {
+      "Id": "M:System.Math.DivRem(System.Int64,System.Int64)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": true
+    },
+    {
+      "Id": "M:System.Math.DivRem(System.IntPtr,System.IntPtr)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": true
+    },
+    {
+      "Id": "M:System.Math.DivRem(System.SByte,System.SByte)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": true
+    },
+    {
+      "Id": "M:System.Math.DivRem(System.UInt16,System.UInt16)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": true
+    },
+    {
+      "Id": "M:System.Math.DivRem(System.UInt32,System.UInt32)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": true
+    },
+    {
+      "Id": "M:System.Math.DivRem(System.UInt64,System.UInt64)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": true
+    },
+    {
+      "Id": "M:System.Math.DivRem(System.UIntPtr,System.UIntPtr)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": true
+    },
+    {
+      "Id": "M:System.Math.Exp(System.Double)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
       "Id": "M:System.Math.Floor(System.Decimal)",
       "ReadsNoState": true,
       "HasBody": true,
@@ -6640,6 +6904,54 @@
       "Id": "M:System.Math.Floor(System.Double)",
       "ReadsNoState": true,
       "HasBody": true,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.Math.FusedMultiplyAdd(System.Double,System.Double,System.Double)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.Math.IEEERemainder(System.Double,System.Double)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.Math.ILogB(System.Double)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.Math.Log(System.Double)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.Math.Log(System.Double,System.Double)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.Math.Log10(System.Double)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.Math.Log2(System.Double)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.Math.Max(System.Byte,System.Byte)",
+      "ReadsNoState": true,
+      "HasBody": false,
       "HasPrecondition": false
     },
     {
@@ -6655,9 +6967,75 @@
       "HasPrecondition": false
     },
     {
+      "Id": "M:System.Math.Max(System.Int16,System.Int16)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.Math.Max(System.Int32,System.Int32)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.Math.Max(System.Int64,System.Int64)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.Math.Max(System.IntPtr,System.IntPtr)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.Math.Max(System.SByte,System.SByte)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
       "Id": "M:System.Math.Max(System.Single,System.Single)",
       "ReadsNoState": true,
       "HasBody": true,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.Math.Max(System.UInt16,System.UInt16)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.Math.Max(System.UInt32,System.UInt32)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.Math.Max(System.UInt64,System.UInt64)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.Math.Max(System.UIntPtr,System.UIntPtr)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.Math.MaxMagnitude(System.Double,System.Double)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.Math.Min(System.Byte,System.Byte)",
+      "ReadsNoState": true,
+      "HasBody": false,
       "HasPrecondition": false
     },
     {
@@ -6673,9 +7051,69 @@
       "HasPrecondition": false
     },
     {
+      "Id": "M:System.Math.Min(System.Int16,System.Int16)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.Math.Min(System.Int32,System.Int32)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.Math.Min(System.Int64,System.Int64)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.Math.Min(System.IntPtr,System.IntPtr)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.Math.Min(System.SByte,System.SByte)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
       "Id": "M:System.Math.Min(System.Single,System.Single)",
       "ReadsNoState": true,
       "HasBody": true,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.Math.Min(System.UInt16,System.UInt16)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.Math.Min(System.UInt32,System.UInt32)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.Math.Min(System.UInt64,System.UInt64)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.Math.Min(System.UIntPtr,System.UIntPtr)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.Math.MinMagnitude(System.Double,System.Double)",
+      "ReadsNoState": true,
+      "HasBody": false,
       "HasPrecondition": false
     },
     {
@@ -6709,6 +7147,30 @@
       "HasPrecondition": false
     },
     {
+      "Id": "M:System.Math.Round(System.Double,System.Int32)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": true
+    },
+    {
+      "Id": "M:System.Math.Round(System.Double,System.Int32,System.MidpointRounding)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": true
+    },
+    {
+      "Id": "M:System.Math.Round(System.Double,System.MidpointRounding)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": true
+    },
+    {
+      "Id": "M:System.Math.ScaleB(System.Double,System.Int32)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
       "Id": "M:System.Math.Sign(System.Decimal)",
       "ReadsNoState": true,
       "HasBody": true,
@@ -6721,10 +7183,76 @@
       "HasPrecondition": true
     },
     {
+      "Id": "M:System.Math.Sign(System.Int16)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.Math.Sign(System.Int32)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.Math.Sign(System.Int64)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.Math.Sign(System.IntPtr)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.Math.Sign(System.SByte)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
       "Id": "M:System.Math.Sign(System.Single)",
       "ReadsNoState": true,
       "HasBody": true,
       "HasPrecondition": true
+    },
+    {
+      "Id": "M:System.Math.Sin(System.Double)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.Math.SinCos(System.Double)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.Math.Sinh(System.Double)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.Math.Sqrt(System.Double)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.Math.Tan(System.Double)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.Math.Tanh(System.Double)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.Math.Truncate(System.Decimal)",
@@ -6745,9 +7273,81 @@
       "HasPrecondition": false
     },
     {
+      "Id": "M:System.MathF.Acos(System.Single)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.MathF.Acosh(System.Single)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.MathF.Asin(System.Single)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.MathF.Asinh(System.Single)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.MathF.Atan(System.Single)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.MathF.Atanh(System.Single)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.MathF.BitDecrement(System.Single)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.MathF.BitIncrement(System.Single)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.MathF.Cbrt(System.Single)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
       "Id": "M:System.MathF.Ceiling(System.Single)",
       "ReadsNoState": true,
       "HasBody": true,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.MathF.Cos(System.Single)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.MathF.Cosh(System.Single)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.MathF.Exp(System.Single)",
+      "ReadsNoState": true,
+      "HasBody": false,
       "HasPrecondition": false
     },
     {
@@ -6757,9 +7357,57 @@
       "HasPrecondition": false
     },
     {
+      "Id": "M:System.MathF.FusedMultiplyAdd(System.Single,System.Single,System.Single)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.MathF.IEEERemainder(System.Single,System.Single)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.MathF.ILogB(System.Single)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.MathF.Log(System.Single)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.MathF.Log(System.Single,System.Single)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.MathF.Log10(System.Single)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.MathF.Log2(System.Single)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
       "Id": "M:System.MathF.Max(System.Single,System.Single)",
       "ReadsNoState": true,
       "HasBody": true,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.MathF.MaxMagnitude(System.Single,System.Single)",
+      "ReadsNoState": true,
+      "HasBody": false,
       "HasPrecondition": false
     },
     {
@@ -6769,9 +7417,39 @@
       "HasPrecondition": false
     },
     {
+      "Id": "M:System.MathF.MinMagnitude(System.Single,System.Single)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
       "Id": "M:System.MathF.Round(System.Single)",
       "ReadsNoState": true,
       "HasBody": true,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.MathF.Round(System.Single,System.Int32)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": true
+    },
+    {
+      "Id": "M:System.MathF.Round(System.Single,System.Int32,System.MidpointRounding)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": true
+    },
+    {
+      "Id": "M:System.MathF.Round(System.Single,System.MidpointRounding)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": true
+    },
+    {
+      "Id": "M:System.MathF.ScaleB(System.Single,System.Int32)",
+      "ReadsNoState": true,
+      "HasBody": false,
       "HasPrecondition": false
     },
     {
@@ -6779,6 +7457,42 @@
       "ReadsNoState": true,
       "HasBody": true,
       "HasPrecondition": true
+    },
+    {
+      "Id": "M:System.MathF.Sin(System.Single)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.MathF.SinCos(System.Single)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.MathF.Sinh(System.Single)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.MathF.Sqrt(System.Single)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.MathF.Tan(System.Single)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
+    },
+    {
+      "Id": "M:System.MathF.Tanh(System.Single)",
+      "ReadsNoState": true,
+      "HasBody": false,
+      "HasPrecondition": false
     },
     {
       "Id": "M:System.MathF.Truncate(System.Single)",
@@ -8263,6 +8977,916 @@
       "Id": "M:System.IO.TextWriter.WriteLineAsync(System.Char[],System.Int32,System.Int32)",
       "Clauses": [
         "requires (p_72df87a80ce50487 >= 0) && (p_f9773a1dd9b0d998 >= 0)"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Abs(System.Int16)",
+      "Clauses": [
+        "requires ((p_d9275b326fa4a3c6 as int32) > (-32768))",
+        "ensures ((result as int32) >= 0) && (((result as int32) == (p_d9275b326fa4a3c6 as int32)) || (result as int) == (-(p_d9275b326fa4a3c6 as int)))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Abs(System.Int32)",
+      "Clauses": [
+        "requires (p_1354b9096be18b36 > (-2147483648))",
+        "ensures (result >= 0) && ((result == p_1354b9096be18b36) || (result as int) == (-(p_1354b9096be18b36 as int)))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Abs(System.Int64)",
+      "Clauses": [
+        "requires (p_180d8c3e1503de06 > (-9223372036854775808))",
+        "ensures (result >= 0) && ((result == p_180d8c3e1503de06) || (result as int) == (-(p_180d8c3e1503de06 as int)))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Abs(System.IntPtr)",
+      "Clauses": [
+        "requires (p_3fd3d472e5dcc441 > (-9223372036854775808))",
+        "ensures (result >= 0) && ((result == p_3fd3d472e5dcc441) || (result as int) == (-(p_3fd3d472e5dcc441 as int)))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Abs(System.SByte)",
+      "Clauses": [
+        "requires ((p_b29ee1d04733eee5 as int32) > (-128))",
+        "ensures ((result as int32) >= 0) && (((result as int32) == (p_b29ee1d04733eee5 as int32)) || (result as int) == (-(p_b29ee1d04733eee5 as int)))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Acos(System.Double)",
+      "Clauses": [
+        "ensures (if (FloatGreaterOrEqual(p_40760a835c54f6b9, Literal64(-1.0, -1, 0)) && FloatLessOrEqual(p_40760a835c54f6b9, Literal64(1.0, 1, 0))) then (FloatGreaterOrEqual(result, Literal64(0.0, 0, 0)) && FloatLessOrEqual(result, Literal64(3.141592653589793115997963468544185161590576171875, 884279719003555, -48))) else FloatValue.m_345d07051e1d337b(result))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Acosh(System.Double)",
+      "Clauses": [
+        "ensures (if FloatGreaterOrEqual(p_e6c6b93e9c0042a9, Literal64(1.0, 1, 0)) then FloatGreaterOrEqual(result, Literal64(0.0, 0, 0)) else FloatValue.m_345d07051e1d337b(result))",
+        "ensures (!((FloatGreaterOrEqual(p_e6c6b93e9c0042a9, Literal64(1.0, 1, 0)) && FloatValue.m_38ed198086bde18b(p_e6c6b93e9c0042a9))) || FloatValue.m_38ed198086bde18b(result))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Asin(System.Double)",
+      "Clauses": [
+        "ensures (if (FloatGreaterOrEqual(p_6514129b4d9eaeb4, Literal64(-1.0, -1, 0)) && FloatLessOrEqual(p_6514129b4d9eaeb4, Literal64(1.0, 1, 0))) then (FloatGreaterOrEqual(result, Literal64(-1.5707963267948965579989817342720925807952880859375, -884279719003555, -49)) && FloatLessOrEqual(result, Literal64(1.5707963267948965579989817342720925807952880859375, 884279719003555, -49))) else FloatValue.m_345d07051e1d337b(result))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Asinh(System.Double)",
+      "Clauses": [
+        "ensures (if FloatValue.m_345d07051e1d337b(p_b234f7a235d129fe) then FloatValue.m_345d07051e1d337b(result) else (if FloatGreaterOrEqual(p_b234f7a235d129fe, Literal64(0.0, 0, 0)) then FloatGreaterOrEqual(result, Literal64(0.0, 0, 0)) else FloatLessOrEqual(result, Literal64(0.0, 0, 0))))",
+        "ensures (!(FloatValue.m_38ed198086bde18b(p_b234f7a235d129fe)) || FloatValue.m_38ed198086bde18b(result))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Atan(System.Double)",
+      "Clauses": [
+        "ensures (if FloatValue.m_345d07051e1d337b(p_01dda7ddb671e34a) then FloatValue.m_345d07051e1d337b(result) else (FloatGreaterOrEqual(result, Literal64(-1.5707963267948965579989817342720925807952880859375, -884279719003555, -49)) && FloatLessOrEqual(result, Literal64(1.5707963267948965579989817342720925807952880859375, 884279719003555, -49))))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Atan2(System.Double,System.Double)",
+      "Clauses": [
+        "ensures (if (FloatValue.m_345d07051e1d337b(p_5163e57e28b44e3d) || FloatValue.m_345d07051e1d337b(p_5e5767951b167b12)) then FloatValue.m_345d07051e1d337b(result) else (FloatGreaterOrEqual(result, Literal64(-3.141592653589793115997963468544185161590576171875, -884279719003555, -48)) && FloatLessOrEqual(result, Literal64(3.141592653589793115997963468544185161590576171875, 884279719003555, -48))))",
+        "ensures ((FloatValue.m_345d07051e1d337b(p_5e5767951b167b12) || !(FloatGreater(p_5163e57e28b44e3d, Literal64(0.0, 0, 0)))) || FloatGreaterOrEqual(result, Literal64(0.0, 0, 0)))",
+        "ensures ((FloatValue.m_345d07051e1d337b(p_5e5767951b167b12) || !(FloatLess(p_5163e57e28b44e3d, Literal64(0.0, 0, 0)))) || FloatLessOrEqual(result, Literal64(0.0, 0, 0)))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Atanh(System.Double)",
+      "Clauses": [
+        "ensures (if (FloatGreaterOrEqual(p_3077806b4e5d3c78, Literal64(-1.0, -1, 0)) && FloatLessOrEqual(p_3077806b4e5d3c78, Literal64(1.0, 1, 0))) then (if FloatGreaterOrEqual(p_3077806b4e5d3c78, Literal64(0.0, 0, 0)) then FloatGreaterOrEqual(result, Literal64(0.0, 0, 0)) else FloatLessOrEqual(result, Literal64(0.0, 0, 0))) else FloatValue.m_345d07051e1d337b(result))",
+        "ensures (!((FloatGreater(p_3077806b4e5d3c78, Literal64(-1.0, -1, 0)) && FloatLess(p_3077806b4e5d3c78, Literal64(1.0, 1, 0)))) || FloatValue.m_38ed198086bde18b(result))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.BigMul(System.Int32,System.Int32)",
+      "Clauses": [
+        "ensures (result as int) == (((p_761eee952382cbbe as int64) as int) * (p_613533523cf3b5ee as int))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.BigMul(System.UInt32,System.UInt32)",
+      "Clauses": [
+        "ensures (result as int) == (((p_23062b091477c2ff as uint64) as int) * (p_7737240dcc01913d as int))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.BitDecrement(System.Double)",
+      "Clauses": [
+        "ensures (if FloatValue.m_345d07051e1d337b(p_c1440562bfe0c168) then FloatValue.m_345d07051e1d337b(result) else (FloatLess(result, p_c1440562bfe0c168) || (FloatValue.m_cbaa466dcfb66195(p_c1440562bfe0c168) && FloatEqual(result, p_c1440562bfe0c168))))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.BitIncrement(System.Double)",
+      "Clauses": [
+        "ensures (if FloatValue.m_345d07051e1d337b(p_65b7537ff7e0cf7a) then FloatValue.m_345d07051e1d337b(result) else (FloatGreater(result, p_65b7537ff7e0cf7a) || (FloatValue.m_fc1fcb68de2a2d20(p_65b7537ff7e0cf7a) && FloatEqual(result, p_65b7537ff7e0cf7a))))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Cbrt(System.Double)",
+      "Clauses": [
+        "ensures (if FloatValue.m_345d07051e1d337b(p_ee60d00aac031a19) then FloatValue.m_345d07051e1d337b(result) else (if FloatGreaterOrEqual(p_ee60d00aac031a19, Literal64(0.0, 0, 0)) then FloatGreaterOrEqual(result, Literal64(0.0, 0, 0)) else FloatLessOrEqual(result, Literal64(0.0, 0, 0))))",
+        "ensures (!(FloatValue.m_38ed198086bde18b(p_ee60d00aac031a19)) || FloatValue.m_38ed198086bde18b(result))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Clamp(System.Byte,System.Byte,System.Byte)",
+      "Clauses": [
+        "requires ((p_0f58932a3b3a8594 as int32) >= (p_535aabd8d298c981 as int32))",
+        "ensures ((result as int32) >= (p_535aabd8d298c981 as int32)) && ((result as int32) <= (p_0f58932a3b3a8594 as int32))",
+        "ensures ((((result as int32) == (p_92f8580af0055b34 as int32)) || (((p_92f8580af0055b34 as int32) < (p_535aabd8d298c981 as int32)) && ((result as int32) == (p_535aabd8d298c981 as int32)))) || (((p_92f8580af0055b34 as int32) > (p_0f58932a3b3a8594 as int32)) && ((result as int32) == (p_0f58932a3b3a8594 as int32))))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Clamp(System.Decimal,System.Decimal,System.Decimal)",
+      "Clauses": [
+        "requires (p_7d1aad7ef5835835 >= p_50cb5839c16cf3be)",
+        "ensures (result >= p_50cb5839c16cf3be) && (result <= p_7d1aad7ef5835835)",
+        "ensures (((result == p_2c4057c7d066eb8b) || (result == p_50cb5839c16cf3be)) || (result == p_7d1aad7ef5835835))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Clamp(System.Double,System.Double,System.Double)",
+      "Clauses": [
+        "requires !(FloatGreater(p_fb311ff0579febd2, p_ff195205fa0cf0a2))",
+        "ensures (if FloatValue.m_345d07051e1d337b(p_0f27c57aa2f4b65b) then FloatValue.m_345d07051e1d337b(result) else ((FloatEqual(result, p_0f27c57aa2f4b65b) || FloatEqual(result, p_fb311ff0579febd2)) || FloatEqual(result, p_ff195205fa0cf0a2)))",
+        "ensures (FloatValue.m_345d07051e1d337b(p_0f27c57aa2f4b65b) || ((FloatValue.m_345d07051e1d337b(p_fb311ff0579febd2) || FloatGreaterOrEqual(result, p_fb311ff0579febd2)) && (FloatValue.m_345d07051e1d337b(p_ff195205fa0cf0a2) || FloatLessOrEqual(result, p_ff195205fa0cf0a2))))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Clamp(System.Int16,System.Int16,System.Int16)",
+      "Clauses": [
+        "requires ((p_b0d758496a95d259 as int32) >= (p_ea07a76a8bd0b5c4 as int32))",
+        "ensures ((result as int32) >= (p_ea07a76a8bd0b5c4 as int32)) && ((result as int32) <= (p_b0d758496a95d259 as int32))",
+        "ensures ((((result as int32) == (p_fca3ef7856d10875 as int32)) || (((p_fca3ef7856d10875 as int32) < (p_ea07a76a8bd0b5c4 as int32)) && ((result as int32) == (p_ea07a76a8bd0b5c4 as int32)))) || (((p_fca3ef7856d10875 as int32) > (p_b0d758496a95d259 as int32)) && ((result as int32) == (p_b0d758496a95d259 as int32))))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Clamp(System.Int32,System.Int32,System.Int32)",
+      "Clauses": [
+        "requires (p_f30e26ce93217545 >= p_7575c1d435508804)",
+        "ensures (result >= p_7575c1d435508804) && (result <= p_f30e26ce93217545)",
+        "ensures (((result == p_1e5aa5a027eab08c) || ((p_1e5aa5a027eab08c < p_7575c1d435508804) && (result == p_7575c1d435508804))) || ((p_1e5aa5a027eab08c > p_f30e26ce93217545) && (result == p_f30e26ce93217545)))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Clamp(System.Int64,System.Int64,System.Int64)",
+      "Clauses": [
+        "requires (p_218efd989c60e26b >= p_afa53860a000d52a)",
+        "ensures (result >= p_afa53860a000d52a) && (result <= p_218efd989c60e26b)",
+        "ensures (((result == p_cf7d33226837a97a) || ((p_cf7d33226837a97a < p_afa53860a000d52a) && (result == p_afa53860a000d52a))) || ((p_cf7d33226837a97a > p_218efd989c60e26b) && (result == p_218efd989c60e26b)))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Clamp(System.IntPtr,System.IntPtr,System.IntPtr)",
+      "Clauses": [
+        "requires (p_452f993905e1948d >= p_1ec800e2f14e9940)",
+        "ensures (result >= p_1ec800e2f14e9940) && (result <= p_452f993905e1948d)",
+        "ensures (((result == p_7da9e415de2935b3) || ((p_7da9e415de2935b3 < p_1ec800e2f14e9940) && (result == p_1ec800e2f14e9940))) || ((p_7da9e415de2935b3 > p_452f993905e1948d) && (result == p_452f993905e1948d)))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Clamp(System.SByte,System.SByte,System.SByte)",
+      "Clauses": [
+        "requires ((p_bdcbd1c668ddbcef as int32) >= (p_3f118d5ba3bca9e6 as int32))",
+        "ensures ((result as int32) >= (p_3f118d5ba3bca9e6 as int32)) && ((result as int32) <= (p_bdcbd1c668ddbcef as int32))",
+        "ensures ((((result as int32) == (p_0b4b3628015c6722 as int32)) || (((p_0b4b3628015c6722 as int32) < (p_3f118d5ba3bca9e6 as int32)) && ((result as int32) == (p_3f118d5ba3bca9e6 as int32)))) || (((p_0b4b3628015c6722 as int32) > (p_bdcbd1c668ddbcef as int32)) && ((result as int32) == (p_bdcbd1c668ddbcef as int32))))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Clamp(System.Single,System.Single,System.Single)",
+      "Clauses": [
+        "requires !(FloatGreater(p_d2eee7db531ee81a, p_b6d22d56b3035e7c))",
+        "ensures (if FloatValue.m_63fa291765823cf1(p_9eb71ef618182322) then FloatValue.m_63fa291765823cf1(result) else ((FloatEqual(result, p_9eb71ef618182322) || FloatEqual(result, p_d2eee7db531ee81a)) || FloatEqual(result, p_b6d22d56b3035e7c)))",
+        "ensures (FloatValue.m_63fa291765823cf1(p_9eb71ef618182322) || ((FloatValue.m_63fa291765823cf1(p_d2eee7db531ee81a) || FloatGreaterOrEqual(result, p_d2eee7db531ee81a)) && (FloatValue.m_63fa291765823cf1(p_b6d22d56b3035e7c) || FloatLessOrEqual(result, p_b6d22d56b3035e7c))))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Clamp(System.UInt16,System.UInt16,System.UInt16)",
+      "Clauses": [
+        "requires ((p_4eb0fff657fa81aa as int32) >= (p_3ee59fb1d8f68331 as int32))",
+        "ensures ((result as int32) >= (p_3ee59fb1d8f68331 as int32)) && ((result as int32) <= (p_4eb0fff657fa81aa as int32))",
+        "ensures ((((result as int32) == (p_3bba3c21cf7618f8 as int32)) || (((p_3bba3c21cf7618f8 as int32) < (p_3ee59fb1d8f68331 as int32)) && ((result as int32) == (p_3ee59fb1d8f68331 as int32)))) || (((p_3bba3c21cf7618f8 as int32) > (p_4eb0fff657fa81aa as int32)) && ((result as int32) == (p_4eb0fff657fa81aa as int32))))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Clamp(System.UInt32,System.UInt32,System.UInt32)",
+      "Clauses": [
+        "requires (p_420ed8f0e67f3d39 >= p_88432abc638e32b2)",
+        "ensures (result >= p_88432abc638e32b2) && (result <= p_420ed8f0e67f3d39)",
+        "ensures (((result == p_7777fc00e2df384f) || ((p_7777fc00e2df384f < p_88432abc638e32b2) && (result == p_88432abc638e32b2))) || ((p_7777fc00e2df384f > p_420ed8f0e67f3d39) && (result == p_420ed8f0e67f3d39)))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Clamp(System.UInt64,System.UInt64,System.UInt64)",
+      "Clauses": [
+        "requires (p_21ed6ca56b512dc8 >= p_7f84a264a5a34cba)",
+        "ensures (result >= p_7f84a264a5a34cba) && (result <= p_21ed6ca56b512dc8)",
+        "ensures (((result == p_d2c01c225622bd7f) || ((p_d2c01c225622bd7f < p_7f84a264a5a34cba) && (result == p_7f84a264a5a34cba))) || ((p_d2c01c225622bd7f > p_21ed6ca56b512dc8) && (result == p_21ed6ca56b512dc8)))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Clamp(System.UIntPtr,System.UIntPtr,System.UIntPtr)",
+      "Clauses": [
+        "requires (p_7f15663522e3025d >= p_d1b9c69859032fcd)",
+        "ensures (result >= p_d1b9c69859032fcd) && (result <= p_7f15663522e3025d)",
+        "ensures (((result == p_c0be0424bdc54aca) || ((p_c0be0424bdc54aca < p_d1b9c69859032fcd) && (result == p_d1b9c69859032fcd))) || ((p_c0be0424bdc54aca > p_7f15663522e3025d) && (result == p_7f15663522e3025d)))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.CopySign(System.Double,System.Double)",
+      "Clauses": [
+        "ensures (if FloatValue.m_345d07051e1d337b(p_3bcecad63e66498e) then FloatValue.m_345d07051e1d337b(result) else FloatEqual(t_e172ded62ac7fd57.m_3a46bac3e45870cc(result), t_e172ded62ac7fd57.m_3a46bac3e45870cc(p_3bcecad63e66498e)))",
+        "ensures (FloatValue.m_345d07051e1d337b(p_3bcecad63e66498e) || ((!(FloatGreater(p_21af514662876882, Literal64(0.0, 0, 0))) || FloatGreaterOrEqual(result, Literal64(0.0, 0, 0))) && (!(FloatLess(p_21af514662876882, Literal64(0.0, 0, 0))) || FloatLessOrEqual(result, Literal64(0.0, 0, 0)))))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Cos(System.Double)",
+      "Clauses": [
+        "ensures (if FloatValue.m_38ed198086bde18b(p_c30ca30c150097fa) then (FloatGreaterOrEqual(result, Literal64(-1.0, -1, 0)) && FloatLessOrEqual(result, Literal64(1.0, 1, 0))) else FloatValue.m_345d07051e1d337b(result))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Cosh(System.Double)",
+      "Clauses": [
+        "ensures (if FloatValue.m_345d07051e1d337b(p_830f90c108a90365) then FloatValue.m_345d07051e1d337b(result) else FloatGreaterOrEqual(result, Literal64(1.0, 1, 0)))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.DivRem(System.Byte,System.Byte)",
+      "Clauses": [
+        "requires ((p_7d876533ce899bb8 as int32) != 0)",
+        "ensures (((result.0 as int) * (p_7d876533ce899bb8 as int)) + (result.1 as int)) == (p_d15b0942c5df4248 as int)",
+        "ensures ((result.1 as int32) < (p_7d876533ce899bb8 as int32))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.DivRem(System.Int16,System.Int16)",
+      "Clauses": [
+        "requires ((p_ac91391645baa479 as int32) != 0)"
+      ]
+    },
+    {
+      "Id": "M:System.Math.DivRem(System.Int32,System.Int32)",
+      "Clauses": [
+        "requires (p_8942a9cc29a441ef != 0)",
+        "requires ((p_80d6a8446e80ce30 != (-2147483648)) || (p_8942a9cc29a441ef != (-1)))",
+        "ensures (((result.0 as int) * (p_8942a9cc29a441ef as int)) + (result.1 as int)) == (p_80d6a8446e80ce30 as int)",
+        "ensures (if (p_80d6a8446e80ce30 >= 0) then (result.1 >= 0) else (result.1 <= 0))",
+        "ensures ((p_8942a9cc29a441ef < 0) || ((result.1 < p_8942a9cc29a441ef) && (result.1 as int) > (-(p_8942a9cc29a441ef as int))))",
+        "ensures ((p_8942a9cc29a441ef > 0) || ((result.1 > p_8942a9cc29a441ef) && ((result.1 <= 0) || ((result.1 as int) + (p_8942a9cc29a441ef as int)) < (0 as int))))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.DivRem(System.Int32,System.Int32,System.Int32@)",
+      "Clauses": [
+        "requires (p_9ff9f2847f7c8094 != 0)",
+        "requires ((p_d1013876088d6bb1 != (-2147483648)) || (p_9ff9f2847f7c8094 != (-1)))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.DivRem(System.Int64,System.Int64)",
+      "Clauses": [
+        "requires (p_0cf9ea08adc8ea99 != 0)",
+        "requires ((p_78dec676c1700db8 != (-9223372036854775808)) || (p_0cf9ea08adc8ea99 != (-1)))",
+        "ensures (((result.0 as int) * (p_0cf9ea08adc8ea99 as int)) + (result.1 as int)) == (p_78dec676c1700db8 as int)",
+        "ensures (if (p_78dec676c1700db8 >= 0) then (result.1 >= 0) else (result.1 <= 0))",
+        "ensures ((p_0cf9ea08adc8ea99 < 0) || ((result.1 < p_0cf9ea08adc8ea99) && (result.1 as int) > (-(p_0cf9ea08adc8ea99 as int))))",
+        "ensures ((p_0cf9ea08adc8ea99 > 0) || ((result.1 > p_0cf9ea08adc8ea99) && ((result.1 <= 0) || ((result.1 as int) + (p_0cf9ea08adc8ea99 as int)) < (0 as int))))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.DivRem(System.Int64,System.Int64,System.Int64@)",
+      "Clauses": [
+        "requires (p_59eceba4baf39942 != 0)",
+        "requires ((p_0ab9d5ba76de1f09 != (-9223372036854775808)) || (p_59eceba4baf39942 != (-1)))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.DivRem(System.IntPtr,System.IntPtr)",
+      "Clauses": [
+        "requires (p_f18c605672a29f0a != 0)",
+        "requires ((p_d2cb34498673b38a != (-9223372036854775808)) || (p_f18c605672a29f0a != (-1)))",
+        "ensures (((result.0 as int) * (p_f18c605672a29f0a as int)) + (result.1 as int)) == (p_d2cb34498673b38a as int)",
+        "ensures (if (p_d2cb34498673b38a >= 0) then (result.1 >= 0) else (result.1 <= 0))",
+        "ensures ((p_f18c605672a29f0a < 0) || ((result.1 < p_f18c605672a29f0a) && (result.1 as int) > (-(p_f18c605672a29f0a as int))))",
+        "ensures ((p_f18c605672a29f0a > 0) || ((result.1 > p_f18c605672a29f0a) && ((result.1 <= 0) || ((result.1 as int) + (p_f18c605672a29f0a as int)) < (0 as int))))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.DivRem(System.SByte,System.SByte)",
+      "Clauses": [
+        "requires ((p_3f71203f9d2342da as int32) != 0)"
+      ]
+    },
+    {
+      "Id": "M:System.Math.DivRem(System.UInt16,System.UInt16)",
+      "Clauses": [
+        "requires ((p_5a6eca57e3fba0dd as int32) != 0)",
+        "ensures (((result.0 as int) * (p_5a6eca57e3fba0dd as int)) + (result.1 as int)) == (p_6e6ebb112f1048aa as int)",
+        "ensures ((result.1 as int32) < (p_5a6eca57e3fba0dd as int32))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.DivRem(System.UInt32,System.UInt32)",
+      "Clauses": [
+        "requires (p_7ef6a7b7461d5f85 != 0)",
+        "ensures (((result.0 as int) * (p_7ef6a7b7461d5f85 as int)) + (result.1 as int)) == (p_4e9c0042351ae760 as int)",
+        "ensures (result.1 < p_7ef6a7b7461d5f85)"
+      ]
+    },
+    {
+      "Id": "M:System.Math.DivRem(System.UInt64,System.UInt64)",
+      "Clauses": [
+        "requires (p_d58a01d4f6ae0aee != 0)",
+        "ensures (((result.0 as int) * (p_d58a01d4f6ae0aee as int)) + (result.1 as int)) == (p_c1b2ca559187610d as int)",
+        "ensures (result.1 < p_d58a01d4f6ae0aee)"
+      ]
+    },
+    {
+      "Id": "M:System.Math.DivRem(System.UIntPtr,System.UIntPtr)",
+      "Clauses": [
+        "requires (p_ea2882e23e9adc41 != 0)",
+        "ensures (((result.0 as int) * (p_ea2882e23e9adc41 as int)) + (result.1 as int)) == (p_fdadf0efb304feea as int)",
+        "ensures (result.1 < p_ea2882e23e9adc41)"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Exp(System.Double)",
+      "Clauses": [
+        "ensures (if FloatValue.m_345d07051e1d337b(p_7495f764a3f75766) then FloatValue.m_345d07051e1d337b(result) else (FloatGreaterOrEqual(result, Literal64(0.0, 0, 0)) && (if FloatGreaterOrEqual(p_7495f764a3f75766, Literal64(0.0, 0, 0)) then FloatGreaterOrEqual(result, Literal64(1.0, 1, 0)) else FloatLessOrEqual(result, Literal64(1.0, 1, 0)))))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.FusedMultiplyAdd(System.Double,System.Double,System.Double)",
+      "Clauses": [
+        "ensures (!(((FloatValue.m_345d07051e1d337b(p_8565d05f19b7ad09) || FloatValue.m_345d07051e1d337b(p_0064d0d31f9542d8)) || FloatValue.m_345d07051e1d337b(p_13864f1dc8837f8d))) || FloatValue.m_345d07051e1d337b(result))",
+        "ensures (!(((FloatValue.m_38ed198086bde18b(p_8565d05f19b7ad09) && FloatValue.m_38ed198086bde18b(p_0064d0d31f9542d8)) && !(FloatValue.m_345d07051e1d337b(p_13864f1dc8837f8d)))) || !(FloatValue.m_345d07051e1d337b(result)))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.IEEERemainder(System.Double,System.Double)",
+      "Clauses": [
+        "ensures (!((((FloatValue.m_345d07051e1d337b(p_f84e46fbf964a3f0) || FloatValue.m_345d07051e1d337b(p_95b72b0d99114ab5)) || !(FloatValue.m_38ed198086bde18b(p_f84e46fbf964a3f0))) || FloatEqual(p_95b72b0d99114ab5, Literal64(0.0, 0, 0)))) || FloatValue.m_345d07051e1d337b(result))",
+        "ensures (!(((FloatValue.m_38ed198086bde18b(p_f84e46fbf964a3f0) && !(FloatValue.m_345d07051e1d337b(p_95b72b0d99114ab5))) && FloatNotEqual(p_95b72b0d99114ab5, Literal64(0.0, 0, 0)))) || FloatLessOrEqual(t_e172ded62ac7fd57.m_3a46bac3e45870cc(result), t_e172ded62ac7fd57.m_3a46bac3e45870cc(p_95b72b0d99114ab5)))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.ILogB(System.Double)",
+      "Clauses": [
+        "ensures (if FloatEqual(p_f8121d9e2f952462, Literal64(0.0, 0, 0)) then (result == (-2147483648)) else (if FloatValue.m_38ed198086bde18b(p_f8121d9e2f952462) then ((result >= (-1074)) && (result <= 1023)) else (result == 2147483647)))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Log(System.Double)",
+      "Clauses": [
+        "ensures (if FloatGreaterOrEqual(p_8a60eb724b02b1c8, Literal64(0.0, 0, 0)) then (if FloatGreaterOrEqual(p_8a60eb724b02b1c8, Literal64(1.0, 1, 0)) then FloatGreaterOrEqual(result, Literal64(0.0, 0, 0)) else FloatLessOrEqual(result, Literal64(0.0, 0, 0))) else FloatValue.m_345d07051e1d337b(result))",
+        "ensures (!((FloatGreater(p_8a60eb724b02b1c8, Literal64(0.0, 0, 0)) && FloatValue.m_38ed198086bde18b(p_8a60eb724b02b1c8))) || FloatValue.m_38ed198086bde18b(result))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Log(System.Double,System.Double)",
+      "Clauses": [
+        "ensures (!(((((FloatValue.m_345d07051e1d337b(p_427646bb6c549b27) || FloatValue.m_345d07051e1d337b(p_0e29106396df50f2)) || FloatLess(p_427646bb6c549b27, Literal64(0.0, 0, 0))) || FloatLess(p_0e29106396df50f2, Literal64(0.0, 0, 0))) || FloatEqual(p_0e29106396df50f2, Literal64(1.0, 1, 0)))) || FloatValue.m_345d07051e1d337b(result))",
+        "ensures (!(((FloatGreater(p_427646bb6c549b27, Literal64(0.0, 0, 0)) && FloatGreater(p_0e29106396df50f2, Literal64(1.0, 1, 0))) && FloatValue.m_38ed198086bde18b(p_0e29106396df50f2))) || (if FloatGreaterOrEqual(p_427646bb6c549b27, Literal64(1.0, 1, 0)) then FloatGreaterOrEqual(result, Literal64(0.0, 0, 0)) else FloatLessOrEqual(result, Literal64(0.0, 0, 0))))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Log10(System.Double)",
+      "Clauses": [
+        "ensures (if FloatGreaterOrEqual(p_9e4be1d041bb2a9d, Literal64(0.0, 0, 0)) then (if FloatGreaterOrEqual(p_9e4be1d041bb2a9d, Literal64(1.0, 1, 0)) then FloatGreaterOrEqual(result, Literal64(0.0, 0, 0)) else FloatLessOrEqual(result, Literal64(0.0, 0, 0))) else FloatValue.m_345d07051e1d337b(result))",
+        "ensures (!((FloatGreater(p_9e4be1d041bb2a9d, Literal64(0.0, 0, 0)) && FloatValue.m_38ed198086bde18b(p_9e4be1d041bb2a9d))) || FloatValue.m_38ed198086bde18b(result))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Log2(System.Double)",
+      "Clauses": [
+        "ensures (if FloatGreaterOrEqual(p_2b558ff1f41eddf9, Literal64(0.0, 0, 0)) then (if FloatGreaterOrEqual(p_2b558ff1f41eddf9, Literal64(1.0, 1, 0)) then FloatGreaterOrEqual(result, Literal64(0.0, 0, 0)) else FloatLessOrEqual(result, Literal64(0.0, 0, 0))) else FloatValue.m_345d07051e1d337b(result))",
+        "ensures (!((FloatGreater(p_2b558ff1f41eddf9, Literal64(0.0, 0, 0)) && FloatValue.m_38ed198086bde18b(p_2b558ff1f41eddf9))) || FloatValue.m_38ed198086bde18b(result))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Max(System.Byte,System.Byte)",
+      "Clauses": [
+        "ensures ((result as int32) >= (p_3df4b913bf87007b as int32)) && ((result as int32) >= (p_78b77475264a907f as int32))",
+        "ensures (((result as int32) == (p_3df4b913bf87007b as int32)) || ((result as int32) == (p_78b77475264a907f as int32)))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Max(System.Int16,System.Int16)",
+      "Clauses": [
+        "ensures ((result as int32) >= (p_03b8d1386ca9e6ca as int32)) && ((result as int32) >= (p_852468395d7c9b75 as int32))",
+        "ensures (((result as int32) == (p_03b8d1386ca9e6ca as int32)) || ((result as int32) == (p_852468395d7c9b75 as int32)))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Max(System.Int32,System.Int32)",
+      "Clauses": [
+        "ensures (result >= p_35ead0c1a4251305) && (result >= p_5bf96ce54a67ebd5)",
+        "ensures ((result == p_35ead0c1a4251305) || (result == p_5bf96ce54a67ebd5))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Max(System.Int64,System.Int64)",
+      "Clauses": [
+        "ensures (result >= p_d840a878cba4bbb1) && (result >= p_8de4925fd5aa32ba)",
+        "ensures ((result == p_d840a878cba4bbb1) || (result == p_8de4925fd5aa32ba))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Max(System.IntPtr,System.IntPtr)",
+      "Clauses": [
+        "ensures (result >= p_0b4d63d8975ee41b) && (result >= p_98d7625e5b213417)",
+        "ensures ((result == p_0b4d63d8975ee41b) || (result == p_98d7625e5b213417))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Max(System.SByte,System.SByte)",
+      "Clauses": [
+        "ensures ((result as int32) >= (p_2d2fa4e5db189cfd as int32)) && ((result as int32) >= (p_e1f3c670738aa435 as int32))",
+        "ensures (((result as int32) == (p_2d2fa4e5db189cfd as int32)) || ((result as int32) == (p_e1f3c670738aa435 as int32)))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Max(System.UInt16,System.UInt16)",
+      "Clauses": [
+        "ensures ((result as int32) >= (p_38ef65a17446a6c3 as int32)) && ((result as int32) >= (p_1d1c9bf29498f5a8 as int32))",
+        "ensures (((result as int32) == (p_38ef65a17446a6c3 as int32)) || ((result as int32) == (p_1d1c9bf29498f5a8 as int32)))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Max(System.UInt32,System.UInt32)",
+      "Clauses": [
+        "ensures (result >= p_42eb06d1d5424996) && (result >= p_1c98383d67a6f853)",
+        "ensures ((result == p_42eb06d1d5424996) || (result == p_1c98383d67a6f853))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Max(System.UInt64,System.UInt64)",
+      "Clauses": [
+        "ensures (result >= p_2f41031f267afa2f) && (result >= p_8524e91a436d7432)",
+        "ensures ((result == p_2f41031f267afa2f) || (result == p_8524e91a436d7432))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Max(System.UIntPtr,System.UIntPtr)",
+      "Clauses": [
+        "ensures (result >= p_3df41afbe94a39f3) && (result >= p_b86dc29ed6c10e76)",
+        "ensures ((result == p_3df41afbe94a39f3) || (result == p_b86dc29ed6c10e76))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.MaxMagnitude(System.Double,System.Double)",
+      "Clauses": [
+        "ensures (if (FloatValue.m_345d07051e1d337b(p_c6bb09d37212665b) || FloatValue.m_345d07051e1d337b(p_42553c61ce0b9e21)) then FloatValue.m_345d07051e1d337b(result) else (((FloatEqual(result, p_c6bb09d37212665b) || FloatEqual(result, p_42553c61ce0b9e21)) && FloatGreaterOrEqual(t_e172ded62ac7fd57.m_3a46bac3e45870cc(result), t_e172ded62ac7fd57.m_3a46bac3e45870cc(p_c6bb09d37212665b))) && FloatGreaterOrEqual(t_e172ded62ac7fd57.m_3a46bac3e45870cc(result), t_e172ded62ac7fd57.m_3a46bac3e45870cc(p_42553c61ce0b9e21))))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Min(System.Byte,System.Byte)",
+      "Clauses": [
+        "ensures ((result as int32) <= (p_f46e2339901912c0 as int32)) && ((result as int32) <= (p_bd1e448b8223d503 as int32))",
+        "ensures (((result as int32) == (p_f46e2339901912c0 as int32)) || ((result as int32) == (p_bd1e448b8223d503 as int32)))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Min(System.Int16,System.Int16)",
+      "Clauses": [
+        "ensures ((result as int32) <= (p_c5cfff5fb750eea1 as int32)) && ((result as int32) <= (p_54ba9efb837591d9 as int32))",
+        "ensures (((result as int32) == (p_c5cfff5fb750eea1 as int32)) || ((result as int32) == (p_54ba9efb837591d9 as int32)))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Min(System.Int32,System.Int32)",
+      "Clauses": [
+        "ensures (result <= p_90607b0dbdc594f7) && (result <= p_0d6c7465e1526ff4)",
+        "ensures ((result == p_90607b0dbdc594f7) || (result == p_0d6c7465e1526ff4))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Min(System.Int64,System.Int64)",
+      "Clauses": [
+        "ensures (result <= p_623177adb1573559) && (result <= p_4e73fcf7e8d6341d)",
+        "ensures ((result == p_623177adb1573559) || (result == p_4e73fcf7e8d6341d))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Min(System.IntPtr,System.IntPtr)",
+      "Clauses": [
+        "ensures (result <= p_0aa16bb0c296bc36) && (result <= p_1513d1662b009a5e)",
+        "ensures ((result == p_0aa16bb0c296bc36) || (result == p_1513d1662b009a5e))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Min(System.SByte,System.SByte)",
+      "Clauses": [
+        "ensures ((result as int32) <= (p_fd6f54f185aa7aa8 as int32)) && ((result as int32) <= (p_00cf941d0f077f4e as int32))",
+        "ensures (((result as int32) == (p_fd6f54f185aa7aa8 as int32)) || ((result as int32) == (p_00cf941d0f077f4e as int32)))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Min(System.UInt16,System.UInt16)",
+      "Clauses": [
+        "ensures ((result as int32) <= (p_e4fed6863a8a8cf0 as int32)) && ((result as int32) <= (p_f2e6b45d75e96e33 as int32))",
+        "ensures (((result as int32) == (p_e4fed6863a8a8cf0 as int32)) || ((result as int32) == (p_f2e6b45d75e96e33 as int32)))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Min(System.UInt32,System.UInt32)",
+      "Clauses": [
+        "ensures (result <= p_f728f82b6ed9c4da) && (result <= p_7875ae6e5035c069)",
+        "ensures ((result == p_f728f82b6ed9c4da) || (result == p_7875ae6e5035c069))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Min(System.UInt64,System.UInt64)",
+      "Clauses": [
+        "ensures (result <= p_a9cb43f52c54cfdc) && (result <= p_edbe0a36cdb48ff0)",
+        "ensures ((result == p_a9cb43f52c54cfdc) || (result == p_edbe0a36cdb48ff0))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Min(System.UIntPtr,System.UIntPtr)",
+      "Clauses": [
+        "ensures (result <= p_373614ee1336ef4a) && (result <= p_00cc4f26f5c9028b)",
+        "ensures ((result == p_373614ee1336ef4a) || (result == p_00cc4f26f5c9028b))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.MinMagnitude(System.Double,System.Double)",
+      "Clauses": [
+        "ensures (if (FloatValue.m_345d07051e1d337b(p_b32e9be266054d24) || FloatValue.m_345d07051e1d337b(p_9bb75b6b204ee138)) then FloatValue.m_345d07051e1d337b(result) else (((FloatEqual(result, p_b32e9be266054d24) || FloatEqual(result, p_9bb75b6b204ee138)) && FloatLessOrEqual(t_e172ded62ac7fd57.m_3a46bac3e45870cc(result), t_e172ded62ac7fd57.m_3a46bac3e45870cc(p_b32e9be266054d24))) && FloatLessOrEqual(t_e172ded62ac7fd57.m_3a46bac3e45870cc(result), t_e172ded62ac7fd57.m_3a46bac3e45870cc(p_9bb75b6b204ee138))))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Pow(System.Double,System.Double)",
+      "Clauses": [
+        "ensures ((!(FloatGreater(p_4cbcc93968f0761d, Literal64(0.0, 0, 0))) || FloatValue.m_345d07051e1d337b(p_ac0923584f70dc0e)) || FloatGreaterOrEqual(result, Literal64(0.0, 0, 0)))",
+        "ensures ((FloatNotEqual(p_ac0923584f70dc0e, Literal64(0.0, 0, 0)) && FloatNotEqual(p_4cbcc93968f0761d, Literal64(1.0, 1, 0))) || FloatEqual(result, Literal64(1.0, 1, 0)))",
+        "ensures ((FloatNotEqual(p_ac0923584f70dc0e, Literal64(1.0, 1, 0)) || FloatValue.m_345d07051e1d337b(p_4cbcc93968f0761d)) || FloatEqual(result, p_4cbcc93968f0761d))",
+        "ensures (!((FloatGreaterOrEqual(p_4cbcc93968f0761d, Literal64(1.0, 1, 0)) && FloatGreaterOrEqual(p_ac0923584f70dc0e, Literal64(0.0, 0, 0)))) || FloatGreaterOrEqual(result, Literal64(1.0, 1, 0)))",
+        "ensures (!(((FloatGreaterOrEqual(p_4cbcc93968f0761d, Literal64(0.0, 0, 0)) && FloatLessOrEqual(p_4cbcc93968f0761d, Literal64(1.0, 1, 0))) && FloatGreaterOrEqual(p_ac0923584f70dc0e, Literal64(0.0, 0, 0)))) || (FloatGreaterOrEqual(result, Literal64(0.0, 0, 0)) && FloatLessOrEqual(result, Literal64(1.0, 1, 0))))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.ReciprocalEstimate(System.Double)",
+      "Clauses": [
+        "ensures (if FloatValue.m_345d07051e1d337b(p_1188451c768334b5) then FloatValue.m_345d07051e1d337b(result) else ((FloatLessOrEqual(p_1188451c768334b5, Literal64(0.0, 0, 0)) || FloatGreaterOrEqual(result, Literal64(0.0, 0, 0))) && (FloatGreaterOrEqual(p_1188451c768334b5, Literal64(0.0, 0, 0)) || FloatLessOrEqual(result, Literal64(0.0, 0, 0)))))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.ReciprocalSqrtEstimate(System.Double)",
+      "Clauses": [
+        "ensures (!((FloatValue.m_345d07051e1d337b(p_35f26d7b73747789) || FloatLess(p_35f26d7b73747789, Literal64(0.0, 0, 0)))) || FloatValue.m_345d07051e1d337b(result))",
+        "ensures (!(FloatGreater(p_35f26d7b73747789, Literal64(0.0, 0, 0))) || FloatGreaterOrEqual(result, Literal64(0.0, 0, 0)))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Round(System.Double,System.Int32)",
+      "Clauses": [
+        "requires (p_c3d9eeec40691a3b >= 0) && (p_c3d9eeec40691a3b <= 15)",
+        "ensures (if FloatValue.m_345d07051e1d337b(p_229c542d0eac2031) then FloatValue.m_345d07051e1d337b(result) else (if FloatGreaterOrEqual(p_229c542d0eac2031, Literal64(0.0, 0, 0)) then FloatGreaterOrEqual(result, Literal64(0.0, 0, 0)) else FloatLessOrEqual(result, Literal64(0.0, 0, 0))))",
+        "ensures (!(FloatValue.m_38ed198086bde18b(p_229c542d0eac2031)) || FloatValue.m_38ed198086bde18b(result))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Round(System.Double,System.Int32,System.MidpointRounding)",
+      "Clauses": [
+        "requires (p_79da4ec35d66d3e3 >= 0) && (p_79da4ec35d66d3e3 <= 4)",
+        "requires (p_81d61503ed1f76ad >= 0) && (p_81d61503ed1f76ad <= 15)",
+        "ensures (if FloatValue.m_345d07051e1d337b(p_9ce1ca1f65c4c1cd) then FloatValue.m_345d07051e1d337b(result) else (if FloatGreaterOrEqual(p_9ce1ca1f65c4c1cd, Literal64(0.0, 0, 0)) then FloatGreaterOrEqual(result, Literal64(0.0, 0, 0)) else FloatLessOrEqual(result, Literal64(0.0, 0, 0))))",
+        "ensures (!(FloatValue.m_38ed198086bde18b(p_9ce1ca1f65c4c1cd)) || FloatValue.m_38ed198086bde18b(result))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Round(System.Double,System.MidpointRounding)",
+      "Clauses": [
+        "requires (p_f32fe119d86b08a0 >= 0) && (p_f32fe119d86b08a0 <= 4)",
+        "ensures (if FloatValue.m_345d07051e1d337b(p_3091cf29347ebc5f) then FloatValue.m_345d07051e1d337b(result) else (if FloatGreaterOrEqual(p_3091cf29347ebc5f, Literal64(0.0, 0, 0)) then FloatGreaterOrEqual(result, Literal64(0.0, 0, 0)) else FloatLessOrEqual(result, Literal64(0.0, 0, 0))))",
+        "ensures (!(FloatValue.m_38ed198086bde18b(p_3091cf29347ebc5f)) || FloatValue.m_38ed198086bde18b(result))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.ScaleB(System.Double,System.Int32)",
+      "Clauses": [
+        "ensures (if FloatValue.m_345d07051e1d337b(p_581ece2425f62a21) then FloatValue.m_345d07051e1d337b(result) else ((if FloatGreaterOrEqual(p_581ece2425f62a21, Literal64(0.0, 0, 0)) then FloatGreaterOrEqual(result, Literal64(0.0, 0, 0)) else FloatLessOrEqual(result, Literal64(0.0, 0, 0))) && ((p_b42c954b1f5e211a != 0) || FloatEqual(result, p_581ece2425f62a21))))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Sign(System.Int16)",
+      "Clauses": [
+        "ensures (if ((p_532bc2c5aee91067 as int32) > 0) then (result == 1) else (if ((p_532bc2c5aee91067 as int32) < 0) then (result == (-1)) else (result == 0)))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Sign(System.Int32)",
+      "Clauses": [
+        "ensures (if (p_56adf8bf4169942f > 0) then (result == 1) else (if (p_56adf8bf4169942f < 0) then (result == (-1)) else (result == 0)))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Sign(System.Int64)",
+      "Clauses": [
+        "ensures (if (p_cee1d5f704a47906 > 0) then (result == 1) else (if (p_cee1d5f704a47906 < 0) then (result == (-1)) else (result == 0)))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Sign(System.IntPtr)",
+      "Clauses": [
+        "ensures (if (p_e2c5ced20c424774 > 0) then (result == 1) else (if (p_e2c5ced20c424774 < 0) then (result == (-1)) else (result == 0)))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Sign(System.SByte)",
+      "Clauses": [
+        "ensures (if ((p_aae96a053c9fedd1 as int32) > 0) then (result == 1) else (if ((p_aae96a053c9fedd1 as int32) < 0) then (result == (-1)) else (result == 0)))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Sin(System.Double)",
+      "Clauses": [
+        "ensures (if FloatValue.m_38ed198086bde18b(p_18a5d32af7a3485f) then (FloatGreaterOrEqual(result, Literal64(-1.0, -1, 0)) && FloatLessOrEqual(result, Literal64(1.0, 1, 0))) else FloatValue.m_345d07051e1d337b(result))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.SinCos(System.Double)",
+      "Clauses": [
+        "ensures (if FloatValue.m_38ed198086bde18b(p_9686f8a34719f50d) then (FloatGreaterOrEqual(result.0, Literal64(-1.0, -1, 0)) && FloatLessOrEqual(result.0, Literal64(1.0, 1, 0))) else FloatValue.m_345d07051e1d337b(result.0))",
+        "ensures (if FloatValue.m_38ed198086bde18b(p_9686f8a34719f50d) then (FloatGreaterOrEqual(result.1, Literal64(-1.0, -1, 0)) && FloatLessOrEqual(result.1, Literal64(1.0, 1, 0))) else FloatValue.m_345d07051e1d337b(result.1))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Sinh(System.Double)",
+      "Clauses": [
+        "ensures (if FloatValue.m_345d07051e1d337b(p_65e6c00750622325) then FloatValue.m_345d07051e1d337b(result) else (if FloatGreaterOrEqual(p_65e6c00750622325, Literal64(0.0, 0, 0)) then FloatGreaterOrEqual(result, Literal64(0.0, 0, 0)) else FloatLessOrEqual(result, Literal64(0.0, 0, 0))))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Sqrt(System.Double)",
+      "Clauses": [
+        "ensures (if FloatGreaterOrEqual(p_c846f5d91e28ac1e, Literal64(0.0, 0, 0)) then FloatGreaterOrEqual(result, Literal64(0.0, 0, 0)) else FloatValue.m_345d07051e1d337b(result))",
+        "ensures (!((FloatGreaterOrEqual(p_c846f5d91e28ac1e, Literal64(0.0, 0, 0)) && FloatLessOrEqual(p_c846f5d91e28ac1e, Literal64(1.0, 1, 0)))) || (FloatGreaterOrEqual(result, p_c846f5d91e28ac1e) && FloatLessOrEqual(result, Literal64(1.0, 1, 0))))",
+        "ensures (!(FloatGreaterOrEqual(p_c846f5d91e28ac1e, Literal64(1.0, 1, 0))) || (FloatGreaterOrEqual(result, Literal64(1.0, 1, 0)) && FloatLessOrEqual(result, p_c846f5d91e28ac1e)))",
+        "ensures (!(FloatValue.m_38ed198086bde18b(p_c846f5d91e28ac1e)) || !(FloatValue.m_6af3a941c344abc2(result)))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Tan(System.Double)",
+      "Clauses": [
+        "ensures (if FloatValue.m_38ed198086bde18b(p_a484c197588d95a2) then FloatValue.m_38ed198086bde18b(result) else FloatValue.m_345d07051e1d337b(result))"
+      ]
+    },
+    {
+      "Id": "M:System.Math.Tanh(System.Double)",
+      "Clauses": [
+        "ensures (if FloatValue.m_345d07051e1d337b(p_b29492b0b82aba9b) then FloatValue.m_345d07051e1d337b(result) else ((FloatGreaterOrEqual(result, Literal64(-1.0, -1, 0)) && FloatLessOrEqual(result, Literal64(1.0, 1, 0))) && (if FloatGreaterOrEqual(p_b29492b0b82aba9b, Literal64(0.0, 0, 0)) then FloatGreaterOrEqual(result, Literal64(0.0, 0, 0)) else FloatLessOrEqual(result, Literal64(0.0, 0, 0)))))"
+      ]
+    },
+    {
+      "Id": "M:System.MathF.Acos(System.Single)",
+      "Clauses": [
+        "ensures (if (FloatGreaterOrEqual(p_35a7e986a621ac73, Literal32(-1.0, -1, 0)) && FloatLessOrEqual(p_35a7e986a621ac73, Literal32(1.0, 1, 0))) then (FloatGreaterOrEqual(result, Literal32(0.0, 0, 0)) && FloatLessOrEqual(result, Literal32(3.1415927410125732421875, 13176795, -22))) else FloatValue.m_63fa291765823cf1(result))"
+      ]
+    },
+    {
+      "Id": "M:System.MathF.Acosh(System.Single)",
+      "Clauses": [
+        "ensures (if FloatGreaterOrEqual(p_b7fe3174909a4f07, Literal32(1.0, 1, 0)) then FloatGreaterOrEqual(result, Literal32(0.0, 0, 0)) else FloatValue.m_63fa291765823cf1(result))",
+        "ensures (!((FloatGreaterOrEqual(p_b7fe3174909a4f07, Literal32(1.0, 1, 0)) && FloatValue.m_76c1a8ec981544d3(p_b7fe3174909a4f07))) || FloatValue.m_76c1a8ec981544d3(result))"
+      ]
+    },
+    {
+      "Id": "M:System.MathF.Asin(System.Single)",
+      "Clauses": [
+        "ensures (if (FloatGreaterOrEqual(p_7253788a2a418505, Literal32(-1.0, -1, 0)) && FloatLessOrEqual(p_7253788a2a418505, Literal32(1.0, 1, 0))) then (FloatGreaterOrEqual(result, Literal32(-1.57079637050628662109375, -13176795, -23)) && FloatLessOrEqual(result, Literal32(1.57079637050628662109375, 13176795, -23))) else FloatValue.m_63fa291765823cf1(result))"
+      ]
+    },
+    {
+      "Id": "M:System.MathF.Asinh(System.Single)",
+      "Clauses": [
+        "ensures (if FloatValue.m_63fa291765823cf1(p_dd541cfc3f107655) then FloatValue.m_63fa291765823cf1(result) else (if FloatGreaterOrEqual(p_dd541cfc3f107655, Literal32(0.0, 0, 0)) then FloatGreaterOrEqual(result, Literal32(0.0, 0, 0)) else FloatLessOrEqual(result, Literal32(0.0, 0, 0))))",
+        "ensures (!(FloatValue.m_76c1a8ec981544d3(p_dd541cfc3f107655)) || FloatValue.m_76c1a8ec981544d3(result))"
+      ]
+    },
+    {
+      "Id": "M:System.MathF.Atan(System.Single)",
+      "Clauses": [
+        "ensures (if FloatValue.m_63fa291765823cf1(p_2d1ee6b300fd34ef) then FloatValue.m_63fa291765823cf1(result) else (FloatGreaterOrEqual(result, Literal32(-1.57079637050628662109375, -13176795, -23)) && FloatLessOrEqual(result, Literal32(1.57079637050628662109375, 13176795, -23))))"
+      ]
+    },
+    {
+      "Id": "M:System.MathF.Atan2(System.Single,System.Single)",
+      "Clauses": [
+        "ensures (if (FloatValue.m_63fa291765823cf1(p_ac205b84142244c3) || FloatValue.m_63fa291765823cf1(p_971b86b206a15b9e)) then FloatValue.m_63fa291765823cf1(result) else (FloatGreaterOrEqual(result, Literal32(-3.1415927410125732421875, -13176795, -22)) && FloatLessOrEqual(result, Literal32(3.1415927410125732421875, 13176795, -22))))",
+        "ensures ((FloatValue.m_63fa291765823cf1(p_971b86b206a15b9e) || !(FloatGreater(p_ac205b84142244c3, Literal32(0.0, 0, 0)))) || FloatGreaterOrEqual(result, Literal32(0.0, 0, 0)))",
+        "ensures ((FloatValue.m_63fa291765823cf1(p_971b86b206a15b9e) || !(FloatLess(p_ac205b84142244c3, Literal32(0.0, 0, 0)))) || FloatLessOrEqual(result, Literal32(0.0, 0, 0)))"
+      ]
+    },
+    {
+      "Id": "M:System.MathF.Atanh(System.Single)",
+      "Clauses": [
+        "ensures (if (FloatGreaterOrEqual(p_36f967a5012cfdf1, Literal32(-1.0, -1, 0)) && FloatLessOrEqual(p_36f967a5012cfdf1, Literal32(1.0, 1, 0))) then (if FloatGreaterOrEqual(p_36f967a5012cfdf1, Literal32(0.0, 0, 0)) then FloatGreaterOrEqual(result, Literal32(0.0, 0, 0)) else FloatLessOrEqual(result, Literal32(0.0, 0, 0))) else FloatValue.m_63fa291765823cf1(result))",
+        "ensures (!((FloatGreater(p_36f967a5012cfdf1, Literal32(-1.0, -1, 0)) && FloatLess(p_36f967a5012cfdf1, Literal32(1.0, 1, 0)))) || FloatValue.m_76c1a8ec981544d3(result))"
+      ]
+    },
+    {
+      "Id": "M:System.MathF.BitDecrement(System.Single)",
+      "Clauses": [
+        "ensures (if FloatValue.m_63fa291765823cf1(p_95f27ae4cc924c9d) then FloatValue.m_63fa291765823cf1(result) else (FloatLess(result, p_95f27ae4cc924c9d) || (FloatValue.m_fe9f552705fb793e(p_95f27ae4cc924c9d) && FloatEqual(result, p_95f27ae4cc924c9d))))"
+      ]
+    },
+    {
+      "Id": "M:System.MathF.BitIncrement(System.Single)",
+      "Clauses": [
+        "ensures (if FloatValue.m_63fa291765823cf1(p_ace9bcfce5b287a4) then FloatValue.m_63fa291765823cf1(result) else (FloatGreater(result, p_ace9bcfce5b287a4) || (FloatValue.m_313c562c105c23fd(p_ace9bcfce5b287a4) && FloatEqual(result, p_ace9bcfce5b287a4))))"
+      ]
+    },
+    {
+      "Id": "M:System.MathF.Cbrt(System.Single)",
+      "Clauses": [
+        "ensures (if FloatValue.m_63fa291765823cf1(p_3b80cc1f2481801f) then FloatValue.m_63fa291765823cf1(result) else (if FloatGreaterOrEqual(p_3b80cc1f2481801f, Literal32(0.0, 0, 0)) then FloatGreaterOrEqual(result, Literal32(0.0, 0, 0)) else FloatLessOrEqual(result, Literal32(0.0, 0, 0))))",
+        "ensures (!(FloatValue.m_76c1a8ec981544d3(p_3b80cc1f2481801f)) || FloatValue.m_76c1a8ec981544d3(result))"
+      ]
+    },
+    {
+      "Id": "M:System.MathF.CopySign(System.Single,System.Single)",
+      "Clauses": [
+        "ensures (if FloatValue.m_63fa291765823cf1(p_56644a4892cb2c38) then FloatValue.m_63fa291765823cf1(result) else FloatEqual(t_b1ff413619c7fa67.m_76e5f3c202045761(result), t_b1ff413619c7fa67.m_76e5f3c202045761(p_56644a4892cb2c38)))",
+        "ensures (FloatValue.m_63fa291765823cf1(p_56644a4892cb2c38) || ((!(FloatGreater(p_c0d63d5ef0fc56a1, Literal32(0.0, 0, 0))) || FloatGreaterOrEqual(result, Literal32(0.0, 0, 0))) && (!(FloatLess(p_c0d63d5ef0fc56a1, Literal32(0.0, 0, 0))) || FloatLessOrEqual(result, Literal32(0.0, 0, 0)))))"
+      ]
+    },
+    {
+      "Id": "M:System.MathF.Cos(System.Single)",
+      "Clauses": [
+        "ensures (if FloatValue.m_76c1a8ec981544d3(p_c670d595cc5e2065) then (FloatGreaterOrEqual(result, Literal32(-1.0, -1, 0)) && FloatLessOrEqual(result, Literal32(1.0, 1, 0))) else FloatValue.m_63fa291765823cf1(result))"
+      ]
+    },
+    {
+      "Id": "M:System.MathF.Cosh(System.Single)",
+      "Clauses": [
+        "ensures (if FloatValue.m_63fa291765823cf1(p_278e9e8874fe19f5) then FloatValue.m_63fa291765823cf1(result) else FloatGreaterOrEqual(result, Literal32(1.0, 1, 0)))"
+      ]
+    },
+    {
+      "Id": "M:System.MathF.Exp(System.Single)",
+      "Clauses": [
+        "ensures (if FloatValue.m_63fa291765823cf1(p_189d201bb20f1807) then FloatValue.m_63fa291765823cf1(result) else (FloatGreaterOrEqual(result, Literal32(0.0, 0, 0)) && (if FloatGreaterOrEqual(p_189d201bb20f1807, Literal32(0.0, 0, 0)) then FloatGreaterOrEqual(result, Literal32(1.0, 1, 0)) else FloatLessOrEqual(result, Literal32(1.0, 1, 0)))))"
+      ]
+    },
+    {
+      "Id": "M:System.MathF.FusedMultiplyAdd(System.Single,System.Single,System.Single)",
+      "Clauses": [
+        "ensures (!(((FloatValue.m_63fa291765823cf1(p_276e5eedc631a863) || FloatValue.m_63fa291765823cf1(p_2ed011cf2747b42f)) || FloatValue.m_63fa291765823cf1(p_082f52aeb2dd1320))) || FloatValue.m_63fa291765823cf1(result))",
+        "ensures (!(((FloatValue.m_76c1a8ec981544d3(p_276e5eedc631a863) && FloatValue.m_76c1a8ec981544d3(p_2ed011cf2747b42f)) && !(FloatValue.m_63fa291765823cf1(p_082f52aeb2dd1320)))) || !(FloatValue.m_63fa291765823cf1(result)))"
+      ]
+    },
+    {
+      "Id": "M:System.MathF.IEEERemainder(System.Single,System.Single)",
+      "Clauses": [
+        "ensures (!((((FloatValue.m_63fa291765823cf1(p_0a9e6474d68f4e0c) || FloatValue.m_63fa291765823cf1(p_1adc45e5ab137380)) || !(FloatValue.m_76c1a8ec981544d3(p_0a9e6474d68f4e0c))) || FloatEqual(p_1adc45e5ab137380, Literal32(0.0, 0, 0)))) || FloatValue.m_63fa291765823cf1(result))",
+        "ensures (!(((FloatValue.m_76c1a8ec981544d3(p_0a9e6474d68f4e0c) && !(FloatValue.m_63fa291765823cf1(p_1adc45e5ab137380))) && FloatNotEqual(p_1adc45e5ab137380, Literal32(0.0, 0, 0)))) || FloatLessOrEqual(t_b1ff413619c7fa67.m_76e5f3c202045761(result), t_b1ff413619c7fa67.m_76e5f3c202045761(p_1adc45e5ab137380)))"
+      ]
+    },
+    {
+      "Id": "M:System.MathF.ILogB(System.Single)",
+      "Clauses": [
+        "ensures (if FloatEqual(p_c93e5cbac8324bb0, Literal32(0.0, 0, 0)) then (result == (-2147483648)) else (if FloatValue.m_76c1a8ec981544d3(p_c93e5cbac8324bb0) then ((result >= (-149)) && (result <= 127)) else (result == 2147483647)))"
+      ]
+    },
+    {
+      "Id": "M:System.MathF.Log(System.Single)",
+      "Clauses": [
+        "ensures (if FloatGreaterOrEqual(p_c4a0c1d3ddd2ac38, Literal32(0.0, 0, 0)) then (if FloatGreaterOrEqual(p_c4a0c1d3ddd2ac38, Literal32(1.0, 1, 0)) then FloatGreaterOrEqual(result, Literal32(0.0, 0, 0)) else FloatLessOrEqual(result, Literal32(0.0, 0, 0))) else FloatValue.m_63fa291765823cf1(result))",
+        "ensures (!((FloatGreater(p_c4a0c1d3ddd2ac38, Literal32(0.0, 0, 0)) && FloatValue.m_76c1a8ec981544d3(p_c4a0c1d3ddd2ac38))) || FloatValue.m_76c1a8ec981544d3(result))"
+      ]
+    },
+    {
+      "Id": "M:System.MathF.Log(System.Single,System.Single)",
+      "Clauses": [
+        "ensures (!(((((FloatValue.m_63fa291765823cf1(p_4246886c5055c00b) || FloatValue.m_63fa291765823cf1(p_6115b311bf92d547)) || FloatLess(p_4246886c5055c00b, Literal32(0.0, 0, 0))) || FloatLess(p_6115b311bf92d547, Literal32(0.0, 0, 0))) || FloatEqual(p_6115b311bf92d547, Literal32(1.0, 1, 0)))) || FloatValue.m_63fa291765823cf1(result))",
+        "ensures (!(((FloatGreater(p_4246886c5055c00b, Literal32(0.0, 0, 0)) && FloatGreater(p_6115b311bf92d547, Literal32(1.0, 1, 0))) && FloatValue.m_76c1a8ec981544d3(p_6115b311bf92d547))) || (if FloatGreaterOrEqual(p_4246886c5055c00b, Literal32(1.0, 1, 0)) then FloatGreaterOrEqual(result, Literal32(0.0, 0, 0)) else FloatLessOrEqual(result, Literal32(0.0, 0, 0))))"
+      ]
+    },
+    {
+      "Id": "M:System.MathF.Log10(System.Single)",
+      "Clauses": [
+        "ensures (if FloatGreaterOrEqual(p_043675549e6156b3, Literal32(0.0, 0, 0)) then (if FloatGreaterOrEqual(p_043675549e6156b3, Literal32(1.0, 1, 0)) then FloatGreaterOrEqual(result, Literal32(0.0, 0, 0)) else FloatLessOrEqual(result, Literal32(0.0, 0, 0))) else FloatValue.m_63fa291765823cf1(result))",
+        "ensures (!((FloatGreater(p_043675549e6156b3, Literal32(0.0, 0, 0)) && FloatValue.m_76c1a8ec981544d3(p_043675549e6156b3))) || FloatValue.m_76c1a8ec981544d3(result))"
+      ]
+    },
+    {
+      "Id": "M:System.MathF.Log2(System.Single)",
+      "Clauses": [
+        "ensures (if FloatGreaterOrEqual(p_f938e37ea0244ebe, Literal32(0.0, 0, 0)) then (if FloatGreaterOrEqual(p_f938e37ea0244ebe, Literal32(1.0, 1, 0)) then FloatGreaterOrEqual(result, Literal32(0.0, 0, 0)) else FloatLessOrEqual(result, Literal32(0.0, 0, 0))) else FloatValue.m_63fa291765823cf1(result))",
+        "ensures (!((FloatGreater(p_f938e37ea0244ebe, Literal32(0.0, 0, 0)) && FloatValue.m_76c1a8ec981544d3(p_f938e37ea0244ebe))) || FloatValue.m_76c1a8ec981544d3(result))"
+      ]
+    },
+    {
+      "Id": "M:System.MathF.MaxMagnitude(System.Single,System.Single)",
+      "Clauses": [
+        "ensures (if (FloatValue.m_63fa291765823cf1(p_2cfb53168a2268ec) || FloatValue.m_63fa291765823cf1(p_0685af8e9d51e447)) then FloatValue.m_63fa291765823cf1(result) else (((FloatEqual(result, p_2cfb53168a2268ec) || FloatEqual(result, p_0685af8e9d51e447)) && FloatGreaterOrEqual(t_b1ff413619c7fa67.m_76e5f3c202045761(result), t_b1ff413619c7fa67.m_76e5f3c202045761(p_2cfb53168a2268ec))) && FloatGreaterOrEqual(t_b1ff413619c7fa67.m_76e5f3c202045761(result), t_b1ff413619c7fa67.m_76e5f3c202045761(p_0685af8e9d51e447))))"
+      ]
+    },
+    {
+      "Id": "M:System.MathF.MinMagnitude(System.Single,System.Single)",
+      "Clauses": [
+        "ensures (if (FloatValue.m_63fa291765823cf1(p_00d658bf471be503) || FloatValue.m_63fa291765823cf1(p_1e3f7c2ea8c0c819)) then FloatValue.m_63fa291765823cf1(result) else (((FloatEqual(result, p_00d658bf471be503) || FloatEqual(result, p_1e3f7c2ea8c0c819)) && FloatLessOrEqual(t_b1ff413619c7fa67.m_76e5f3c202045761(result), t_b1ff413619c7fa67.m_76e5f3c202045761(p_00d658bf471be503))) && FloatLessOrEqual(t_b1ff413619c7fa67.m_76e5f3c202045761(result), t_b1ff413619c7fa67.m_76e5f3c202045761(p_1e3f7c2ea8c0c819))))"
+      ]
+    },
+    {
+      "Id": "M:System.MathF.Pow(System.Single,System.Single)",
+      "Clauses": [
+        "ensures ((!(FloatGreater(p_0cc5f5bb81a707b3, Literal32(0.0, 0, 0))) || FloatValue.m_63fa291765823cf1(p_08eaba4e43c64389)) || FloatGreaterOrEqual(result, Literal32(0.0, 0, 0)))",
+        "ensures ((FloatNotEqual(p_08eaba4e43c64389, Literal32(0.0, 0, 0)) && FloatNotEqual(p_0cc5f5bb81a707b3, Literal32(1.0, 1, 0))) || FloatEqual(result, Literal32(1.0, 1, 0)))",
+        "ensures ((FloatNotEqual(p_08eaba4e43c64389, Literal32(1.0, 1, 0)) || FloatValue.m_63fa291765823cf1(p_0cc5f5bb81a707b3)) || FloatEqual(result, p_0cc5f5bb81a707b3))",
+        "ensures (!((FloatGreaterOrEqual(p_0cc5f5bb81a707b3, Literal32(1.0, 1, 0)) && FloatGreaterOrEqual(p_08eaba4e43c64389, Literal32(0.0, 0, 0)))) || FloatGreaterOrEqual(result, Literal32(1.0, 1, 0)))",
+        "ensures (!(((FloatGreaterOrEqual(p_0cc5f5bb81a707b3, Literal32(0.0, 0, 0)) && FloatLessOrEqual(p_0cc5f5bb81a707b3, Literal32(1.0, 1, 0))) && FloatGreaterOrEqual(p_08eaba4e43c64389, Literal32(0.0, 0, 0)))) || (FloatGreaterOrEqual(result, Literal32(0.0, 0, 0)) && FloatLessOrEqual(result, Literal32(1.0, 1, 0))))"
+      ]
+    },
+    {
+      "Id": "M:System.MathF.ReciprocalEstimate(System.Single)",
+      "Clauses": [
+        "ensures (if FloatValue.m_63fa291765823cf1(p_7b3b9ecc43b5439f) then FloatValue.m_63fa291765823cf1(result) else ((FloatLessOrEqual(p_7b3b9ecc43b5439f, Literal32(0.0, 0, 0)) || FloatGreaterOrEqual(result, Literal32(0.0, 0, 0))) && (FloatGreaterOrEqual(p_7b3b9ecc43b5439f, Literal32(0.0, 0, 0)) || FloatLessOrEqual(result, Literal32(0.0, 0, 0)))))"
+      ]
+    },
+    {
+      "Id": "M:System.MathF.ReciprocalSqrtEstimate(System.Single)",
+      "Clauses": [
+        "ensures (!((FloatValue.m_63fa291765823cf1(p_8c0d34cab9621b07) || (FloatLess(p_8c0d34cab9621b07, Literal32(0.0, 0, 0)) && !(FloatValue.m_eb5dd09849f9204d(p_8c0d34cab9621b07))))) || FloatValue.m_63fa291765823cf1(result))",
+        "ensures (!(FloatGreater(p_8c0d34cab9621b07, Literal32(0.0, 0, 0))) || FloatGreaterOrEqual(result, Literal32(0.0, 0, 0)))"
+      ]
+    },
+    {
+      "Id": "M:System.MathF.Round(System.Single,System.Int32)",
+      "Clauses": [
+        "requires (p_d16a292af4f3520a >= 0) && (p_d16a292af4f3520a <= 6)",
+        "ensures (if FloatValue.m_63fa291765823cf1(p_fcd0fe4878cadfb0) then FloatValue.m_63fa291765823cf1(result) else (if FloatGreaterOrEqual(p_fcd0fe4878cadfb0, Literal32(0.0, 0, 0)) then FloatGreaterOrEqual(result, Literal32(0.0, 0, 0)) else FloatLessOrEqual(result, Literal32(0.0, 0, 0))))",
+        "ensures (!(FloatValue.m_76c1a8ec981544d3(p_fcd0fe4878cadfb0)) || FloatValue.m_76c1a8ec981544d3(result))"
+      ]
+    },
+    {
+      "Id": "M:System.MathF.Round(System.Single,System.Int32,System.MidpointRounding)",
+      "Clauses": [
+        "requires (p_5f19a32d8c0708b8 >= 0) && (p_5f19a32d8c0708b8 <= 4)",
+        "requires (p_fada931be9ec07dd >= 0) && (p_fada931be9ec07dd <= 6)",
+        "ensures (if FloatValue.m_63fa291765823cf1(p_dbd37053e9bac112) then FloatValue.m_63fa291765823cf1(result) else (if FloatGreaterOrEqual(p_dbd37053e9bac112, Literal32(0.0, 0, 0)) then FloatGreaterOrEqual(result, Literal32(0.0, 0, 0)) else FloatLessOrEqual(result, Literal32(0.0, 0, 0))))",
+        "ensures (!(FloatValue.m_76c1a8ec981544d3(p_dbd37053e9bac112)) || FloatValue.m_76c1a8ec981544d3(result))"
+      ]
+    },
+    {
+      "Id": "M:System.MathF.Round(System.Single,System.MidpointRounding)",
+      "Clauses": [
+        "requires (p_2a8aa512c89a0ba3 >= 0) && (p_2a8aa512c89a0ba3 <= 4)",
+        "ensures (if FloatValue.m_63fa291765823cf1(p_287f11d918991b0e) then FloatValue.m_63fa291765823cf1(result) else (if FloatGreaterOrEqual(p_287f11d918991b0e, Literal32(0.0, 0, 0)) then FloatGreaterOrEqual(result, Literal32(0.0, 0, 0)) else FloatLessOrEqual(result, Literal32(0.0, 0, 0))))",
+        "ensures (!(FloatValue.m_76c1a8ec981544d3(p_287f11d918991b0e)) || FloatValue.m_76c1a8ec981544d3(result))"
+      ]
+    },
+    {
+      "Id": "M:System.MathF.ScaleB(System.Single,System.Int32)",
+      "Clauses": [
+        "ensures (if FloatValue.m_63fa291765823cf1(p_1c592d58c7470ce5) then FloatValue.m_63fa291765823cf1(result) else ((if FloatGreaterOrEqual(p_1c592d58c7470ce5, Literal32(0.0, 0, 0)) then FloatGreaterOrEqual(result, Literal32(0.0, 0, 0)) else FloatLessOrEqual(result, Literal32(0.0, 0, 0))) && ((p_ed17de298f77f144 != 0) || FloatEqual(result, p_1c592d58c7470ce5))))"
+      ]
+    },
+    {
+      "Id": "M:System.MathF.Sin(System.Single)",
+      "Clauses": [
+        "ensures (if FloatValue.m_76c1a8ec981544d3(p_98c993ea6bd451e2) then (FloatGreaterOrEqual(result, Literal32(-1.0, -1, 0)) && FloatLessOrEqual(result, Literal32(1.0, 1, 0))) else FloatValue.m_63fa291765823cf1(result))"
+      ]
+    },
+    {
+      "Id": "M:System.MathF.SinCos(System.Single)",
+      "Clauses": [
+        "ensures (if FloatValue.m_76c1a8ec981544d3(p_c2a3fa70bf837ca0) then (FloatGreaterOrEqual(result.0, Literal32(-1.0, -1, 0)) && FloatLessOrEqual(result.0, Literal32(1.0, 1, 0))) else FloatValue.m_63fa291765823cf1(result.0))",
+        "ensures (if FloatValue.m_76c1a8ec981544d3(p_c2a3fa70bf837ca0) then (FloatGreaterOrEqual(result.1, Literal32(-1.0, -1, 0)) && FloatLessOrEqual(result.1, Literal32(1.0, 1, 0))) else FloatValue.m_63fa291765823cf1(result.1))"
+      ]
+    },
+    {
+      "Id": "M:System.MathF.Sinh(System.Single)",
+      "Clauses": [
+        "ensures (if FloatValue.m_63fa291765823cf1(p_9fe459fe89b2a966) then FloatValue.m_63fa291765823cf1(result) else (if FloatGreaterOrEqual(p_9fe459fe89b2a966, Literal32(0.0, 0, 0)) then FloatGreaterOrEqual(result, Literal32(0.0, 0, 0)) else FloatLessOrEqual(result, Literal32(0.0, 0, 0))))"
+      ]
+    },
+    {
+      "Id": "M:System.MathF.Sqrt(System.Single)",
+      "Clauses": [
+        "ensures (if FloatGreaterOrEqual(p_38e9f47f651a7d13, Literal32(0.0, 0, 0)) then FloatGreaterOrEqual(result, Literal32(0.0, 0, 0)) else FloatValue.m_63fa291765823cf1(result))",
+        "ensures (!((FloatGreaterOrEqual(p_38e9f47f651a7d13, Literal32(0.0, 0, 0)) && FloatLessOrEqual(p_38e9f47f651a7d13, Literal32(1.0, 1, 0)))) || (FloatGreaterOrEqual(result, p_38e9f47f651a7d13) && FloatLessOrEqual(result, Literal32(1.0, 1, 0))))",
+        "ensures (!(FloatGreaterOrEqual(p_38e9f47f651a7d13, Literal32(1.0, 1, 0))) || (FloatGreaterOrEqual(result, Literal32(1.0, 1, 0)) && FloatLessOrEqual(result, p_38e9f47f651a7d13)))",
+        "ensures (!(FloatValue.m_76c1a8ec981544d3(p_38e9f47f651a7d13)) || !(FloatValue.m_a73dc45e8e73e932(result)))"
+      ]
+    },
+    {
+      "Id": "M:System.MathF.Tan(System.Single)",
+      "Clauses": [
+        "ensures (if FloatValue.m_76c1a8ec981544d3(p_36a72dfe2d60eecc) then FloatValue.m_76c1a8ec981544d3(result) else FloatValue.m_63fa291765823cf1(result))"
+      ]
+    },
+    {
+      "Id": "M:System.MathF.Tanh(System.Single)",
+      "Clauses": [
+        "ensures (if FloatValue.m_63fa291765823cf1(p_b6eb8b01826ff5ab) then FloatValue.m_63fa291765823cf1(result) else ((FloatGreaterOrEqual(result, Literal32(-1.0, -1, 0)) && FloatLessOrEqual(result, Literal32(1.0, 1, 0))) && (if FloatGreaterOrEqual(p_b6eb8b01826ff5ab, Literal32(0.0, 0, 0)) then FloatGreaterOrEqual(result, Literal32(0.0, 0, 0)) else FloatLessOrEqual(result, Literal32(0.0, 0, 0)))))"
       ]
     },
     {
@@ -9830,139 +11454,6 @@
     "M:System.Int32.TryParse(System.String,System.Int32@)",
     "M:System.Linq.Lookup`2.ApplyResultSelector``1(System.Func{`0,System.Collections.Generic.IEnumerable{`1},``0})",
     "M:System.Linq.Lookup`2.GetEnumerator",
-    "M:System.Math.Abs(System.Int16)",
-    "M:System.Math.Abs(System.Int32)",
-    "M:System.Math.Abs(System.Int64)",
-    "M:System.Math.Abs(System.IntPtr)",
-    "M:System.Math.Abs(System.SByte)",
-    "M:System.Math.Acos(System.Double)",
-    "M:System.Math.Acosh(System.Double)",
-    "M:System.Math.Asin(System.Double)",
-    "M:System.Math.Asinh(System.Double)",
-    "M:System.Math.Atan(System.Double)",
-    "M:System.Math.Atan2(System.Double,System.Double)",
-    "M:System.Math.Atanh(System.Double)",
-    "M:System.Math.BigMul(System.Int32,System.Int32)",
-    "M:System.Math.BigMul(System.Int64,System.Int64)",
-    "M:System.Math.BigMul(System.Int64,System.Int64,System.Int64@)",
-    "M:System.Math.BigMul(System.UInt32,System.UInt32)",
-    "M:System.Math.BigMul(System.UInt64,System.UInt64)",
-    "M:System.Math.BigMul(System.UInt64,System.UInt64,System.UInt64@)",
-    "M:System.Math.BitDecrement(System.Double)",
-    "M:System.Math.BitIncrement(System.Double)",
-    "M:System.Math.Cbrt(System.Double)",
-    "M:System.Math.Clamp(System.Byte,System.Byte,System.Byte)",
-    "M:System.Math.Clamp(System.Decimal,System.Decimal,System.Decimal)",
-    "M:System.Math.Clamp(System.Double,System.Double,System.Double)",
-    "M:System.Math.Clamp(System.Int16,System.Int16,System.Int16)",
-    "M:System.Math.Clamp(System.Int32,System.Int32,System.Int32)",
-    "M:System.Math.Clamp(System.Int64,System.Int64,System.Int64)",
-    "M:System.Math.Clamp(System.IntPtr,System.IntPtr,System.IntPtr)",
-    "M:System.Math.Clamp(System.SByte,System.SByte,System.SByte)",
-    "M:System.Math.Clamp(System.Single,System.Single,System.Single)",
-    "M:System.Math.Clamp(System.UInt16,System.UInt16,System.UInt16)",
-    "M:System.Math.Clamp(System.UInt32,System.UInt32,System.UInt32)",
-    "M:System.Math.Clamp(System.UInt64,System.UInt64,System.UInt64)",
-    "M:System.Math.Clamp(System.UIntPtr,System.UIntPtr,System.UIntPtr)",
-    "M:System.Math.CopySign(System.Double,System.Double)",
-    "M:System.Math.Cos(System.Double)",
-    "M:System.Math.Cosh(System.Double)",
-    "M:System.Math.DivRem(System.Byte,System.Byte)",
-    "M:System.Math.DivRem(System.Int16,System.Int16)",
-    "M:System.Math.DivRem(System.Int32,System.Int32)",
-    "M:System.Math.DivRem(System.Int32,System.Int32,System.Int32@)",
-    "M:System.Math.DivRem(System.Int64,System.Int64)",
-    "M:System.Math.DivRem(System.Int64,System.Int64,System.Int64@)",
-    "M:System.Math.DivRem(System.IntPtr,System.IntPtr)",
-    "M:System.Math.DivRem(System.SByte,System.SByte)",
-    "M:System.Math.DivRem(System.UInt16,System.UInt16)",
-    "M:System.Math.DivRem(System.UInt32,System.UInt32)",
-    "M:System.Math.DivRem(System.UInt64,System.UInt64)",
-    "M:System.Math.DivRem(System.UIntPtr,System.UIntPtr)",
-    "M:System.Math.Exp(System.Double)",
-    "M:System.Math.FusedMultiplyAdd(System.Double,System.Double,System.Double)",
-    "M:System.Math.IEEERemainder(System.Double,System.Double)",
-    "M:System.Math.ILogB(System.Double)",
-    "M:System.Math.Log(System.Double)",
-    "M:System.Math.Log(System.Double,System.Double)",
-    "M:System.Math.Log10(System.Double)",
-    "M:System.Math.Log2(System.Double)",
-    "M:System.Math.Max(System.Byte,System.Byte)",
-    "M:System.Math.Max(System.Int16,System.Int16)",
-    "M:System.Math.Max(System.Int32,System.Int32)",
-    "M:System.Math.Max(System.Int64,System.Int64)",
-    "M:System.Math.Max(System.IntPtr,System.IntPtr)",
-    "M:System.Math.Max(System.SByte,System.SByte)",
-    "M:System.Math.Max(System.UInt16,System.UInt16)",
-    "M:System.Math.Max(System.UInt32,System.UInt32)",
-    "M:System.Math.Max(System.UInt64,System.UInt64)",
-    "M:System.Math.Max(System.UIntPtr,System.UIntPtr)",
-    "M:System.Math.MaxMagnitude(System.Double,System.Double)",
-    "M:System.Math.Min(System.Byte,System.Byte)",
-    "M:System.Math.Min(System.Int16,System.Int16)",
-    "M:System.Math.Min(System.Int32,System.Int32)",
-    "M:System.Math.Min(System.Int64,System.Int64)",
-    "M:System.Math.Min(System.IntPtr,System.IntPtr)",
-    "M:System.Math.Min(System.SByte,System.SByte)",
-    "M:System.Math.Min(System.UInt16,System.UInt16)",
-    "M:System.Math.Min(System.UInt32,System.UInt32)",
-    "M:System.Math.Min(System.UInt64,System.UInt64)",
-    "M:System.Math.Min(System.UIntPtr,System.UIntPtr)",
-    "M:System.Math.MinMagnitude(System.Double,System.Double)",
-    "M:System.Math.Pow(System.Double,System.Double)",
-    "M:System.Math.ReciprocalEstimate(System.Double)",
-    "M:System.Math.ReciprocalSqrtEstimate(System.Double)",
-    "M:System.Math.Round(System.Double,System.Int32)",
-    "M:System.Math.Round(System.Double,System.Int32,System.MidpointRounding)",
-    "M:System.Math.Round(System.Double,System.MidpointRounding)",
-    "M:System.Math.ScaleB(System.Double,System.Int32)",
-    "M:System.Math.Sign(System.Int16)",
-    "M:System.Math.Sign(System.Int32)",
-    "M:System.Math.Sign(System.Int64)",
-    "M:System.Math.Sign(System.IntPtr)",
-    "M:System.Math.Sign(System.SByte)",
-    "M:System.Math.Sin(System.Double)",
-    "M:System.Math.SinCos(System.Double)",
-    "M:System.Math.Sinh(System.Double)",
-    "M:System.Math.Sqrt(System.Double)",
-    "M:System.Math.Tan(System.Double)",
-    "M:System.Math.Tanh(System.Double)",
-    "M:System.MathF.Acos(System.Single)",
-    "M:System.MathF.Acosh(System.Single)",
-    "M:System.MathF.Asin(System.Single)",
-    "M:System.MathF.Asinh(System.Single)",
-    "M:System.MathF.Atan(System.Single)",
-    "M:System.MathF.Atan2(System.Single,System.Single)",
-    "M:System.MathF.Atanh(System.Single)",
-    "M:System.MathF.BitDecrement(System.Single)",
-    "M:System.MathF.BitIncrement(System.Single)",
-    "M:System.MathF.Cbrt(System.Single)",
-    "M:System.MathF.CopySign(System.Single,System.Single)",
-    "M:System.MathF.Cos(System.Single)",
-    "M:System.MathF.Cosh(System.Single)",
-    "M:System.MathF.Exp(System.Single)",
-    "M:System.MathF.FusedMultiplyAdd(System.Single,System.Single,System.Single)",
-    "M:System.MathF.IEEERemainder(System.Single,System.Single)",
-    "M:System.MathF.ILogB(System.Single)",
-    "M:System.MathF.Log(System.Single)",
-    "M:System.MathF.Log(System.Single,System.Single)",
-    "M:System.MathF.Log10(System.Single)",
-    "M:System.MathF.Log2(System.Single)",
-    "M:System.MathF.MaxMagnitude(System.Single,System.Single)",
-    "M:System.MathF.MinMagnitude(System.Single,System.Single)",
-    "M:System.MathF.Pow(System.Single,System.Single)",
-    "M:System.MathF.ReciprocalEstimate(System.Single)",
-    "M:System.MathF.ReciprocalSqrtEstimate(System.Single)",
-    "M:System.MathF.Round(System.Single,System.Int32)",
-    "M:System.MathF.Round(System.Single,System.Int32,System.MidpointRounding)",
-    "M:System.MathF.Round(System.Single,System.MidpointRounding)",
-    "M:System.MathF.ScaleB(System.Single,System.Int32)",
-    "M:System.MathF.Sin(System.Single)",
-    "M:System.MathF.SinCos(System.Single)",
-    "M:System.MathF.Sinh(System.Single)",
-    "M:System.MathF.Sqrt(System.Single)",
-    "M:System.MathF.Tan(System.Single)",
-    "M:System.MathF.Tanh(System.Single)",
     "M:System.MemoryExtensions.AsMemory(System.String)",
     "M:System.MemoryExtensions.AsMemory(System.String,System.Index)",
     "M:System.MemoryExtensions.AsMemory(System.String,System.Int32)",
