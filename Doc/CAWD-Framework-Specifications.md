@@ -159,7 +159,7 @@ Unless stated, the result is NaN if *x* is NaN.
 | `BitDecrement` | < *x*, or *x* if *x* is −∞ | Not stated |
 | `ILogB` | `int.MinValue` if *x* is 0, `int.MaxValue` if *x* is NaN or infinite, otherwise from −1074 to 1023, or −149 to 127 for `float` | |
 | `ReciprocalEstimate` | Sign of *x*, if *x* is not 0 | Not stated |
-| `ReciprocalSqrtEstimate` | ≥ 0 if *x* > 0, NaN if *x* < 0 | Not stated |
+| `ReciprocalSqrtEstimate` | ≥ 0 if *x* > 0, NaN if *x* < 0, except for a subnormal `float`, whose result depends on the processor | Not stated |
 
 ##### Several Arguments
 

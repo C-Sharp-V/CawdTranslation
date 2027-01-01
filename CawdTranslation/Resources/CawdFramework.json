@@ -1,5 +1,5 @@
 {
-  "CatalogVersion": "4.0.6",
+  "CatalogVersion": "4.0.7",
   "ReferencePackVersion": "10.0.14",
   "RuntimeAssemblies": [
     "Microsoft.CSharp",
@@ -9814,7 +9814,7 @@
     {
       "Id": "M:System.MathF.ReciprocalSqrtEstimate(System.Single)",
       "Clauses": [
-        "ensures (!((FloatValue.m_63fa291765823cf1(p_8c0d34cab9621b07) || FloatLess(p_8c0d34cab9621b07, Literal32(0.0, 0, 0)))) || FloatValue.m_63fa291765823cf1(result))",
+        "ensures (!((FloatValue.m_63fa291765823cf1(p_8c0d34cab9621b07) || (FloatLess(p_8c0d34cab9621b07, Literal32(0.0, 0, 0)) && !(FloatValue.m_eb5dd09849f9204d(p_8c0d34cab9621b07))))) || FloatValue.m_63fa291765823cf1(result))",
         "ensures (!(FloatGreater(p_8c0d34cab9621b07, Literal32(0.0, 0, 0))) || FloatGreaterOrEqual(result, Literal32(0.0, 0, 0)))"
       ]
     },
