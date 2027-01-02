@@ -97,6 +97,14 @@ internal class LambdaTest
             "var {c}: {String} -> char16 := (({2/t}: {String}) => (if ({2/t}.{Length}() > 0) then {2/t}.{Chars}(({2/t}.{Length}() - 1)) else 97));")));
     }
 
+    // A pattern that only compares the value with constants reads no state, and declares no variable.
+    [TestCase("System.Func<int, bool> f = x => x is > 1 and < 5 or 7;")]
+    [TestCase("System.Func<int, bool> f = x => x is not 3;")]
+    [TestCase("System.Func<string?, bool> f = t => t is not null;")]
+    public void TestPatterns(string body)
+        => Assert.That(Translate(Source(body)).Status, Is.EqualTo(TranslationStatus.Success));
+
+    [TestCase("System.Func<int, bool> u = x => x is int n;", UnsupportedCode.LambdaWithState, "The lambda x => x is int n contains int n, which reads mutable state, has an effect, or is not supported in a lambda.")]
     [TestCase("System.Func<int, int> u = x => x + L;", UnsupportedCode.LambdaWithState, "The lambda x => x + L contains L, which reads mutable state, has an effect, or is not supported in a lambda.")]
     [TestCase("System.Func<int, int> u = x => P;", UnsupportedCode.LambdaWithState, "The lambda x => P contains P, which reads mutable state, has an effect, or is not supported in a lambda.")]
     [TestCase("System.Func<int, int> u = x => Get();", UnsupportedCode.LambdaWithState, "The lambda x => Get() calls My.Shape.Get(), which is not a state-free pure method: its body is not an expression or a return statement, which only argument guards can precede.")]

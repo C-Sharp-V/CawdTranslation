@@ -3,6 +3,7 @@ namespace CSharpV.Cawd.Translation.Analysis;
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
 using CSharpV.Cawd.Translation.Core;
@@ -20,6 +21,9 @@ internal sealed partial class NamedCallRules(FrameworkDescription framework, Sou
     private static readonly HashSet<string> CollectionNamespaces = new(["System.Collections.Generic", "System.Collections.Immutable", "System.Linq", "System.Text"], StringComparer.Ordinal);
 
     private static readonly HashSet<string> ValueTypeNames = new(["System.Guid", "System.TimeSpan", "System.DateTimeOffset", "System.DateOnly", "System.TimeOnly", "System.Int128", "System.UInt128", "System.Half", "System.Numerics.BigInteger"], StringComparer.Ordinal);
+
+    // The types of the positions [^1] and [..^1], which a package can declare for a framework that doesn't have them.
+    private static readonly HashSet<string> PositionTypeNames = new(["System.Index", "System.Range"], StringComparer.Ordinal);
 
     // The methods that read a text. Those that use the current culture are assumed to give the same result for the same text, as if the culture never changed.
     private static readonly HashSet<string> ReadingMethodNames = new(["TryParse", "TryParseExact", "TryCreate"], StringComparer.Ordinal);
@@ -116,9 +120,12 @@ internal sealed partial class NamedCallRules(FrameworkDescription framework, Sou
            method.ContainingType.GetMembers().OfType<IMethodSymbol>().SelectMany(catalog.GetConditions).Any(p => p.Operation is IOperation Operation && Operation.DescendantsAndSelf().Any(q => q is IInvocationOperation Call && ProofRules.IsNamedCall(q) && Identifiers.GetMemberId(Call.TargetMethod) == Identifiers.GetMemberId(method)));
 
     private string? FindExternalReason(IMethodSymbol method)
-        => (framework.IsFunction(method, out bool ReadsNoState) && ReadsNoState) || IsReadingMethod(method) || IsValueMethod(method) || LoopInvariantRules.IsLoopClass(method.ContainingType) || IsNamedInCatalog(method)
+        => (framework.IsFunction(method, out bool ReadsNoState) && ReadsNoState) || IsReadingMethod(method) || IsValueMethod(method) || IsInvariantCultureGetter(method) || LoopInvariantRules.IsLoopClass(method.ContainingType) || IsNamedInCatalog(method)
             ? null
             : $"the result of {method.ToDisplayString()} is not known to depend only on its arguments";
+
+    private static bool IsInvariantCultureGetter(IMethodSymbol method)
+        => method.AssociatedSymbol is IPropertySymbol { Name: nameof(CultureInfo.InvariantCulture) } && method.ContainingType.ToDisplayString() == "System.Globalization.CultureInfo";
 
     // The creation of an object, or a member of a collection or an array, which was created in the method, or of a value. The hash code of an object is different each time that the program runs.
     private static bool IsValueMethod(IMethodSymbol method)
@@ -132,7 +139,7 @@ internal sealed partial class NamedCallRules(FrameworkDescription framework, Sou
         IMethodSymbol Method = sources.ToSourceSymbol(method.OriginalDefinition);
 
         // A guard gives no result, and the translation proves that it doesn't throw.
-        return GuardRules.IsArgumentGuard(Method) ? null :
+        return GuardRules.IsArgumentGuard(Method) || PositionTypeNames.Contains(Method.ContainingType.ToDisplayString()) ? null :
                !sources.IsOwnSource(Method.ContainingType) ? FindExternalReason(Method) :
                !visitedSet.Add(Method) ? null :
                IsOverridable(Method) ? $"{Method.Name} can be overridden" :

@@ -41,16 +41,14 @@ internal sealed partial class MethodAnalysis
         if (FindMutableSequence(operation) is IOperation Sequence)
             return Sequence;
 
-        if (operation is ILocalReferenceOperation Local ? !IsReadableLocal(Local, member) : IsStatefulOperation(operation, isAllowed))
-            return operation;
+        bool IsStateful = operation is ILocalReferenceOperation Local ? !IsReadableLocal(Local, member) : IsStatefulOperation(operation, isAllowed);
 
-        foreach (IOperation Child in GuardRules.GetEvaluatedChildren(operation, isFunction).Where(p => !LinqRules.IsIgnoredComparerArgument(p)))
-        {
-            if (FindStatefulPart(Child, member, isAllowed, isFunction) is IOperation Part)
-                return Part;
-        }
-
-        return null;
+        return IsStateful
+            ? operation
+            : GuardRules.GetEvaluatedChildren(operation, isFunction)
+                        .Where(p => !LinqRules.IsIgnoredComparerArgument(p))
+                        .Select(p => FindStatefulPart(p, member, isAllowed, isFunction))
+                        .FirstOrDefault(p => p is not null);
     }
 
     // The sequence that an operation gives to a contract helper or to a sequence parameter, if its elements can change.
@@ -121,7 +119,12 @@ internal sealed partial class MethodAnalysis
         => operation is IRangeOperation or IConditionalOperation or ICoalesceOperation or IArgumentOperation or ICollectionExpressionOperation { Type.TypeKind: TypeKind.Struct } ||
            IsStateFreeMember(operation) ||
            IsStateFreeOperatorUse(operation) ||
+           IsStateFreePattern(operation) ||
            (operation is IMemberReferenceOperation or IInvocationOperation && isAllowed?.Invoke(operation) == true);
+
+    // A pattern that compares the value with constants, and declares no variable.
+    private static bool IsStateFreePattern(IOperation operation)
+        => operation is IIsPatternOperation or IConstantPatternOperation or IRelationalPatternOperation or INegatedPatternOperation or IBinaryPatternOperation or IDiscardPatternOperation;
 
     private bool IsStateFreeMember(IOperation operation)
         => operation switch

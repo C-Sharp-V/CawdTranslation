@@ -27,6 +27,7 @@ internal class ProofCallTest
     [TestCase("static bool Check(string text) { int n = text.GetHashCode(); return n > 0; }", "the result of string.GetHashCode() is not known to depend only on its arguments")]
     [TestCase("static bool Check(string text) { DateTime d = DateTime.Now; return d.Year > 0; }", "the result of System.DateTime.Now.get is not known to depend only on its arguments")]
     [TestCase("static bool Check(string text) { ArgumentNullException.ThrowIfNull(DateTime.Now.ToString()); return true; }", "the result of System.DateTime.Now.get is not known to depend only on its arguments")]
+    [TestCase("static bool Check(string text) { object o = System.Globalization.CultureInfo.CurrentCulture; return o is not null; }", "the result of System.Globalization.CultureInfo.CurrentCulture.get is not known to depend only on its arguments")]
     public void TestDependsOnState(string members, string reason)
         => Assert.That(Translate(members, "Proof.Succeeds(Check(text))"), Does.Contain($"CAWD6017: The call Check(text) is not supported in the contract helper Succeeds: {reason}."));
 
@@ -59,8 +60,30 @@ internal class ProofCallTest
     [TestCase("static bool Check(string text) { int n = Read(); return n > 3; int Read() { int m = text.Length; return m; } }")]
     [TestCase("static bool Check(string text) { ArgumentNullException.ThrowIfNull(text); ArgumentOutOfRangeException.ThrowIfNegative(text.Length); return text.Length > 3; }")]
     [TestCase("static bool Check(string text) { string s = string.Empty; return text.Length > s.Length; }")]
+    [TestCase("static bool Check(string text) { string s = text[..^1]; return s.Length > 0 && text[^1] == 'a' && text[1..] == s; }")]
+    [TestCase("static bool Check(string text) { bool b = int.TryParse(text, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int n); return b && n > 0; }")]
     public void TestSupported(string members)
         => Assert.That(Translate(members, "Proof.Succeeds(Check(text))"), Has.None.StartsWith("CAWD60"));
+
+    // A package can declare the types of the positions, whose constructors throw with a static method of their own.
+    [Test]
+    public void TestDeclaredPositions()
+    {
+        const string Positions = """
+            namespace System;
+
+            internal readonly struct Index
+            {
+                internal static int Created;
+                private readonly int Value;
+                public Index(int value, bool fromEnd = false) { Created++; Value = fromEnd ? ~value : value; }
+                public int GetOffset(int length) { int n = Value < 0 ? Value + length + 1 : Value; return n; }
+                public static implicit operator Index(int value) => new(value);
+            }
+            """;
+
+        Assert.That(Translate("static bool Check(string text) { char c = text[^1]; return c == 'a'; }", "Proof.Succeeds(Check(text))", Positions), Has.None.StartsWith("CAWD60"));
+    }
 
     // The value can change, by any kind of write, or from another assembly.
     [TestCase("internal static int State;", "State = 1;", "is changed in line 22")]
@@ -118,7 +141,7 @@ internal class ProofCallTest
         Assert.That(TranslateUser(Compilation.AddSyntaxTrees(Other)), Is.EqualTo(["CAWD6017: The call Check(text) is not supported in the contract helper Succeeds: State is changed in line 1 of Other.cs."]));
     }
 
-    private static string[] Translate(string members, string condition)
+    private static string[] Translate(string members, string condition, string otherSource = "")
     {
         string Source = $$"""
             namespace App;
@@ -135,7 +158,7 @@ internal class ProofCallTest
             }
             """;
 
-        return TranslateUser(Sample.CreateNetCompilation(Source));
+        return TranslateUser(Sample.CreateNetCompilation(Source).AddSyntaxTrees(CSharpSyntaxTree.ParseText(otherSource)));
     }
 
     private static string[] TranslateState(string declaration, string statement, string attribute)
