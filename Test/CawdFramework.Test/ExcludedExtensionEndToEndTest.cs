@@ -10,7 +10,7 @@ using NUnit.Framework;
 
 // These tests verify with Dafny the uses of extension members that are generated or unverified, which are declared without body.
 [TestFixture]
-[Category("Features")]
+[Category("Members")]
 internal class ExcludedExtensionEndToEndTest
 {
     private const string Unverified = """

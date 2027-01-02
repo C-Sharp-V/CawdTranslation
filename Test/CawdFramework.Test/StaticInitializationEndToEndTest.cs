@@ -10,7 +10,7 @@ using NUnit.Framework;
 
 // These tests verify with Dafny programs that rely on the values of static readonly fields.
 [TestFixture]
-[Category("Features")]
+[Category("Members")]
 internal class StaticInitializationEndToEndTest
 {
     [Test]

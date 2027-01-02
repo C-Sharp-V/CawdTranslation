@@ -58,7 +58,7 @@ internal static class OperationRules
             : operation;
 
     /// <summary>
-    /// Gets the type of an expression, with the declared nullability of a parameter, a local variable or a field.
+    /// Gets the type of an expression, with the declared nullability of a parameter, a local variable or a field. For a type parameter, C# computes the annotation of any other expression from its value, which can be the default value of the type parameter: the annotation is removed if the declaration that gives the value has none.
     /// </summary>
     /// <param name="operation">The operation.</param>
     /// <exception cref="InvalidOperationException">The expression has no type.</exception>
@@ -68,7 +68,7 @@ internal static class OperationRules
             IParameterReferenceOperation Parameter => Parameter.Parameter.Type,
             ILocalReferenceOperation Local => Local.Local.Type,
             IFieldReferenceOperation Field => Field.Field.Type,
-            _ => operation.Type ?? throw new InvalidOperationException($"The expression {operation.Syntax} has no type."),
+            _ => RemoveComputedAnnotation(operation.Type ?? throw new InvalidOperationException($"The expression {operation.Syntax} has no type."), FindDeclaredValueType(operation)),
         };
 
     /// <summary>
@@ -247,10 +247,25 @@ internal static class OperationRules
     private static bool IsDeclaredWithoutAnnotation(IOperation operation)
         => StripImplicitConversion(operation) switch
         {
-            IInvocationOperation Invocation => Invocation.TargetMethod.ReturnNullableAnnotation != NullableAnnotation.Annotated,
-            IPropertyReferenceOperation Property => Property.Property.NullableAnnotation != NullableAnnotation.Annotated,
             IConditionalOperation { WhenFalse: IOperation WhenFalse } Conditional => GetBranchType(Conditional, Conditional.WhenTrue, WhenFalse).NullableAnnotation != NullableAnnotation.Annotated,
             ISwitchExpressionOperation Switch => GetBranchType(Switch, Switch.Arms.Select(p => p.Value)).NullableAnnotation != NullableAnnotation.Annotated,
             _ => GetDeclaredType(StripImplicitConversion(operation)).NullableAnnotation != NullableAnnotation.Annotated,
+        };
+
+    private static ITypeSymbol RemoveComputedAnnotation(ITypeSymbol type, ITypeSymbol? declaredType)
+        => type is ITypeParameterSymbol { NullableAnnotation: NullableAnnotation.Annotated } && declaredType is ITypeParameterSymbol { NullableAnnotation: not NullableAnnotation.Annotated }
+            ? type.WithNullableAnnotation(NullableAnnotation.NotAnnotated)
+            : type;
+
+    // The type in the declaration of the member or of the array that gives the value of an expression.
+    private static ITypeSymbol? FindDeclaredValueType(IOperation operation)
+        => operation switch
+        {
+            IInvocationOperation Invocation => Invocation.TargetMethod.ReturnType,
+            IPropertyReferenceOperation Property => Property.Property.Type,
+            IArrayElementReferenceOperation Element => (GetDeclaredType(Element.ArrayReference) as IArrayTypeSymbol)?.ElementType,
+            IImplicitIndexerReferenceOperation { IndexerSymbol: IPropertySymbol Indexer } => Indexer.Type,
+            IAwaitOperation Await => (GetDeclaredType(Await.Operation) as INamedTypeSymbol)?.TypeArguments.FirstOrDefault(),
+            _ => null,
         };
 }

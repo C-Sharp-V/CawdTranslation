@@ -3859,7 +3859,9 @@ The other parts of an expression are evaluated after the hoisted calls. This doe
 var <<temporary>>: <<type>> := <<fieldAccess>>;
 ```
 
-Here *type* is the type of the field, the property or the call, and *fieldAccess* is translated as specified in the [Field Access](#field-access), [Property Access](#property-access) or [Framework Function Call](#framework-function-call) section.
+Here *type* is the type of the field, the property or the call, as described below for type parameters, and *fieldAccess* is translated as specified in the [Field Access](#field-access), [Property Access](#property-access) or [Framework Function Call](#framework-function-call) section.
+
+If *type* is a type parameter `T`, C# can give it the annotation `T?`, since the value can be the default value of `T`, even where the code only declares `T`. The type of a temporary variable is then `T` if the declaration that gives the value has the type `T` without annotation: the field, the property or the indexer, the return type of the called method, the element type of the array, or the result type of the awaited task. The annotation is only removed, never added: a value declared with the type `T?` still has an unsupported type (see the [Nullable Type Parameters](#nullable-type-parameters) section). The declared type is also the one that decides whether a value can be `null`, so that a comparison with `null` of a value declared with the type `T` is not supported (`NullComparison`), as for a parameter.
 
 An `else if` is translated as an `else` part that contains only an `if` statement (see the [If Statement](#if-statement) section). The statements of temporary variables of its condition are therefore written in the `else` part, and are evaluated only when the first condition is false, as in C#.
 
@@ -3867,7 +3869,7 @@ An `else if` is translated as an `else` part that contains only an `if` statemen
 
 In C#, the right operand of `&&`, `||`, `??` and the C#V `implies` operator (see the [C#V Extensions](#cv-extensions) section) and the branches of `?:` are evaluated only under a condition. If such an operand or branch contains a hoisted call or creation, a hoisted `is` or `switch` expression (see the [Is Pattern Expression](#is-pattern-expression) and [Switch Expression](#switch-expression) sections), a read that is hoisted because the statement contains a hoisted call or creation (see the [Order of Evaluation](#order-of-evaluation) section), or is a throw expression (see the [Throw Expression](#throw-expression) section), the whole operator expression is hoisted into a temporary variable, with the following translation results, and replaced by that variable. The hoisted statements of the left operand or of the condition are written before these statements, and those of the right operand or of a branch inside the corresponding block.
 
-The temporary variable has the type of the expression. If this type is a type parameter `T`, C# can give it the annotation `T?`, since the value of a branch can be the default value of `T`: the type is `T` if the declared type of each branch other than a throw expression is `T` without annotation. The same rule applies to a hoisted `switch` expression.
+The temporary variable has the type of the expression. If C# gives it the type `T?`, where `T` is a type parameter, the type is `T` if the declared type of each branch other than a throw expression, as described in the [Order of Evaluation](#order-of-evaluation) section, is `T` without annotation. The same rule applies to a hoisted `switch` expression.
 
 For `<<left>> && <<right>>`:
 
