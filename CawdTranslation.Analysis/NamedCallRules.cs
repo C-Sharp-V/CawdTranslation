@@ -28,6 +28,8 @@ internal sealed partial class NamedCallRules(FrameworkDescription framework, Sou
 
     private readonly Dictionary<IMethodSymbol, string?> ReasonTable = new(SymbolEqualityComparer.Default);
 
+    private readonly StaticValueRules StaticValues = new(sources);
+
     private HashSet<string>? NameSet;
 
     /// <summary>
@@ -129,7 +131,9 @@ internal sealed partial class NamedCallRules(FrameworkDescription framework, Sou
     {
         IMethodSymbol Method = sources.ToSourceSymbol(method.OriginalDefinition);
 
-        return !sources.IsOwnSource(Method.ContainingType) ? FindExternalReason(Method) :
+        // A guard gives no result, and the translation proves that it doesn't throw.
+        return GuardRules.IsArgumentGuard(Method) ? null :
+               !sources.IsOwnSource(Method.ContainingType) ? FindExternalReason(Method) :
                !visitedSet.Add(Method) ? null :
                IsOverridable(Method) ? $"{Method.Name} can be overridden" :
                Method.IsAsync ? $"{Method.Name} is asynchronous" :
@@ -144,7 +148,7 @@ internal sealed partial class NamedCallRules(FrameworkDescription framework, Sou
         List<IOperation> OperationList = [.. method.DeclaringSyntaxReferences.Select(p => sources.FindOperation(p.GetSyntax())).OfType<IOperation>()];
 
         return method.MethodKind == MethodKind.Constructor ? FindCreationReason(method.ContainingType, visitedSet) ?? FindOperationReason([.. OperationList, .. GetInitializers(method.ContainingType)], visitedSet) :
-               OperationList.Count == 0 && !IsUnchangedAccessor(method) ? $"{method.Name} has no body, or is the accessor of a static property that can change" :
+               OperationList.Count == 0 && !IsUnchangedAccessor(method) ? $"{method.Name} has no body" :
                FindOperationReason(OperationList, visitedSet);
     }
 
@@ -152,9 +156,9 @@ internal sealed partial class NamedCallRules(FrameworkDescription framework, Sou
     private IEnumerable<IOperation> GetInitializers(INamedTypeSymbol type)
         => DeclarationRules.GetInstanceFields(type).Select(p => p.Initializer).OfType<SyntaxNode>().Select(sources.FindOperation).OfType<IOperation>();
 
-    // The accessor of an auto-property, which has no operation: that of an object created in the method, or of a static property that never changes.
+    // The accessor of an auto-property of an object created in the method, which has no operation.
     private static bool IsUnchangedAccessor(IMethodSymbol method)
-        => method.AssociatedSymbol is IPropertySymbol Property && (!Property.IsStatic || (Property.SetMethod is null && IsImmutableType(Property.Type)));
+        => method.AssociatedSymbol is IPropertySymbol { IsStatic: false };
 
     // The code that runs for an object without a call in the source: the constructor of the base class, and the comparisons that a collection makes.
     private string? FindCreationReason(INamedTypeSymbol type, HashSet<IMethodSymbol> visitedSet)
@@ -173,11 +177,22 @@ internal sealed partial class NamedCallRules(FrameworkDescription framework, Sou
     private string? FindPartReason(IOperation operation, HashSet<IMethodSymbol> visitedSet)
         => operation switch
         {
-            IFieldReferenceOperation { Field: { IsStatic: true, IsConst: false } Field } when !Field.IsReadOnly || !IsImmutableType(Field.Type) => $"{operation.Syntax} can change",
+            IFieldReferenceOperation { Field: { IsStatic: true, IsConst: false } Field } => FindStaticReason(operation, Field, Field.Type, Field.IsReadOnly),
+            IPropertyReferenceOperation { Property: { IsStatic: true } Property } when GuardedState.IsAutoProperty(sources.ToSourceSymbol(Property)) => FindStaticReason(operation, Property, Property.Type, isReadOnly: false),
             IEventAssignmentOperation or IAwaitOperation or ILockOperation or IUsingOperation or IUsingDeclarationOperation or IDynamicInvocationOperation or ITypeParameterObjectCreationOperation => $"it contains {operation.Syntax.GetFirstToken()}",
             IForEachLoopOperation Loop when IsOwnCollection(Loop.Collection) => $"{Loop.Collection.Syntax} is not a collection of .NET",
             _ => GetCalledMethods(operation).Select(p => FindSourceReason(p, visitedSet)).FirstOrDefault(p => p is not null),
         };
+
+    private string? FindStaticReason(IOperation operation, ISymbol member, ITypeSymbol type, bool isReadOnly)
+    {
+        ISymbol Member = sources.ToSourceSymbol(member);
+
+        return !IsImmutableType(type) ? $"{operation.Syntax} can change" :
+               sources.IsOwnSource(Member) ? StaticValues.FindChangeReason(Member) is string Reason ? $"{operation.Syntax} {Reason}" : null :
+               isReadOnly ? null :
+               $"{operation.Syntax} can change";
+    }
 
     private bool IsOwnCollection(IOperation collection)
         => OperationRules.StripImplicitConversion(collection).Type is ITypeSymbol Type && Type is not IArrayTypeSymbol && sources.IsOwnSource(Type);
