@@ -3,6 +3,7 @@ namespace CSharpV.Cawd.Translation.Analysis;
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
 using CSharpV.Cawd.Translation.Core;
@@ -21,12 +22,17 @@ internal sealed partial class NamedCallRules(FrameworkDescription framework, Sou
 
     private static readonly HashSet<string> ValueTypeNames = new(["System.Guid", "System.TimeSpan", "System.DateTimeOffset", "System.DateOnly", "System.TimeOnly", "System.Int128", "System.UInt128", "System.Half", "System.Numerics.BigInteger"], StringComparer.Ordinal);
 
+    // The types of the positions [^1] and [..^1], which a package can declare for a framework that doesn't have them.
+    private static readonly HashSet<string> PositionTypeNames = new(["System.Index", "System.Range"], StringComparer.Ordinal);
+
     // The methods that read a text. Those that use the current culture are assumed to give the same result for the same text, as if the culture never changed.
     private static readonly HashSet<string> ReadingMethodNames = new(["TryParse", "TryParseExact", "TryCreate"], StringComparer.Ordinal);
 
     private static readonly HashSet<string> ComparisonNames = new([nameof(Equals), nameof(GetHashCode), "CompareTo", "Compare"], StringComparer.Ordinal);
 
     private readonly Dictionary<IMethodSymbol, string?> ReasonTable = new(SymbolEqualityComparer.Default);
+
+    private readonly StaticValueRules StaticValues = new(sources);
 
     private HashSet<string>? NameSet;
 
@@ -114,9 +120,12 @@ internal sealed partial class NamedCallRules(FrameworkDescription framework, Sou
            method.ContainingType.GetMembers().OfType<IMethodSymbol>().SelectMany(catalog.GetConditions).Any(p => p.Operation is IOperation Operation && Operation.DescendantsAndSelf().Any(q => q is IInvocationOperation Call && ProofRules.IsNamedCall(q) && Identifiers.GetMemberId(Call.TargetMethod) == Identifiers.GetMemberId(method)));
 
     private string? FindExternalReason(IMethodSymbol method)
-        => (framework.IsFunction(method, out bool ReadsNoState) && ReadsNoState) || IsReadingMethod(method) || IsValueMethod(method) || LoopInvariantRules.IsLoopClass(method.ContainingType) || IsNamedInCatalog(method)
+        => (framework.IsFunction(method, out bool ReadsNoState) && ReadsNoState) || IsReadingMethod(method) || IsValueMethod(method) || IsInvariantCultureGetter(method) || LoopInvariantRules.IsLoopClass(method.ContainingType) || IsNamedInCatalog(method)
             ? null
             : $"the result of {method.ToDisplayString()} is not known to depend only on its arguments";
+
+    private static bool IsInvariantCultureGetter(IMethodSymbol method)
+        => method.AssociatedSymbol is IPropertySymbol { Name: nameof(CultureInfo.InvariantCulture) } && method.ContainingType.ToDisplayString() == "System.Globalization.CultureInfo";
 
     // The creation of an object, or a member of a collection or an array, which was created in the method, or of a value. The hash code of an object is different each time that the program runs.
     private static bool IsValueMethod(IMethodSymbol method)
@@ -129,7 +138,9 @@ internal sealed partial class NamedCallRules(FrameworkDescription framework, Sou
     {
         IMethodSymbol Method = sources.ToSourceSymbol(method.OriginalDefinition);
 
-        return !sources.IsOwnSource(Method.ContainingType) ? FindExternalReason(Method) :
+        // A guard gives no result, and the translation proves that it doesn't throw.
+        return GuardRules.IsArgumentGuard(Method) || PositionTypeNames.Contains(Method.ContainingType.ToDisplayString()) ? null :
+               !sources.IsOwnSource(Method.ContainingType) ? FindExternalReason(Method) :
                !visitedSet.Add(Method) ? null :
                IsOverridable(Method) ? $"{Method.Name} can be overridden" :
                Method.IsAsync ? $"{Method.Name} is asynchronous" :
@@ -144,7 +155,7 @@ internal sealed partial class NamedCallRules(FrameworkDescription framework, Sou
         List<IOperation> OperationList = [.. method.DeclaringSyntaxReferences.Select(p => sources.FindOperation(p.GetSyntax())).OfType<IOperation>()];
 
         return method.MethodKind == MethodKind.Constructor ? FindCreationReason(method.ContainingType, visitedSet) ?? FindOperationReason([.. OperationList, .. GetInitializers(method.ContainingType)], visitedSet) :
-               OperationList.Count == 0 && !IsUnchangedAccessor(method) ? $"{method.Name} has no body, or is the accessor of a static property that can change" :
+               OperationList.Count == 0 && !IsUnchangedAccessor(method) ? $"{method.Name} has no body" :
                FindOperationReason(OperationList, visitedSet);
     }
 
@@ -152,9 +163,9 @@ internal sealed partial class NamedCallRules(FrameworkDescription framework, Sou
     private IEnumerable<IOperation> GetInitializers(INamedTypeSymbol type)
         => DeclarationRules.GetInstanceFields(type).Select(p => p.Initializer).OfType<SyntaxNode>().Select(sources.FindOperation).OfType<IOperation>();
 
-    // The accessor of an auto-property, which has no operation: that of an object created in the method, or of a static property that never changes.
+    // The accessor of an auto-property of an object created in the method, which has no operation.
     private static bool IsUnchangedAccessor(IMethodSymbol method)
-        => method.AssociatedSymbol is IPropertySymbol Property && (!Property.IsStatic || (Property.SetMethod is null && IsImmutableType(Property.Type)));
+        => method.AssociatedSymbol is IPropertySymbol { IsStatic: false };
 
     // The code that runs for an object without a call in the source: the constructor of the base class, and the comparisons that a collection makes.
     private string? FindCreationReason(INamedTypeSymbol type, HashSet<IMethodSymbol> visitedSet)
@@ -173,11 +184,22 @@ internal sealed partial class NamedCallRules(FrameworkDescription framework, Sou
     private string? FindPartReason(IOperation operation, HashSet<IMethodSymbol> visitedSet)
         => operation switch
         {
-            IFieldReferenceOperation { Field: { IsStatic: true, IsConst: false } Field } when !Field.IsReadOnly || !IsImmutableType(Field.Type) => $"{operation.Syntax} can change",
+            IFieldReferenceOperation { Field: { IsStatic: true, IsConst: false } Field } => FindStaticReason(operation, Field, Field.Type, Field.IsReadOnly),
+            IPropertyReferenceOperation { Property: { IsStatic: true } Property } when GuardedState.IsAutoProperty(sources.ToSourceSymbol(Property)) => FindStaticReason(operation, Property, Property.Type, isReadOnly: false),
             IEventAssignmentOperation or IAwaitOperation or ILockOperation or IUsingOperation or IUsingDeclarationOperation or IDynamicInvocationOperation or ITypeParameterObjectCreationOperation => $"it contains {operation.Syntax.GetFirstToken()}",
             IForEachLoopOperation Loop when IsOwnCollection(Loop.Collection) => $"{Loop.Collection.Syntax} is not a collection of .NET",
             _ => GetCalledMethods(operation).Select(p => FindSourceReason(p, visitedSet)).FirstOrDefault(p => p is not null),
         };
+
+    private string? FindStaticReason(IOperation operation, ISymbol member, ITypeSymbol type, bool isReadOnly)
+    {
+        ISymbol Member = sources.ToSourceSymbol(member);
+
+        return !IsImmutableType(type) ? $"{operation.Syntax} can change" :
+               sources.IsOwnSource(Member) ? StaticValues.FindChangeReason(Member) is string Reason ? $"{operation.Syntax} {Reason}" : null :
+               isReadOnly ? null :
+               $"{operation.Syntax} can change";
+    }
 
     private bool IsOwnCollection(IOperation collection)
         => OperationRules.StripImplicitConversion(collection).Type is ITypeSymbol Type && Type is not IArrayTypeSymbol && sources.IsOwnSource(Type);

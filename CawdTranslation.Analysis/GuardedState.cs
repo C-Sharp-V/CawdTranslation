@@ -43,10 +43,21 @@ internal static class GuardedState
             _ => null,
         };
 
-    private static bool IsAutoProperty(ISymbol property)
+    /// <summary>
+    /// Gets whether a property is an auto-property.
+    /// </summary>
+    /// <param name="property">The property.</param>
+    /// <returns><see langword="true"/> if the property is an auto-property; otherwise, <see langword="false"/>.</returns>
+    public static bool IsAutoProperty(ISymbol property)
         => property.DeclaringSyntaxReferences.Any(p => p.GetSyntax() is PropertyDeclarationSyntax Syntax && DeclarationRules.IsAutoProperty(Syntax));
 
-    private static bool IsWritableFromOtherAssemblies(INamedTypeSymbol type, ISymbol writer)
+    /// <summary>
+    /// Gets whether another assembly, other than a test assembly, can write a field or a property.
+    /// </summary>
+    /// <param name="type">The type that declares the field or the property.</param>
+    /// <param name="writer">The field, or the <c>set</c> accessor of the property.</param>
+    /// <returns><see langword="true"/> if another assembly can write the field or the property; otherwise, <see langword="false"/>.</returns>
+    public static bool IsWritableFromOtherAssemblies(INamedTypeSymbol type, ISymbol writer)
     {
         bool HasFriend = HasProductFriend(type.ContainingAssembly);
 

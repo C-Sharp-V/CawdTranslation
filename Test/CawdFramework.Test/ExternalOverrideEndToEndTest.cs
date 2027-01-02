@@ -13,7 +13,7 @@ using NUnit.Framework;
 // These tests verify with Dafny the declarations of external classes with members whose nullable annotations differ from those of the members that they override or implement,
 // such as ToString. All the declarations of a method have the types of the first one, so the result of the override can be null in Dafny.
 [TestFixture]
-[Category("Features")]
+[Category("Members")]
 internal class ExternalOverrideEndToEndTest
 {
     // The contract catalog knows this assembly.

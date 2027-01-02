@@ -10,7 +10,7 @@ using NUnit.Framework;
 
 // These tests create instances of generated and unverified types that have no explicit constructor.
 [TestFixture]
-[Category("Features")]
+[Category("Members")]
 internal class ImplicitConstructorEndToEndTest
 {
     private const string Types = """

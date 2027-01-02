@@ -34,6 +34,7 @@ environment:
     - TEST_GROUP: Contracts
     - TEST_GROUP: Collections
     - TEST_GROUP: Features
+    - TEST_GROUP: Members
 
 matrix:
 # set this flag to immediately finish build once one of the jobs fails.
@@ -52,6 +53,8 @@ matrix:
       TEST_GROUP: Collections
     - configuration: Release
       TEST_GROUP: Features
+    - configuration: Release
+      TEST_GROUP: Members
 
 # The build of master that follows the merge of a pull request only makes the packages, without running the tests again, if
 # they passed on the same files. All these conditions must be met, and the tests run if one of them cannot be checked:
@@ -123,7 +126,7 @@ before_test:
     printf ".\packages\CodecovUploader.%codecov_uploader_version%\Tools\Codecov.exe -f ""Coverage-%APPVEYOR_PROJECT_NAME%.xml""\n" > after-test.bat
 
 # The whole test suite runs for more than an hour, the time limit of a job, so it is divided between jobs. The tests
-# that run Dafny are in classes with a category (Rational, FloatingPoint, Builder, Contracts, Collections or Features),
+# that run Dafny are in classes with a category (Rational, FloatingPoint, Builder, Contracts, Collections, Features or Members),
 # and each category runs in its own job, in about 30 minutes or less, 40 on a slow machine. The job of the fast tests
 # runs every test that has none of these categories.
 # A project with no test in the group exits with code 8, which is not an error here.
@@ -134,7 +137,7 @@ before_test:
 test_script:
   - ps: |
       if ($env:SKIP_TESTS -eq 'true') { return }
-      $categories = @('Rational', 'FloatingPoint', 'Builder', 'Contracts', 'Collections', 'Features')
+      $categories = @('Rational', 'FloatingPoint', 'Builder', 'Contracts', 'Collections', 'Features', 'Members')
       if ($env:TEST_GROUP -eq 'Fast') {
         $filter = ($categories | ForEach-Object { "TestCategory!=$_" }) -join '&'
       } elseif ($categories -contains $env:TEST_GROUP) {

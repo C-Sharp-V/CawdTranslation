@@ -11,9 +11,14 @@ internal class CallHelperEndToEndTest
         {
             private static readonly int Limit = 3;
 
+            // Only the tests of this program would set it.
+            public static int MaxDepth { get; internal set; } = 64;
+
             /// <nothrow/>
             public static bool TryRead(string text, int start, out int value)
             {
+                ArgumentNullException.ThrowIfNull(text);
+
                 List<int> PositionList = new();
 
                 value = 0;
@@ -26,7 +31,7 @@ internal class CallHelperEndToEndTest
                     value = PositionList.Count;
                 }
 
-                return value > start;
+                return value > start && value < MaxDepth;
             }
 
             /// <nothrow/>
